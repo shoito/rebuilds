@@ -74,7 +74,7 @@ erDiagram
     }
 ```
 
-`pepper_versions` はテナントの外の表。`password_credentials.pepper_version` などからバージョンの番号で参照される（外部キーは張らない）。
+`pepper_versions` はテナント外の表。`password_credentials.pepper_version` などからバージョン番号で参照される（外部キーは張らない）。
 
 ## 2. Signer が読む表
 
@@ -92,8 +92,8 @@ Signer の DB のロール `signer` は、`signing_keys`・`signing_key_state_ve
 | `state` | `text` | NO | | `next`・`current`・`previous`・`revoked` |
 | `public_jwk` | `jsonb` | NO | | |
 | `private_key_ciphertext` | `bytea` | YES | | AES-256-GCM、AAD = `tenant_id|kid|alg`。失効で NULL にする |
-| `dek_ciphertext` | `bytea` | YES | | KMS の暗号文。暗号化の文脈 `{purpose: signing-key, tenant_id, kid}`。失効で NULL |
-| `kms_key_arn` | `text` | NO | | 包んだ KMS の鍵（マルチリージョン） |
+| `dek_ciphertext` | `bytea` | YES | | KMS の暗号文。暗号化コンテキスト `{purpose: signing-key, tenant_id, kid}`。失効で NULL |
+| `kms_key_arn` | `text` | NO | | ラップした KMS の鍵（マルチリージョン） |
 | `created_at` | `timestamptz` | NO | `now()` | |
 | `published_at` | `timestamptz` | YES | | JWKS に載せた時刻 |
 | `ready_at` | `timestamptz` | YES | | エッジでの確かめ＋15 分。`next` の ready |
@@ -105,14 +105,14 @@ Signer の DB のロール `signer` は、`signing_keys`・`signing_key_state_ve
 
 - 主キー：`(tenant_id, kid)`。
 - 一意：`(tenant_id) WHERE state = 'current'`、`(tenant_id) WHERE state = 'next'`（どちらもテナントに 1 つ）。
-- 検査：`CHECK ((state = 'revoked') = (private_key_ciphertext IS NULL))`、`CHECK ((private_key_ciphertext IS NULL) = (dek_ciphertext IS NULL))`。`previous` が 2 つまでは遷移の関数で守る。
+- 検査：`CHECK ((state = 'revoked') = (private_key_ciphertext IS NULL))`、`CHECK ((private_key_ciphertext IS NULL) = (dek_ciphertext IS NULL))`。`previous` が 2 つまでは遷移関数で守る。
 - 索引：`(tenant_id, state) WHERE state <> 'revoked'`（JWKS の書き出し、Signer の読み込み）、`(tenant_id, last_used_at)`（Signer の起動時の先読み。Signer は `signing_key_state_versions` から全テナントの ID を得て、テナントごとのコンテキストで「直近 24 時間に使った鍵」を読む）。
 - 保持：`revoked` の行は公開鍵と履歴のために残す。テナントの削除で消す（暗号の消去）。
 - S1 の規模：約 4 万行（テナント 1 万 × 平均 4）。
 
 ### signing_key_state_versions
 
-Signer のポーリング（2 秒）のバージョン。遷移のトランザクションが 1 増やす。**テナントの外の表**（2026-09-28 に決めた。[data-model.md](../data-model.md) の 3 節）。Signer は全テナントのバージョンを 1 回の問い合わせで読む必要があり、行はバージョンと時刻だけで鍵の中身を持たないため（`tenant_config_versions` と同じ理由）。
+Signer のポーリング（2 秒）のバージョン。遷移のトランザクションが 1 増やす。**テナント外の表**（2026-09-28 に決めた。[data-model.md](../data-model.md) の 3 節）。Signer は全テナントのバージョンを 1 回の問い合わせで読む必要があり、行はバージョンと時刻だけで鍵の中身を持たないため（`tenant_config_versions` と同じ理由）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -122,12 +122,12 @@ Signer のポーリング（2 秒）のバージョン。遷移のトランザ�
 
 - 主キー：`(tenant_id)`。
 - 索引：`(updated_at)`（ポーリングの `updated_at > :last`）。
-- 外部キー：`tenant_id` → `tenants (id)`。読める主体は `signer` と `mgmt_app`、書ける主体は `mgmt_app` の遷移の関数だけ。
+- 外部キー：`tenant_id` → `tenants (id)`。読める主体は `signer` と `mgmt_app`、書ける主体は `mgmt_app` の遷移関数だけ。
 - S1 の規模：約 1 万行。
 
 ### signing_key_issuers
 
-Signer の `iss` の検査の一覧（テナントの標準のホスト名とカスタムドメインの `issuer`）。
+Signer の `iss` の検査の一覧（テナントの標準ホスト名とカスタムドメインの `issuer`）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -156,7 +156,7 @@ Signer の `iss` の検査の一覧（テナントの標準のホスト名とカ
 | `public_jwk` | `jsonb` | YES | | |
 | `certificate` | `text` | YES | | SAML の SP の自己署名の証明書（PEM） |
 | `private_key_ciphertext` | `bytea` | NO | | AES-256-GCM。Signer だけが復号できる |
-| `dek_ciphertext` | `bytea` | NO | | 暗号化の文脈 `{purpose: external-idp-key, tenant_id, connection_id}` |
+| `dek_ciphertext` | `bytea` | NO | | 暗号化コンテキスト `{purpose: external-idp-key, tenant_id, connection_id}` |
 | `params` | `jsonb` | NO | | 登録の値（`iss`・`sub`・`aud`・宛先）。Signer はここから決める |
 | `state` | `text` | NO | `'active'` | `active`・`retired` |
 | `created_at` | `timestamptz` | NO | `now()` | |
@@ -166,13 +166,13 @@ Signer の `iss` の検査の一覧（テナントの標準のホスト名とカ
 - 外部キー：`(tenant_id, connection_id)` → `connections` `ON DELETE CASCADE`。
 - 索引：`(tenant_id, connection_id, purpose) WHERE state = 'active'`（有効なものは 2 つまで。関数で守る）。
 - 保持：`retired` から 90 日で行を消す（秘密鍵の暗号文は `retired` にした時点で NULL にしない。入れ替えの途中で戻せるように 90 日残す）。
-- S1 の規模：数千行（Apple の接続の数）。
+- S1 の規模：数千行（Apple の接続数）。
 
 ## 3. Management API と Worker が持つ表
 
 ### signing_key_operations
 
-ローテーション・失効の操作の状態（`pending` → `published` → `completed`）。DR の複製とエッジでの確かめを含む（ADR-0060）。
+ローテーション・失効の操作状態（`pending` → `published` → `completed`）。DR の複製とエッジでの確認を含む（ADR-0060）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -183,8 +183,8 @@ Signer の `iss` の検査の一覧（テナントの標準のホスト名とカ
 | `requested_by` | `text` | NO | | 管理者の `member_user_id`、`client_id`、運用者の ID、`system` |
 | `state` | `text` | NO | `'pending'` | `pending`・`published`・`completed`・`failed` |
 | `state_version` | `bigint` | NO | | この操作で上げた `signing_key_state_versions.version` |
-| `dr_replicated_at` | `timestamptz` | YES | | 大阪への複製を確かめた時刻 |
-| `jwks_verified_at` | `timestamptz` | YES | | CloudFront 経由の確かめ |
+| `dr_replicated_at` | `timestamptz` | YES | | 大阪への複製を確認した時刻 |
+| `jwks_verified_at` | `timestamptz` | YES | | CloudFront 経由の確認 |
 | `error` | `text` | YES | | |
 | `created_at` | `timestamptz` | NO | `now()` | |
 | `completed_at` | `timestamptz` | YES | | |
@@ -196,7 +196,7 @@ Signer の `iss` の検査の一覧（テナントの標準のホスト名とカ
 
 ### jwks_publications
 
-JWKS と discovery の書き出しと確かめの記録。
+JWKS と discovery の書き出しと確認の記録。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -206,16 +206,16 @@ JWKS と discovery の書き出しと確かめの記録。
 | `sha256` | `bytea` | NO | | 書いた `jwks.json` の SHA-256 |
 | `s3_version_id` | `text` | NO | | |
 | `published_at` | `timestamptz` | NO | | |
-| `verified_at` | `timestamptz` | YES | | CloudFront 経由で一致を確かめた時刻 |
+| `verified_at` | `timestamptz` | YES | | CloudFront 経由で一致を確認した時刻 |
 
 - 主キー：`(tenant_id, host, state_version)`。
-- 書き出しは冪等。古い `state_version` の事象は捨てる。
+- 書き出しは冪等。古い `state_version` のイベントは捨てる。
 - 保持：ホストごとに最新の 10 件を残す。
 - S1 の規模：約 13 万行。
 
 ### tenant_data_keys
 
-テナントごとの DEK（バージョンつき。ADR-0045）。戻す必要のある秘密（TOTP の種、接続の秘密、ログストリーム・メールの資格情報、Action の秘密、`email_outbox` の秘密の変数）を包む。
+テナントごとの DEK（バージョン付き。ADR-0045）。戻す必要のあるシークレット（TOTP のシード、接続のシークレット、ログストリーム・メールの資格情報、Action のシークレット、`email_outbox` のシークレットの変数）をラップする。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -231,7 +231,7 @@ JWKS と discovery の書き出しと確かめの記録。
 - 保持：`retired` の行は消す。テナントの削除で全行を消す（暗号の消去）。
 - S1 の規模：約 1 万〜3 万行。
 
-## 4. テナントの外の表
+## 4. テナント外の表
 
 ### pepper_versions
 

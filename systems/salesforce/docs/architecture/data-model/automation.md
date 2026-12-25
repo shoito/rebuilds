@@ -1,6 +1,6 @@
 # Data model: 自動化
 
-フローの定義とバージョン、画面のフローの実行、予定の経路、非同期の経路、スケジュールのフロー、入力規則、積み上げ集計、承認のプロセスとロック。振る舞いは [automation-flows.md](../automation-flows.md)、決定は [ADR-0025](../../decisions/0025-flow-definition-and-bulk-engine.md)・[ADR-0026](../../decisions/0026-record-triggered-flow-order-and-recursion.md)・[ADR-0027](../../decisions/0027-roll-up-summaries-incremental-with-reconciliation.md)・[ADR-0028](../../decisions/0028-approval-processes-and-record-locks.md) にある。規約は [data-model.md](../data-model.md) の 3 節。
+フローの定義とバージョン、画面のフローの実行、スケジュールパス、非同期の経路、スケジュールのフロー、入力規則、積み上げ集計、承認プロセスとロック。振る舞いは [automation-flows.md](../automation-flows.md)、決定は [ADR-0025](../../decisions/0025-flow-definition-and-bulk-engine.md)・[ADR-0026](../../decisions/0026-record-triggered-flow-order-and-recursion.md)・[ADR-0027](../../decisions/0027-roll-up-summaries-incremental-with-reconciliation.md)・[ADR-0028](../../decisions/0028-approval-processes-and-record-locks.md) にある。規約は [data-model.md](../data-model.md) の 3 節。
 
 ## 1. ER 図
 
@@ -153,15 +153,15 @@ erDiagram
 
 | 表 | 列 | キー |
 | --- | --- | --- |
-| `md_flows` | `org_id`、`flow_id`、`api_name`、`label`、`type`（`record_before_save`・`record_after_save`・`scheduled`・`screen`・`autolaunched`・`event_triggered`）、`object_id`（レコードの変更のフロー）、`event_type_id`（`event_triggered`）、`trigger_order`（1〜2,000）、`active_version_id`、`run_as`（`system`・`system_with_sharing`・`user`）、`run_as_user_id`（予定・スケジュールの実行する利用者）、`schedule`（`jsonb`、`scheduled` だけ） | PK `(org_id, flow_id)`。UK `(org_id, api_name)`。索引 `(org_id, object_id, type, trigger_order) WHERE active_version_id IS NOT NULL`（呼び出しの表） |
-| `md_flow_versions` | `org_id`、`version_id`、`flow_id`、`version_no`（`integer`）、`status`（`draft`・`active`・`obsolete`）、`definition`（`jsonb`。要素・変数・起動の条件・予定の経路。項目は `field_id`） | PK `(org_id, version_id)`。UK `(org_id, flow_id, version_no)`。部分一意 `(org_id, flow_id) WHERE status = 'active'` |
+| `md_flows` | `org_id`、`flow_id`、`api_name`、`label`、`type`（`record_before_save`・`record_after_save`・`scheduled`・`screen`・`autolaunched`・`event_triggered`）、`object_id`（レコードの変更フロー）、`event_type_id`（`event_triggered`）、`trigger_order`（1〜2,000）、`active_version_id`、`run_as`（`system`・`system_with_sharing`・`user`）、`run_as_user_id`（予定・スケジュールの実行する利用者）、`schedule`（`jsonb`、`scheduled` だけ） | PK `(org_id, flow_id)`。UK `(org_id, api_name)`。索引 `(org_id, object_id, type, trigger_order) WHERE active_version_id IS NOT NULL`（呼び出しの表） |
+| `md_flow_versions` | `org_id`、`version_id`、`flow_id`、`version_no`（`integer`）、`status`（`draft`・`active`・`obsolete`）、`definition`（`jsonb`。要素・変数・起動の条件・スケジュールパス。項目は `field_id`） | PK `(org_id, version_id)`。UK `(org_id, flow_id, version_no)`。部分一意 `(org_id, flow_id) WHERE status = 'active'` |
 
-- 有効化はメタデータのバージョンを 1 つ上げる。画面のフロー・予定の経路が参照するバージョンは `obsolete` でも消さない。種類 `meta`。
+- 有効化はメタデータのバージョンを 1 つ上げる。画面のフロー・スケジュールパスが参照するバージョンは `obsolete` でも消さない。種類 `meta`。
 - 上限：1 つのバージョンの要素 500、1 つのフローのバージョン 50、1 オブジェクト・1 手順の有効なフロー 50。
 
 ### 2.2 `flow_interviews`
 
-画面のフローの実行の状態。
+画面のフローの実行状態。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -174,28 +174,28 @@ erDiagram
 | `status` | `text` | NOT NULL | `'running'` | `running`・`finished`・`expired` |
 | `expires_at` | `timestamptz` | NOT NULL | — | 最後の操作から 7 日 |
 
-- キー：PK `(org_id, interview_id)`。索引 `(org_id, user_id) WHERE status = 'running'`、`(org_id, expires_at) WHERE status = 'running'`。上限：組織の生きている実行 5 万。保持：7 日で `expired` にして状態を消す。Sandbox へは写さない。
+- キー：PK `(org_id, interview_id)`。索引 `(org_id, user_id) WHERE status = 'running'`、`(org_id, expires_at) WHERE status = 'running'`。上限：組織の生きている実行 5 万。保持：7 日で `expired` にして状態を消す。Sandbox へはコピーしない。
 
 ### 2.3 `flow_scheduled_actions`
 
-保存の後のフローの予定の経路。手順 7b で同じトランザクションで書く。
+保存後のフローのスケジュールパス。手順 7b で同じトランザクションで書く。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `shard_no`・`org_id` | | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `version_id` | `uuid` | NOT NULL | — | |
-| `path` | `text` | NOT NULL | — | 予定の経路の名前 |
+| `path` | `text` | NOT NULL | — | スケジュールパスの名前 |
 | `record_id` | `uuid` | NOT NULL | — | |
 | `due_at` | `timestamptz` | NOT NULL | — | 基準の項目が変わる保存で直す |
 | `state` | `text` | NOT NULL | `'pending'` | `pending`・`done`・`skipped`・`cancelled` |
 
 - キー：PK `(org_id, id, shard_no)`。UK `(org_id, version_id, path, record_id, shard_no) WHERE state = 'pending'`。索引 `(org_id, state, due_at)` — 期限の来た行の取り出し。`(org_id, record_id) WHERE state = 'pending'` — 基準の項目の変更、削除での `cancelled`。
-- 期限の来た仕事は、行を書く時に `jobs`（class `flow_async`、`available_at = due_at`）で予約する。上限：組織の `pending` 1,000 万。保持：`pending` 以外は 7 日で消す。Sandbox へは写さない。
+- 期限の来たジョブは、行を書く時に `jobs`（class `flow_async`、`available_at = due_at`）で予約する。上限：組織の `pending` 1,000 万。保持：`pending` 以外は 7 日で消す。Sandbox へはコピーしない。
 
 ### 2.4 `flow_async_runs`
 
-非同期の経路の二重の実行を防ぐ。実行の変更と同じトランザクションで書く。
+非同期経路の二重実行を防ぐ。実行の変更と同じトランザクションで書く。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -207,14 +207,14 @@ erDiagram
 
 ### 2.5 `flow_schedule_runs`
 
-スケジュールのフローの 1 回の実行の進み。
+スケジュールのフローの 1 回の実行の進捗。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `org_id`・`id` | `uuid` | NOT NULL | — | |
 | `flow_id`・`version_id` | `uuid` | NOT NULL | — | |
 | `started_at` | `timestamptz` | NOT NULL | — | |
-| `last_record_id` | `uuid` | NULL | — | 最後に確定した塊の最後（再開の位置） |
+| `last_record_id` | `uuid` | NULL | — | 最後に確定したチャンクの最後（再開の位置） |
 | `count` | `integer` | NOT NULL | `0` | 実行した件数 |
 | `skipped` | `integer` | NOT NULL | `0` | 24 時間の上限で飛ばした件数 |
 | `state` | `text` | NOT NULL | `'running'` | `running`・`done`・`failed` |
@@ -231,7 +231,7 @@ erDiagram
 | `object_id` | `uuid` | NOT NULL | — | |
 | `api_name` | `text` | NOT NULL | — | |
 | `condition` | `text` | NOT NULL | — | 真ならエラー（数式の言語） |
-| `message` | `text` | NOT NULL | — | 項目の名前だけを差し込める |
+| `message` | `text` | NOT NULL | — | 項目名だけを差し込める |
 | `error_field_id` | `uuid` | NULL | — | 空なら画面の上 |
 | `active` | `boolean` | NOT NULL | `true` | |
 
@@ -263,7 +263,7 @@ erDiagram
 
 - キー：PK `(org_id, field_id, parent_id)`。行を書く時に `jobs`（class `metadata_post`）で予約する。親の行を取ってから子を数え、値を書くのと同じトランザクションで消す。
 
-## 4. 承認のプロセス
+## 4. 承認プロセス
 
 ### 4.1 `md_approval_processes`・`md_approval_steps`
 
@@ -281,7 +281,7 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `org_id`・`instance_id` | `uuid` | NOT NULL | — | |
-| `process_id` | `uuid` | NOT NULL | — | 2026-09-28 に足した |
+| `process_id` | `uuid` | NOT NULL | — | 2026-09-28 に追加した |
 | `process_version` | `integer` | NOT NULL | — | |
 | `object_id`・`record_id` | `uuid` | NOT NULL | — | |
 | `state` | `text` | NOT NULL | `'pending'` | `pending`・`approved`・`rejected`・`recalled`・`error` |
@@ -290,7 +290,7 @@ erDiagram
 | `closed_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(org_id, instance_id)`。部分一意 `(org_id, record_id) WHERE state = 'pending'`（1 つのレコードで `pending` は 1 つ）。FK `(org_id, process_id, process_version)` → `md_approval_processes`。索引 `(org_id, record_id, submitted_at DESC)` — 承認の履歴。
-- 申請・応答・取り消し・付け替えは 1 つのトランザクションで、インスタンスを `FOR UPDATE` で読む。Sandbox へは写さない。保持：レコードに従う。
+- 申請・応答・取り消し・付け替えは 1 つのトランザクションで、インスタンスを `FOR UPDATE` で読む。Sandbox へはコピーしない。保持：レコードに従う。
 
 ### 4.3 `approval_work_items`
 
@@ -311,7 +311,7 @@ erDiagram
 
 ### 4.4 `approval_locks`
 
-承認のロック。保存の手順 2 で主キーの読み 1 回（塊ごとにまとめる）で確かめる。
+承認のロック。保存の手順 2 で主キーの読み 1 回（チャンクごとにまとめる）で確認する。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -320,4 +320,4 @@ erDiagram
 | `instance_id` | `uuid` | NOT NULL | — | |
 | `editability` | `text` | NOT NULL | — | `admin_only`・`admin_or_current_approver` |
 
-- キー：PK `(org_id, record_id, instance_id, shard_no)`（申請ごとに 1 行。2026-12-24 に `instance_id` を足した）。申請で書き、プロセスの規則（承認・却下・取り消し）で、その申請の行だけを消す。Sandbox へは写さない。S1 の量：数十万行。
+- キー：PK `(org_id, record_id, instance_id, shard_no)`（申請ごとに 1 行。2026-12-24 に `instance_id` を追加した）。申請で書き、プロセスの規則（承認・却下・取り消し）で、その申請の行だけを消す。Sandbox へはコピーしない。S1 の量：数十万行。

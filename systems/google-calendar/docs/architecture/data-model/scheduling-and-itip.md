@@ -2,21 +2,21 @@
 
 [data-model.md](../data-model.md) の一部。規約は、そちらの 2 節に従う。振る舞いは [invitations-and-itip.md](../invitations-and-itip.md)、[security.md](../security.md) の 3.1 節、[observability.md](../observability.md) の 5.3 節を正とする。決定は [ADR-0006](../../decisions/0006-organizer-and-attendee-copies.md)、[ADR-0014](../../decisions/0014-itip-state-transfer-and-sequence.md)〜[ADR-0016](../../decisions/0016-group-invitation-expansion.md)、[ADR-0041](../../decisions/0041-encryption-keys-and-secret-storage.md)、[ADR-0046](../../decisions/0046-sli-from-ledgers-and-delivery-tracing.md)。
 
-参加者の写しそのものは `event_objects`（`copy_role = attendee`）、参加者の行は `event_attendees`（[events-and-recurrence.md](events-and-recurrence.md)）。内部の iTIP のメッセージの形は [stores.md](stores.md) の 8 節。
+参加者のコピーそのものは `event_objects`（`copy_role = attendee`）、参加者の行は `event_attendees`（[events-and-recurrence.md](events-and-recurrence.md)）。内部の iTIP のメッセージの形式は [stores.md](stores.md) の 8 節。
 
 | 表 | テナント | 中身 |
 | --- | --- | --- |
-| `pending_invitations` | 内（受け手） | 知らない送信元からの保留の招待 |
-| `itip_dedupe` | 内（受け手） | 当てた `msg_id`（7 日） |
+| `pending_invitations` | 内（受け手） | 知らない送信元からの保留中の招待 |
+| `itip_dedupe` | 内（受け手） | 適用した `msg_id`（7 日） |
 | `group_membership_changes` | 内 | グループのメンバーの変化 |
 | `imip_addresses` | 内 | iMIP の受け口（`o-`・`u-`・`t-`） |
 | `ops.imip_address_directory` | 外 | 受け口のハッシュ → テナント |
 | `imip_send_quota` | 内 | 送信の上限の上書き |
 | `imip_suppression` | 内 | 外部の受け手の抑止 |
-| `unverified_replies` | 内 | 確かめを通らなかった返事 |
+| `unverified_replies` | 内 | 確認を通らなかった返事 |
 | `invite_intake_settings`・`invite_known_senders` | 内 | 招待の取り込みの方針、知っている送信元 |
-| `sender_reputation` | 内 | 外部への送信の評判と自動の停止 |
-| `ops.itip_deliveries`・`ops.itip_fanout_progress` | 外 | 内部の配送の記録（SLI） |
+| `sender_reputation` | 内 | 外部への送信の評判と自動停止 |
+| `ops.itip_deliveries`・`ops.itip_fanout_progress` | 外 | 内部の配送記録（SLI） |
 | `ops.imip_outbound_log`・`ops.imip_inbound_log` | 外 | iMIP の送受信の記録（SLI） |
 
 ## 1. ER 図
@@ -126,7 +126,7 @@ erDiagram
     }
 ```
 
-- `users ||--o| sender_reputation` は `subject_kind = user` の行。組織の全体は `subject_kind = tenant` の行。
+- `users ||--o| sender_reputation` は `subject_kind = user` の行。組織全体は `subject_kind = tenant` の行。
 
 ### 1.2 配送と iMIP の記録（`ops`）
 
@@ -192,20 +192,20 @@ erDiagram
     }
 ```
 
-- `ops` の記録とテナントの表の間の関係は、ID の値で結ぶ意味の関係（外部キーなし）。`msg_id` は主催者のコミットから SES の事象まで運ぶ（[ADR-0046](../../decisions/0046-sli-from-ledgers-and-delivery-tracing.md)）。
+- `ops` の記録とテナントの表の間の関係は、ID の値で結ぶ意味の関係（外部キーなし）。`msg_id` は主催者のコミットから SES のイベントまで運ぶ（[ADR-0046](../../decisions/0046-sli-from-ledgers-and-delivery-tracing.md)）。
 
 ## 2. 招待の受け取り
 
 ### 2.1 `pending_invitations`
 
-知らない送信元からの招待（[invitations-and-itip.md](../invitations-and-itip.md) の 4.3・11.5 節）。写しにせず、カレンダー・空き時間・CalDAV・同期・リマインダーに出さない。
+知らない送信元からの招待（[invitations-and-itip.md](../invitations-and-itip.md) の 4.3・11.5 節）。コピーにせず、カレンダー・空き時間・CalDAV・同期・リマインダーに出さない。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | 受け手のテナント |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `user_id` | `uuid` | NOT NULL | — | 受け手 |
-| `source` | `text` | NOT NULL | — | `internal`（本システムの中の主催者）・`imip_user`（`u-` の受け口）・`imip_org`（`t-` の受け口） |
+| `source` | `text` | NOT NULL | — | `internal`（本システム内の主催者）・`imip_user`（`u-` の受け口）・`imip_org`（`t-` の受け口） |
 | `uid` | `text` | NOT NULL | — | |
 | `sender_email` | `text` | NOT NULL | — | 送信元（ORGANIZER） |
 | `sender_name` | `text` | NULL | — | |
@@ -219,11 +219,11 @@ erDiagram
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, user_id, uid) WHERE status = 'pending'`（同じ予定の新しい招待は行を置き換える）。
 - 索引：`(tenant_id, user_id, received_at DESC) WHERE status = 'pending'` — 保留の一覧と件数の通知。`(tenant_id, expires_at)` — 期限の削除。
 - CHECK：列挙。
-- RLS：テナント。受けたら写しを作り（`packages/writer`）、監査に書く。保持：30 日（L5 の確認待ち）。S1 の量：数十万行。
+- RLS：テナント。受けたらコピーを作り（`packages/writer`）、監査に書く。保持：30 日（L5 の確認待ち）。S1 の量：数十万行。
 
 ### 2.2 `itip_dedupe`
 
-受け手のテナントで当てた内部のメッセージ（[invitations-and-itip.md](../invitations-and-itip.md) の 5 節、I-11）。
+受け手のテナントで適用した内部のメッセージ（[invitations-and-itip.md](../invitations-and-itip.md) の 5 節、I-11）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -232,7 +232,7 @@ erDiagram
 | `recipient_key` | `text` | NOT NULL | — | 受け手（アカウントの ID か会議室の ID） |
 | `applied_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(tenant_id, msg_id, recipient_key)`。`itip-delivery` は当てるトランザクションで `INSERT ... ON CONFLICT DO NOTHING` し、入らなければ捨てる。
+- キー：PK `(tenant_id, msg_id, recipient_key)`。`itip-delivery` は適用するトランザクションで `INSERT ... ON CONFLICT DO NOTHING` し、入らなければ捨てる。
 - 索引：`(applied_at)` — 7 日の削除（`msg_id` の UUIDv7 の時刻でもよい）。
 - RLS：テナント（`itip_delivery` が受け手のコンテキストで書く）。保持：7 日。S1 の量：約 9 億行（1 日 1.3 億 × 7）。行が小さい（約 60 B）ので 60 GB 以下。
 
@@ -267,15 +267,15 @@ iMIP の受け口（[invitations-and-itip.md](../invitations-and-itip.md) の 11
 | `token_hash` | `bytea` | NOT NULL | — | `token`（128 ビットの base32）の SHA-256 |
 | `token_ciphertext` | `bytea` | NOT NULL | — | 送るたびに ORGANIZER を作るための暗号文（`app-secrets`。D-16） |
 | `kind` | `text` | NOT NULL | — | `o`・`u`・`t` |
-| `event_object_id` | `uuid` | NULL | — | `o`：主催者の写し |
+| `event_object_id` | `uuid` | NULL | — | `o`：主催者のコピー |
 | `user_id` | `uuid` | NULL | — | `u`：利用者 |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `revoked_at` | `timestamptz` | NULL | — | 予定の削除、利用者の作り直し |
 
 - キー：PK `(tenant_id, token_hash)`。UK `(tenant_id, event_object_id) WHERE kind = 'o' AND revoked_at IS NULL`（I-21）。UK `(tenant_id, user_id) WHERE kind = 'u' AND revoked_at IS NULL`。UK `(tenant_id) WHERE kind = 't' AND revoked_at IS NULL`。
 - CHECK：`kind IN ('o','u','t')`、`(kind = 'o') = (event_object_id IS NOT NULL)`、`(kind = 'u') = (user_id IS NOT NULL)`。
-- RLS：テナント。行を書くトランザクションで `ops.imip_address_directory` にも書く。主催者の変更では、新しい主催者の写しに新しい `o` の行を作る（[invitations-and-itip.md](../invitations-and-itip.md) の 9 節）。古い行は `revoked_at` を立てて 90 日残し、遅れて届く返事を、同じテナントの同じ UID の主催者の写しへ回す。
-- 保持：予定の削除の 90 日後に消す（遅れて届く返事のため）。S1 の量：約 3,000 万行（外部の参加者のいる主催者の写し）。
+- RLS：テナント。行を書くトランザクションで `ops.imip_address_directory` にも書く。主催者の変更では、新しい主催者のコピーに新しい `o` の行を作る（[invitations-and-itip.md](../invitations-and-itip.md) の 9 節）。古い行は `revoked_at` を立てて 90 日残し、遅れて届く返事を、同じテナントの同じ UID の主催者のコピーへ回す。
+- 保持：予定の削除の 90 日後に消す（遅れて届く返事のため）。S1 の量：約 3,000 万行（外部の参加者のいる主催者のコピー）。
 
 ### 3.2 `ops.imip_address_directory`
 
@@ -289,11 +289,11 @@ iMIP の受け口（[invitations-and-itip.md](../invitations-and-itip.md) の 11
 | `revoked_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `token_hash`。
-- RLS：なし（`ops`）。読むのは `resolver`（`imip-inbound` の結果を当てる `worker-itip-apply`）。書くのは `app`（`imip_addresses` を書くトランザクションの中）。S1 の量：`imip_addresses` と同じ。
+- RLS：なし（`ops`）。読むのは `resolver`（`imip-inbound` の結果を適用する `worker-itip-apply`）。書くのは `app`（`imip_addresses` を書くトランザクションの中）。S1 の量：`imip_addresses` と同じ。
 
 ### 3.3 `imip_send_quota`
 
-送信の上限の上書き（[invitations-and-itip.md](../invitations-and-itip.md) の 11.2 節）。数え（24 時間の数）は Valkey（[stores.md](stores.md) の 1 節）。既定の上限は `packages/itip` の定数で、上書きがあるものだけ行を持つ。
+送信の上限の上書き（[invitations-and-itip.md](../invitations-and-itip.md) の 11.2 節）。カウント（24 時間数）は Valkey（[stores.md](stores.md) の 1 節）。既定の上限は `packages/itip` の定数で、上書きがあるものだけ行を持つ。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -329,13 +329,13 @@ iMIP の受け口（[invitations-and-itip.md](../invitations-and-itip.md) の 11
 
 ### 3.5 `unverified_replies`
 
-確かめ（[ADR-0015](../../decisions/0015-imip-addressing-and-trust.md) の段 3・4）を通らなかった返事（[invitations-and-itip.md](../invitations-and-itip.md) の 11.4 節）。主催者が手で受けられる。
+検証（[ADR-0015](../../decisions/0015-imip-addressing-and-trust.md) の段 3・4）を通らなかった返事（[invitations-and-itip.md](../invitations-and-itip.md) の 11.4 節）。主催者が手で受けられる。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | 主催者のテナント |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `event_object_id` | `uuid` | NOT NULL | — | 主催者の写し |
+| `event_object_id` | `uuid` | NOT NULL | — | 主催者のコピー |
 | `recurrence_id` | `text` | NOT NULL | `''` | |
 | `attendee_email` | `text` | NOT NULL | — | 返事の ATTENDEE |
 | `partstat` | `text` | NOT NULL | — | 返事の出欠 |
@@ -378,7 +378,7 @@ iMIP の受け口（[invitations-and-itip.md](../invitations-and-itip.md) の 11
 
 ### 3.7 `sender_reputation`
 
-外部への送信の評判と自動の停止（[security.md](../security.md) の 3.1 節）。
+外部への送信の評判と自動停止（[security.md](../security.md) の 3.1 節）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -388,23 +388,23 @@ iMIP の受け口（[invitations-and-itip.md](../invitations-and-itip.md) の 11
 | `external_recipients_7d` | `integer` | NOT NULL | `0` | 直近 7 日の外部の受け手の数（日次の集計） |
 | `complaints_30d`・`reports_30d`・`bounces_30d` | `integer` | NOT NULL | `0` | |
 | `state` | `text` | NOT NULL | `'ok'` | `ok`・`watch`・`suspended` |
-| `suspended_until` | `timestamptz` | NULL | — | 自動の停止 |
+| `suspended_until` | `timestamptz` | NULL | — | 自動停止 |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, subject_kind, subject_id)`。
-- 索引：`(state) WHERE state <> 'ok'` — 運用の画面（テナントを順に回して集計する）。
+- 索引：`(state) WHERE state <> 'ok'` — 運用画面（テナントを順に回して集計する）。
 - CHECK：列挙。
 - RLS：テナント。停止と解除は監査に書く。S1 の量：外部へ送った主催者だけ、約 20 万行。
 
 ## 4. 配送と iMIP の記録（`ops`）
 
-SLI を全件で数える業務の記録（[ADR-0046](../../decisions/0046-sli-from-ledgers-and-delivery-tracing.md)）。ID・時刻・結果・理由のコードだけを持つ（[ADR-0004](../../decisions/0004-tenancy-and-rls.md)）。読むのは `slo_aggregator`（X9）。
+SLI を全件で数える業務の記録（[ADR-0046](../../decisions/0046-sli-from-ledgers-and-delivery-tracing.md)）。ID・時刻・結果・理由コードだけを持つ（[ADR-0004](../../decisions/0004-tenancy-and-rls.md)）。読むのは `slo_aggregator`（X9）。
 
 ### 4.1 `ops.itip_deliveries`
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `created_on` | `date` | NOT NULL | — | `msg_id` の UUIDv7 の UTC の日（分割の鍵。D-6） |
+| `created_on` | `date` | NOT NULL | — | `msg_id` の UUIDv7 の UTC の日（パーティションキー。D-6） |
 | `tenant_id` | `uuid` | NOT NULL | — | 主催者のテナント |
 | `msg_id` | `uuid` | NOT NULL | — | |
 | `recipient_key` | `text` | NOT NULL | — | 受け手（`<tenant_id>:<account_id>`、会議室は `<tenant_id>:r:<resource_id>`） |
@@ -418,11 +418,11 @@ SLI を全件で数える業務の記録（[ADR-0046](../../decisions/0046-sli-f
 - キー：PK `(created_on, tenant_id, msg_id, recipient_key)`。
 - 索引：PK — `msg_id` の追跡。`(created_on, applied_at)` は持たず、`slo_aggregator` は 1 分ごとに直近の分割を `applied_at` の範囲で読む（分割の中の順の読み出し）。
 - 分割：`RANGE (created_on)`、1 日。14 日（その後の日ごとの集計は AMP に 90 日）。
-- RLS：なし（`ops`）。書くのは `itip_delivery`（outbox を読んで受け手ごとの行を作り、当てたら `applied_at`）。S1 の量：1 日 約 1.3 億行 × 70 B × 14 ≒ 130 GB。
+- RLS：なし（`ops`）。書くのは `itip_delivery`（outbox を読んで受け手ごとの行を作り、適用したら `applied_at`）。S1 の量：1 日 約 1.3 億行 × 70 B × 14 ≒ 130 GB。
 
 ### 4.2 `ops.itip_fanout_progress`
 
-200 人を超える招待の進み。
+200 人を超える招待の進捗。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -440,7 +440,7 @@ SLI を全件で数える業務の記録（[ADR-0046](../../decisions/0046-sli-f
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `created_on` | `date` | NOT NULL | — | 分割の鍵 |
+| `created_on` | `date` | NOT NULL | — | パーティションキー |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `msg_id` | `uuid` | NOT NULL | — | |
@@ -462,7 +462,7 @@ SLI を全件で数える業務の記録（[ADR-0046](../../decisions/0046-sli-f
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `created_on` | `date` | NOT NULL | — | 分割の鍵 |
+| `created_on` | `date` | NOT NULL | — | パーティションキー |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `s3_key` | `text` | NOT NULL | — | 生のメール（[stores.md](stores.md) の 2 節） |
 | `received_at` | `timestamptz` | NOT NULL | — | S3 に保存した時刻 |

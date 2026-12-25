@@ -140,7 +140,7 @@ erDiagram
     }
 ```
 
-- `issue_labels }o--o{ issues` は `issues.label_ids`（`uuid[]`）の集合で、結び付けの表を持たない（ADR-0008 の集合の競合の規則を 1 つのフィールドで当てるため）。
+- `issue_labels }o--o{ issues` は `issues.label_ids`（`uuid[]`）の集合で、結び付けの表を持たない（ADR-0008 の集合の競合の規則を 1 つのフィールドで適用するため）。
 
 ### 1.2 本文・コメント・添付
 
@@ -254,9 +254,9 @@ erDiagram
 | `position` | `text` | NO | | `order`、`order_scope: [team_id, category]` | 並びの鍵 |
 
 - 主キー：`(workspace_id, id)`。外部キー：`(workspace_id, team_id)` → `teams`。
-- 索引：`(workspace_id, team_id, category, position)`（表示の順、最低の数の確かめ、「同じ種類の最初の状態」）。
+- 索引：`(workspace_id, team_id, category, position)`（表示の順、最低の数の確認、「同じ種類の最初の状態」）。
 - CHECK：`category` の値。
-- 最低の数（I-11）：`backlog`・`unstarted`・`started`・`completed`・`canceled` は各 1 以上、`duplicate` はちょうど 1、`triage` は `triage_enabled` の間ちょうど 1。1 チーム 50 まで。Writer がロックの中で確かめる。
+- 最低の数（I-11）：`backlog`・`unstarted`・`started`・`completed`・`canceled` は各 1 以上、`duplicate` はちょうど 1、`triage` は `triage_enabled` の間ちょうど 1。1 チーム 50 まで。Writer がロックの中で確認する。
 - 削除：イシューが残っている状態は消せない（`restrict`）。Worker が移してから消す（4.4 節）。
 - S1 の規模：約 25 万行（チームあたり 8）。
 
@@ -271,7 +271,7 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 競合 | 説明 |
 | --- | --- | --- | --- | --- | --- |
 | `team_id` | `uuid` | NO | | `lww`、`ref:Team`、`on_delete: restrict`、`index`、`m2` | 変えると移動（番号を振り直す） |
-| `number` | `bigint` | NO | | `server_only`、`m2` | チームの中の番号。Writer が `teams.next_issue_number` から振る |
+| `number` | `bigint` | NO | | `server_only`、`m2` | チーム内の番号。Writer が `teams.next_issue_number` から振る |
 | `title` | `text` | NO | | `lww`、`max: 512`、`search`、`pii: content`、`m2` | |
 | `title_norm` | `text` | NO | | サーバーだけの列（モデルにない） | `normalizeForSearch(title)`。`title contains` の SQL（[views-and-filters.md](../views-and-filters.md) の 4.2 節） |
 | `state_id` | `uuid` | NO | | `lww`、`ref:WorkflowState`、`on_delete: restrict`、`m2` | 同じチームの状態だけ |
@@ -290,15 +290,15 @@ erDiagram
 | `creator_id` | `uuid` | YES | | `server_only`、`ref:User`、`on_delete: nullify`、`import_writable` | |
 | `started_at`・`triaged_at` | `timestamptz` | YES | | `server_only` | 派生 |
 | `completed_at`・`canceled_at` | `timestamptz` | YES | | `server_only`、`import_writable`、`m2`（`completed_at`） | 派生。`import` は操作の値 |
-| `activity_at` | `timestamptz` | NO | 作成の時刻 | `server_only` | 変更とコメントで進む |
+| `activity_at` | `timestamptz` | NO | 作成時刻 | `server_only` | 変更とコメントで進む |
 | `triage_snoozed_until` | `timestamptz` | YES | | `lww` | |
 | `trashed_at` | `timestamptz` | YES | | `lww` | ゴミ箱 |
 
 - 主キー：`(workspace_id, id)`。一意：`(workspace_id, team_id, number)`（I-6）。
-- 外部キー：`(workspace_id, team_id)` → `teams`、`state_id` → `workflow_states`、`assignee_id`・`creator_id` → `users`、`parent_id` → `issues`、`cycle_id` → `cycles`、`project_id` → `projects`、`project_milestone_id` → `project_milestones`。`on_delete` は Writer が当て、DB は `NO ACTION`（2.6 節）。
+- 外部キー：`(workspace_id, team_id)` → `teams`、`state_id` → `workflow_states`、`assignee_id`・`creator_id` → `users`、`parent_id` → `issues`、`cycle_id` → `cycles`、`project_id` → `projects`、`project_milestone_id` → `project_milestones`。`on_delete` は Writer が適用し、DB は `NO ACTION`（2.6 節）。
 - 索引：
-  - `(workspace_id, team_id, sort_key)`：チームの手動の並び、並びの鍵の重なりの確かめ、`Issue:team_id=…` の読み込み。
-  - `(workspace_id, team_id, state_id)`：部分のブートストラップ（`issue_active_30d` の SQL は状態の種類と `completed_at`・`canceled_at` で絞る）、状態の削除の移し。
+  - `(workspace_id, team_id, sort_key)`：チームの手動の並び、並びの鍵の重なりの確認、`Issue:team_id=…` の読み込み。
+  - `(workspace_id, team_id, state_id)`：部分ブートストラップ（`issue_active_30d` の SQL は状態の種類と `completed_at`・`canceled_at` で絞る）、状態削除の移行。
   - `(workspace_id, assignee_id) WHERE assignee_id IS NOT NULL`：自分のイシュー、非公開への切り替えで担当を外す。
   - `(workspace_id, parent_id, sub_sort_key) WHERE parent_id IS NOT NULL`：子の一覧、親子の自動で閉じる。
   - `(workspace_id, cycle_id) WHERE cycle_id IS NOT NULL`：繰り越し、進捗の数え直し。
@@ -339,13 +339,13 @@ erDiagram
 
 | 列 | 型 | NULL | 既定 | 競合 | 説明 |
 | --- | --- | --- | --- | --- | --- |
-| `issue_id` | `uuid` | NO | | `server_only`、`ref:Issue`、`on_delete: cascade`、`index` | 塞ぐ側・重複の側・ID の小さい側 |
+| `issue_id` | `uuid` | NO | | `server_only`、`ref:Issue`、`on_delete: cascade`、`index` | 塞ぐ側・重複側・ID の小さい側 |
 | `related_issue_id` | `uuid` | NO | | `server_only`、`ref:Issue`、`on_delete: cascade`、`index` | |
 | `type` | `text` | NO | | `server_only`、`enum<blocks,related,duplicate>` | |
 | `prev_state_id` | `uuid` | YES | | `server_only`、`ref:WorkflowState`、`on_delete: nullify` | 重複にする前の状態 |
 
 - 主キー：`(workspace_id, id)`。一意：`(workspace_id, issue_id, related_issue_id, type)`（`already_exists`）。
-- 索引：一意の索引、`(workspace_id, related_issue_id)`。
+- 索引：一意索引、`(workspace_id, related_issue_id)`。
 - CHECK：`issue_id <> related_issue_id`、`type = 'related'` なら `issue_id < related_issue_id`、`type <> 'duplicate'` なら `prev_state_id IS NULL`。
 - 上限：1 イシュー 500。
 - S1 の規模：約 500 万行。
@@ -362,23 +362,23 @@ erDiagram
 | `actor_id` | `uuid` | YES | | `server_only`、`ref:User`、`on_delete: nullify` | |
 | `origin` | `text` | NO | | `server_only`、`enum<client,api,worker,notifier,import>` | |
 | `tx_id` | `uuid` | NO | | `server_only` | `sync_actions.tx_id` |
-| `changes` | `jsonb` | NO | | `server_only`、`schema: HistoryChanges` | 変更・上書き・関連・移動・自動の処理（`{k: "auto"}`・`{k: "import"}`） |
+| `changes` | `jsonb` | NO | | `server_only`、`schema: HistoryChanges` | 変更・上書き・関連・移動・自動処理（`{k: "auto"}`・`{k: "import"}`） |
 
 - 主キー：`(workspace_id, id)`。
-- 索引：`(workspace_id, issue_id, created_at)`（活動の一覧、`IssueHistory:issue_id=…` の読み込み）、`(workspace_id, tx_id)`（大量に閉じた・アーカイブしたときの戻し。[issues-and-workflow.md](../issues-and-workflow.md) の 19 節の runbook）。
+- 索引：`(workspace_id, issue_id, created_at)`（活動の一覧、`IssueHistory:issue_id=…` の読み込み）、`(workspace_id, tx_id)`（大量に閉じた・アーカイブしたときの復元。[issues-and-workflow.md](../issues-and-workflow.md) の 19 節の runbook）。
 - 保持：イシューがある間（法務の L5 で見直す）。
 - S1 の規模：約 2 億行（イシュー 1 件あたり平均 8）。最も大きい表の 1 つ。S2 で `HASH (workspace_id)` の分割を考える（持ち越し）。
 
 ### issue_aliases（`IssueAlias`）
 
-移動の前の識別子 → イシュー（[data-model-and-schema.md](../data-model-and-schema.md) の 5.4 節）。
+移動前の識別子 → イシュー（[data-model-and-schema.md](../data-model-and-schema.md) の 5.4 節）。
 
-- モデル：グループ `via`（`from: issue_id`。今のイシューのグループ）、`lazy`、`delete: hard`、`api: internal`。
+- モデル：グループ `via`（`from: issue_id`。現在のイシューのグループ）、`lazy`、`delete: hard`、`api: internal`。
 
 | 列 | 型 | NULL | 既定 | 競合 | 説明 |
 | --- | --- | --- | --- | --- | --- |
-| `team_id` | `uuid` | NO | | `server_only`、`ref:Team`、`on_delete: cascade` | 移動の前のチーム |
-| `number` | `bigint` | NO | | `server_only` | 移動の前の番号 |
+| `team_id` | `uuid` | NO | | `server_only`、`ref:Team`、`on_delete: cascade` | 移動前のチーム |
+| `number` | `bigint` | NO | | `server_only` | 移動前の番号 |
 | `issue_id` | `uuid` | NO | | `server_only`、`ref:Issue`、`on_delete: cascade`、`index` | |
 
 - 主キー：`(workspace_id, id)`。一意：`(workspace_id, team_id, number)`。
@@ -413,7 +413,7 @@ erDiagram
 | `team_id` | `uuid` | YES | | `lww`、`ref:Team`、`on_delete: nullify` | |
 | `data` | `jsonb` | NO | | `lww`、`schema: IssueDraftData`、`pii: content` | フィールドと本文の JSON。CRDT にしない |
 
-- 主キー：`(workspace_id, id)`。索引：`(workspace_id, user_id)`、`(workspace_id, updated_at)`（消去のジョブ）。
+- 主キー：`(workspace_id, id)`。索引：`(workspace_id, user_id)`、`(workspace_id, updated_at)`（消去ジョブ）。
 - 保持：最後の更新から 180 日（Worker が `delete`）。
 - S1 の規模：数十万行。
 
@@ -473,9 +473,9 @@ erDiagram
 | `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, model, id)`。
-- 索引：`(workspace_id, compacted_through) WHERE pending_bytes > 0`（保持のジョブが「まとめの済んでいない文書」を探す）。
+- 索引：`(workspace_id, compacted_through) WHERE pending_bytes > 0`（保持期間のジョブが「まとめの済んでいない文書」を探す）。
 - CHECK：`model IN ('IssueDescription','ProjectDescription')`、`state_size + pending_bytes <= 4194304`（4 MiB。Writer の `too_large` と同じ上限）。
-- 書く主体：Writer は `pending_bytes`・`pending_since` だけ（行のロックを短くする）。`state`・`compacted_through`・`text_plain` は doc-compactor の Worker の条件付きの `UPDATE`（`compacted_through` が進む時だけ）。
+- 書く主体：Writer は `pending_bytes`・`pending_since` だけ（行ロックを短くする）。`state`・`compacted_through`・`text_plain` は doc-compactor の Worker の条件付きの `UPDATE`（`compacted_through` が進む時だけ）。
 - 格納：`state` は TOAST（`STORAGE EXTERNAL`。圧縮しない。Yjs の更新はすでに詰まっている）。
 - S1 の規模：`issues` ＋ `projects` と同じ行数。平均 1 行 数 KB、合計 約 100 GB。
 
@@ -552,16 +552,16 @@ erDiagram
 | `state` | `text` | NO | `'pending'` | `server_only`、`enum<pending,ready,failed>` | |
 | `upload_ref` | `text` | YES | | `server_only`、`max: 1024`、`api: internal` | 上げの時の HMAC 付きの値。`ready` の後は NULL |
 | `s3_key` | `text` | NO | | サーバーだけの列（モデルにない） | `ws/<workspace_id>/att/<attachment_id>/<乱数>` |
-| `sha256` | `bytea` | YES | | サーバーだけの列 | Worker が HEAD で確かめた値 |
+| `sha256` | `bytea` | YES | | サーバーだけの列 | Worker が HEAD で確認した値 |
 | `external_url` | `text` | YES | | `server_only`、`max: 2048` | Slack の permalink、インポートの元の URL（中身を持たないリンク） |
 
 - 主キー：`(workspace_id, id)`。一意：`(s3_key)`。
-- 索引：`(workspace_id, issue_id)`、`(workspace_id, state, created_at) WHERE state = 'pending'`（確かめの Worker の取りこぼしの拾い）。
+- 索引：`(workspace_id, issue_id)`、`(workspace_id, state, created_at) WHERE state = 'pending'`（確認の Worker の取りこぼしの拾い）。
 - CHECK：`state IN (...)`、`size >= 0`、`s3_key LIKE 'ws/' || workspace_id || '/att/%'` か `external_url IS NOT NULL`。
 - 削除の派生：Writer は行の `delete` と同じトランザクションで `attachment_purges` に `s3_key` を書く。
 - S1 の規模：約 1,000 万行。中身は合計 数十 TB。
 
-> `external_url` は、Slack のメッセージからの作成（[integrations.md](../integrations.md) の 5.2 節の「`create Attachment` 相当の外部リンク」）とインポート（[import-export.md](../import-export.md) の 4 節）で使う列として、この文書で足した。
+> `external_url` は、Slack のメッセージからの作成（[integrations.md](../integrations.md) の 5.2 節の「`create Attachment` 相当の外部リンク」）とインポート（[import-export.md](../import-export.md) の 4 節）で使う列として、この文書で追加した。
 
 ### attachment_purges
 
@@ -578,5 +578,5 @@ erDiagram
 
 - 主キー：`(workspace_id, id)`。索引：`(purge_after)`（関数 `scheduler_due_items('attachment_purge', …)` が期限の来た行を返す）。
 - 書く主体：Writer（添付の削除の派生）。Worker が S3 の中身を消してから行を消す。
-- 戻し：ゴミ箱のイシューを戻す操作は、添付の行を消していないので関係しない。消した添付の Undo（30 日以内）は、同じ `s3_key` で行を作り直し、台帳の行を消す。
+- 復元：ゴミ箱のイシューを戻す操作は、添付の行を消していないので関係しない。消した添付の Undo（30 日以内）は、同じ `s3_key` で行を作り直し、台帳の行を消す。
 - S1 の規模：数十万行。

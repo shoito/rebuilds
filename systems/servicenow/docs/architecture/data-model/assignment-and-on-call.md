@@ -123,7 +123,7 @@ erDiagram
 
 ### 2.1 `assignment_rule`
 
-割り当ての規則。保存の流れの 3 段で、テナントの保存の前のルールの後に評価する組み込みの種類のルール。定義元：[assignment-and-on-call.md](../assignment-and-on-call.md) の 3.1 節、[ADR-0026](../../decisions/0026-assignment-rules-and-member-selection.md)。
+割り当ての規則。保存の流れの 3 段で、テナントの保存前のルールの後に評価する組み込みの種類のルール。定義元：[assignment-and-on-call.md](../assignment-and-on-call.md) の 3.1 節、[ADR-0026](../../decisions/0026-assignment-rules-and-member-selection.md)。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -131,7 +131,7 @@ erDiagram
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `table_id` | `uuid` | NOT NULL | — | 子のクラスにも効く |
 | `order` | `integer` | NOT NULL | `100` | |
-| `condition` | `jsonb` | NULL | — | 式の木。きっかけのフィールドはコンパイルの時に求める |
+| `condition` | `jsonb` | NULL | — | 式のツリー。きっかけのフィールドはコンパイル時に求める |
 | `set_group` | `jsonb` | NOT NULL | — | `{"group_id": ...}` か `{"expr": ...}`（例：`ci.support_group`） |
 | `set_fields` | `jsonb` | NOT NULL | `'{}'` | 空のフィールドにだけ入れる既定値 |
 | `member_selection` | `text` | NOT NULL | `'none'` | `none`・`round_robin`・`least_loaded`・`skills` |
@@ -141,7 +141,7 @@ erDiagram
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, stable_key)`。
 - 索引：`(tenant_id, table_id, "order") WHERE active` — 評価の順。
-- CHECK：`member_selection IN (...)`、`(member_selection = 'skills') = (cardinality(required_skills) > 0)`。テーブルごとに 500 までと、`least_loaded`・`skills` のグループのメンバー 200 人以下は保存の時にアプリで確かめる。
+- CHECK：`member_selection IN (...)`、`(member_selection = 'skills') = (cardinality(required_skills) > 0)`。テーブルごとに 500 までと、`least_loaded`・`skills` のグループのメンバー 200 人以下は保存時にアプリで確認する。
 - 一致がないときの既定のグループは `tenant_setting.options.default_assignment_group`（テーブルの ID → グループの ID の対応）に持つ（[platform-metadata.md](platform-metadata.md) の 2.1 節）。
 - 保持：メタデータ。S1 の量：1 テナント 数百行。
 
@@ -178,12 +178,12 @@ erDiagram
 
 ### 3.1 `on_call_schedule`・`on_call_schedule_version`
 
-当番表と、公開ごとに不変のバージョン。バージョンは `effective_from` から効く（過去に効かせない）。定義元：同じ文書の 5.1 節、[ADR-0027](../../decisions/0027-on-call-rotations-and-escalation.md)。
+当番表と、公開ごとに不変のバージョン。バージョンは `effective_from` から効く（過去に適用しない）。定義元：同じ文書の 5.1 節、[ADR-0027](../../decisions/0027-on-call-rotations-and-escalation.md)。
 
 | 表 | 列 |
 | --- | --- |
 | `on_call_schedule` | `tenant_id`、`id`、`group_id`（→ `group`）、`name`、`time_zone`（IANA）、`active`、メタデータの共通の列 |
-| `on_call_schedule_version` | `tenant_id`、`id`、`schedule_id`、`version_no`、`layers`（`jsonb`：`[{members, rotation, anchor, restriction}]`。上の層ほど優先）、`effective_from`（`timestamptz`）、`gap_warnings`（`jsonb`。公開の時の 90 日先までの空きの検査の結果）、`content_hash`、`published_at`、`published_by` |
+| `on_call_schedule_version` | `tenant_id`、`id`、`schedule_id`、`version_no`、`layers`（`jsonb`：`[{members, rotation, anchor, restriction}]`。上の層ほど優先）、`effective_from`（`timestamptz`）、`gap_warnings`（`jsonb`。公開時の 90 日先までの空きの検査結果）、`content_hash`、`published_at`、`published_by` |
 
 - キー：`on_call_schedule` PK `(tenant_id, id)`、UK `(tenant_id, stable_key)`、索引 `(tenant_id, group_id)`。`on_call_schedule_version` PK `(tenant_id, id)`、UK `(tenant_id, schedule_id, version_no)`、索引 `(tenant_id, schedule_id, effective_from DESC)`（時刻 t に効くバージョン）。
 - CHECK：`effective_from >= published_at - interval '5 minutes'`（過去の当番を変えない）。バージョンは `UPDATE` を与えない。
@@ -191,7 +191,7 @@ erDiagram
 
 ### 3.2 `on_call_override`
 
-バージョンの外の一時の差し替え。定義元：同じ文書の 5.1 節。
+バージョンの外の一時的な差し替え。定義元：同じ文書の 5.1 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -220,7 +220,7 @@ erDiagram
 | `escalation_policy_version` | `tenant_id`、`id`、`policy_id`、`version_no`、`levels`（`jsonb`：`[{targets: [schedule(id) \| user(id) \| group_manager], ack_timeout_minutes}]`）、`repeat`（`smallint` 0〜3、既定 1）、`catch_all`（`jsonb`：`user(id)` か `group_manager`）、`channels`（`text[]`：`email`・`push`。`sms`・`voice` は後）、`content_hash`、`published_at`、`published_by` |
 
 - キー：`escalation_policy` PK `(tenant_id, id)`、UK `(tenant_id, stable_key)`、索引 `(tenant_id, group_id) WHERE active`。`escalation_policy_version` PK `(tenant_id, id)`、UK `(tenant_id, policy_id, version_no)`。
-- CHECK：`repeat BETWEEN 0 AND 3`、`channels <@ ARRAY['email','push','sms','voice']`。各段の `ack_timeout_minutes` 1〜120 は Zod で検証する。
+- CHECK：`repeat BETWEEN 0 AND 3`、`channels <@ ARRAY['email','push','sms','voice']`。各段階の `ack_timeout_minutes` 1〜120 は Zod で検証する。
 - バージョンは `UPDATE` を与えない。保持：バージョンを消さない。S1 の量：数千行。
 
 ### 4.2 `page`
@@ -233,7 +233,7 @@ erDiagram
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `task_id` | `uuid` | NOT NULL | — | |
 | `group_id` | `uuid` | NOT NULL | — | |
-| `policy_version_id` | `uuid` | NOT NULL | — | 開始の時に固定 |
+| `policy_version_id` | `uuid` | NOT NULL | — | 開始時に固定 |
 | `trigger` | `text` | NOT NULL | — | `major_incident`・`rule`・`manual` |
 | `state` | `text` | NOT NULL | `'notifying'` | `notifying`・`acknowledged`・`resolved`・`exhausted`・`cancelled` |
 | `level`・`round` | `smallint` | NOT NULL | `0` | |
@@ -241,7 +241,7 @@ erDiagram
 | `acked_by` | `uuid` | NULL | — | |
 | `acked_at` | `timestamptz` | NULL | — | |
 | `ack_channel` | `text` | NULL | — | `push`・`email_link`・`ui` |
-| `gaps` | `jsonb` | NOT NULL | `'[]'` | 受け手が 0 人だった段の記録 |
+| `gaps` | `jsonb` | NOT NULL | `'[]'` | 受け手が 0 人だった段階の記録 |
 | `created_at`・`created_by`・`ended_at` | | | | |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, task_id, group_id) WHERE state = 'notifying'`。FK `(tenant_id, task_id)` → `task`、`group_id` → `group`、`policy_version_id` → `escalation_policy_version`、`acked_by` → `user`。
@@ -251,20 +251,20 @@ erDiagram
 
 ### 4.3 `page_attempt`
 
-呼び出しの送信の記録。冪等のキーは行の ID。定義元：同じ文書の 6.3・6.5 節。
+呼び出しの送信の記録。冪等キーは行の ID。定義元：同じ文書の 6.3・6.5 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `sent_at` | `timestamptz` | NOT NULL | `now()` | パーティションのキー（月） |
+| `sent_at` | `timestamptz` | NOT NULL | `now()` | パーティションキー（月） |
 | `page_id` | `uuid` | NOT NULL | — | |
 | `level`・`round` | `smallint` | NOT NULL | — | |
 | `user_id` | `uuid` | NOT NULL | — | |
 | `channel` | `text` | NOT NULL | — | `email`・`push`（`sms`・`voice` は後） |
 | `ack_token_hash` | `bytea` | NULL | — | メールのリンクの一度だけのトークン（60 分）。トークンだけでは受け付けない |
 | `provider_message_id` | `text` | NULL | — | |
-| `delivery_status` | `text` | NOT NULL | `'pending'` | `pending`・`sent`・`delivered`・`failed`（抑止などで送らないものも `failed`）。段の最初の `sent` で、段のタイマーを付け替える |
+| `delivery_status` | `text` | NOT NULL | `'pending'` | `pending`・`sent`・`delivered`・`failed`（抑止などで送らないものも `failed`）。段階の最初の `sent` で、段階のタイマーを付け替える |
 
 - キー：PK `(tenant_id, id, sent_at)`。
 - 索引：`(tenant_id, page_id, sent_at)` — 呼び出しの画面の時系列。`(tenant_id, ack_token_hash) WHERE ack_token_hash IS NOT NULL` — メールのリンクからの受け付けの画面。

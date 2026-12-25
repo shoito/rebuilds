@@ -35,7 +35,7 @@ function proposedAdrs(files) {
   const now = all.filter((x) => x.now).map((x) => x.row);
   const later = all.filter((x) => !x.now).map((x) => x.row);
   return [
-    '**今判断が要るもの**',
+    '**今判断が必要なもの**',
     '',
     table(['題材', 'ADR', '決定', '起票日'], now),
     '',
@@ -52,7 +52,7 @@ function legalCounts(files) {
     .sort()
     .map((f) => {
       const n = (read(f).match(/^\|\s*L\d+\s*\|/gm) ?? []).length;
-      return `| ${scopeOf(f)} | ${n || '表の形でない（intent を見る）'} | [intent.md](${path.relative('docs', f)}) |`;
+      return `| ${scopeOf(f)} | ${n || '表の構造でない（intent を見る）'} | [intent.md](${path.relative('docs', f)}) |`;
     });
   return ['| 題材 | 法務の確認待ち（L 番号の数） | 置き場所 |', '| --- | --- | --- |', ...rows].join('\n');
 }

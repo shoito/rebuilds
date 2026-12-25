@@ -3,15 +3,15 @@ status: accepted
 date: 2026-10-10
 ---
 
-# ADR-0023: 書き出しは `https://cal.<brand>.<domain>/l/<token>.ics`（160 ビットの乱数。DB にはハッシュ）で、有効な行の `block_span`（準備の日を含む）を終日の VEVENT で出し、氏名・住所・連絡先を出さない。`UID` は `<claim_group>@<brand>.<domain>`。取り込みで同じ領域の `UID` は自分の書き出しの戻りとして捨てる
+# ADR-0023: 書き出しは `https://cal.<brand>.<domain>/l/<token>.ics`（160 ビットの乱数。DB にはハッシュ）で、有効な行の `block_span`（準備日を含む）を終日の VEVENT で出し、氏名・住所・連絡先を出さない。`UID` は `<claim_group>@<brand>.<domain>`。取り込みで同じ領域の `UID` は自分の書き出しの戻りとして捨てる
 
 ## Context
 
 - 書き出しは秘密のアドレスで、作り直すと古いアドレスは 404（[architecture/design-log.md](../architecture/design-log.md) の「2026-10-10：既定案」）。本システムの変化から作り直しまで p95 1 分（NFR-003）。
-- 他の掲載先は書き出しを読むだけで、準備の日や締め切りの設定を知らない（[ヘルプの記事 99](https://www.airbnb.com/help/article/99) の「準備の日の設定の違いで効かない」、2026-10-10 に確認）。
-- 書き出しに個人のデータを出さない（[quality.md](../quality.md) の 2.2.1 節 H）。
+- 他の掲載先は書き出しを読むだけで、準備日や締め切りの設定を知らない（[ヘルプ記事 99](https://www.airbnb.com/help/article/99) の「準備日の設定の違いで効かない」、2026-10-10 に確認）。
+- 書き出しに個人データを出さない（[quality.md](../quality.md) の 2.2.1 節 H）。
 - `PRODID` と `UID` に本家の名前を使わない（[リポジトリ共通の ADR-0006](../../../../docs/decisions/0006-brand-neutral-identifiers.md)）。
-- Google Calendar の題材の公開する ICS（[ADR-0025](../../../google-calendar/docs/decisions/0025-ics-subscriptions-both-directions.md)）と同じ秘密のアドレスの形を使う。
+- Google Calendar の題材の公開する ICS（[ADR-0025](../../../google-calendar/docs/decisions/0025-ics-subscriptions-both-directions.md)）と同じ秘密のアドレスの形式を使う。
 
 ## Options
 
@@ -30,19 +30,19 @@ date: 2026-10-10
 
 ### 他の案を選ばなかった理由
 
-- **2**：他の掲載先が準備の日に予約を入れ、本システムの取り込みで重なりになる。
-- **3**：`UID` が変化のたびに変わり、相手の差分の取り込みが毎回全部の作り直しになる。日程の変更を追えない。
+- **2**：他の掲載先が準備日に予約を入れ、本システムの取り込みで重なりになる。
+- **3**：`UID` が変化のたびに変わり、相手の差分の取り込みが毎回すべての作り直しになる。日程変更を追えない。
 
 ## Consequences
 
 - 良くなること：
-  - 他の掲載先でも準備の日が守られる。
-  - 日程の変更で `UID` が変わらず、相手が更新として扱える。
+  - 他の掲載先でも準備日が守られる。
+  - 日程変更で `UID` が変わらず、相手が更新として扱える。
 - 引き受けるコスト：
-  - 準備の日も「塞がり」として相手に見える。
+  - 準備日も「塞がり」として相手に見える。
   - 相手が `UID` を付け替えて戻すと、捨てられない（[ADR-0022](0022-ical-conflict-clipping-and-reevaluation.md) の `possible_echo` で扱う）。
 
 ## Confirmation
 
-- 性質ベーステスト PROP-ICS-006（RFC 5545 の検証の道具で読め、有効な行の `block_span` と一致し、個人のデータを含まない）。
+- プロパティベーステスト PROP-ICS-006（RFC 5545 の検証のツールで読め、有効な行の `block_span` と一致し、個人データを含まない）。
 - 漏れの経路の表の「iCal の書き出し」の行（[quality.md](../quality.md) の 2.2.1 節 H）。

@@ -1,10 +1,10 @@
 # Data model: ホストとゲストのイメージ
 
-ベアメタルのホスト、証明書、イメージ、ゲストの世代、直しの時計、地域の番号。振る舞いは [infrastructure.md](../infrastructure.md)・[isolation.md](../isolation.md)・[pool-and-capacity.md](../pool-and-capacity.md)・[browser-supply-and-patching.md](../browser-supply-and-patching.md)、方針は [ADR-0017](../../decisions/0017-host-identity-and-quarantine.md)・[ADR-0020](../../decisions/0020-pool-target-and-waiting.md)・[ADR-0021](../../decisions/0021-host-selection-and-az-balance.md)・[ADR-0030](../../decisions/0030-guest-image-as-separate-artifact.md)・[ADR-0033](../../decisions/0033-patch-clock-and-rollback-rules.md)・[ADR-0094](../../decisions/0094-host-replacement-with-surge-and-join-checks.md)・[ADR-0095](../../decisions/0095-osaka-standby-without-browser-hosts.md)。
+ベアメタルのホスト、証明書、イメージ、ゲストの世代、修正の時計、地域の番号。振る舞いは [infrastructure.md](../infrastructure.md)・[isolation.md](../isolation.md)・[pool-and-capacity.md](../pool-and-capacity.md)・[browser-supply-and-patching.md](../browser-supply-and-patching.md)、方針は [ADR-0017](../../decisions/0017-host-identity-and-quarantine.md)・[ADR-0020](../../decisions/0020-pool-target-and-waiting.md)・[ADR-0021](../../decisions/0021-host-selection-and-az-balance.md)・[ADR-0030](../../decisions/0030-guest-image-as-separate-artifact.md)・[ADR-0033](../../decisions/0033-patch-clock-and-rollback-rules.md)・[ADR-0094](../../decisions/0094-host-replacement-with-surge-and-join-checks.md)・[ADR-0095](../../decisions/0095-osaka-standby-without-browser-hosts.md)。
 
-- どの表もテナントの列を持たない。RLS の例外の一覧に載せる（[data-model.md](../data-model.md) の 3.3 節）。
-- 書く者は `session-service`（中の `fleet-api` と `fleet-controller`）だけである。ホストは報告を送るだけで、行を書けない。
-- VM の 1 つずつは、表に持たない。`host-agent` の手元の `vm_table` にあり、5 分ごとに台帳と照らす。
+- どの表もテナントの列を持たない。RLS の例外リストに載せる（[data-model.md](../data-model.md) の 3.3 節）。
+- 書き込み元は `session-service`（中の `fleet-api` と `fleet-controller`）だけである。ホストは報告を送るだけで、行を書けない。
+- VM の 1 つずつは、表に持たない。`host-agent` のローカルの `vm_table` にあり、5 分ごとに台帳と照合する。
 
 ## 1. ER 図
 
@@ -56,13 +56,13 @@ erDiagram
 
 ホスト 1 台に 1 行。4 つの領域の列を 1 つに合わせた。
 
-- 書く者：`session-service`。見える範囲：運用。区分 M。
+- 書き込み元：`session-service`。見える範囲：運用。区分 M。
 - 保持：`gone` から 1 年。S1 の量：動いている 15 行。7 日で入れ替えるので、年に約 800 行。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `host_id` | `uuid` | NOT NULL | 主キー |
-| `instance_id` | `text` | NOT NULL | クラウドの機械の ID。一意 |
+| `instance_id` | `text` | NOT NULL | クラウドのサーバーの ID。一意 |
 | `az` | `text` | NOT NULL | `ap-northeast-1a` など |
 | `image_id` | `uuid` | NOT NULL | → `host_images` |
 | `guest_generation` | `text` | NOT NULL | 起動した世代。セッションのブラウザの世代は、ここから決める（[ADR-0030](../../decisions/0030-guest-image-as-separate-artifact.md)） |
@@ -70,9 +70,9 @@ erDiagram
 | `status` | `text` | NOT NULL | `joining`・`accepting`・`draining`・`suspect`・`quarantined`・`gone` |
 | `boot_id` | `uuid` | NULL | 起動ごとの番号。古い番号の報告を捨てる |
 | `last_report_seq` | `bigint` | NOT NULL | `(host_id, boot_id, seq)` で重複を捨てる |
-| `last_report_at` | `timestamptz` | NULL | 受け取った時刻（制御の面の時計）。30 秒で `suspect` |
+| `last_report_at` | `timestamptz` | NULL | 受け取った時刻（コントロールプレーンの時計）。30 秒で `suspect` |
 | `slots` | `integer` | NOT NULL | 150 |
-| `pool_target` | `integer` | NOT NULL | 温める目標。始めは 10、AZ を失ったら 15 |
+| `pool_target` | `integer` | NOT NULL | ウォームプールの目標。始めは 10、AZ を失ったら 15 |
 | `ready_net` | `integer` | NOT NULL | 予約で減り、補充で増える。**負になってよい**。負の分が待ちの数（[ADR-0020](../../decisions/0020-pool-target-and-waiting.md)） |
 | `used` | `integer` | NOT NULL | 使っている VM |
 | `destroying` | `integer` | NOT NULL | 壊している途中と `stuck`。空きに数えない（[ADR-0022](../../decisions/0022-count-destroying-vms-in-capacity.md)） |
@@ -81,16 +81,16 @@ erDiagram
 | `quarantine_reason` | `text` | NULL | `lost`・`suspected_compromise`・`operator` |
 
 - `CHECK (used >= 0 AND destroying >= 0 AND used <= slots)`。
-- `quarantined` から `gone` のほかへ移る更新を、トリガーで拒む。
+- `quarantined` から `gone` のほかへ移る更新をトリガーで拒否する。
 - 索引：`(az, ready_net DESC) WHERE status = 'accepting'`。選ぶときは `SKIP LOCKED`（[ADR-0021](../../decisions/0021-host-selection-and-az-balance.md)）。
-- `used`・`destroying`・`ready_net`・`cpu_pressure` は、ホストの申告で上書きする。破られたホストは嘘をつけるが、変わるのは「そのホストに置くか」だけで、課金・認可・送り先には使わない。
-- 使用の割合と不足の段は、この表の合計から 5 秒ごとに計算する。履歴は指標に置き、表に持たない。
+- `used`・`destroying`・`ready_net`・`cpu_pressure` は、ホストの申告で上書きする。破られたホストは嘘をつけるが、変わるのは「そのホストに置くか」だけで、課金・認可・送信先には使わない。
+- 使用の割合と不足の段階は、この表の合計から 5 秒ごとに計算する。履歴は指標に置き、表に持たない。
 
 ### 2.2 `host_certs`
 
-ホストに出した証明書の番号。更新の間は、1 台に有効なものが 2 枚ある。
+ホストに出した証明書のシリアル番号。更新の間は、1 台に有効なものが 2 枚ある。
 
-- 書く者：`session-service`。見える範囲：運用。区分 A。
+- 書き込み元：`session-service`。見える範囲：運用。区分 A。
 - 保持：期限から 30 日。S1 の量：1 日 30 行（12 時間ごとの更新）。
 
 | 列 | 型 | NULL | 説明 |
@@ -99,16 +99,16 @@ erDiagram
 | `host_id` | `uuid` | NOT NULL | → `hosts` |
 | `issued_at` | `timestamptz` | NOT NULL | |
 | `not_after` | `timestamptz` | NOT NULL | 出してから 24 時間 |
-| `revoked_at` | `timestamptz` | NULL | 隔離で、そのホストの**期限の前の全部**に同時に書く |
+| `revoked_at` | `timestamptz` | NULL | 隔離で、そのホストの**期限の前のすべて**に同時に書く |
 
-- 拒む一覧は `revoked_at IS NOT NULL AND not_after > now()` の行と、`sessions.host_pending_since` が 5 秒より前の行（[sessions-and-ledger.md](sessions-and-ledger.md) の 2.1 節）から作り、署名して 5 秒以内に配る。
-- 秘密鍵は持たない。ホストの手元だけにある。
+- 拒否リストは `revoked_at IS NOT NULL AND not_after > now()` の行と、`sessions.host_pending_since` が 5 秒より前の行（[sessions-and-ledger.md](sessions-and-ledger.md) の 2.1 節）から作り、署名して 5 秒以内に配る。
+- 秘密鍵は持たない。ホスト内だけにある。
 
 ### 2.3 `host_events`
 
 ホストの遷移の記録。追記だけ。
 
-- 書く者：`session-service`。見える範囲：運用。区分 A。
+- 書き込み元：`session-service`。見える範囲：運用。区分 A。
 - 保持：`hosts` と同じ。S1 の量：年に数千行。
 
 | 列 | 型 | NULL | 説明 |
@@ -126,13 +126,13 @@ erDiagram
 
 承認したホストのイメージ（AMI）の一覧。参加の検査が見る。
 
-- 書く者：`session-service`（承認は CI の後の人）。見える範囲：運用。区分 C。
+- 書き込み元：`session-service`（承認は CI の後の人）。見える範囲：運用。区分 C。
 - 保持：消さない。S1 の量：年に約 60 行。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `image_id` | `uuid` | NOT NULL | 主キー |
-| `ami_tokyo`・`ami_osaka` | `text` | NULL | 大阪の写しは出すたびに作る |
+| `ami_tokyo`・`ami_osaka` | `text` | NULL | 大阪の複製は出すたびに作る |
 | `guest_generation` | `text` | NOT NULL | → `guest_generations`。1 つだけ含む |
 | `status` | `text` | NOT NULL | `testing`・`canary`・`approved`・`retired` |
 | `approved_by` | `text` | NULL | |
@@ -142,14 +142,14 @@ erDiagram
 
 ゲストのイメージの世代。OS、Chromium、フォントを含む（[ADR-0030](../../decisions/0030-guest-image-as-separate-artifact.md)）。
 
-- 書く者：`session-service`。見える範囲：運用。区分 C。
+- 書き込み元：`session-service`。見える範囲：運用。区分 C。
 - 保持：消さない。S1 の量：年に約 50 行。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
-| `generation` | `text` | NOT NULL | 主キー。世代の番号 |
+| `generation` | `text` | NOT NULL | 主キー。世代番号 |
 | `chromium_version` | `text` | NOT NULL | |
-| `image_digest` | `bytea` | NOT NULL | 32 バイト。`host-agent` が起動の前に確かめる |
+| `image_digest` | `bytea` | NOT NULL | 32 バイト。`host-agent` が起動前に確認する |
 | `sbom_digest` | `bytea` | NOT NULL | |
 | `status` | `text` | NOT NULL | `testing`・`canary`・`current`・`previous`・`revoked` |
 | `revoked_at` | `timestamptz` | NULL | |
@@ -159,9 +159,9 @@ erDiagram
 
 ### 2.6 `patch_clocks`
 
-直しの時計。公開の時刻から、最後の古いセッションが閉じるまで（[ADR-0033](../../decisions/0033-patch-clock-and-rollback-rules.md)）。
+修正の時計。公開の時刻から、最後の古いセッションが閉じるまで（[ADR-0033](../../decisions/0033-patch-clock-and-rollback-rules.md)）。
 
-- 書く者：`session-service`（案は見張りの道具、決めるのは当番）。見える範囲：運用。区分 A。
+- 書き込み元：`session-service`（案は監視用ツール、決めるのは当番）。見える範囲：運用。区分 A。
 - 保持：消さない。S1 の量：年に約 50 行。
 
 | 列 | 型 | NULL | 説明 |
@@ -171,7 +171,7 @@ erDiagram
 | `published_at` | `timestamptz` | NOT NULL | 時計の始まり |
 | `class` | `text` | NOT NULL | `C1`〜`C4`（DT-PATCH-001） |
 | `deadline` | `timestamptz` | NOT NULL | 短くすることだけができる。トリガーで守る |
-| `fixed_generation` | `text` | NULL | → `guest_generations`。直しを含む最初の世代 |
+| `fixed_generation` | `text` | NULL | → `guest_generations`。修正を含む最初の世代 |
 | `decided_by` | `text` | NULL | NULL は案のまま進めている |
 | `stopped_at` | `timestamptz` | NULL | 古い世代の最後のセッションが閉じた時刻 |
 
@@ -179,15 +179,15 @@ erDiagram
 
 どの地域が主か。1 行だけ（[ADR-0095](../../decisions/0095-osaka-standby-without-browser-hosts.md)）。
 
-- 書く者：人の操作（`session-service` の専用の口、2 人）。見える範囲：運用。区分 C。
+- 書き込み元：人の操作（`session-service` の専用エンドポイント、2 人）。見える範囲：運用。区分 C。
 - 保持：消さない。S1 の量：1 行。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `singleton` | `boolean` | NOT NULL | 主キー。`CHECK (singleton)` |
 | `region_epoch` | `integer` | NOT NULL | 主を替えるたびに 1 増える。`fleet-api` の命令に付ける |
-| `confirm_epoch` | `integer` | NOT NULL | 写しが欠けたまま主を替えた、最後の `region_epoch`。なければ 0。戻す時と訓練では変えない |
-| `confirm_before` | `timestamptz` | NULL | その時刻。これより前に作ったキーと許しは、所有者が確かめるまで使えない |
+| `confirm_epoch` | `integer` | NOT NULL | コピーが欠けたまま主を替えた、最後の `region_epoch`。なければ 0。戻す時と訓練では変えない |
+| `confirm_before` | `timestamptz` | NULL | その時刻。これより前に作ったキーと許可は、所有者が確認するまで使えない |
 | `primary_region` | `text` | NOT NULL | `ap-northeast-1`・`ap-northeast-3` |
 | `changed_by` | `text[]` | NOT NULL | |
 | `changed_at` | `timestamptz` | NOT NULL | |

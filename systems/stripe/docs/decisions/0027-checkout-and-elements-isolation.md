@@ -29,8 +29,8 @@ date: 2026-09-26
 1 を採用する。
 
 - `js.<domain>`（loader）、`elements.<domain>`（カード入力の iframe、Payment Element の iframe）、`hooks.<domain>`（3D セキュアの中継）は、CDE のアカウントの S3＋CloudFront から配る。変更は CDE と同じ管理（二者のレビュー、署名付きのビルド、デプロイの承認）で行う。
-- カード入力の iframe は、カード番号・有効期限・CVC を `vault.<domain>`（テスト環境は `vault-test.<domain>`）へ直接送り、使い捨ての `card_input` を受け取る。iframe はそれを公開キーで本体の API に渡して `pm_` を作らせ、本体が PrivateLink で Vault に紐づける（CDE から本体を呼ばない。[ADR-0029](0029-multi-account-and-cde-layout.md)、[card-vault.md](../architecture/card-vault.md) の 3.1 節）。加盟店のページの JavaScript と、本体の API には、カード番号を渡さない。loader と iframe の間のメッセージの型に、カード番号を含む種類を定義しない。
-- ホスト型・埋め込み型の決済ページ（`checkout.<domain>`）は本体に置き、カード入力の部分だけを iframe で埋め込む。決済ページは「CDE に影響しうるシステム」として PCI の範囲に入れ、スクリプトの目録と SRI、CSP、1 時間ごとの改ざんの検知を当てる。
+- カード入力の iframe は、カード番号・有効期限・CVC を `vault.<domain>`（テスト環境は `vault-test.<domain>`）へ直接送り、使い捨ての `card_input` を受け取る。iframe はそれを公開キーで本体の API に渡して `pm_` を作らせ、本体が PrivateLink で Vault に紐付ける（CDE から本体を呼ばない。[ADR-0029](0029-multi-account-and-cde-layout.md)、[card-vault.md](../architecture/card-vault.md) の 3.1 節）。加盟店のページの JavaScript と、本体の API には、カード番号を渡さない。loader と iframe の間のメッセージの型に、カード番号を含む種類を定義しない。
+- ホスト型・埋め込み型の決済ページ（`checkout.<domain>`）は本体に置き、カード入力の部分だけを iframe で埋め込む。決済ページは「CDE に影響しうるシステム」として PCI の範囲に入れ、スクリプトのインベントリと SRI、CSP、1 時間ごとの改ざんの検知を適用する。
 - 決済の画面には、第三者のスクリプト（計測、CAPTCHA、タグマネージャー）を読み込まない。
 - 2 は、決済ページの頻繁な変更（文言、見た目、決済手段の追加）まで CDE の変更管理に乗せることになり、開発の速さを大きく落とす。
 - 3 は、loader が改ざんされると、加盟店のページに偽の入力欄を出してカード番号を盗めるので、iframe だけを守っても足りない。
@@ -49,7 +49,7 @@ date: 2026-09-26
 
 ## Confirmation
 
-- データの流れの検査：本体のログ・DB・メッセージにカード番号の形が出ないこと（ADR-0005 の検査）に加え、E2E で加盟店のページの `window` からカード番号に届かないこと（`postMessage` の監視、DOM の走査）を確かめる。
+- データの流れの検査：本体のログ・DB・メッセージにカード番号の形式が出ないこと（ADR-0005 の検査）に加え、E2E で加盟店のページの `window` からカード番号に届かないこと（`postMessage` の監視、DOM の走査）を確認する。
 - IaC の検査：`js.<domain>`・`elements.<domain>`・`hooks.<domain>` の配信が CDE のアカウントにあり、デプロイのロールが CDE の経路だけにある。
-- 合成監視：決済ページのスクリプトのハッシュと、セキュリティのヘッダーが、リリースの目録と一致する（1 時間ごと）。
+- 合成監視：決済ページのスクリプトのハッシュと、セキュリティのヘッダーが、リリースのマニフェストと一致する（1 時間ごと）。
 - CSP：ホスト型の決済ページが `frame-ancestors 'none'`、埋め込み型が Session の `return_url` のオリジンだけを許す。

@@ -154,16 +154,16 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 競合 | 説明 |
 | --- | --- | --- | --- | --- | --- |
 | `team_id` | `uuid` | NO | | `server_only`、`ref:Team`、`on_delete: cascade`、`index` | |
-| `number` | `bigint` | NO | | `server_only` | チームの中の連番 |
+| `number` | `bigint` | NO | | `server_only` | チーム内の連番 |
 | `name` | `text` | YES | | `lww`、`max: 80` | 利用者が送れるのはこれだけ |
 | `starts_at` | `timestamptz` | NO | | `server_only`、`index` | |
 | `ends_at` | `timestamptz` | NO | | `server_only` | |
 | `status` | `text` | NO | `'upcoming'` | `server_only`、`enum<upcoming,active,completed>` | Worker が境界で書く |
 | `rolled_to_id` | `uuid` | YES | | `server_only`、`ref:Cycle`、`on_delete: nullify` | 繰り越し先 |
-| `snapshot` | `jsonb` | YES | | `server_only`、`schema: CycleSnapshot` | 完了の写し（4.7 節） |
+| `snapshot` | `jsonb` | YES | | `server_only`、`schema: CycleSnapshot` | 完了のコピー（4.7 節） |
 
 - 主キー：`(workspace_id, id)`。一意：`(workspace_id, team_id, number)`。
-- 索引：`(workspace_id, team_id, starts_at)`（今のサイクル、境界のジョブ）。
+- 索引：`(workspace_id, team_id, starts_at)`（現在のサイクル、境界のジョブ）。
 - 部分一意：`(workspace_id, team_id) WHERE status = 'active'`（1 チームに `active` は 1 つ。I-12）。
 - CHECK：`starts_at < ends_at`、`status` の値。
 - S1 の規模：約 50 万行（チームあたり先の 15 と過去の分）。
@@ -174,7 +174,7 @@ erDiagram
 
 プロジェクト（[cycles-and-projects.md](../cycles-and-projects.md) の 3.3・5・6 節）。チームのつながりは `project_teams` の行で持ち、この行に持たない。
 
-- モデル：グループ `teams`（`from: ProjectTeam.team_id`。つながった各チームのグループの和）、`instant`、`archivable`、`delete: trash`（30 日）。`include`：`ProjectUpdate:project_id`。[cycles-and-projects.md](../cycles-and-projects.md) の 6.1 節の「最新の 3 件」は、件数で切る被覆の鍵が定義の言語（[data-model-and-schema.md](../data-model-and-schema.md) の 3.7 節）にないので、S1 はつながる更新の全部を読む（[data-model.md](../data-model.md) の 8 節の持ち越し）。
+- モデル：グループ `teams`（`from: ProjectTeam.team_id`。つながった各チームのグループの和）、`instant`、`archivable`、`delete: trash`（30 日）。`include`：`ProjectUpdate:project_id`。[cycles-and-projects.md](../cycles-and-projects.md) の 6.1 節の「最新の 3 件」は、件数で切るカバレッジキーが定義の言語（[data-model-and-schema.md](../data-model-and-schema.md) の 3.7 節）にないので、S1 はつながる更新のすべてを読む（[data-model.md](../data-model.md) の 8 節の持ち越し）。
 
 | 列 | 型 | NULL | 既定 | 競合 | 説明 |
 | --- | --- | --- | --- | --- | --- |
@@ -207,7 +207,7 @@ erDiagram
 | `is_lead` | `boolean` | NO | `false` | `lww` | リードのチーム |
 
 - 主キー：`(workspace_id, id)`。一意：`(workspace_id, project_id, team_id)`。
-- 部分一意：`(workspace_id, project_id) WHERE is_lead`（リードは 1 つ。DT-PROJ-002）。「少なくとも 1 行」は Writer が確かめる。
+- 部分一意：`(workspace_id, project_id) WHERE is_lead`（リードは 1 つ。DT-PROJ-002）。「少なくとも 1 行」は Writer が確認する。
 - 作る時：同じトランザクションで、そのチームの `ProgressStat`（`project` と、各マイルストーンの `milestone`）を作る。
 - S1 の規模：約 70 万行。
 
@@ -249,7 +249,7 @@ erDiagram
 
 プロジェクトの説明の本文。イシューの本文と同じ方式（CRDT を `append` で送る。[ADR-0021](../../decisions/0021-description-crdt-yjs-in-sync-log.md)）。
 
-> 2026-09-28、この文書で足した。[ADR-0002](../../decisions/0002-sync-model.md) と AGENTS.md は「プロジェクトの説明は CRDT」と決め、[cycles-and-projects.md](../cycles-and-projects.md) の 1 節は「イシューの本文と同じ方式」としていたが、モデルの定義がなかった。
+> 2026-09-28、この文書で追加した。[ADR-0002](../../decisions/0002-sync-model.md) と AGENTS.md は「プロジェクトの説明は CRDT」と決め、[cycles-and-projects.md](../cycles-and-projects.md) の 1 節は「イシューの本文と同じ方式」としていたが、モデルの定義がなかった。
 
 - モデル：グループ `via`（`from: project_id`）、`lazy`、`delete: hard`。`id = project_id`。`create Project` の派生で Writer が作る。
 
@@ -279,7 +279,7 @@ erDiagram
 | `progress` | `jsonb` | YES | | `server_only`、`schema: UpdateProgressDiff` | 前の更新からの変化。2% 以下なら NULL |
 | `edited_at` | `timestamptz` | YES | | `server_only` | |
 
-- 主キー：`(workspace_id, id)`。索引：`(workspace_id, project_id, created_at DESC)`（最新の 3 件、健康状態の戻し）。
+- 主キー：`(workspace_id, id)`。索引：`(workspace_id, project_id, created_at DESC)`（最新の 3 件、健康状態の復元）。
 - S1 の規模：約 300 万行。
 
 ## 4. イニシアチブ
@@ -332,10 +332,10 @@ erDiagram
 | `scope_n`・`started_n`・`completed_n` | `bigint` | NO | `0` | `counter`、`derive_only` | 件数 |
 
 - 主キー：`(workspace_id, id)`。一意：`(workspace_id, target_kind, target_id, team_id)`。
-- 索引：一意の索引（派生の `incr` の行の引き、数え直し）。
+- 索引：一意索引（派生の `incr` の行の参照、数え直し）。
 - CHECK：`target_kind` の値。値の非負は強制しない（途中の派生で一時に負になりうる）。
-- 書く時：対象を作る同じトランザクションで Writer が作る。派生は既にある行に `incr` を当てるだけ。
-- 数え直し：Worker の `progress-reconcile`（1 日 1 回）が差を `incr` で当てる。
+- 書く時：対象を作る同じトランザクションで Writer が作る。派生はすでにある行に `incr` を適用するだけ。
+- 数え直し：Worker の `progress-reconcile`（1 日 1 回）が差を `incr` で適用する。
 - S1 の規模：約 300 万行。
 
 ### progress_points（`ProgressPoint`）

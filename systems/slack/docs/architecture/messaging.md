@@ -19,7 +19,7 @@
 
 - **チャンネルの状態を変える操作は、すべて `seq` を 1 つ消費するイベントになる。** 対象は投稿、スレッド返信、編集、削除、リアクションの追加・削除、リンクのプレビューの更新、ピン留め、添付ファイルの状態の変化。メッセージ本体の `seq`（作成時の値）は変わらない。
 - **状態が変わらない操作は、イベントを作らず `seq` も消費しない。** 同じ本文での編集、削除済みの削除、付いているリアクションの追加などがこれにあたる。再送しても結果が同じになる（冪等）。
-- 操作の前に、必ず判定関数（ADR-0005）でチャンネルを読めるかを確かめる。読めなければ 404 を返す（存在を漏らさない）。
+- 操作前に、必ず判定関数（ADR-0005）でチャンネルを読めるかを確認する。読めなければ 404 を返す（存在を漏らさない）。
 - 削除済みのメッセージへの操作（編集、返信、リアクション、ピン留め）は 404 を返す。
 
 ## 編集
@@ -29,16 +29,16 @@
 - 時間の制限は設けない（MVP）。ワークスペース設定での制限は後回しにする。
 - 本文の検証は投稿と同じ（長さ、AST のスキーマ、メンションの権限）。
 - `messages.body` を上書きし、`edited_at` を設定する。
-- メンションは差分だけを直す。編集で消えた人の `mentions` の行を消し、増えた人の行を足す。残った人の行は変えない。増えた行の `seq` には、編集のイベントの `seq` を入れる（元の投稿が既読の位置より前でも、バッジに出すため。[read-state-and-notifications.md](read-state-and-notifications.md) の 3 節）。
+- メンションは差分だけを直す。編集で消えた人の `mentions` の行を消し、増えた人の行を追加する。残った人の行は変えない。増えた行の `seq` には、編集のイベントの `seq` を入れる（元の投稿が既読の位置より前でも、バッジに出すため。[read-state-and-notifications.md](read-state-and-notifications.md) の 3 節）。
 - **編集で増えたメンションには通知を送らない。** 通知を後から大量に送る手段にさせないため。メンション一覧には反映される。
-- @here / @channel / @everyone（`broadcast_mention`）は投稿の時にだけ決め、編集では変えない。編集で足しても本文に出るだけで、バッジも通知も増えない。
+- @here / @channel / @everyone（`broadcast_mention`）は投稿時にだけ決め、編集では変えない。編集で追加しても本文に出るだけで、バッジも通知も増えない。
 - リンクが変わったら、プレビューを取り直す（「リンクのプレビュー」）。
 - 競合は後勝ちとする。編集できるのは投稿者 1 人なので、実害は小さい。
 
 ### 編集履歴は持たない
 
 - 前の本文は保存しない。利用者は「編集すれば前の内容は消える」と期待する。削除の意味（下記）とも揃う。差分の元（`channel_events`）にも、本文を書かない（[realtime.md](realtime.md) の 4 節）。
-- 保持期間やリーガルホールドで前の本文が必要になったら、編集の経路（1 か所）に「改訂の保存」を足す。詳細は [security.md](security.md) で扱う。
+- 保持期間やリーガルホールドで前の本文が必要になったら、編集の経路（1 か所）に「改訂の保存」を追加する。詳細は [security.md](security.md) で扱う。
 
 ## 削除
 
@@ -52,7 +52,7 @@
   | guest | ○ | × |
 
   - 管理者も、読めないチャンネル（参加していないプライベートチャンネル、DM）のメッセージは削除できない。見えないものを消させない。
-  - 他人のメッセージの削除は、監査ログに残す（[security.md](security.md)）。
+  - 他人のメッセージ削除は、監査ログに残す（[security.md](security.md)）。
 - **行は残し、中身を消す（tombstone）。** 同じトランザクションで次を行う。
   - `deleted_at` を設定し、`body` を空にする。本文を残さない。
   - `mentions`、`reactions`、プレビューの紐付け、ピン留めを削除する。
@@ -68,13 +68,13 @@
 
 ### 返信も、チャンネルの `seq` を消費する
 
-返信専用の連番（スレッド内 `seq`）は持たず、返信にもチャンネルの `seq` を付ける。
+返信専用連番（スレッド内 `seq`）は持たず、返信にもチャンネルの `seq` を付ける。
 
 - チャンネルごとのイベント列が 1 本のまま保てる。欠損検知・差分取得（[realtime.md](realtime.md)）は、チャンネルの `seq` だけを見ればよい。
 - 返信が来ると、親の返信数と最終返信時刻が変わる。スレッドを開いていないメンバーにも、この変化をチャンネルのイベントとして届ける必要がある。スレッド内 `seq` を別に持っても、チャンネルのイベントは結局必要になる。
 - スレッド内の並び順は、返信の `seq` の昇順で決まる（チャンネルの `seq` の部分列なので単調増加）。
 - 代わりに、未読数（`last_seq - last_read_seq`）に返信が含まれる。これは [read-state-and-notifications.md](read-state-and-notifications.md) で近似として許容済み。
-- 親の行の更新（`reply_count` など）は、`last_seq` の採番と同じトランザクションで行う。チャンネルの行ロックで直列化済みなので、ロックの待ちは増えない。
+- 親の行の更新（`reply_count` など）は、`last_seq` の採番と同じトランザクションで行う。チャンネルの行ロックで直列化済みなので、ロック待ちは増えない。
 
 ### 返信の規則
 
@@ -122,7 +122,7 @@ thread_subscriptions (workspace_id, root_message_id, member_id,
 - 付ける：`INSERT ... ON CONFLICT DO NOTHING`。行が増えたときだけ、`reaction.added` を outbox に積む。
 - 外す：行が消えたときだけ、`reaction.removed` を積む。
 - 絵文字は、Unicode の標準絵文字の短縮名に限る（肌の色は `thumbsup::skin-tone-2` の形）。一覧は `packages/contract` に固定したバージョンで持つ。カスタム絵文字は MVP の範囲外。
-- 表示用の集計（絵文字ごとの件数と、自分が付けたか）は、履歴の取得時に `reactions` から集計する。主キーの先頭が `(workspace_id, message_id)` なので、1 ページ 50 件分なら軽い。
+- 表示用集計（絵文字ごとの件数と、自分が付けたか）は、履歴の取得時に `reactions` から集計する。主キーの先頭が `(workspace_id, message_id)` なので、1 ページ 50 件分なら軽い。
 
 ## メンション
 
@@ -136,7 +136,7 @@ thread_subscriptions (workspace_id, root_message_id, member_id,
 | @everyone | `broadcast { range: "everyone" }` | ワークスペースの全メンバー。**既定のチャンネル（全員が参加する #general）でだけ使える** |
 
 - @メンバーの `member_id` は、同じワークスペースのメンバーでなければ 400 を返す（RLS の下で存在を確認する）。
-- チャンネルを読めないメンバーへのメンションは保存するが、通知しない。判定関数（ADR-0005）で読めるかを確かめる。クライアントは送信前に「このメンバーはチャンネルにいません」と警告する。自動で参加させない。
+- チャンネルを読めないメンバーへのメンションは保存するが、通知しない。判定関数（ADR-0005）で読めるかを確認する。クライアントは送信前に「このメンバーはチャンネルにいません」と警告する。自動で参加させない。
 - @here の「アクティブ」は、通知を送る時点の在席状態で決める（[realtime.md](realtime.md)）。
 
 ### 誰が使えるか
@@ -166,8 +166,8 @@ thread_subscriptions (workspace_id, root_message_id, member_id,
 本家 Slack のユーザーグループに相当する。E3 の `user-groups` で作る。
 
 - `user_groups (workspace_id, id, handle, name, created_by_member_id, archived_at)` と `user_group_members (workspace_id, group_id, member_id)` を持つ。`handle` はワークスペースの中で一意で、メンバーの表示名とは別の名前空間にする。
-- 本文には、AST に `group_mention { group_id }` のノードを足して表す。AST v1 には無いので、E3 でバージョンの規則（「バージョン管理」）に従って追加する。
-- 通知の Worker は、投稿の時点のグループのメンバーに展開する。そのうえで、チャンネルを読めないメンバーには通知しない（ADR-0005）。展開の上限は、@channel と同じく 500 人ずつに分けて処理する（[read-state-and-notifications.md](read-state-and-notifications.md)）。
+- 本文には、AST に `group_mention { group_id }` のノードを追加して表す。AST v1 には無いので、E3 でバージョンの規則（「バージョン管理」）に従って追加する。
+- 通知の Worker は、投稿時点のグループのメンバーに展開する。そのうえで、チャンネルを読めないメンバーには通知しない（ADR-0005）。展開の上限は、@channel と同じく 500 人ずつに分けて処理する（[read-state-and-notifications.md](read-state-and-notifications.md)）。
 - 作成・編集できるのは owner / admin と、ワークスペースの設定で許可された member。ゲストは使えない。
 
 ## 予約送信
@@ -175,8 +175,8 @@ thread_subscriptions (workspace_id, root_message_id, member_id,
 E3 の `scheduled-messages` で作る。
 
 - `scheduled_messages (workspace_id, id, channel_id, member_id, body, client_msg_id, send_at, state)` に置く。送信の時刻になるまで、`messages` には入れない（`seq` を消費しない）。
-- 送信は、1 分ごとに動く Worker が `send_at` を過ぎた行を取り、通常の投稿と同じ経路（権限の判定、`client_msg_id` による冪等）で投稿する。SQS の遅延（最大 15 分）は使わない。
-- 送信の時点で、投稿者がチャンネルを読めない・無効化されている場合は送らず、状態を `failed` にして本人に知らせる。
+- 送信は、1 分ごとに動く Worker が `send_at` を過ぎた行を取り、通常の投稿と同じ経路（権限判定、`client_msg_id` による冪等）で投稿する。SQS の遅延（最大 15 分）は使わない。
+- 送信の時点で、投稿者がチャンネルを読めない・無効化されている場合は送らず、状態を `failed` にして本人に通知する。
 - 予約は、本人だけが一覧・編集・取り消しできる。
 - 送ったときと取り消したときに、同じトランザクションで `body` を空にする。残すと、送った投稿を消しても、同じ本文がここに残る。送れなかった予約（`failed`）の本文は、本人が書き直せるよう、30 日残す。
 
@@ -185,14 +185,14 @@ E3 の `scheduled-messages` で作る。
 E3 の `custom-emoji` で作る。
 
 - `custom_emoji (workspace_id, name, file_id, alias_of, created_by_member_id)`。画像は [files.md](files.md) の経路でアップロードし、スキャンと再エンコードを経たものだけを使う。
-- 名前の形は AST の `emoji` の規則（`/^[a-z0-9_+-]{1,64}$/`）に従い、標準の絵文字の名前と重ならないようにする。
+- 名前の形式は AST の `emoji` の規則（`/^[a-z0-9_+-]{1,64}$/`）に従い、標準絵文字の名前と重ならないようにする。
 - 本文とリアクションでは名前で参照する。削除された絵文字は、名前のまま表示する。
 
 ## 保存とブックマーク
 
 E3 の `saved-items-and-bookmarks` で作る。
 
-- **後で読む（保存）**：`saved_items (workspace_id, member_id, message_id, saved_at, remind_at)`。本人だけが見られる。`remind_at` はリマインダー（[read-state-and-notifications.md](read-state-and-notifications.md)）と同じ仕組みで知らせる。
+- **後で読む（保存）**：`saved_items (workspace_id, member_id, message_id, saved_at, remind_at)`。本人だけが見られる。`remind_at` はリマインダー（[read-state-and-notifications.md](read-state-and-notifications.md)）と同じ仕組みで通知する。
 - **チャンネルのブックマーク**：`channel_bookmarks (workspace_id, channel_id, id, title, url, created_by_member_id)`。URL は `isSafeUrl` で検査する。追加・変更は `seq` を消費するイベントとして、チャンネルのメンバーに配る。
 
 ## 本文（AST）
@@ -267,7 +267,7 @@ message_unfurls (workspace_id, message_id, url_hash, position, hidden,
                  PRIMARY KEY (workspace_id, message_id, url_hash))
 ```
 
-- キャッシュはワークスペースをまたがない。URL そのものが秘密（共有リンクなど）でありうるため（ADR-0009）。
+- キャッシュはワークスペースをまたがない。URL そのものがシークレット（共有リンクなど）でありうるため（ADR-0009）。
 - 画像は直リンクしない。S3 に置き直し、ファイルと同じ署名付き URL で配る（[files.md](files.md)）。閲覧者の IP を外部サイトに渡さず、後からの差し替えも防ぐ。
 - 投稿者は、プレビューを消せる（`hidden = true`、`message.unfurls_updated`）。
 - ワークスペースの設定で、プレビューを無効にできる。
@@ -304,14 +304,14 @@ outbox に積むイベントの一覧。Relay が Valkey の Pub/Sub（リアル
 | `channel.archived` | 消費する | `channel_id`、`archived_by` | ○ | | | | |
 | `channel.updated` | 消費する | `channel_id`、変わった属性（トピック、説明、公開・非公開など） | ○ | ○（S2。公開・非公開だけ） | | | |
 | `channel.member_joined` / `channel.member_left` | 消費する | `channel_id`、`member_id` | ○ | | ○（`member_left` だけ。未送信の通知の取り消し） | | |
-| `message.purged` | 消費しない | `messages`（消した投稿の `id` と `content_seq`）。保持の Worker が積む内部の知らせで、端末には配らない | | ○ | | | ○（添付の削除） |
+| `message.purged` | 消費しない | `messages`（消した投稿の `id` と `content_seq`）。保持の Worker が積む内部の通知で、端末には配らない | | ○ | | | ○（添付の削除） |
 | `thread_subscription.updated` | 消費しない | `root_message_id`、`subscribed`、`last_read_seq` | ○（本人の端末だけ） | | | | |
 
 - **Worker は、イベントを「きっかけ」として扱い、中身は DB から読み直す。** SQS（標準キュー）は順序を保証せず、重複もある。DB の現在の状態を読めば、順序が入れ替わっても最終状態が正しくなる。reader から読むときは、同じ文で `channels.last_seq` も読み、イベントの `seq` に届いていなければ writer から読み直す。
 - `content_seq` は、本文を最後に変えたイベント（作成・編集・削除）の `seq`。検索インデックスの書き込みで、古い内容が新しい内容を上書きしないためのバージョン番号に使う（[search.md](search.md)）。
 - Worker の冪等キーは `(workspace_id, channel_id, seq)`。
-- `channel.*` のイベントは、アプリへのイベント（[apps.md](apps.md) の 6.2 節）の元にもなる。自分の参加・退出は、別にメンバーのストリームの `channel.joined` / `channel.left` で知らせる（[realtime.md](realtime.md) の 5 節）。
-- 差分取得（`GET .../events?after_seq=N`）は、outbox ではなく、イベントを保存するテーブルから読む。本文は残さず、返すときに今の行から埋める。テーブルの形は [realtime.md](realtime.md) で決める。
+- `channel.*` のイベントは、アプリへのイベント（[apps.md](apps.md) の 6.2 節）の元にもなる。自分の参加・退出は、別にメンバーのストリームの `channel.joined` / `channel.left` で通知する（[realtime.md](realtime.md) の 5 節）。
+- 差分取得（`GET .../events?after_seq=N`）は、outbox ではなく、イベントを保存するテーブルから読む。本文は残さず、返すときに現在の行から埋める。テーブルの形は [realtime.md](realtime.md) で決める。
 
 ## データモデルへの追加
 

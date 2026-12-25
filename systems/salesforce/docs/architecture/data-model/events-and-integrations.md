@@ -1,8 +1,8 @@
 # Data model: イベントと連携
 
-変更のイベント、組織が定義するイベント、購読のカーソル、Webhook、外向きの呼び出し、メールの送信。振る舞いは [events-and-integrations.md](../events-and-integrations.md)、決定は [ADR-0033](../../decisions/0033-change-event-log-and-replay.md)・[ADR-0034](../../decisions/0034-event-subscription-access-and-org-events.md)・[ADR-0035](../../decisions/0035-webhooks-outbound-calls-and-ssrf-guard.md) にある。規約は [data-model.md](../data-model.md) の 3 節。本文の形（変更のイベント、Webhook、SQS）は [stores.md](stores.md) の 4 節。
+変更イベント、組織が定義するイベント、購読のカーソル、Webhook、外向きの呼び出し、メールの送信。振る舞いは [events-and-integrations.md](../events-and-integrations.md)、決定は [ADR-0033](../../decisions/0033-change-event-log-and-replay.md)・[ADR-0034](../../decisions/0034-event-subscription-access-and-org-events.md)・[ADR-0035](../../decisions/0035-webhooks-outbound-calls-and-ssrf-guard.md) にある。規約は [data-model.md](../data-model.md) の 3 節。本文の形式（変更イベント、Webhook、SQS）は [stores.md](stores.md) の 4 節。
 
-`change_events`・`org_events`・`event_heads` は `events` のクラスタ、他は主のクラスタにある。
+`change_events`・`org_events`・`event_heads` は `events` のクラスタ、他はプライマリクラスタにある。
 
 ## 1. ER 図
 
@@ -138,19 +138,19 @@ erDiagram
     }
 ```
 
-- `outbox` → `change_events`・`org_events` の線は Relay の写し（クラスタをまたぐ）。`event_id` は outbox の行の ID。
+- `outbox` → `change_events`・`org_events` の線は Relay のコピー（クラスタをまたぐ）。`event_id` は outbox の行の ID。
 - `webhook_endpoints` のカーソルは `events` のクラスタの `replay_id` を指す（DB の外部キーではない）。
 
 ## 2. `events` のクラスタ
 
 ### 2.1 `change_events`
 
-変更のイベント。1 レコード 1 件。Relay が組織ごとに確定の順の `replay_id` を付けて書く。定義元：[events-and-integrations.md](../events-and-integrations.md) の 3 節。
+変更イベント。1 レコード 1 件。Relay が組織ごとに確定の順の `replay_id` を付けて書く。定義元：[events-and-integrations.md](../events-and-integrations.md) の 3 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `org_id` | `uuid` | NOT NULL | — | |
-| `event_id` | `uuid` | NOT NULL | — | outbox の行の ID（UUIDv7）。二重の送信を捨てる鍵で、分割の鍵 |
+| `event_id` | `uuid` | NOT NULL | — | outbox の行の ID（UUIDv7）。二重送信を捨てる鍵で、パーティションキー |
 | `replay_id` | `bigint` | NOT NULL | — | 確定の時刻 48 ビット ｜ 論理シャードの中の連番 16 ビット |
 | `object_id` | `uuid` | NOT NULL | — | |
 | `record_id` | `uuid` | NULL | — | 隙間のイベントで複数の時は空（本文の `record_ids`） |
@@ -158,16 +158,16 @@ erDiagram
 | `tx_key` | `uuid` | NOT NULL | — | 最上位のトランザクション |
 | `tx_seq` | `integer` | NOT NULL | — | |
 | `commit_ts` | `timestamptz` | NOT NULL | — | |
-| `body` | `jsonb` | NOT NULL | — | 見出しと項目の値。項目は `field_no` をキーに持ち、配信の時のバージョンで API の名前に直す。256KB まで |
+| `body` | `jsonb` | NOT NULL | — | ヘッダーと項目の値。項目は `field_no` をキーに持ち、配信時のバージョンで API の名前に直す。256KB まで |
 
-- キー：PK `(org_id, event_id)`。`PARTITION BY RANGE (event_id)`、日ごと（UTC の日の頭の UUIDv7 の下限で区切る）。索引 `(org_id, replay_id)` — 取り出し・SSE・Webhook の読み。`(org_id, object_id, replay_id)` — `/changes/<object>`。`replay_id` の一意は Relay の採番で守る（分割の鍵を含まない一意の制約は張れない）。
-- RLS。書くのは `relay` のロールだけ。保持：3 日（4 日目の分割を `DROP`）。組織の削除では分割の `DROP` を待たずに `DELETE`。
-- 2026-09-28 の決定：起票の時の「主キー `(org_id, replay_id)`、取り込みの日の分割」を、`event_id` の範囲の分割と主キーに改めた（[data-model.md](../data-model.md) の 8 節）。
+- キー：PK `(org_id, event_id)`。`PARTITION BY RANGE (event_id)`、日ごと（UTC の日の始まりの UUIDv7 の下限で区切る）。索引 `(org_id, replay_id)` — 取り出し・SSE・Webhook の読み取り。`(org_id, object_id, replay_id)` — `/changes/<object>`。`replay_id` の一意は Relay の採番で守る（パーティションキーを含まない一意制約は張れない）。
+- RLS。書くのは `relay` のロールだけ。保持：3 日（4 日目のパーティションを `DROP`）。組織の削除では分割の `DROP` を待たずに `DELETE`。
+- 2026-09-28 の決定：起票時の「主キー `(org_id, replay_id)`、取り込みの日単位のパーティション」を、`event_id` の範囲の分割と主キーに改めた（[data-model.md](../data-model.md) の 8 節）。
 - S1 の量：1 日 4,300 万行、3 日で 1.3 億行・約 130GB。
 
 ### 2.2 `org_events`
 
-組織が定義するイベント。`after_commit` は outbox から Relay が、`immediate` は API の要求の中で書く。
+組織が定義するイベント。`after_commit` は outbox から Relay が、`immediate` は API のリクエストの中で書く。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -183,7 +183,7 @@ erDiagram
 
 ### 2.3 `event_heads`
 
-組織の最新の `replay_id`。Relay がイベントの `INSERT` と同じトランザクションで進め、購読者に Valkey の Pub/Sub で知らせる。
+組織の最新の `replay_id`。Relay がイベントの `INSERT` と同じトランザクションで進め、購読者に Valkey の Pub/Sub で通知する。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -193,7 +193,7 @@ erDiagram
 
 - キー：PK `(org_id)`。RLS。
 
-## 3. 主のクラスタ
+## 3. プライマリクラスタ
 
 ### 3.1 `cdc_enabled_objects`・`event_channels`
 
@@ -239,18 +239,18 @@ erDiagram
 | `stops` | `jsonb` | NOT NULL | `'[]'` | 失敗が続いた、事故の調査など、止める理由を 1 件ずつ（[data-model.md](../data-model.md) の 3.12 節） |
 | `sources` | `text[]` | NOT NULL | — | チャンネルとイベントの型 |
 | `run_as_user_id` | `uuid` | NOT NULL | — | 配信の権限（DT-EVT-001 と FLS）を決める利用者 |
-| `secret_enc` | `bytea` | NOT NULL | — | `<brand>_whsec_` の秘密。組織の `secrets` の DEK |
-| `secret_prev_enc` | `bytea` | NULL | — | 入れ替えの前の秘密（24 時間まで） |
+| `secret_enc` | `bytea` | NOT NULL | — | `<brand>_whsec_` のシークレット。組織の `secrets` の DEK |
+| `secret_prev_enc` | `bytea` | NULL | — | 入れ替え前のシークレット（24 時間まで） |
 | `secret_prev_expires_at` | `timestamptz` | NULL | — | |
 | `cursor_replay_id` | `bigint` | NULL | — | 2xx を受けた最後 |
-| `next_attempt_at` | `timestamptz` | NULL | — | 再試行と、割り当ての窓が空くのを待つ予定 |
+| `next_attempt_at` | `timestamptz` | NULL | — | 再試行と、割り当てのウィンドウが空くのを待つ予定 |
 | `attempt` | `smallint` | NOT NULL | `0` | 同じまとまりの試行の回数 |
 | `lease_owner`・`lease_until` | `text`・`timestamptz` | NULL | — | 送り手のリース（30 秒。1 つの宛先は同時に 1 つの送り手） |
-| `first_failure_at`・`last_success_at`・`gap_notified_at` | `timestamptz` | NULL | — | 72 時間で止める（`stops`）、欠けの知らせ |
+| `first_failure_at`・`last_success_at`・`gap_notified_at` | `timestamptz` | NULL | — | 72 時間で止める（`stops`）、欠落の通知 |
 | `created_by`・`created_at` | | NOT NULL | — | |
 
 - キー：PK `(org_id, id)`。索引 `(org_id, status)`。CHECK：`secret_prev_enc IS NULL OR secret_prev_expires_at IS NOT NULL`。
-- 送り手の取り出しは `jobs`（class `delivery`、`available_at = next_attempt_at`）で予約する。数は組織 20。Sandbox へは `disabled` で、秘密なしで写す。
+- 送り手の取り出しは `jobs`（class `delivery`、`available_at = next_attempt_at`）で予約する。数は組織 20。Sandbox へは `disabled` で、シークレットなしでコピーする。
 
 ### 3.5 `webhook_deliveries`
 
@@ -277,10 +277,10 @@ erDiagram
 
 | 表 | 列 | キー |
 | --- | --- | --- |
-| `outbound_endpoints` | `org_id`、`id`、`api_name`、`base_url`、`auth_kind`（`none`・`bearer`・`basic`・`hmac`）、`auth_secret_enc`（`bytea`、組織の `secrets` の DEK）、`headers`（`jsonb`、秘密を含めない）、`timeout_ms`（10,000、30,000 まで）、`status`（`active`・`disabled`）、`stops`（`jsonb`。止める理由を 1 件ずつ） | PK `(org_id, id)`。UK `(org_id, api_name)` |
+| `outbound_endpoints` | `org_id`、`id`、`api_name`、`base_url`、`auth_kind`（`none`・`bearer`・`basic`・`hmac`）、`auth_secret_enc`（`bytea`、組織の `secrets` の DEK）、`headers`（`jsonb`、シークレットを含めない）、`timeout_ms`（10,000、30,000 まで）、`status`（`active`・`disabled`）、`stops`（`jsonb`。止める理由を 1 件ずつ） | PK `(org_id, id)`。UK `(org_id, api_name)` |
 | `outbound_call_log` | `org_id`、`id`（`<Brand>-Delivery-Id`）、`at`、`endpoint_id`、`path`、`status`、`http_status`、`duration_ms`、`attempt` | PK `(org_id, id, at)`。`at` の日ごとの分割。索引 `(org_id, endpoint_id, at DESC)`。保持：7 日 |
 
-- 送信は outbox（`delivery`）から Worker が署名して prod-egress の SQS へ渡す（[stores.md](stores.md) の 4.4 節）。Sandbox へは `disabled` で、秘密なしで写す。
+- 送信は outbox（`delivery`）から Worker が署名して prod-egress の SQS へ渡す（[stores.md](stores.md) の 4.4 節）。Sandbox へは `disabled` で、シークレットなしでコピーする。
 
 ### 3.7 `email_sender_domains`・`email_suppressions`
 
@@ -289,4 +289,4 @@ erDiagram
 | `email_sender_domains` | `org_id`、`domain`、`dkim_state`（`pending`・`verified`・`failed`）、`spf_ok`（`boolean`）、`verified_at`、`created_at` | PK `(org_id, domain)` |
 | `email_suppressions` | `org_id`、`address_hash`（`bytea`、正規化したアドレスの HMAC）、`reason`（`bounce`・`complaint`）、`created_at` | PK `(org_id, address_hash)` |
 
-- 送信の前に `email_suppressions` と、取引先責任者・リードの `email_opt_out` を確かめる。
+- 送信前に `email_suppressions` と、取引先責任者・リードの `email_opt_out` を確認する。

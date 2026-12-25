@@ -1,8 +1,8 @@
 # Data model: 加盟店の審査
 
-capability、代表者・実質的支配者、本人確認と照合の結果、書類、リスクの審査、リザーブの計画。`accounts` の `requirements`・`charges_enabled` などは [accounts-and-keys.md](accounts-and-keys.md) の 2.7 節にある。振る舞いは [merchant-onboarding.md](../merchant-onboarding.md)、方針は [ADR-0022](../../decisions/0022-merchant-onboarding-and-kyc.md) にある。規約は [data-model.md](../data-model.md) の 3 節。
+capability、代表者・実質的支配者、本人確認と照合結果、書類、リスクの審査、リザーブの計画。`accounts` の `requirements`・`charges_enabled` などは [accounts-and-keys.md](accounts-and-keys.md) の 2.7 節にある。振る舞いは [merchant-onboarding.md](../merchant-onboarding.md)、方針は [ADR-0022](../../decisions/0022-merchant-onboarding-and-kyc.md) にある。規約は [data-model.md](../data-model.md) の 3 節。
 
-> 法務の確認待ち（[intent.md](../../intent.md) の L2・L3・L6・L7）：確認する項目、記録の保存期間、拒否の後の留保の期間は、結論で変わりうる。
+> 法務の確認待ち（[intent.md](../../intent.md) の L2・L3・L6・L7）：確認する項目、記録の保存期間、拒否後の留保の期間は、結論で変わりうる。
 
 ## 1. ER 図
 
@@ -116,7 +116,7 @@ erDiagram
 
 ### 2.3 `verification_checks`
 
-eKYC、法人番号、反社・制裁・PEP、口座の名義、URL の照合の結果の要約。提供者の生の応答（顔写真など）を持たない。
+eKYC、法人番号、反社・制裁・PEP、口座名義、URL の照合結果の要約。提供者の生の応答（顔写真など）を持たない。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -126,20 +126,20 @@ eKYC、法人番号、反社・制裁・PEP、口座の名義、URL の照合の
 | `subject_id` | `uuid` | NOT NULL | — | |
 | `kind` | `text` | NOT NULL | — | `ekyc`・`corporate_number`・`antisocial`・`sanctions`・`pep`・`bank_account_name`・`website` |
 | `provider` | `text` | NOT NULL | — | |
-| `provider_ref` | `text` | NULL | — | 提供者の側の ID |
+| `provider_ref` | `text` | NULL | — | 提供者側の ID |
 | `result` | `text` | NOT NULL | — | `pending`・`passed`・`failed`・`needs_review` |
-| `reason_code` | `text` | NULL | — | `requirements.errors[].code` に写す値 |
+| `reason_code` | `text` | NULL | — | `requirements.errors[].code` に変換する値 |
 | `summary` | `jsonb` | NOT NULL | `'{}'` | 一致の度合いなどの要約 |
 | `checked_at` | `timestamptz` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | — | |
 
 - キー：PK `(account_id, id)`。UK `(provider, provider_ref)`（結果の Webhook の重複の除去）。
 - 索引：`(account_id, subject_id, kind, created_at DESC)` — 最新の結果。`(result, created_at) WHERE result = 'pending'` — ポーリング（`sweeper`）。
-- 保持：取引の終了から 7 年。S1 の量：約 10 万行＋リストの更新ごとの照合し直し。
+- 保持：取引の終了から 7 年。S1 の量：約 10 万行＋リストの更新ごとの再照合。
 
 ### 2.4 `verification_documents`
 
-本人確認の書類。画像は S3（KMS の `kyc`）に置き、DB には鍵と要約だけを置く。
+本人確認書類。画像は S3（KMS の `kyc`）に置き、DB には鍵と要約だけを置く。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -173,7 +173,7 @@ eKYC、法人番号、反社・制裁・PEP、口座の名義、URL の照合の
 | `created_at` | `timestamptz` | NOT NULL | — | |
 | `decided_at` | `timestamptz` | NULL | — | |
 
-- キー：PK `(account_id, id)`。索引：`(status, created_at) WHERE status = 'open'` — 社内の審査のキュー（社内の管理画面、`BYPASSRLS` の審査のロール）。
+- キー：PK `(account_id, id)`。索引：`(status, created_at) WHERE status = 'open'` — 社内の審査キュー（社内の管理画面、`BYPASSRLS` の審査のロール）。
 - FK `(account_id, appeal_of)` → `risk_reviews`。CHECK：`(trigger = 'appeal') = (appeal_of IS NOT NULL)`。
 - 判断は `platform_audit_events` にも残す。保持：7 年。S1 の量：数万行。
 
@@ -192,10 +192,10 @@ eKYC、法人番号、反社・制裁・PEP、口座の名義、URL の照合の
 | `fixed_amount` | `bigint` | NULL | — | 固定・最低残高の額 |
 | `release_at` | `timestamptz` | NULL | — | 固定の解放日 |
 | `status` | `text` | NOT NULL | `'active'` | `active`・`ended` |
-| `reason` | `text` | NOT NULL | — | 加盟店に知らせる理由 |
+| `reason` | `text` | NOT NULL | — | 加盟店に通知する理由 |
 | `risk_review_id` | `uuid` | NULL | — | |
 | `created_at`・`ended_at` | `timestamptz` | — | — | |
 
 - キー：PK `(account_id, id)`。部分 UK `(account_id, currency, kind) WHERE status = 'active'`。
 - CHECK：`kind <> 'rolling' OR (percent_bps BETWEEN 1 AND 10000 AND window_days > 0)`。
-- 設定・変更は `platform_audit_events` に残し、加盟店に Event とメールで知らせる。S1 の量：数百行。
+- 設定・変更は `platform_audit_events` に残し、加盟店に Event とメールで通知する。S1 の量：数百行。

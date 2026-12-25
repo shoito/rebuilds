@@ -1,11 +1,11 @@
 # Data model: 入金と照合
 
-入金のスケジュール、入金先の口座、Payout、銀行への依頼のバッチ、決済代行の精算ファイル、銀行の明細、照合の結果とブレイク、会計への出力。振る舞いは [payouts-and-reconciliation.md](../payouts-and-reconciliation.md)、入金の実行は [ADR-0018](../../decisions/0018-payout-execution-via-banking-partner.md)、照合は [ADR-0017](../../decisions/0017-three-way-reconciliation-with-suspense.md) にある。規約は [data-model.md](../data-model.md) の 3 節。
+入金のスケジュール、入金先の口座、Payout、銀行への依頼のバッチ、決済代行の精算ファイル、銀行明細、照合結果とブレイク、会計への出力。振る舞いは [payouts-and-reconciliation.md](../payouts-and-reconciliation.md)、入金の実行は [ADR-0018](../../decisions/0018-payout-execution-via-banking-partner.md)、照合は [ADR-0017](../../decisions/0017-three-way-reconciliation-with-suspense.md) にある。規約は [data-model.md](../data-model.md) の 3 節。
 
 - **テナントテーブル**：`payout_settings`、`payout_pauses`、`bank_accounts`、`payouts`。
 - **プラットフォームのテーブル（RLS の例外）**：`payout_batches`、`settlement_files`、`settlement_lines`、`bank_statements`、`bank_statement_lines`、`recon_matches`、`recon_breaks`、`gl_exports`。複数の加盟店にまたがるので `account_id` を持たないか、NULL を許す。読み書きは `recon`（`payout_batches` は `payout` も）だけ（[data-model.md](../data-model.md) の 3.3 節）。
 
-> 法務の確認待ち（[intent.md](../../intent.md) の L1）：口座の名義・用途、預かり金の分別管理は、確認の結果で列が増えうる。
+> 法務の確認待ち（[intent.md](../../intent.md) の L1）：口座名義・用途、預かり金の分別管理は、確認の結果で列が増えうる。
 
 ## 1. ER 図
 
@@ -178,7 +178,7 @@ erDiagram
 - キー：PK `(account_id, id)`。
 - 索引：`(account_id) WHERE deleted_at IS NULL`、`(account_number_hmac)` — 同じ口座を登録した別の加盟店の検出（`recon` のロールの監視だけ）。
 - CHECK：`account_type IN ('futsu','toza')`、`bank_code ~ '^[0-9]{4}$'`、`branch_code ~ '^[0-9]{3}$'`。
-- 保持：取引の終了から 7 年（入金の記録の相手先）。S1 の量：約 1.2 万行。
+- 保持：取引の終了から 7 年（入金記録の相手先）。S1 の量：約 1.2 万行。
 
 ### 2.3 `payouts`
 
@@ -209,7 +209,7 @@ erDiagram
 | `metadata` | `jsonb` | NOT NULL | `'{}'` | |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | — | |
 
-- キー：PK `(account_id, id)`。UK `(bank_reference)`（銀行の明細から入金を特定する）。FK `(account_id, bank_account_id)` → `bank_accounts`、`batch_id` → `payout_batches(id)`、`(account_id, retried_by_payout_id)` → `payouts`。
+- キー：PK `(account_id, id)`。UK `(bank_reference)`（銀行明細から入金を特定する）。FK `(account_id, bank_account_id)` → `bank_accounts`、`batch_id` → `payout_batches(id)`、`(account_id, retried_by_payout_id)` → `payouts`。
 - 索引：`(account_id, id DESC)` — 一覧。`(status, created_at) WHERE status = 'pending' AND batch_id IS NULL` — 締め（`payout`）。`(arrival_on) WHERE status = 'in_transit'` — 予定の着金日を 2 営業日過ぎた入金のアラート。`(batch_id)`。
 - CHECK：`amount > 0`、`status IN (...)`、`automatic = (reconciliation_status = 'completed')`、`length(bank_reference) <= 20`。
 - 自動入金の冪等キーは `payout:auto:{account_id}:{currency}:{date}`（[stores.md](stores.md) の 5 節）。
@@ -217,7 +217,7 @@ erDiagram
 
 ### 2.4 `payout_batches`
 
-銀行への振込の依頼の単位（プラットフォーム）。定義元：[payouts-and-reconciliation.md](../payouts-and-reconciliation.md) の 4.2 節。
+銀行への振込依頼の単位（プラットフォーム）。定義元：[payouts-and-reconciliation.md](../payouts-and-reconciliation.md) の 4.2 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -225,7 +225,7 @@ erDiagram
 | `bank` | `text` | NOT NULL | — | 提携銀行 |
 | `source_account_ref` | `text` | NOT NULL | — | 払出口座（台帳の `bank_cash:{sub_key}` と同じ値） |
 | `method` | `text` | NOT NULL | — | `api`・`zengin_file` |
-| `bank_request_ref` | `text` | NOT NULL | — | 依頼の前に採番する。再送で同じ値 |
+| `bank_request_ref` | `text` | NOT NULL | — | 依頼前に採番する。再送で同じ値 |
 | `status` | `text` | NOT NULL | `'open'` | `open`・`submitted`・`accepted`・`completed`・`unknown`・`rejected` |
 | `payout_count` | `integer` | NOT NULL | — | |
 | `total_amount` | `bigint` | NOT NULL | — | |
@@ -271,7 +271,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `settlement_file_id` | `uuid` | NOT NULL | — | |
-| `line_no` | `integer` | NOT NULL | — | ファイルの中の行番号 |
+| `line_no` | `integer` | NOT NULL | — | ファイル内の行番号 |
 | `connector` | `text` | NOT NULL | — | |
 | `settlement_batch_id` | `text` | NOT NULL | — | |
 | `connector_ref` | `text` | NULL | — | 参照番号（`charges`・`refunds` の `connector_reference`） |
@@ -318,7 +318,7 @@ erDiagram
 | `bank_statement_id` | `uuid` | NOT NULL | — | |
 | `bank` | `text` | NOT NULL | — | |
 | `bank_account_ref` | `text` | NOT NULL | — | 入金のあった口座（振込専用口座なら、その番号） |
-| `bank_txn_ref` | `text` | NOT NULL | — | 銀行の取引の番号（ないときは内容のハッシュ） |
+| `bank_txn_ref` | `text` | NOT NULL | — | 銀行の取引の番号（ないときはコンテンツハッシュ） |
 | `direction` | `text` | NOT NULL | — | `credit`・`debit` |
 | `amount` | `bigint` | NOT NULL | — | 正の値 |
 | `value_date` | `date` | NOT NULL | — | |
@@ -331,14 +331,14 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | — | |
 | `redacted_at` | `timestamptz` | NULL | — | |
 
-- キー：PK `(id, created_at)`。重複の除去は `(bank, bank_txn_ref)` で、受信箱と同じく advisory lock と直近 2 か月のパーティションの確認で行う（[payments.md](payments.md) の 3.7 節）。
+- キー：PK `(id, created_at)`。重複の除去は `(bank, bank_txn_ref)` で、受信箱と同じく advisory lock と直近 2 か月のパーティション確認で行う（[payments.md](payments.md) の 3.7 節）。
 - 索引：`(bank, bank_txn_ref)`、`(edi_info) WHERE edi_info IS NOT NULL` — 入金の特定、`(match_status) WHERE match_status <> 'matched'`。
 - パーティション：`created_at` の月。13 か月を DB に置き、原本は S3 に 10 年。
 - 保持：顧客の銀行振込の `remitter_name` は 7 年で除く。S1 の量：1 日 数万行。
 
 ### 2.9 `recon_matches`
 
-照合の結果（外部の記録 × 台帳の仕訳）。定義元：[payouts-and-reconciliation.md](../payouts-and-reconciliation.md) の 5.3 節。
+照合結果（外部の記録 × 台帳の仕訳）。定義元：[payouts-and-reconciliation.md](../payouts-and-reconciliation.md) の 5.3 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -350,11 +350,11 @@ erDiagram
 | `target_id` | `uuid` | NOT NULL | — | |
 | `entry_id` | `uuid` | NULL | — | 照合で書いた仕訳（着金、差額の計上） |
 | `status` | `text` | NOT NULL | — | `matched`・`within_tolerance` |
-| `diff_amount` | `bigint` | NOT NULL | `0` | 許容の範囲の差（`processing_cost` に計上した額） |
+| `diff_amount` | `bigint` | NOT NULL | `0` | 許容範囲の差（`processing_cost` に計上した額） |
 | `created_at` | `timestamptz` | NOT NULL | — | |
 
 - キー：PK `(id)`。UK `(source, external_id, target_type, target_id)` — 照合の再実行で同じ結果にする（仕訳の冪等キー `recon:{source}:{external_id}` と対）。
-- 索引：`(target_type, target_id)` — 決済からの照合の状態の確認。
+- 索引：`(target_type, target_id)` — 決済からの照合状態の確認。
 - 保持：10 年（13 か月より古いものは S3 に移す）。S1 の量：1 日 約 1,000 万行。
 
 ### 2.10 `recon_breaks`
@@ -372,7 +372,7 @@ erDiagram
 | `currency` | `text` | NOT NULL | — | |
 | `detected_at` | `timestamptz` | NOT NULL | — | |
 | `due_at` | `timestamptz` | NOT NULL | — | 検知から T+2 営業日 |
-| `age_business_days` | `smallint` | NOT NULL | `0` | 日次のジョブが更新する |
+| `age_business_days` | `smallint` | NOT NULL | `0` | 日次ジョブが更新する |
 | `status` | `text` | NOT NULL | `'open'` | `open`・`investigating`・`resolved`・`written_off` |
 | `owner` | `text` | NULL | — | 担当者 |
 | `suspense_entry_id` | `uuid` | NULL | — | 仮勘定への計上の仕訳 |

@@ -1,9 +1,9 @@
-# Data model: 端末と資格
+# Data model: 端末と資格情報
 
-端末の物（`Tty`）、カーネルの形の `termios`、`winsize`、プロセスの資格（uid・gid）を書く。プロセスグループとセッションは [processes-and-signals.md](processes-and-signals.md) の 2.10・2.11 節、規約は [data-model.md](../data-model.md) の 3 節。
+端末の物（`Tty`）、カーネルの構成の `termios`、`winsize`、プロセスの資格情報（uid・gid）を書く。プロセスグループとセッションは [processes-and-signals.md](processes-and-signals.md) の 2.10・2.11 節、規約は [data-model.md](../data-model.md) の 3 節。
 
-- 振る舞いの正本は [terminals-and-shell.md](../terminals-and-shell.md) の 4 節と [security.md](../security.md) の 4.4 節。決定は [ADR-0090](../../decisions/0090-single-console-tty-and-no-pty-in-s1.md)、[ADR-0091](../../decisions/0091-line-discipline-in-interrupt-context.md)、[ADR-0122](../../decisions/0122-s1-credentials-and-file-permissions.md)、[ADR-0052](../../decisions/0052-abi-struct-layout-golden-table.md)（受け渡しの構造体の形）。
-- どれもカーネルのメモリの中の表で、永続しない。
+- 振る舞いの正本は [terminals-and-shell.md](../terminals-and-shell.md) の 4 節と [security.md](../security.md) の 4.4 節。決定は [ADR-0090](../../decisions/0090-single-console-tty-and-no-pty-in-s1.md)、[ADR-0091](../../decisions/0091-line-discipline-in-interrupt-context.md)、[ADR-0122](../../decisions/0122-s1-credentials-and-file-permissions.md)、[ADR-0052](../../decisions/0052-abi-struct-layout-golden-table.md)（受け渡しの構造体の構造）。
+- どれもカーネルのメモリ内の表で、永続しない。
 
 ## 1. ER 図
 
@@ -62,36 +62,36 @@ erDiagram
 
 ### 2.1 `Tty`
 
-端末の物。S1 は `/dev/console`（virtio のコンソールのポート 0）の 1 つ。`tty` のスピンロック（順位 210。シグナルを送る間に持つので `signal` より小さい）で守る。入力の割り込みの処理の中でも取る（ADR-0091）。定義元：[terminals-and-shell.md](../terminals-and-shell.md) の 4.1・4.5・4.6・6 節。
+端末の物。S1 は `/dev/console`（virtio のコンソールのポート 0）の 1 つ。`tty` のスピンロック（順位 210。シグナルを送る間に持つので `signal` より小さい）で守る。入力の割り込み処理の中でも取る（ADR-0091）。定義元：[terminals-and-shell.md](../terminals-and-shell.md) の 4.1・4.5・4.6・6 節。
 
 | 項目 | 型 | 意味 |
 | --- | --- | --- |
-| `termios` | `Termios`（2.2 節） | 効かせる設定 |
+| `termios` | `Termios`（2.2 節） | 適用する設定 |
 | `winsize` | `Winsize`（2.3 節） | 既定 80 桁 × 24 行 |
 | `fg_pgrp` | `Option<i32>` | 前面のプロセスグループ |
 | `session` | `Option<i32>` | 制御するセッション |
-| `input` | 4096 バイトの環 | 入力の緩衝。カノニカルの 1 行は 4095 バイト + 行を終える文字。割り込みの中で割り当てない |
-| `output` | 4096 バイトの環 | 出力の緩衝。満ちたら書き手は眠り、送りの完了の割り込みが起こす |
-| `read_chan`、`write_chan` | 待ちの印 | 読み手と書き手 |
+| `input` | 4096 バイトの環 | 入力のバッファ。カノニカルの 1 行は 4095 バイト + 行を終える文字。割り込みの中で割り当てない |
+| `output` | 4096 バイトの環 | 出力のバッファ。満ちたら書き手は眠り、送信の完了の割り込みが起こす |
+| `read_chan`、`write_chan` | 待機チャネル | 読み手と書き手 |
 
 - `MAX_CANON`・`MAX_INPUT` は 4096（未検証）。
-- `write` はユーザーの緩衝を、ロックを持たずにカーネルの 256 バイトの区画に写してから、ロックの中で出力の緩衝へ移す。
+- `write` はユーザーのバッファを、ロックを持たずにカーネルの 256 バイトの区画にコピーしてから、ロックの中で出力のバッファへ移す。
 
-### 2.2 `Termios`（カーネルの形）
+### 2.2 `Termios`（カーネルの構成）
 
-`TCGETS`・`TCSETS*` で受け渡す、カーネルの形の `termios`。`<termios.h>` の形とは違い、musl が変換する（未検証）。大きさと各項目の位置、`c_cc` の数と添え字は ADR-0052 の正解の表で決め、`abi` の crate に置く（ここでは項目と既定の値だけ）。定義元：[terminals-and-shell.md](../terminals-and-shell.md) の 4.2 節、[syscalls-and-abi.md](../syscalls-and-abi.md) の 4.5 節。
+`TCGETS`・`TCSETS*` で受け渡す、カーネルの構成の `termios`。`<termios.h>` の形とは違い、musl が変換する（未検証）。大きさと各項目の位置、`c_cc` の数と添え字は ADR-0052 の正解の表で決め、`abi` の crate に置く（ここでは項目と既定値だけ）。定義元：[terminals-and-shell.md](../terminals-and-shell.md) の 4.2 節、[syscalls-and-abi.md](../syscalls-and-abi.md) の 4.5 節。
 
-| 項目 | 型 | S1 の既定（効かせるもの） |
+| 項目 | 型 | S1 の既定（適用するもの） |
 | --- | --- | --- |
-| `c_iflag` | `u32` | `ICRNL`。`INLCR`・`IGNCR` は既定なし。`IXON` は効かせない |
+| `c_iflag` | `u32` | `ICRNL`。`INLCR`・`IGNCR` は既定なし。`IXON` は適用しない |
 | `c_oflag` | `u32` | `OPOST`・`ONLCR` |
 | `c_cflag` | `u32` | 保存だけ（速さのビットを含む） |
 | `c_lflag` | `u32` | `ICANON`・`ECHO`・`ECHOE`・`ECHOK`・`ECHOCTL`・`ISIG`・`IEXTEN`。`ECHONL`・`NOFLSH`・`TOSTOP` は既定なし |
-| `c_line` | `u8` | 保存だけ（カーネルの形にあるとされる項目。正解の表で確かめる） |
+| `c_line` | `u8` | 保存だけ（カーネルの構成にあるとされる項目。正解の表で確認する） |
 | `c_cc` | `[u8; NCCS]` | `VINTR` 0x03、`VQUIT` 0x1c、`VERASE` 0x7f、`VKILL` 0x15、`VEOF` 0x04、`VSUSP` 0x1a、`VWERASE` 0x17、`VLNEXT` 0x16、`VEOL` 0、`VMIN` 1、`VTIME` 0。値 0 で無効 |
-| `c_ispeed`、`c_ospeed` | `u32` | 保存だけ（カーネルの形にあるかは正解の表で確かめる） |
+| `c_ispeed`、`c_ospeed` | `u32` | 保存だけ（カーネルの構成にあるかは正解の表で確認する） |
 
-既定の値は Linux の既定と同じにする（未検証。差分の試験で確かめる）。効かせないビットも受け取って保存し、`TCGETS` で返す。
+既定値は Linux の既定と同じにする（未検証。差分テストで確認する）。適用しないビットも受け取って保存し、`TCGETS` で返す。
 
 ### 2.3 `Winsize`
 
@@ -105,7 +105,7 @@ erDiagram
 
 ### 2.4 `Credentials`
 
-プロセスの資格。`Process` の「まとまり」の項目（ADR-0007）。fork で引き継ぎ、`execve` で保存の uid・gid を実効の値にする。定義元：[security.md](../security.md) の 4.4 節、ADR-0122。
+プロセスの資格情報。`Process` の「まとまり」の項目（ADR-0007）。fork で引き継ぎ、`execve` で保存の uid・gid を実効の値にする。定義元：[security.md](../security.md) の 4.4 節、ADR-0122。
 
 | 項目 | 型 | 意味 |
 | --- | --- | --- |
@@ -113,5 +113,5 @@ erDiagram
 | `rgid`、`egid`、`sgid` | `u32`×3 | 実・実効・保存の gid |
 
 - 持たないもの（S2）：補助のグループ（`getgroups` は 0 個）、`fsuid`（実効の uid を使う）、ケイパビリティ（特権は `euid` = 0）。
-- 権限の判定は DT-SEC-001（ファイル）、DT-SEC-002（`kill`）、DT-SEC-003（`chmod`・`chown`・`setuid`・`setgid`）の表で、この 6 つと inode の `uid`・`gid`・`mode` だけを見る（PROP-SEC-003・004）。
+- 権限判定は DT-SEC-001（ファイル）、DT-SEC-002（`kill`）、DT-SEC-003（`chmod`・`chown`・`setuid`・`setgid`）の表で、この 6 つと inode の `uid`・`gid`・`mode` だけを見る（PROP-SEC-003・004）。
 - init とシェルは 0、0 で動く。補助の情報の `AT_UID`・`AT_EUID`・`AT_GID`・`AT_EGID` はこの値から入れる。

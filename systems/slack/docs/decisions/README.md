@@ -28,7 +28,7 @@ Slack の再構築に関する決定。リポジトリ共通の決定は [docs/d
 | [0021](0021-observability-stack.md) | OpenTelemetry で計装し、メトリクスは Managed Prometheus、トレースは X-Ray、ログは CloudWatch Logs に送る | accepted |
 | [0022](0022-zero-downtime-deploy-and-migrations.md) | 無停止でデプロイし、スキーマは expand / contract で変える | accepted |
 | [0023](0023-cell-based-architecture.md) | S3 でセル構成に移る | proposed |
-| [0024](0024-client-data-layer-and-offline.md) | Web クライアントのデータ層を Timeline ストア＋TanStack Query にし、接続を SharedWorker に集め、オフラインの保存に IndexedDB を使う | accepted |
+| [0024](0024-client-data-layer-and-offline.md) | Web クライアントのデータ層を Timeline ストア＋TanStack Query にし、接続を SharedWorker に集め、オフライン保存に IndexedDB を使う | accepted |
 | [0025](0025-product-analytics-with-ga4.md) | 利用状況の分析に Google Analytics 4 を使う | accepted |
 | [0026](0026-feature-flags.md) | フィーチャーフラグの種類と運用を決める | accepted |
 | [0027](0027-search-table-rls-exception.md) | 検索用のテーブルだけ RLS を外し、関数を経由してしか読めないようにする | accepted |

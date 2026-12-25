@@ -21,6 +21,7 @@ Rules:
 - If prose and a table (or two documents) disagree, do NOT fix it silently. Follow the table (the source of truth) for what you draw or write, and report the discrepancy with file:line.
 - New design decisions go into a new ADR with `status: proposed` (follow the adr skill). Scope decisions (MVP or not) and legal interpretations are not yours: present options with a recommendation and add an item to intent.md Open questions (PM の判断待ち / 法務の確認待ち).
 - Write 「ステートマシン」 (never 状態機械) and 「バージョン」 (not 版, except fixed names). Do not coin literal translations: use the established words listed in AGENTS.md 「言語」 (バンドル, バッチ, ネットワーク, ピーク, トークン, サンドボックス …).
+- Write natural technical Japanese, not English translated word by word: standard verbs in design documents (確認する, 追加する, 拒否する, 表示する …), no verb stems as nouns (確かめ, 戻し, 守り …), no established compounds split with の (理由コード, not 理由のコード), no comma after every short phrase (AGENTS.md 「言語」).
 - Mermaid: quoted labels ["..."], ASCII ids, no `;` or `#` in labels, <br/> for line breaks, declare sequenceDiagram participants, ≤15 nodes per diagram. Replace an equivalent ASCII diagram instead of keeping both.
 - Match the surrounding Japanese style (short sentences, same vocabulary).
 - When done, run: npm run check -- --files <every file you changed>   and fix what it reports.

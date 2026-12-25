@@ -4,7 +4,7 @@
 
 - PR の行は `issues` の行に 1 対 0..1 で付く。番号・タイトル・本文・状態の `open`/`closed` は `issues` が持つ。
 - すべてのテーブルは base のリポジトリの `repo_id` を持つ（区分 R）。例外は `pull_request_merge_states`（ネットワークの単位のキャッシュ。区分 S）。
-- SHA の列は Git の写し。マージの判定は Git の現在の ref で行う（ADR-0005、[pull-requests.md](../pull-requests.md) の 6.2 節）。
+- SHA の列は Git のコピー。マージの判定は Git の現在の ref で行う（ADR-0005、[pull-requests.md](../pull-requests.md) の 6.2 節）。
 
 ## ER 図
 
@@ -118,9 +118,9 @@ PR に固有の列。出典：[pull-requests.md](../pull-requests.md) の 1・2�
 | `base_ref` | text | NO | | `refs/heads/main` |
 | `head_repo_id` | bigint | YES | | 同じリポジトリか、同じネットワークの fork。fork の削除で NULL |
 | `head_ref` | text | NO | | |
-| `base_sha` | bytea | NO | | 最後に観測した base の SHA（写し） |
-| `head_sha` | bytea | NO | | 最後に観測した head の SHA（写し）。`refs/pull/{number}/head` と同じ |
-| `merge_base_sha` | bytea | YES | | 三点の差分の起点 |
+| `base_sha` | bytea | NO | | 最後に観測した base の SHA（コピー） |
+| `head_sha` | bytea | NO | | 最後に観測した head の SHA（コピー）。`refs/pull/{number}/head` と同じ |
+| `merge_base_sha` | bytea | YES | | 3 ドットの差分の起点 |
 | `state` | text | NO | `'open'` | `open`・`closed`・`merged`。`issues.state` と同じトランザクションで書く |
 | `draft` | boolean | NO | false | |
 | `maintainer_can_modify` | boolean | NO | false | ユーザーが持つ fork だけ真にできる |
@@ -135,16 +135,16 @@ PR に固有の列。出典：[pull-requests.md](../pull-requests.md) の 1・2�
 | `updated_at` | timestamptz | NO | now() | |
 
 - PK：`issue_id`。FK：`issue_id` → `issues.id`、`repo_id` → `repositories.id`、`head_repo_id` → `repositories.id`（`ON DELETE SET NULL`）、`merged_by_id` → `users.id`。
-- CHECK：`state IN (...)`、`(state = 'merged') = (merged_at IS NOT NULL)`、`NOT (draft AND state = 'merged')`。head のリポジトリが同じネットワークにあることはアプリで確かめる。
+- CHECK：`state IN (...)`、`(state = 'merged') = (merged_at IS NOT NULL)`、`NOT (draft AND state = 'merged')`。head のリポジトリが同じネットワークにあることはアプリで確認する。
 - 索引：
   - `(head_repo_id, head_ref) WHERE state = 'open'` — push の Event で head が動いた PR を探す。
   - `(repo_id, base_ref) WHERE state = 'open'` — base が動いた PR を探す。
   - `(repo_id, state, updated_at DESC)` — PR の一覧（`issues` と結ぶ前の絞り込み）。
-- 更新は PR の行のロックで直列にする。ロックの中で Git の今の head を読み、`head_sha` と同じなら何もしない。違えば、`refs/pull/{number}/head` を動かしてから `head_sha` を書く（[pull-requests.md](../pull-requests.md) の 2 節）。
+- 更新は PR の行ロックで直列にする。ロックの中で Git の今の head を読み、`head_sha` と同じなら何もしない。違えば、`refs/pull/{number}/head` を動かしてから `head_sha` を書く（[pull-requests.md](../pull-requests.md) の 2 節）。
 
 ### `pull_request_merge_states`
 
-マージ可能かの計算の結果。入力の SHA で結果が決まるので、無効化せず追い出すだけ。出典：同 3.2・3.3 節。
+マージ可能かの計算結果。入力の SHA で結果が決まるので、無効化せず追い出すだけ。出典：同 3.2・3.3 節。
 
 - 区分：S（PR の `can()` を通った後、PR の `network_id`・`base_sha`・`head_sha` で引く）／分割：なし／保持：`computed_at` から 30 日で消す／S1：1,500 万行
 
@@ -178,7 +178,7 @@ PR に固有の列。出典：[pull-requests.md](../pull-requests.md) の 1・2�
 | `body` | text | YES | | |
 | `commit_sha` | bytea | NO | | 提出時の head の SHA（API の `commit_id`） |
 | `merge_base_sha` | bytea | NO | | 提出時の merge base。変わったら承認を取り消す |
-| `diff_fingerprint` | bytea | NO | | 三点の差分の指紋（ファイルごとの blob の組のハッシュ） |
+| `diff_fingerprint` | bytea | NO | | 3 ドットの差分の指紋（ファイルごとの blob の組のハッシュ） |
 | `dismissed_by_id` | bigint | YES | | |
 | `dismissal_reason` | text | YES | | |
 | `submitted_at` | timestamptz | YES | | |
@@ -189,7 +189,7 @@ PR に固有の列。出典：[pull-requests.md](../pull-requests.md) の 1・2�
 - UK：`(pull_request_id, reviewer_id) WHERE state = 'PENDING'`（下書きは 1 人 1 つ）。
 - CHECK：`state IN (...)`、`(state = 'PENDING') = (submitted_at IS NULL)`、`(state = 'DISMISSED') = (dismissed_by_id IS NOT NULL OR dismissal_reason IS NOT NULL)`。
 - 索引：`(pull_request_id, reviewer_id, submitted_at DESC)` — レビュアーごとの最新の結論。
-- 古い承認の取り消しが有効なら、マージの判定は、`diff_fingerprint` と `merge_base_sha` が今の値と同じ `APPROVED` だけを数える。`DISMISSED` に変わるのを待たない（同 4.5 節）。
+- 古い承認の取り消しが有効なら、マージの判定は、`diff_fingerprint` と `merge_base_sha` が現在の値と同じ `APPROVED` だけを数える。`DISMISSED` に変わるのを待たない（同 4.5 節）。
 
 ### `review_threads`
 
@@ -222,9 +222,9 @@ PR に固有の列。出典：[pull-requests.md](../pull-requests.md) の 1・2�
 
 ### `review_comments`
 
-スレッドの中のコメント。提案（suggestion）は本文の中に持つ。出典：同 4.2・4.4 節。
+スレッド内のコメント。提案（suggestion）は本文の中に持つ。出典：同 4.2・4.4 節。
 
-- 区分：R／分割：なし／保持：論理削除の後、日次の消去／S1：3,000 万行
+- 区分：R／分割：なし／保持：論理削除後、日次の消去／S1：3,000 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -247,7 +247,7 @@ PR に固有の列。出典：[pull-requests.md](../pull-requests.md) の 1・2�
 
 レビューの依頼。ユーザーかチームのどちらか。出典：同 4.1・5.1 節。
 
-- 区分：R／分割：なし／保持：取り消しの後も記録として残す（PR と同じ）／S1：1,500 万行
+- 区分：R／分割：なし／保持：取り消し後も記録として残す（PR と同じ）／S1：1,500 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -268,7 +268,7 @@ PR に固有の列。出典：[pull-requests.md](../pull-requests.md) の 1・2�
 
 ### `pull_request_merges`
 
-マージの記録。マージできたかの正本で、PR の `state` はその写し。base の ref の更新と、同じトランザクションで決める。出典：同 6.2・8.3 節、[git-storage.md](../git-storage.md) の 5.2 節。
+マージの記録。マージできたかの正本で、PR の `state` はそのコピー。base の ref の更新と、同じトランザクションで決める。出典：同 6.2・8.3 節、[git-storage.md](../git-storage.md) の 5.2 節。
 
 - 区分：R／分割：なし／保持：PR と同じ／S1：700 万行
 
@@ -283,14 +283,14 @@ PR に固有の列。出典：[pull-requests.md](../pull-requests.md) の 1・2�
 | `head_sha` | bytea | NO | | |
 | `via` | text | NO | `'api'` | `api`・`web`・`auto_merge`・`merge_queue`・`local_push` |
 | `state` | text | NO | `'started'` | `started`・`succeeded`・`failed` |
-| `ref_transaction_id` | uuid | YES | | 予約した base の更新（`ref_transactions.id`）。キューの取り込みでは、グループの全ての行が同じ値を持つ。元の行は 7 日で消えるので、FK は張らない |
+| `ref_transaction_id` | uuid | YES | | 予約した base の更新（`ref_transactions.id`）。キューの取り込みでは、グループのすべての行が同じ値を持つ。元の行は 7 日で消えるので、FK は張らない |
 | `merge_commit_sha` | bytea | YES | | 予約のときまでに書く |
-| `failure_reason` | text | YES | | `base_moved`・`ruleset`・`conflict`、`aborted`（base の更新が中止になった）、`cancelled`（閉じた、base を変えた、キューから外した）、`lost_in_restore`（災害復旧で base がマージの前に戻った）など |
+| `failure_reason` | text | YES | | `base_moved`・`ruleset`・`conflict`、`aborted`（base の更新が中止になった）、`cancelled`（閉じた、base を変えた、キューから外した）、`lost_in_restore`（災害復旧で base がマージ前に戻った）など |
 | `started_at` | timestamptz | NO | now() | |
 | `finished_at` | timestamptz | YES | | |
 
 - PK：`id`。FK：`pull_request_id` → `pull_requests.issue_id`。
-- UK：`(pull_request_id) WHERE state = 'succeeded'` — 二重のマージを記録の側でも防ぐ。
+- UK：`(pull_request_id) WHERE state = 'succeeded'` — 二重のマージを記録側でも防ぐ。
 - 索引：`(pull_request_id, started_at DESC)`、`(ref_transaction_id) WHERE ref_transaction_id IS NOT NULL` — 確定と中止で引く。
 - 予約：`version` を予約した後に、同じトランザクションで `UPDATE ... SET ref_transaction_id = $txn WHERE id = ANY($ids) AND state = 'started'` を実行する。同じ PR に `succeeded` の行がないことも条件にする。更新した行が足りなければ、`version` の予約ごと取り消す。
 - 取り消し：`UPDATE ... SET state = 'failed' WHERE pull_request_id = $1 AND state = 'started' AND ref_transaction_id IS NULL`。
@@ -299,7 +299,7 @@ PR に固有の列。出典：[pull-requests.md](../pull-requests.md) の 1・2�
 
 自動マージの予約。PR に 1 つ。出典：同 9 節。
 
-- 区分：R／分割：なし／保持：取り消し・実行の後も PR と一緒に残す／S1：30 万行
+- 区分：R／分割：なし／保持：取り消し・実行後も PR と一緒に残す／S1：30 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -315,7 +315,7 @@ PR に固有の列。出典：[pull-requests.md](../pull-requests.md) の 1・2�
 
 - PK：`pull_request_id`。FK：`pull_request_id` → `pull_requests.issue_id`、`enabled_by_id` → `users.id`。
 - 索引：`(repo_id) WHERE disabled_at IS NULL` — チェック・レビューの結果を受けた判定の対象。
-- マージする前に、`created_at` より後に head へ push した人の権限を、`push_events` で確かめる。`disabled_at` が入るのを待たない（同 9 節）。
+- マージする前に、`created_at` より後に head へ push した人の権限を `push_events` で確認する。`disabled_at` が入るのを待たない（同 9 節）。
 
 ### `pull_request_events`
 

@@ -1,6 +1,6 @@
 # Data model: メディア
 
-メディアの正本、分割のアップロード、変換のバージョン、自前の PDQ の一覧、照合の結果、配信の停止の進み。振る舞いは [media.md](../media.md)、決定は [ADR-0032](../../decisions/0032-media-upload-and-processing.md)（アップロードと変換）、[ADR-0033](../../decisions/0033-media-delivery-and-takedown.md)（配信と停止）、[ADR-0034](../../decisions/0034-media-hash-matching.md)（ハッシュの照合）にある。S3 の置き場と CloudFront KeyValueStore の形は [stores.md](stores.md) の 4 節。規約は [data-model.md](../data-model.md) の 3 節。
+メディアの正本、分割のアップロード、変換のバージョン、自前の PDQ の一覧、照合結果、配信停止の進捗。振る舞いは [media.md](../media.md)、決定は [ADR-0032](../../decisions/0032-media-upload-and-processing.md)（アップロードと変換）、[ADR-0033](../../decisions/0033-media-delivery-and-takedown.md)（配信と停止）、[ADR-0034](../../decisions/0034-media-hash-matching.md)（ハッシュ照合）にある。S3 の保存先と CloudFront KeyValueStore の形は [stores.md](stores.md) の 4 節。規約は [data-model.md](../data-model.md) の 3 節。
 
 ## 1. ER 図
 
@@ -98,8 +98,8 @@ erDiagram
 | `state_version` | `bigint` | NOT NULL | `1` | |
 | `media_key` | `text` | NOT NULL | — | 推測できない配信のキー（128 ビットの乱数の base32、26 文字。[media.md](../media.md) の 8.1 節） |
 | `access` | `text` | NOT NULL | — | `public`（公開の CDN）・`private`（署名付きの URL。鍵アカウントと DM） |
-| `mime` | `text` | NULL | — | 先頭のバイトで確かめた形式 |
-| `bytes` | `bigint` | NOT NULL | — | 申告の大きさ。完了の後に実際の大きさと比べる |
+| `mime` | `text` | NULL | — | 先頭のバイトで確認した形式 |
+| `bytes` | `bigint` | NOT NULL | — | 申告の大きさ。完了後に実際の大きさと比べる |
 | `width`・`height` | `integer` | NULL | — | |
 | `duration_ms` | `integer` | NULL | — | 動画・GIF |
 | `sha256` | `bytea` | NULL | — | 元の SHA-256（32 バイト） |
@@ -121,7 +121,7 @@ erDiagram
   - `state NOT IN ('attached','withheld') OR attached_to_kind IS NOT NULL`（付いた後は付け先を持つ）、`(attached_to_kind IS NULL) = (attached_to_id IS NULL)`
   - `purpose <> 'dm' OR access = 'private'`
   - `octet_length(pdq) = 32`、`octet_length(sha256) = 32`、`char_length(alt_text) <= 1000`
-- トリガー：`state` を変えて `state_version` を上げない更新を拒む。`ready` を経ない `attached` を拒む。
+- トリガー：`state` を変えて `state_version` を上げない更新を拒否する。`ready` を経ない `attached` を拒否する。
 - 書く：`media`（アップロード・変換）、`post`・`dm`（`ready` → `attached`。付け先と同じトランザクション）、`ts`（`withheld`・`sensitive_labels`）、`retention`（`purged`）。
 - RLS：なし。本人以外に元の情報（`sha256`・`pdq`）を出さない（API の層）。
 - 保持：[media.md](../media.md) の 10 節。`expired`・`failed` は 24 時間、`withheld` は法務の L8 の後、`blocked` は L7 の確認待ち。
@@ -136,7 +136,7 @@ erDiagram
 | `media_id` | `bigint` | NOT NULL | — | |
 | `s3_upload_id` | `text` | NOT NULL | — | S3 の multipart upload の ID |
 | `parts_expected` | `integer` | NOT NULL | — | 8 MiB ごと |
-| `declared_sha256` | `bytea` | NULL | — | 完了の要求で受け取る全体の SHA-256 |
+| `declared_sha256` | `bytea` | NULL | — | 完了のリクエストで受け取る全体の SHA-256 |
 | `expires_at` | `timestamptz` | NOT NULL | — | 24 時間 |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
@@ -146,7 +146,7 @@ erDiagram
 
 ### 2.3 `media_variants`
 
-変換の後のバージョン（[media.md](../media.md) の 5・6 節）。
+変換後のバージョン（[media.md](../media.md) の 5・6 節）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -174,12 +174,12 @@ erDiagram
 | `removed_at` | `timestamptz` | NULL | — | 措置の取り消しで外す |
 
 - キー：PK `id`。UK `(pdq, source_media_id)`。FK → `media`、`moderation_actions`。
-- 照合：ハミング距離 31 以下で一致。B-tree で引けないので、`media-worker` は `removed_at IS NULL` の全件を 60 秒ごとに読み込み、手元で比べる（S1 で数万件の見込み。10 万件を超えたら BK 木などの索引を ADR で決める）。
+- 照合：ハミング距離 31 以下で一致。B-tree で引けないので、`media-worker` は `removed_at IS NULL` の全件を 60 秒ごとに読み込み、ローカルで比べる（S1 で数万件の見込み。10 万件を超えたら BK ツリーなどの索引を ADR で決める）。
 - 保持：措置の記録と同じ（L8）。
 
 ### 2.5 `media_match_results`
 
-照合の結果。T&S のロールだけが読める（`media` のロールは `INSERT` だけ）。
+照合結果。T&S のロールだけが読める（`media` のロールは `INSERT` だけ）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -197,7 +197,7 @@ erDiagram
 
 ### 2.6 `media_takedowns`
 
-配信の停止の進み（[media.md](../media.md) の 8.4 節）。
+配信停止の進捗（[media.md](../media.md) の 8.4 節）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -206,11 +206,11 @@ erDiagram
 | `cause` | `text` | NOT NULL | — | `moderation`・`post_deleted`・`account_deleted` |
 | `moderation_action_id` | `uuid` | NULL | — | → `moderation_actions` |
 | `deny_kind` | `text` | NOT NULL | — | `removed`（404）・`legal`（451） |
-| `kvs_written_at` | `timestamptz` | NULL | — | 拒否の一覧に書いた時刻 |
-| `quarantined_at` | `timestamptz` | NULL | — | 隔離の置き場へ移した時刻 |
+| `kvs_written_at` | `timestamptz` | NULL | — | 拒否リストに書いた時刻 |
+| `quarantined_at` | `timestamptz` | NULL | — | 隔離領域へ移した時刻 |
 | `invalidation_id` | `text` | NULL | — | CloudFront の無効化の ID |
 | `invalidated_at` | `timestamptz` | NULL | — | |
-| `kvs_removed_at` | `timestamptz` | NULL | — | 無効化の 24 時間後に拒否の一覧から外した時刻 |
+| `kvs_removed_at` | `timestamptz` | NULL | — | 無効化の 24 時間後に拒否リストから外した時刻 |
 | `reversed_at` | `timestamptz` | NULL | — | 措置の取り消しで戻した時刻 |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 

@@ -6,13 +6,13 @@
 | --- | --- | --- |
 | `watch_history`、`history_settings`、`history_deletions`、`rec_feedback` | `discovery` | `svc_recs`（`history-writer`）、`svc_api`（本人の操作） |
 | `search_history` | `discovery` | `svc_search`（ログインした本人の検索） |
-| `suggest_blocklist` | `discovery` | T&S の担当（監査つきの API） |
-| おすすめの写し | Valkey `uh:`・`ua:`・`cv:`・`vf:`・`chf:`・`pop:`・`sq:`、S3 `recs/` | `recommender` の作業（[stores.md](stores.md) の 1・3 節） |
+| `suggest_blocklist` | `discovery` | T&S の担当（監査付きの API） |
+| おすすめのコピー | Valkey `uh:`・`ua:`・`cv:`・`vf:`・`chf:`・`pop:`・`sq:`、S3 `recs/` | `recommender` の作業（[stores.md](stores.md) の 1・3 節） |
 | 表示と理由の記録 | MSK `rec-events`、`search-events` | `recommender`、`api`（[stores.md](stores.md) の 4 節） |
-| 検索の索引 | OpenSearch `videos-v{n}`・`captions-v{n}`・`channels-v{n}`・`suggest-v{n}` | `search-indexer`、`suggest-builder`（[stores.md](stores.md) の 7 節） |
+| 検索用索引 | OpenSearch `videos-v{n}`・`captions-v{n}`・`channels-v{n}`・`suggest-v{n}` | `search-indexer`、`suggest-builder`（[stores.md](stores.md) の 7 節） |
 
-- 視聴の履歴は本人の表で、子ども向けの動画の視聴と、履歴を止めた利用者の視聴を入れない（ADR-0039）。
-- OpenSearch とおすすめの写しは正本ではない。Aurora と S3 から作り直せる。返す前に必ず `playable()` を通す（ADR-0009、ADR-0010）。
+- 視聴履歴は本人の表で、子ども向けの動画の視聴と、履歴を止めた利用者の視聴を入れない（ADR-0039）。
+- OpenSearch とおすすめのコピーは正本ではない。Aurora と S3 から作り直せる。返す前に必ず `playable()` を通す（ADR-0009、ADR-0010）。
 
 ## 1. ER 図
 
@@ -66,7 +66,7 @@ erDiagram
     }
 ```
 
-- 本人の表の `user_id` は `accounts.account_id`（D-2）。`watch_history → videos` は論理の参照（動画が消えても履歴の行は利用者が消すまで残し、表示の時に `playable()` で落とす）。
+- 本人の表の `user_id` は `accounts.account_id`（D-2）。`watch_history → videos` は論理参照（動画が消えても履歴の行は利用者が消すまで残し、表示時に `playable()` で落とす）。
 - `suggest_blocklist` は運用の一覧で、他の表と結ばない。
 
 ## 2. 表
@@ -83,9 +83,9 @@ erDiagram
 | `watch_count` | `integer` | NOT NULL | `1` | |
 
 - キー：PK `(user_id, video_id)`。索引 `(user_id, last_watched_at DESC)` — 履歴の画面、`uh:` の作り直し、自動の消去。
-- 書き込み：`history-writer` が `watch-events` の `first_frame` と心拍から UPSERT する（ログインした利用者、`history_settings.paused = false`、子ども向けの動画でないとき）。
-- 分割：`user_id` のハッシュで 32。RLS（FORCE）：本人の表。`svc_recs` に全行（書き込みと消去の作業）。
-- 保持：利用者が消すか、`auto_delete_months` まで。アカウントの削除で全部消す。
+- 書き込み：`history-writer` が `watch-events` の `first_frame` とハートビートから UPSERT する（ログインした利用者、`history_settings.paused = false`、子ども向けの動画でないとき）。
+- 分割：`user_id` のハッシュで 32。RLS（FORCE）：本人の表。`svc_recs` に全行（書き込みと消去ジョブ）。
+- 保持：利用者が消すか、`auto_delete_months` まで。アカウントの削除ですべて消す。
 - S1 の量：約 9 億行/年（600 万人 × 1 年に約 150 本の別の動画）。E11 で量を測る。
 
 ### 2.2 `history_settings`
@@ -93,17 +93,17 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `user_id` | `uuid` | NOT NULL | — | |
-| `paused` | `boolean` | NOT NULL | `false` | 視聴の履歴を止める（ホームは個人化しない並び） |
-| `search_paused` | `boolean` | NOT NULL | `false` | 検索の履歴を止める |
+| `paused` | `boolean` | NOT NULL | `false` | 視聴履歴を止める（ホームは個人化しない並び） |
+| `search_paused` | `boolean` | NOT NULL | `false` | 検索履歴を止める |
 | `auto_delete_months` | `smallint` | NULL | — | `3`・`18`・`36`（NULL は自動で消さない） |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(user_id)`。CHECK：`auto_delete_months IN (3, 18, 36)`。行がなければ既定の値。
-- 変更は outbox の `history_paused` で `recommender` と `history-writer` の写し（Valkey `hs:{user_id}`）に配る。RLS（FORCE）：本人の表。S1 の量：約 100 万行。
+- キー：PK `(user_id)`。CHECK：`auto_delete_months IN (3, 18, 36)`。行がなければ既定値。
+- 変更は outbox の `history_paused` で `recommender` と `history-writer` のキャッシュ（Valkey `hs:{user_id}`）に配る。RLS（FORCE）：本人の表。S1 の量：約 100 万行。
 
 ### 2.3 `history_deletions`
 
-履歴の消去の作業（24 時間以内の完了を見張る。D-19 で足した表）。
+履歴の消去ジョブ（24 時間以内の完了を監視する。D-19 で足した表）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -112,10 +112,10 @@ erDiagram
 | `scope` | `text` | NOT NULL | — | `one`・`range`・`all`・`auto` |
 | `video_id` | `uuid` | NULL | — | `scope = 'one'` のとき |
 | `range_from`・`range_to` | `timestamptz` | NULL | — | `scope = 'range'` のとき |
-| `include_search` | `boolean` | NOT NULL | `false` | 検索の履歴も消す |
+| `include_search` | `boolean` | NOT NULL | `false` | 検索履歴も消す |
 | `parts_done` | `text[]` | NOT NULL | `'{}'` | 済んだ消し先：`aurora`・`valkey_uh`・`valkey_ua`・`training_data` |
 | `requested_at` | `timestamptz` | NOT NULL | `now()` | |
-| `done_at` | `timestamptz` | NULL | — | 全部の消し先が済んだ時刻 |
+| `done_at` | `timestamptz` | NULL | — | すべての消し先が済んだ時刻 |
 
 - キー：PK `(deletion_id)`。索引 `(requested_at) WHERE done_at IS NULL` — 24 時間を超えたら Ops を呼ぶ。
 - CHECK：`(scope = 'one') = (video_id IS NOT NULL)`、`(scope = 'range') = (range_from IS NOT NULL AND range_to IS NOT NULL)`。
@@ -130,8 +130,8 @@ erDiagram
 | `target_id` | `uuid` | NOT NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(user_id, kind, target_id)`。前の絞り込みの写し `rf:{user_id}`（[stores.md](stores.md) の 1 節）。
-- RLS（FORCE）：本人の表。保持：視聴の履歴の全消去で消す。S1 の量：約 5,000 万行。
+- キー：PK `(user_id, kind, target_id)`。前の絞り込みのコピー `rf:{user_id}`（[stores.md](stores.md) の 1 節）。
+- RLS（FORCE）：本人の表。保持：視聴履歴の全消去で消す。S1 の量：約 5,000 万行。
 
 ### 2.5 `search_history`
 
@@ -143,7 +143,7 @@ erDiagram
 
 - キー：PK `(user_id, searched_at)`。補完の上に出すのは直近 50 件（`ORDER BY searched_at DESC LIMIT 50`）。
 - 書き込みは `history_settings.search_paused = false` のときだけ。分割：`user_id` のハッシュで 16。
-- RLS（FORCE）：本人の表。保持：視聴の履歴と同じ操作と自動の消去（L5）。S1 の量：約 3 億行/年。
+- RLS（FORCE）：本人の表。保持：視聴履歴と同じ操作と自動の消去（L5）。S1 の量：約 3 億行/年。
 
 ### 2.6 `suggest_blocklist`
 

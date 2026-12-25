@@ -2,33 +2,33 @@
 
 公開の REST API、OAuth のアプリ、レート制限、署名付きの Webhook の設計。組織の社内のシステム（人事、CRM、LMS）と他社の製品が、会議の予定、参加者のレポート、録画の取得を自動にするために使う。
 
-本家の API の形（リソース、アプリの種類、重さで分けたレート制限、Webhook の URL の確認と署名）に寄せる。名前・ヘッダー・接頭辞・ドメインは本家のものを使わない（リポジトリ共通の [ADR-0006](../../../../docs/decisions/0006-brand-neutral-identifiers.md)）。本家の SDK との互換は目標にしない（intent.md の Non-goals）。
+本家の API の形（リソース、アプリの種類、重さで分けたレート制限、Webhook の URL の確認と署名）に合わせる。名前・ヘッダー・接頭辞・ドメインは本家のものを使わない（リポジトリ共通の [ADR-0006](../../../../docs/decisions/0006-brand-neutral-identifiers.md)）。本家の SDK との互換は目標にしない（intent.md の Non-goals）。
 
 前提となる決定は、組織とユーザーと認証（[ADR-0038](../decisions/0038-organizations-users-roles-and-sso.md)）、設定の解決（[ADR-0039](../decisions/0039-settings-hierarchy-and-locks.md)）、待合室かパスコードの不変条件（[ADR-0031](../decisions/0031-waiting-room-and-passcode-rules.md)）。rebuilds の他の題材の決定として、Slack の Webhook の署名（Standard Webhooks の形。Slack の [apps.md](../../../slack/docs/architecture/apps.md) の 8 節）と、レート制限のヘッダー（Slack の [rate-limiting.md](../../../slack/docs/architecture/rate-limiting.md)）に合わせる。この文書で決めたことは次の ADR にある。
 
 | ADR | 決定 |
 | --- | --- |
 | [0043](../decisions/0043-public-api-oauth-apps-and-rate-limits.md) | 公開 API は `api.<brand>.<domain>/v1` の別のサービスにし、内部の API と同じサービス関数を通る。アプリは、利用者が入れる OAuth のアプリ（認可コード＋PKCE 必須）と、組織の管理者が作るサーバー間のアプリ（クライアントクレデンシャル）の 2 種類。アクセストークンは 1 時間。レート制限は操作の重さで 4 つに分け、(アプリ, 組織) ごとのトークンバケットにし、会議の作成・更新は利用者ごとに 1 日 100 回 |
-| [0044](../decisions/0044-signed-webhooks-standard-webhooks.md) | Webhook は Standard Webhooks の形（`webhook-id`・`webhook-timestamp`・`webhook-signature`、HMAC-SHA256）で署名する。登録のときに URL の確認の要求を送る。outbox から少なくとも 1 回送り、7 回まで約 1.9 日かけて再送する。3 日続けて失敗したら止める。中身に会議の内容（チャット、字幕、パスコード、参加の鍵）を入れない |
+| [0044](../decisions/0044-signed-webhooks-standard-webhooks.md) | Webhook は Standard Webhooks の形（`webhook-id`・`webhook-timestamp`・`webhook-signature`、HMAC-SHA256）で署名する。登録のときに URL の確認のリクエストを送る。outbox から少なくとも 1 回送り、7 回まで約 1.9 日かけて再送する。3 日続けて失敗したら止める。中身に会議の内容（チャット、字幕、パスコード、参加キー）を入れない |
 
 ## 1. 位置づけ
 
 | 項目 | 方針 |
 | --- | --- |
-| 何のためか | 会議の予定の自動化（LMS、採用の面接の予定）、参加者のレポートの取得、録画と文字起こしの取得と社内の保管、ユーザーの管理 |
-| 内部の API との関係 | 内部の API（Web クライアント用）は互換を約束しない。公開 API は別の面として持ち、同じサービス関数と `authorize`・`resolveSettings`・`assertJoinGuard` を通る |
+| 何のためか | 会議の予定の自動化（LMS、採用の面接の予定）、参加者のレポート取得、録画と文字起こしの取得と社内の保管、ユーザーの管理 |
+| 内部の API との関係 | 内部の API（Web クライアント用）は互換性を約束しない。公開 API は別の面として持ち、同じサービス関数と `authorize`・`resolveSettings`・`assertJoinGuard` を通る |
 | 誰の権限で動くか | OAuth のアプリ：トークンの利用者の権限とスコープの積。サーバー間のアプリ：組織と、アプリに与えたスコープ（組織の管理者が作る） |
 | 会議の中の操作 | 出さない（ミュート、退出させる、など）。会議の中の状態は Actor だけが変える（本題材の AGENTS.md）。会議を終える操作だけは、Actor への命令として出す（6 節） |
 | 提供の時期 | E11（[architecture/README.md](README.md) の 7 節） |
 
-## 2. 本家の形（確かめたこと）
+## 2. 本家の仕様（確認したこと）
 
 | 項目 | 本家（公開情報） | この設計 |
 | --- | --- | --- |
 | レート制限 | 操作を Light・Medium・Heavy・Resource-intensive に分ける。Free は Light 4/秒・6,000/日、Medium 2/秒・2,000/日、Heavy 1/秒・1,000/日、Resource-intensive 10/分・30,000/日。Pro は 30・20・10/秒、10/分。Business 以上は 80・60・40/秒、20/分。Heavy と Resource-intensive の合計の 1 日の上限が Pro 30,000、Business 以上 60,000。会議・ウェビナーの作成と更新は、利用者ごとに 1 日 100 回（UTC の 0 時に戻る）。超えたら `429` （[Rate limits](https://developers.zoom.us/docs/api/rate-limits/)） | 同じ 4 つの分け方。値は 5.2 節（ADR-0043） |
-| アプリの種類 | Server-to-Server OAuth（アクセストークン 1 時間）と、利用者の OAuth。JWT のアプリは 2023-09-01 に止めた（[JWT App type deprecation](https://developers.zoom.us/changelog/platform/jwt-app-type-deprecation/)、1 時間は開発者の掲示板と本家の GitHub の説明で確かめた） | 同じ 2 種類。共有の秘密だけで署名するトークン（JWT のアプリ）は作らない（ADR-0043） |
+| アプリの種類 | Server-to-Server OAuth（アクセストークン 1 時間）と、利用者の OAuth。JWT のアプリは 2023-09-01 に止めた（[JWT App type deprecation](https://developers.zoom.us/changelog/platform/jwt-app-type-deprecation/)、1 時間は開発者の掲示板と本家の GitHub の説明で確認した） | 同じ 2 種類。共有のシークレットだけで署名するトークン（JWT のアプリ）は作らない（ADR-0043） |
 | Webhook の署名 | `x-zm-signature`・`x-zm-request-timestamp`。`v0:{timestamp}:{body}` の HMAC-SHA256 を 16 進にし、`v0=` を前に付ける | Standard Webhooks の形。ヘッダーの名前は本家のものを使わない（ADR-0044） |
-| URL の確認 | `endpoint.url_validation` のイベントで `plainToken` を送り、受け手は秘密で HMAC-SHA256 した `encryptedToken` と一緒に 3 秒以内に返す | 同じ考え方（ADR-0044） |
+| URL の確認 | `endpoint.url_validation` のイベントで `plainToken` を送り、受け手はシークレットで HMAC-SHA256 した `encryptedToken` と一緒に 3 秒以内に返す | 同じ考え方（ADR-0044） |
 | 再送 | 受け手が `5xx` か接続の失敗のとき、5 分後・その 20 分後・その 60 分後の 3 回。応答は 3 秒以内に `200` か `204` （[Webhooks](https://developers.zoom.us/docs/api/webhooks/)） | 7 回、約 1.9 日。時間切れは 5 秒（ADR-0044） |
 
 いずれも 2026-09-27 に確認。
@@ -42,7 +42,7 @@
 CloudFront + WAF ─▶ ALB ─▶ public-api（TypeScript・Hono。ECS Fargate）
    │ 1. トークンの検証 → 主体（user か org のアプリ）・スコープ
    │ 2. レート制限（(app, org) の分類ごと、利用者ごとの会議の作成）
-   │ 3. ハンドラー → サービス関数 → authorize → resolveSettings → assertJoinGuard
+   │ 3. ハンドラ → サービス関数 → authorize → resolveSettings → assertJoinGuard
    ▼
 Aurora（リーダーは一覧とレポート）、S3（録画の署名付きの URL）
 
@@ -62,30 +62,30 @@ ADR-0043。
 
 | 種類 | 誰が作る | 流れ | 主体 | トークン |
 | --- | --- | --- | --- | --- |
-| OAuth のアプリ | 開発者（どの組織の利用者でも） | 認可コード＋PKCE（S256）必須。`redirect_uri` は完全一致 | 同意した利用者 | アクセストークン 1 時間。リフレッシュトークン 90 日（使うたびに入れ替え、古いものの再使用で系列ごと失効。60 秒の中の送り直しを除く） |
+| OAuth のアプリ | 開発者（どの組織の利用者でも） | 認可コード＋PKCE（S256）必須。`redirect_uri` は完全一致 | 同意した利用者 | アクセストークン 1 時間。リフレッシュトークン 90 日（使うたびに入れ替え、古いものの再使用で系列ごと失効。60 秒以内の再送を除く） |
 | サーバー間のアプリ | 組織の `admin` | クライアントクレデンシャル（`client_secret_basic` か `private_key_jwt`） | 組織 | アクセストークン 1 時間。リフレッシュトークンなし |
 
-- **入れ替えの送り直し**（2026-12-25 に足した）：入れ替えた古いリフレッシュトークンが、最初に使ってから 60 秒の中にもう一度来て、次のトークンがまだ使われていなければ、**最初と同じ答え**（次のリフレッシュトークンと、その時のアクセストークン）を返す。答えが通信で失われたアプリは、前のトークンを送り直すしかない。前は、それを再使用とみなし、連携を切った。
-  - 60 秒は、最初に使った時から数え、送り直しても延びない。その外か、次のトークンが使われた後なら、これまでどおり取り消す。2 回目に、別の新しいトークンは出さない。出すと系列が 2 本に分かれ、写しを持つ人が使い続けても気づけない。
-  - 同じアプリからの要求だけに答える。判定は writer で行う。`org_id` の文脈を設定し、先に `oauth_grants` の行を `FOR UPDATE` で取り、取り消されていないことを見てから答える。取り消す側も、同じ行を先に書く。どちらかが取らないと、取り消しと重なって入れ替えたトークンが残る（手元の PostgreSQL 17 で確かめた）。
-  - 答えは、次のトークンの行に、前のトークンから導いた鍵で暗号化して置く（`token_ciphertext`）。鍵は保存しないので、DB だけでは開けられない。次のトークンが使われたら消す。考え方と手順は、Auth0 の題材の [authentication-flows.md](../../../auth0/docs/architecture/authentication-flows.md) の 7.2 節と同じである。
-  - 開発者の文書に、次の 4 つを書く。更新は 1 つずつ行う。答えが届かなければ、同じトークンで 60 秒の中に送り直す。待つのをやめた要求の答えは、後から届いても捨てる。新しいトークンは、保存してから使う。
-  - 下の Better Auth の部品も、猶予の中の送り直しに同じ応答を返せる（`refreshTokenReuseInterval`）。既定は 0 で、すぐに再使用とみなすので、60 秒にする（[OAuth 2.1 Provider](https://better-auth.com/docs/plugins/oauth-provider)、2026-12-25 に確認）。
-- 組織の全体に効くスコープ（`:admin` の付くもの）を OAuth のアプリで使うには、組織の `admin` の承認が要る（利用者が同意しても、`admin` が承認するまで発行しない）。
-- アプリの公開の状態：`draft`（作った人の組織だけ）・`private`（許した組織だけ）・`public`（本システムの審査の後、誰でも）。
-- 認可サーバーは `identity` のモジュールの中に置く（[ADR-0038](../decisions/0038-organizations-users-roles-and-sso.md)）。OAuth の安全の確認の表は、Auth0 の題材の [ADR-0053](../../../auth0/docs/decisions/0053-rfc9700-checklist-and-negative-tests.md)（RFC 9700 の確認の表と否定の試験）を写して使う。Better Auth は OAuth 2.1 の認可サーバーのプラグイン（`@better-auth/oauth-provider`）を持ち、認可コード（公開のクライアントは PKCE が既定で必須）、リフレッシュトークン、クライアントクレデンシャル、RFC 9207 の `iss` を扱う（[OAuth 2.1 Provider](https://better-auth.com/docs/plugins/oauth-provider)、2026-09-27 に確認）。4.2 節のトークンの形（接頭辞とチェックサム）、リフレッシュトークンの入れ替えと再使用の検知、`private_key_jwt` をこのプラグインで満たせるかは**未検証**で、E11 の `oauth-authorization-server` で確かめる。満たせなければ、その部分を自前で足す。
+- **入れ替えの再送**：入れ替えた古いリフレッシュトークンが、最初に使ってから 60 秒以内にもう一度来て、次のトークンがまだ使われていなければ、**最初と同じ答え**（次のリフレッシュトークンと、その時のアクセストークン）を返す。応答が通信で失われたアプリは、前のトークンを再送するしかない。前は、それを再使用とみなし、連携を切った。
+  - 60 秒は、最初に使った時から数え、再送しても延びない。その外か、次のトークンが使われた後なら、これまでどおり取り消す。2 回目に、別の新しいトークンは出さない。出すと系列が 2 本に分かれ、コピーを持つ人が使い続けても気づけない。
+  - 同じアプリからのリクエストだけに答える。判定は writer で行う。`org_id` の文脈を設定し、先に `oauth_grants` の行を `FOR UPDATE` で取り、取り消されていないことを見てから答える。取り消す側も、同じ行を先に書く。どちらかが取らないと、取り消しと重なって入れ替えたトークンが残る（ローカルの PostgreSQL 17 で確認した）。
+  - 応答は、次のトークンの行に、前のトークンから導いた鍵で暗号化して置く（`token_ciphertext`）。鍵は保存しないので、DB だけでは開けられない。次のトークンが使われたら消す。考え方と手順は、Auth0 の題材の [authentication-flows.md](../../../auth0/docs/architecture/authentication-flows.md) の 7.2 節と同じである。
+  - 開発者の文書に、次の 4 つを書く。更新は 1 つずつ行う。応答が届かなければ、同じトークンで 60 秒以内に再送する。待つのをやめたリクエストの応答は、後から届いても捨てる。新しいトークンは、保存してから使う。
+  - 下の Better Auth の部品も、猶予の中の再送に同じ応答を返せる（`refreshTokenReuseInterval`）。既定は 0 で、すぐに再使用とみなすので、60 秒にする（[OAuth 2.1 Provider](https://better-auth.com/docs/plugins/oauth-provider)、2026-12-25 に確認）。
+- 組織全体に効くスコープ（`:admin` の付くもの）を OAuth のアプリで使うには、組織の `admin` の承認が必要である（利用者が同意しても、`admin` が承認するまで発行しない）。
+- アプリの公開状態：`draft`（作った人の組織だけ）・`private`（許した組織だけ）・`public`（本システムの審査後、誰でも）。
+- 認可サーバーは `identity` のモジュールの中に置く（[ADR-0038](../decisions/0038-organizations-users-roles-and-sso.md)）。OAuth の安全の確認の表は、Auth0 の題材の [ADR-0053](../../../auth0/docs/decisions/0053-rfc9700-checklist-and-negative-tests.md)（RFC 9700 の確認の表と否定の試験）をコピーして使う。Better Auth は OAuth 2.1 の認可サーバーのプラグイン（`@better-auth/oauth-provider`）を持ち、認可コード（公開のクライアントは PKCE が既定で必須）、リフレッシュトークン、クライアントクレデンシャル、RFC 9207 の `iss` を扱う（[OAuth 2.1 Provider](https://better-auth.com/docs/plugins/oauth-provider)、2026-09-27 に確認）。4.2 節のトークンの形式（接頭辞とチェックサム）、リフレッシュトークンの入れ替えと再使用の検知、`private_key_jwt` をこのプラグインで満たせるかは**未検証**で、E11 の `oauth-authorization-server` で確認する。満たせなければ、その部分を自前で足す。
 
-### 4.2 トークンの形
+### 4.2 トークンの形式
 
 | トークン | 形 |
 | --- | --- |
 | アクセストークン | `<brand>_at_` ＋ 32 バイトの乱数の base62 ＋ CRC32 の 6 文字 |
 | リフレッシュトークン | `<brand>_rt_` ＋ 同じ |
-| クライアントの秘密 | `<brand>_cs_` ＋ 同じ |
-| Webhook の秘密 | `whsec_` ＋ 32 バイトの base64（Standard Webhooks の形。ADR-0044） |
+| クライアントシークレット | `<brand>_cs_` ＋ 同じ |
+| Webhook のシークレット | `whsec_` ＋ 32 バイトの base64（Standard Webhooks の形。ADR-0044） |
 
 - 不透明なトークン（JWT にしない）。照合には SHA-256 だけを使う。取り消しがすぐに効く。
-- 接頭辞は、他の既知のサービスと重ならないことを確かめ、シークレットスキャンのパートナープログラムに登録する（リポジトリ共通の ADR-0006）。
+- 接頭辞は、他の既知のサービスと重ならないことを確認し、シークレットスキャンのパートナープログラムに登録する（リポジトリ共通の ADR-0006）。
 
 ### 4.3 スコープ
 
@@ -95,7 +95,7 @@ ADR-0043。
 | `meeting:read:admin` ・ `meeting:write:admin` | 組織のすべての会議 |
 | `recording:read` ・ `recording:write` | 自分の録画と文字起こしの読み取り・削除 |
 | `recording:read:admin` ・ `recording:write:admin` | 組織のすべての録画 |
-| `report:read:admin` | 利用状況のレポート、会議の参加者の一覧 |
+| `report:read:admin` | 利用状況のレポート、会議の参加者一覧 |
 | `user:read` ・ `user:read:admin` ・ `user:write:admin` | 自分・組織のユーザー |
 | `settings:read:admin` ・ `settings:write:admin` | 組織・グループの設定 |
 | `webhook:write` | アプリの Webhook の登録（自分のアプリだけ） |
@@ -124,7 +124,7 @@ ADR-0043。
 | `GET /v1/orgs/me/settings` ・ `PATCH` | medium | `settings:*:admin` |
 
 - 会議の作成と更新は、Web の画面と同じく `resolveSettings` と `assertJoinGuard` を通す。待合室もパスコードもない会議は 422 `waiting_room_or_passcode_required`。E2EE と `auto_recording` の組み合わせも 422（[ADR-0027](../decisions/0027-capture-consent-and-indicators.md)）。
-- 会議の応答に、パスコードを含めるのは `meeting:read` を持つ主催者（か `:admin`）の要求だけ。参加の URL（参加の鍵つき）も同じ。
+- 会議の応答に、パスコードを含めるのは `meeting:read` を持つ主催者（か `:admin`）のリクエストだけ。参加の URL（参加キー付き）も同じ。
 - 録画のファイルは、API の本文で返さない。10 分の署名付きの URL を返す。
 
 ### 5.2 レート制限
@@ -142,22 +142,22 @@ ADR-0043。S1 は料金のプランを持たないので、1 つの値の組に�
 - 数は Valkey のトークンバケットで数える（[meeting-security.md](meeting-security.md) の 8.2 節と同じ仕組み）。
 - すべての応答に `RateLimit-Policy` と `RateLimit` を付ける（IETF の draft-ietf-httpapi-ratelimit-headers-11 の書式。RFC になるまで変わりうる。Slack の題材と同じ）。分類を `X-<Brand>-RateLimit-Category` で返す。
 - 超えたら `429`、`Retry-After`（秒）、本文は RFC 9457 の問題の詳細（`type`・`title`・`detail`、`limit: "per_second" | "daily" | "user_meeting_writes"`）。
-- 値は本家の Business 以上の値より小さい。S1 の規模で足りるかを E11 で見て、組織の契約で上げる仕組みは、料金のプランを作るときに足す（12 節）。
+- 値は本家の Business 以上の値より小さい。S1 の規模で足りるかを E11 で見て、組織の契約で上げる仕組みは、料金のプランを作るときに追加する（12 節）。
 
 ### 5.3 共通の規則
 
 | 項目 | 規則 |
 | --- | --- |
-| バージョン | URL の `/v1`。バージョンの中では項目を足すだけ。消す・意味を変えるときは `/v2`。古いバージョンを止めるときは `Deprecation` と `Sunset`（RFC 8594）のヘッダーを 6 か月前から付ける |
+| バージョン | URL の `/v1`。バージョンの中では項目を追加するだけ。消す・意味を変えるときは `/v2`。古いバージョンを止めるときは `Deprecation` と `Sunset`（RFC 8594）のヘッダーを 6 か月前から付ける |
 | ページ | カーソル（`next_page_token`）、`page_size` は 300 まで。トークンは 15 分で失効 |
 | 冪等 | `POST` は `Idempotency-Key` を受ける。24 時間、同じ鍵と同じ本文なら同じ応答 |
 | エラー | RFC 9457（`application/problem+json`）。`code` に機械向けの理由 |
 | 時刻 | ISO 8601、UTC。予定の会議は `start_local` と `timezone` も返す（[scheduling-and-calendar.md](scheduling-and-calendar.md) の 4.4 節） |
-| ID | 内部の ID（`mtg_…`、`mi_…`、`rec_…`）。会議の番号は `meeting_number` として別に返す |
+| ID | 内部の ID（`mtg_…`、`mi_…`、`rec_…`）。会議番号は `meeting_number` として別に返す |
 
 ## 6. 会議を終える操作
 
-- `POST /v1/meetings/{id}/end` は、API が会議の持ち主の Actor へ `host.end` と同じ命令を、主催者の代理として送る（Signaling Gateway の内部の口、`epoch` の検査あり）。
+- `POST /v1/meetings/{id}/end` は、API が会議の持ち主の Actor へ `host.end` と同じ命令を、主催者の代理として送る（Signaling Gateway の内部エンドポイント、`epoch` の検査あり）。
 - Actor が止まっている間は `503`（`Retry-After: 10`）。API が会議の状態を直接書き換えない（本題材の AGENTS.md）。
 
 ## 7. Webhook
@@ -170,7 +170,7 @@ ADR-0044。
 アプリの設定（OAuth のアプリは開発者、サーバー間のアプリは組織の admin）
 { "url": "https://hooks.example.co.jp/<brand>", "events": ["meeting.ended", "recording.completed"] }
 
-→ 本システムが URL の確認の要求を送る
+→ 本システムが URL の確認のリクエストを送る
 POST https://hooks.example.co.jp/<brand>
 webhook-id: msg_01J9...    webhook-timestamp: 1790000000    webhook-signature: v1,K5o...
 { "type": "endpoint.url_validation", "data": { "plain_token": "qgg8vlvZRS6UYooatFL8Aw" } }
@@ -180,28 +180,28 @@ webhook-id: msg_01J9...    webhook-timestamp: 1790000000    webhook-signature: v
       "encrypted_token": "<HMAC-SHA256(secret, plain_token) の 16 進>" }
 ```
 
-- 確認に通るまで、イベントを送らない。確認は 72 時間ごとにやり直す（受け手の持ち主が替わっていないかを確かめる）。
+- 確認に通るまで、イベントを送らない。確認は 72 時間ごとにやり直す（受け手の持ち主が替わっていないかを確認する）。
 - URL は `https` だけ。登録のときと送るたびに名前を引き、私的な IP（RFC 1918、ループバック、リンクローカル、メタデータの 169.254.169.254、IPv6 の ULA）に向く URL を拒否する。送るのは egress proxy を通してだけ（SSRF の対策）。
 - 1 つのアプリ・1 つの組織で、受け口は 5 つまで。
 
 ### 7.2 署名
 
 - ヘッダー：`webhook-id`（配送の ID。同じイベントの再送でも同じ）、`webhook-timestamp`（Unix 秒）、`webhook-signature`（`v1,` ＋ `HMAC-SHA256(secret, "{id}.{timestamp}.{body}")` の base64）。Standard Webhooks の仕様の形（Slack の題材と同じ）。
-- 秘密の入れ替え：新しい秘密を作ってから 24 時間は、古い秘密と新しい秘密の 2 つの署名を空白で区切って付ける。
-- 受け手への勧め：時刻の差 5 分以内と署名を定数時間で確かめ、`webhook-id` を 5 分以上覚えて同じものを 2 回処理しない。公式の SDK（`@<brand>/webhooks`）に検証の関数を入れる。
+- シークレットの入れ替え：新しいシークレットを作ってから 24 時間は、古いシークレットと新しいシークレットの 2 つの署名を空白で区切って付ける。
+- 受け手への勧め：時刻の差 5 分以内と署名を定数時間で確認し、`webhook-id` を 5 分以上覚えて同じものを 2 回処理しない。公式の SDK（`@<brand>/webhooks`）に検証の関数を入れる。
 
 ### 7.3 配送
 
 | 項目 | 値 |
 | --- | --- |
-| 保証 | 少なくとも 1 回。順序は保証しない。本文の `occurred_at` と、資源の `version` で順を決めてもらう |
-| もと | 業務の変更と同じトランザクションで outbox に書く（例：`recording.completed` は録画の状態の更新と同じ） |
+| 保証 | 少なくとも 1 回。順序は保証しない。本文の `occurred_at` と、リソースの `version` で順を決めてもらう |
+| もと | 業務の変更と同じトランザクションで outbox に書く（例：`recording.completed` は録画状態の更新と同じ） |
 | 時間切れ | 接続 2 秒、応答 5 秒 |
 | 成功 | `2xx` |
 | 再送 | `5xx`・`429`・時間切れ・接続の失敗。1 分・5 分・30 分・2 時間・6 時間・12 時間・24 時間の 7 回（±20% の揺らぎ。合計で約 1.9 日） |
 | 再送しない | `2xx` 以外の `4xx`（`429` を除く）。受け手の設定の誤りとみなし、配送の記録に残す |
-| 止める | 3 日続けて全配送が失敗したら、受け口を `disabled` にし、アプリの持ち主（と組織の admin）にメールで知らせる。持ち主が開いたら `pending` に戻し、URL の確認（7.1 節）を通ってから送る。止めている間は 72 時間ごとの確認をしていないため |
-| 再送の要求 | 7 日以内の失敗した配送を、API（`POST /v1/webhooks/deliveries/{id}/redeliver`）か画面で送り直せる |
+| 止める | 3 日続けて全配送が失敗したら、受け口を `disabled` にし、アプリの持ち主（と組織の admin）にメールで通知する。持ち主が開いたら `pending` に戻し、URL の確認（7.1 節）を通ってから送る。止めている間は 72 時間ごとの確認をしていないため |
+| 再送要求 | 7 日以内の失敗した配送を、API（`POST /v1/webhooks/deliveries/{id}/redeliver`）か画面で再送できる |
 
 ### 7.4 イベント
 
@@ -218,15 +218,15 @@ webhook-id: msg_01J9...    webhook-timestamp: 1790000000    webhook-signature: v
 | `user.created` ・ `user.updated` ・ `user.deactivated` | ユーザーの変更 | `user_id`、`email`（`user:read:admin` を持つアプリだけ）、`role`、`status` |
 
 ```jsonc
-// 封筒
+// エンベロープ
 { "id": "evt_01J9...", "type": "recording.completed", "org_id": "org_01J9...",
   "occurred_at": "2026-10-06T02:04:11Z", "api_version": "v1",
   "data": { "recording_id": "rec_01J9...", "instance_id": "mi_01J9...",
             "files": [ { "kind": "speaker_share", "bytes": 181234567 }, { "kind": "audio", "bytes": 21234567 } ] } }
 ```
 
-- **中身に入れないもの**：チャットの本文、字幕と文字起こしの文字、録画の URL、パスコード、参加の鍵、参加者の IP、電話の参加者の番号。受け手は、イベントを受けてから API で必要なものを取りに行く（スコープの検査が API で効く）。
-- イベントを受けるには、そのイベントの資源を読むスコープが要る（例：`recording.*` は `recording:read`）。スコープを取り消したら、そのイベントの配送も止まる。
+- **中身に入れないもの**：チャットの本文、字幕と文字起こしの文字、録画の URL、パスコード、参加キー、参加者の IP、電話の参加者の番号。受け手は、イベントを受けてから API で必要なものを取りに行く（スコープの検査が API で効く）。
+- イベントを受けるには、そのイベントのリソースを読むスコープが必要である（例：`recording.*` は `recording:read`）。スコープを取り消したら、そのイベントの配送も止まる。
 - `participant.*` は、100 人の会議で数百のイベントになる。組織ごとの配送の流量（毎秒 50）を超えた分は、待ち行列で遅らせる（捨てない）。
 
 ## 8. 障害のときの振る舞い
@@ -234,8 +234,8 @@ webhook-id: msg_01J9...    webhook-timestamp: 1790000000    webhook-signature: v
 | 障害 | 起きること | 対処 |
 | --- | --- | --- |
 | public-api のタスクの過負荷 | `429`・`503` が増える | 自動で増やす。参加の API とは別のサービスなので、会議には響かない |
-| Valkey が止まった | レート制限が各タスクの手元の数になる | 上限をタスクの数で割って続ける |
-| 受け手が長く落ちている | 再送がたまる | 7.3 節。3 日で止め、知らせる |
+| Valkey が止まった | レート制限が各タスクのローカルの数になる | 上限をタスク数で割って続ける |
+| 受け手が長く落ちている | 再送がたまる | 7.3 節。3 日で止め、通知する |
 | Webhook Worker の遅れ | 配送が遅れる | SQS の古さで監視し、Worker を増やす |
 | egress proxy が止まった | 配送ができない | outbox と SQS にたまる。再送の時計は、proxy が戻ってから進める（受け手の失敗として数えない） |
 | Actor が止まっている | `POST /end` が効かない | `503`、`Retry-After: 10` |
@@ -244,20 +244,20 @@ webhook-id: msg_01J9...    webhook-timestamp: 1790000000    webhook-signature: v
 
 - トークンは不透明で、照合にはハッシュだけを使う。リフレッシュトークンは、1 つ前のトークンでしか開けない暗号文も持つ（4.1 節）。ログに出すのは接頭辞と末尾 4 文字だけ。
 - 公開 API は CORS を許さない。ブラウザから直接呼ぶアプリは、OAuth のアプリの PKCE で、自分のサーバーを経由させる。
-- サーバー間のアプリの作成・秘密の入れ替え・削除は、`admin_audit_events` に書く。
-- OAuth の同意の画面で、アプリの持ち主、要求するスコープ、組織の `admin` の承認の要否を示す。
-- Webhook の SSRF：7.1 節。egress proxy は許可した送り先の名前の解決の結果を検査し、リダイレクトを追わない。
-- 会議の内容（チャット、字幕、録画の中身）は、API ではスコープと権限の検査の後にだけ返し、Webhook には載せない（通信の秘密。L2）。
+- サーバー間のアプリの作成・シークレットの入れ替え・削除は、`admin_audit_events` に書く。
+- OAuth の同意画面で、アプリの持ち主、要求するスコープ、組織の `admin` の承認の要否を示す。
+- Webhook の SSRF：7.1 節。egress proxy は許可した送信先の名前解決の結果を検査し、リダイレクトを追わない。
+- 会議の内容（チャット、字幕、録画の中身）は、API ではスコープと権限の検査後にだけ返し、Webhook には載せない（通信の秘密。L2）。
 - 公開 API の利用の条件（受け手が録画を外部に持ち出すことの扱い）は、L8 の契約の雛形に入れる。
 
 ## 10. テスト
 
-### 10.1 性質ベーステスト
+### 10.1 プロパティベーステスト
 
-- **PROP-API-001（守り）**：公開 API のどの操作の列でも、待合室もパスコードもない会議ができない（PROP-SEC-001 と同じ検査を公開 API の経路で）。
-- **PROP-API-002（権限）**：任意のトークン（スコープ、主体、組織）と資源の組で、公開 API の結果は、内部の `authorize` とスコープの積と一致する。
-- **PROP-API-003（Webhook の署名）**：任意の本文と秘密で、署名の生成と SDK の検証が往復で一致する。本文を 1 バイト変えると検証が失敗する。
-- **PROP-API-004（配送）**：任意の失敗・成功の列で、1 つのイベントの配送は、成功の後に再送されない。`webhook-id` は再送で変わらない。
+- **PROP-API-001（保護）**：公開 API のどの操作の列でも、待合室もパスコードもない会議ができない（PROP-SEC-001 と同じ検査を公開 API の経路で）。
+- **PROP-API-002（権限）**：任意のトークン（スコープ、主体、組織）とリソースの組で、公開 API の結果は、内部の `authorize` とスコープの積と一致する。
+- **PROP-API-003（Webhook の署名）**：任意の本文とシークレットで、署名の生成と SDK の検証が往復で一致する。本文を 1 バイト変えると検証が失敗する。
+- **PROP-API-004（配送）**：任意の失敗・成功の列で、1 つのイベントの配送は、成功後に再送されない。`webhook-id` は再送で変わらない。
 
 ### 10.2 契約と攻撃の試験
 
@@ -266,10 +266,10 @@ webhook-id: msg_01J9...    webhook-timestamp: 1790000000    webhook-signature: v
 | OpenAPI の定義と実装の差分（CI） | 差分なし。バージョンの中で項目を消していない |
 | 私的な IP に向く Webhook の URL（DNS の付け替えを含む） | 登録も配送も拒否 |
 | 古いリフレッシュトークンの再使用（60 秒の外か、次を使った後） | 系列ごと失効 |
-| 60 秒の中の送り直し（同時の 2 つと、間の取り消しを含む） | 同じ答え。取り消した後は `invalid_grant` |
+| 60 秒以内の再送（同時の 2 つと、間の取り消しを含む） | 同じ答え。取り消した後は `invalid_grant` |
 | 利用者ごとの会議の作成 101 回目 | `429`、`limit: user_meeting_writes` |
-| Webhook の本文の全イベントの検索 | チャットの本文、字幕、パスコード、参加の鍵、URL が現れない |
-| RFC 9700 の確認の表の否定の試験（Auth0 の題材の ADR-0053 を写したもの） | すべて通る |
+| Webhook の本文の全イベントの検索 | チャットの本文、字幕、パスコード、参加キー、URL が現れない |
+| RFC 9700 の確認の表の否定の試験（Auth0 の題材の ADR-0053 をコピーしたもの） | すべて通る |
 
 ## 11. Story の候補
 
@@ -283,7 +283,7 @@ webhook-id: msg_01J9...    webhook-timestamp: 1790000000    webhook-signature: v
 | E11 | `api-reports` | 5.1 節のレポート（[accounts-and-admin.md](accounts-and-admin.md) の 6 節と一緒に） |
 | E11 | `api-rate-limits` | 5.2 節 |
 | E11 | `webhook-registration-and-validation` | 7.1 節。URL の確認、SSRF の対策 |
-| E11 | `webhook-delivery` | 7.2〜7.3 節。署名、再送、止める、再送の要求 |
+| E11 | `webhook-delivery` | 7.2〜7.3 節。署名、再送、止める、再送要求 |
 | E11 | `webhook-events` | 7.4 節 |
 | E11 | `sdk-webhook-verifier` | `@<brand>/webhooks` |
 | E11 | `token-secret-scanning-registration` | 4.2 節の接頭辞の登録 |
@@ -294,21 +294,21 @@ webhook-id: msg_01J9...    webhook-timestamp: 1790000000    webhook-signature: v
 
 2026-09-27 に推奨案で確定した（[design-log.md](design-log.md) の「2026-09-27：推奨案で確定」）。
 
-- **アプリ**：OAuth のアプリ（PKCE 必須）とサーバー間のアプリの 2 種類。共有の秘密だけで署名するトークンは作らない。
+- **アプリ**：OAuth のアプリ（PKCE 必須）とサーバー間のアプリの 2 種類。共有のシークレットだけで署名するトークンは作らない。
 - **トークン**：不透明、1 時間。リフレッシュトークンは入れ替え式で 90 日。
 - **レート制限**：4 つの分類。light 30/秒、medium 20/秒、heavy 10/秒、resource-intensive 10/分、heavy 以上の 1 日 60,000。会議の作成・更新は利用者ごとに 1 日 100 回。
 - **Webhook**：Standard Webhooks の署名、URL の確認、7 回の再送（約 1.9 日）、3 日で止める。中身に会議の内容を入れない。
-- **会議の中の操作**：出さない。会議を終えることだけ。ミュートや退出させる操作は MVP の後（[roadmap.md](../roadmap.md) の延期の一覧）。
-- **組織ごとのレート制限の引き上げ**：S1 では作らない。料金のプランを作るときに足す（[roadmap.md](../roadmap.md) の延期の一覧）。
+- **会議の中の操作**：出さない。会議を終えることだけ。ミュートや退出させる操作は MVP の後（[roadmap.md](../roadmap.md) の延期リスト）。
+- **組織ごとのレート制限の引き上げ**：S1 では作らない。料金のプランを作るときに追加する（[roadmap.md](../roadmap.md) の延期リスト）。
 
 ### 持ち越し
 
 | 問い | いつ・どう決めるか |
 | --- | --- |
-| Better Auth の OAuth 2.1 の提供者のプラグインで、トークンの形・リフレッシュトークンの入れ替え・`private_key_jwt` を満たせるか | E11 の `oauth-authorization-server` |
-| 公開のアプリの審査の基準 | E11 |
+| Better Auth の OAuth 2.1 の提供者のプラグインで、トークンの形式・リフレッシュトークンの入れ替え・`private_key_jwt` を満たせるか | E11 の `oauth-authorization-server` |
+| 公開のアプリの審査基準 | E11 |
 | `participant.*` のイベントの量が多い組織への、まとめた配送 | E11 の負荷試験で決める |
-| 受け手が録画を外部に持ち出すことの契約上の扱い（L8） | 法務の確認の後 |
+| 受け手が録画を外部に持ち出すことの契約上の扱い（L8） | 法務の確認後 |
 
 ## 13. quality.md・runbooks・data-model への項目
 
@@ -316,14 +316,14 @@ webhook-id: msg_01J9...    webhook-timestamp: 1790000000    webhook-signature: v
 
 - 公開 API の可用性と遅れ（分類ごとの p95）。
 - `429` の割合（分類ごと、アプリごと）。
-- Webhook の配送の成功率（初回・再送の後）、outbox から最初の配送の試みまでの遅れ（p95、目標 10 秒、案）。
+- Webhook の配送の成功率（初回・再送の後）、outbox から最初の配送の試行までの遅れ（p95、目標 10 秒、案）。
 - `disabled` になった受け口の数。
 - OpenAPI の定義と実装の差分（CI で 0）。
 
 ### runbooks
 
-- `public-api-overload.md`：公開 API の過負荷のときの、アプリごとの流量の確かめ方と、特定のアプリを一時的に止める手順。
-- `webhook-backlog.md`：配送の待ち行列がたまったときの確かめ方（SQS の古さ、受け手ごとの失敗）。
+- `public-api-overload.md`：公開 API の過負荷のときの、アプリごとの流量の確認方法と、特定のアプリを一時的に止める手順。
+- `webhook-backlog.md`：配送の待ち行列がたまったときの確認方法（SQS の古さ、受け手ごとの失敗）。
 - `webhook-endpoint-disabled.md`：止めた受け口の持ち主からの問い合わせへの対応と、再開の手順。
 - `oauth-token-leak.md`：トークンの漏えいの通報（シークレットスキャンを含む）を受けたときの失効と、アプリの持ち主への連絡。
 

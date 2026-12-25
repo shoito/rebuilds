@@ -1,13 +1,13 @@
 # Data model: ジャーナル・バッチ・outbox・`epoch`
 
-[data-model.md](../data-model.md) の一部。規約はそちらの 3 節（とくに 3.7 節の番号）に従う。振る舞いは [metadata-and-journal.md](../metadata-and-journal.md) の 4〜8 節、[versions-and-recovery.md](../versions-and-recovery.md) の 6・7 節、[infrastructure.md](../infrastructure.md) の 6.3 節を正とする。決定は [ADR-0005](../../decisions/0005-namespace-journal-and-cursors.md)、[ADR-0021](../../decisions/0021-committer-operations-and-conditions.md)、[ADR-0022](../../decisions/0022-cross-namespace-batch-move-and-copy.md)、[ADR-0023](../../decisions/0023-tree-listing-snapshot-and-journal-retention.md)、[ADR-0048](../../decisions/0048-disaster-recovery-and-content-pending.md)。カーソルの形は [stores.md](stores.md) の 5 節。
+[data-model.md](../data-model.md) の一部。規約はそちらの 3 節（とくに 3.7 節の番号）に従う。振る舞いは [metadata-and-journal.md](../metadata-and-journal.md) の 4〜8 節、[versions-and-recovery.md](../versions-and-recovery.md) の 6・7 節、[infrastructure.md](../infrastructure.md) の 6.3 節を正とする。決定は [ADR-0005](../../decisions/0005-namespace-journal-and-cursors.md)、[ADR-0021](../../decisions/0021-committer-operations-and-conditions.md)、[ADR-0022](../../decisions/0022-cross-namespace-batch-move-and-copy.md)、[ADR-0023](../../decisions/0023-tree-listing-snapshot-and-journal-retention.md)、[ADR-0048](../../decisions/0048-disaster-recovery-and-content-pending.md)。カーソルの形式は [stores.md](stores.md) の 5 節。
 
 | 表 | 置き場所 | 書く |
 | --- | --- | --- |
-| `ns_journal` | 名前空間の表、日の分割 | `committer` だけ（追記） |
+| `ns_journal` | 名前空間の表、日単位のパーティション | `committer` だけ（追記） |
 | `ns_batches` | 名前空間の表（元か先） | `committer`（`batch-runner`） |
 | `locked_subtrees` | 名前空間の表 | `committer` |
-| `outbox` | `public`、テナントの文脈で書く | 全部の書き込みのサービス（`INSERT`）、`relay`（`sent_at`） |
+| `outbox` | `public`、テナントのコンテキストで書く | すべての書き込みのサービス（`INSERT`）、`relay`（`sent_at`） |
 | `platform_state` | `maint` | DR のワークフロー、運用者（break-glass） |
 
 ## 1. ER 図
@@ -108,27 +108,27 @@ erDiagram
 
 ### 2.1 `ns_journal`
 
-名前空間ごとの操作の列（[ADR-0005](../../decisions/0005-namespace-journal-and-cursors.md)）。行は「操作の後のノードの状態」を持ち、読む側は前の状態を知らなくても当てられる。定義元：ADR-0005、[metadata-and-journal.md](../metadata-and-journal.md) の 5.1 節。
+名前空間ごとの操作の列（[ADR-0005](../../decisions/0005-namespace-journal-and-cursors.md)）。行は「操作後のノードの状態」を持ち、読み取り側は前の状態を知らなくても適用できる。定義元：ADR-0005、[metadata-and-journal.md](../metadata-and-journal.md) の 5.1 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `ns_id` | `uuid` | NOT NULL | — | |
 | `seq` | `bigint` | NOT NULL | — | `ns_seq` の範囲から振った番号 |
-| `committed_at` | `timestamptz` | NOT NULL | `now()` | トランザクションの時刻。分割の鍵 |
+| `committed_at` | `timestamptz` | NOT NULL | `now()` | トランザクションの時刻。パーティションキー |
 | `op` | `text` | NOT NULL | — | `upsert`・`delete`・`mount`・`unmount`・`purge` |
 | `node_id` | `uuid` | NULL | — | `purge` の件数の行は NULL |
-| `parent_id` | `uuid` | NULL | — | 操作の後の親 |
-| `name` | `text` | NULL | — | 操作の後の名前（3.5 節の名前を持つ列） |
+| `parent_id` | `uuid` | NULL | — | 操作後の親 |
+| `name` | `text` | NULL | — | 操作後の名前（3.5 節の名前を持つ列） |
 | `kind` | `text` | NULL | — | `file`・`folder`・`mount`（D-2） |
 | `is_folder` | `boolean` | NULL | 生成 | `kind <> 'file'`（ADR-0005 の列） |
-| `mount_ns_id` | `uuid` | NULL | — | マウントのノードの載せる名前空間 |
-| `rev_id` | `uuid` | NULL | — | 操作の後の今のリビジョン |
+| `mount_ns_id` | `uuid` | NULL | — | マウントのノードのマウントする名前空間 |
+| `rev_id` | `uuid` | NULL | — | 操作後の現在のリビジョン |
 | `size` | `bigint` | NULL | — | |
 | `content_sha256` | `bytea` | NULL | — | |
-| `node_ver` | `bigint` | NULL | — | 操作の後の置き場所のバージョン |
+| `node_ver` | `bigint` | NULL | — | 操作後の置き場所のバージョン |
 | `deleted_reason` | `text` | NULL | — | `delete` の理由 |
-| `moved_to_ns`・`moved_to_seq` | `uuid`・`bigint` | NULL | — | 名前空間をまたぐ移動の元の `delete` |
+| `moved_to_ns`・`moved_to_seq` | `uuid`・`bigint` | NULL | — | 名前空間をまたぐ移動元の `delete` |
 | `moved_from_ns` | `uuid` | NULL | — | 移動先の `upsert` |
 | `subtree_listing` | `boolean` | NOT NULL | `false` | 真なら「このフォルダーの子孫を一覧で読め」 |
 | `batch_id` | `uuid` | NULL | — | 利用者に返さない行の印（バッチ） |
@@ -138,16 +138,16 @@ erDiagram
 | `on_behalf_of` | `uuid` | NULL | — | 管理者のアクセスの対象のメンバー（D-9。[ADR-0043](../../decisions/0043-admin-roles-device-wipe-and-member-access.md)） |
 | `device_id` | `uuid` | NULL | — | |
 
-- キー：PK `(tenant_id, ns_id, seq, committed_at)`（分割の鍵を含む。D-6）。`(ns_id, seq)` の一意は、名前空間の行のロックで番号を振ることと、`slo-aggregator` の連続の確かめで守る。
+- キー：PK `(tenant_id, ns_id, seq, committed_at)`（パーティションキーを含む。D-6）。`(ns_id, seq)` の一意は、名前空間の行ロックで番号を振ることと、`slo-aggregator` の連続の確認で守る。
 - 索引：
-  - PK の `(tenant_id, ns_id, seq)` の前の部分 — `list/continue`（`seq` より後を順に）。ほかの索引を持たない（書き込みの量を抑える）。
+  - PK の `(tenant_id, ns_id, seq)` の前の部分 — `list/continue`（`seq` より後を順に）。ほかの索引を持たない（書き込み量を抑える）。
 - CHECK：
   - `op IN ('upsert','delete','mount','unmount','purge')`
   - `op = 'purge' OR node_id IS NOT NULL`
   - `op <> 'upsert' OR (parent_id IS NOT NULL OR node_id IS NOT NULL) AND kind IS NOT NULL AND node_ver IS NOT NULL`
   - `(moved_to_ns IS NULL) = (moved_to_seq IS NULL)`、`moved_to_ns IS NULL OR (op = 'delete' AND deleted_reason = 'moved')`
   - `op <> 'purge' OR batch_id IS NOT NULL OR purge_count IS NOT NULL`
-- トリガー：`UPDATE`・`DELETE` を拒む（分割の `DROP` だけ）。
+- トリガー：`UPDATE`・`DELETE` を拒否する（分割の `DROP` だけ）。
 - 読む：`list/continue` は `batch_id` のある行と `purge` を飛ばし、同じノードの行を最後の 1 件にまとめる（[metadata-and-journal.md](../metadata-and-journal.md) の 5.2 節）。`indexer`・`activity-exporter` は outbox の合図の範囲を読む。
 - 分割：`committed_at` の日（`pg_partman`）。1 つの分割は約 106 GB。
 - 保持：92 日（カーソルは最後の利用から 90 日）。**法務の確認待ち：L6**（365 日なら約 38 TB）。
@@ -166,12 +166,12 @@ erDiagram
 | `src_ns_id` | `uuid` | NOT NULL | — | |
 | `dst_tenant_id` | `uuid` | NOT NULL | — | |
 | `dst_ns_id` | `uuid` | NOT NULL | — | |
-| `root_node_id` | `uuid` | NOT NULL | — | 元の部分木の根 |
+| `root_node_id` | `uuid` | NOT NULL | — | 元の部分木のルート |
 | `dst_parent_id` | `uuid` | NOT NULL | — | 行き先の親 |
 | `name` | `text` | NOT NULL | — | 行き先での名前（出す時にふさがっていれば ` 2` を足す） |
-| `snapshot_seq` | `bigint` | NULL | — | コピーの元の時点（`node_versions` の木） |
+| `snapshot_seq` | `bigint` | NULL | — | コピーの元の時点（`node_versions` のツリー） |
 | `state` | `text` | NOT NULL | `'accepted'` | `accepted`・`copying`・`blocks_pending`・`revealing`・`purging`・`done`・`aborting`・`aborted` |
-| `progress_node_id` | `uuid` | NULL | — | 写し終えた位置（`node_id` の順。再開の点） |
+| `progress_node_id` | `uuid` | NULL | — | コピーし終えた位置（`node_id` の順。再開の点） |
 | `hidden_root_id` | `uuid` | NULL | — | 移動先の隠した入れ物のノード |
 | `abort_reason` | `text` | NULL | — | `timeout`・`permission_changed`・`failed` |
 | `created_by` | `uuid` | NOT NULL | — | |
@@ -198,21 +198,21 @@ erDiagram
 | `locked_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, ns_id, root_node_id)`（D-14）。FK `batch_id` → `ns_batches(batch_id)`。
-- `packages/committer` は、commit の対象のノードの祖先をたどるとき、名前空間の `locked_subtrees` の行（多くは 0〜数件）と照らす。
+- `packages/committer` は、commit の対象のノードの祖先をたどるとき、名前空間の `locked_subtrees` の行（多くは 0〜数件）と照合する。
 - RLS：名前空間の表。保持：出す・中止で消す。S1 の量：同時に数百。
 
 ### 2.4 `outbox`
 
-確定した変更から流す出来事（D-10）。`packages/committer` と各サービスが、変更と同じトランザクションで書く。Relay が読み、Valkey の合図と SNS・SQS へ流す（[stores.md](stores.md) の 3 節）。
+確定した変更から流すイベント（D-10）。`packages/committer` と各サービスが、変更と同じトランザクションで書く。Relay が読み、Valkey の合図と SNS・SQS へ流す（[stores.md](stores.md) の 3 節）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `id` | `uuid` | NOT NULL | `uuidv7()` | 消費者の冪等の鍵 |
-| `created_at` | `timestamptz` | NOT NULL | `now()` | 分割の鍵 |
+| `id` | `uuid` | NOT NULL | `uuidv7()` | コンシューマーの冪等キー |
+| `created_at` | `timestamptz` | NOT NULL | `now()` | パーティションキー |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `ns_id` | `uuid` | NULL | — | 名前空間の出来事 |
 | `topic` | `text` | NOT NULL | — | `ns_committed`・`revision_created`・`commit_summary`・`access_changed`・`link_access`・`content_access`・`notification`・`mail`・`scan_requested`・`export_requested`・`membership_copy`（[stores.md](stores.md) の 3 節） |
-| `payload` | `jsonb` | NOT NULL | — | ID・数・理由のコードだけ。名前・パス・中身を入れない |
+| `payload` | `jsonb` | NOT NULL | — | ID・数・理由コードだけ。名前・パス・中身を入れない |
 | `traceparent` | `text` | NULL | — | W3C Trace Context |
 | `sent_at` | `timestamptz` | NULL | — | Relay が送った時刻 |
 
@@ -220,8 +220,8 @@ erDiagram
 - 索引：`(created_at) WHERE sent_at IS NULL` — Relay の未送の読み出し（古い順）。
 - CHECK：`topic IN (…)`。`payload` の形は `packages/contract` の Zod で検証してから書く。
 - RLS：`FOR INSERT WITH CHECK (tenant_id = current_setting('app.tenant_id')::uuid)`。`SELECT`・`UPDATE` のポリシーは持たず、`relay`（`BYPASSRLS`、X4）だけが読み、`sent_at` を書く。
-- 分割：`created_at` の日。保持：全部送ってから 1 日で `DROP`（DR の後、大阪の Relay は未送の行から流し直す）。
-- S1 の量：1 日 約 4 億行（commit 1.5 億件 × 話題 2〜3）。
+- 分割：`created_at` の日。保持：すべて送ってから 1 日で `DROP`（DR の後、大阪の Relay は未送の行から再送する）。
+- S1 の量：1 日 約 4 億行（commit 1.5 億件 × トピック 2〜3）。
 
 ### 2.5 `maint.platform_state`
 
@@ -230,12 +230,12 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `smallint` | NOT NULL | `1` | 1 行だけ |
-| `epoch` | `bigint` | NOT NULL | `1` | DR の切り替えと運用者の DB の時点への戻しでだけ上げる |
+| `epoch` | `bigint` | NOT NULL | `1` | DR の切り替えと運用者の DB の時点への復元でだけ上げる |
 | `epoch_changed_at` | `timestamptz` | NOT NULL | `now()` | |
 | `dr_failover_at` | `timestamptz` | NULL | — | 最後の切り替えの時刻（`dr-content-check` の起点） |
-| `losses` | `jsonb` | NOT NULL | `'[]'` | `epoch` を上げるたびに `{epoch, lost_since}` を 1 つ足す。消さない。`lost_since` は、失ったかもしれない書き込みの始まり：大阪への切り替えなら `dr_failover_at` の 60 分前（複製の遅れがそれより長ければ、その分だけ前）、DB の時点への戻しなら戻した時点 |
+| `losses` | `jsonb` | NOT NULL | `'[]'` | `epoch` を上げるたびに `{epoch, lost_since}` を 1 つ足す。消さない。`lost_since` は、失ったかもしれない書き込みの始まり：大阪への切り替えなら `dr_failover_at` の 60 分前（レプリケーション遅延がそれより長ければ、その分だけ前）、DB の時点への復元なら戻した時点 |
 | `active_region` | `text` | NOT NULL | `'ap-northeast-1'` | |
 
-- キー：PK `id`。CHECK：`id = 1`、`epoch >= 1`。トリガーで `epoch` を下げる更新を拒む。
+- キー：PK `id`。CHECK：`id = 1`、`epoch >= 1`。トリガーで `epoch` を下げる更新を拒否する。
 - 変更はプラットフォームの監査（`platform_audit_events`）に書く。切り替えの記録の詳細もそちらに残す。
-- `api`・`notify` は 60 秒ごとに読み、手元に持つ。カーソルの `epoch` と違えば 409 `reset`（`epoch`）。commit の `epoch` は、この写しでなく、commit のトランザクションで読んだ値と比べる（[metadata-and-journal.md](../metadata-and-journal.md) の 4.2 節）。
+- `api`・`notify` は 60 秒ごとに読み、ローカルに持つ。カーソルの `epoch` と違えば 409 `reset`（`epoch`）。commit の `epoch` は、このコピーでなく、commit のトランザクションで読んだ値と比べる（[metadata-and-journal.md](../metadata-and-journal.md) の 4.2 節）。

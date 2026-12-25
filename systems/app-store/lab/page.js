@@ -11,16 +11,16 @@ export const page = {
       why: { 'the harmful app still runs': '棚から外して変わるのは、ストアの中だけです。先に入れていた端末には、何も伝わりません。' },
     },
     {
-      id: 'message', name: '全部の端末に、1 回知らせる',
-      text: '先に入れていた端末も止まるように、全部の端末に「止めて」と知らせます。取り消すときは「戻して」と知らせます。どちらも、送るのは 1 回だけです。',
-      hint: '知らせが来た時、圏外だったら？',
+      id: 'message', name: 'すべての端末に 1 回知らせる',
+      text: '先に入れていた端末も止まるように、すべての端末に「止めて」と知らせます。取り消すときは「戻して」と知らせます。どちらも、送るのは 1 回だけです。',
+      hint: '通知が来た時、圏外だったら？',
       why: {
-        'the harmful app still runs': '「止めて」が来る時、端末は圏外でした。送るのは 1 回だけなので、電波が戻っても、もう来ません。端末は、止めると決まったことを知らないままです。',
-        'the freed app cannot be used': '「止めて」は届きましたが、「戻して」が来る時は圏外でした。送るのは 1 回だけなので、電波が戻っても、もう来ません。端末は、取り消されたことを知らないままです。',
+        'the harmful app still runs': '「止めて」が送られた時、端末は圏外でした。送るのは 1 回だけなので、電波が戻っても、もう来ません。端末は、止めると決まったことを知らないままです。',
+        'the freed app cannot be used': '「止めて」は届きましたが、「戻して」が送られた時は圏外でした。送るのは 1 回だけなので、電波が戻っても、もう来ません。端末は、取り消されたことを知らないままです。',
       },
     },
     {
-      id: 'list', name: '一覧を、取りに来てもらう',
+      id: 'list', name: '一覧を取りに来てもらう',
       text: '止めるものを、1 枚の一覧に書いておきます。端末は、ときどき一覧を取りに来て、そのとおりにします。圏外だった端末も、後から追いつけます。',
       hint: '決める前の一覧と、決めた後の一覧が、両方とも途中にあったら？',
       why: {
@@ -32,7 +32,7 @@ export const page = {
       id: 'numbered', name: '一覧に番号を付ける',
       text: '端末は、手元より小さい番号の一覧を使いません。東京のストアが災害で止まったら、大阪が引き継ぎ、自分の控えと、最後に配られた一覧の、どちらかにある停止を全部配ります。',
       hint: '大阪の控えは、少し遅れています。停止を取り消した直後に、東京が止まったら？',
-      why: { 'the freed app cannot be used': '大阪の控えに写っていたのは、止めたことまでで、取り消したことはまだでした。大阪は、控えに残っていた停止を配りました。番号は新しいので、端末はそのとおりに止めます。' },
+      why: { 'the freed app cannot be used': '大阪の控えに届いていたのは、止めたことまでで、取り消したことはまだ届いていませんでした。大阪は、控えに残っていた停止を配りました。番号は新しいので、端末はそのとおりに止めます。' },
     },
     {
       id: 'base', name: '最後に配った一覧から始める',
@@ -42,27 +42,27 @@ export const page = {
     },
   ],
   moves: {
-    'you get the app': 'あなたが、アプリを入れる',
-    'people stop the app': 'ストアが、アプリを止めると決める',
-    'people take it back': 'ストアが、停止を取り消す',
-    'the message arrives': '知らせが、端末に届く',
-    'the phone goes out of range': '端末が、圏外に入る',
-    'the phone is back in range': '端末が、圏外から戻る',
-    'the phone asks for the list': '端末が、一覧を取りに行く',
-    'the list arrives': '一覧が、端末に届く',
-    'the older list arrives': '先に頼んだ古い一覧が、端末に届く',
-    'the copy in Osaka gets one change': '大阪の控えに、変更が 1 つ写る',
+    'you get the app': 'あなたがアプリを入れる',
+    'people stop the app': 'ストアがアプリを止めると決める',
+    'people take it back': 'ストアが停止を取り消す',
+    'the message arrives': '通知が端末に届く',
+    'the phone goes out of range': '端末が圏外に入る',
+    'the phone is back in range': '端末が圏外から戻る',
+    'the phone asks for the list': '端末が一覧を取りに行く',
+    'the list arrives': '一覧が端末に届く',
+    'the older list arrives': '先に頼んだ古い一覧が端末に届く',
+    'the copy in Osaka gets one change': '大阪の控えに変更が 1 つ反映される',
     'Tokyo stops and Osaka takes over': '東京が止まり、大阪が引き継ぐ',
   },
   wrongs: {
     'the harmful app still runs': '止めたはずのアプリが、あなたの端末で動き続けます。',
-    'the phone forgot the stop': '一度止まったアプリが、あなたの端末で、また動きます。',
+    'the phone forgot the stop': '一度止まったアプリが、あなたの端末でまた動きます。',
     'the freed app cannot be used': '停止は取り消されたのに、あなたの端末では、アプリを使えません。',
   },
   fine({ stopped, turns, phone }) {
     if (!phone.app) return stopped ? 'アプリは棚にないので、あなたの端末には入りません。' : '停止は取り消され、アプリは棚に戻りました。';
     if (stopped) return 'アプリは、あなたの端末で止まっています。';
-    return turns ? '停止は取り消され、あなたの端末で、アプリを使えます。' : 'ストアはまだ何も止めていないので、アプリはふつうに使えます。';
+    return turns ? '停止は取り消され、あなたの端末でアプリを使えます。' : 'ストアはまだ何も止めていないので、アプリはふつうに使えます。';
   },
   promise: 'どの順番でも、新しい一覧を受け取った端末は、ストアが最後に決めたとおりになります。止めたアプリは止まり、取り消したアプリは使えます。',
   cards(s, design) {
@@ -78,7 +78,7 @@ export const page = {
         ...(design.list ? [[design.numbers ? `一覧 ${number(out)}` : '一覧', says(out), out.stop !== stopped ? 'bad' : undefined]] : design.message ? [] : [['棚', out.stop ? 'ない' : 'ある']]),
       ] },
       ...(design.numbers ? [{ title: '大阪', rows: [['役目', osaka ? '引き継いだ' : '待機'], [`控え ${number(copy)}`, says(copy)]] }] : []),
-      ...(design.message || design.list ? [{ title: design.list ? '途中の一覧' : '途中の知らせ', rows: coming }] : []),
+      ...(design.message || design.list ? [{ title: design.list ? '途中の一覧' : '途中の通知', rows: coming }] : []),
       { title: 'あなたの端末', rows: [
         ['アプリ', !phone.app ? '入っていない' : phone.stop ? '止まる' : '動く', over ? (wrong(s) ? 'bad' : 'good') : undefined],
         ...(design.list ? [[design.numbers ? `手元の ${number(phone)}` : '手元の一覧', says(phone)]] : []),

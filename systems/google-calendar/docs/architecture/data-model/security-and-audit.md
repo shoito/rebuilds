@@ -5,9 +5,9 @@
 | 表 | テナント | 中身 |
 | --- | --- | --- |
 | `tenant_audit_events` | 内（追記だけ） | テナントの監査（1 年） |
-| `legal_hold_rows` | 内 | 法的な保全で落とす分割から写した行 |
+| `legal_hold_rows` | 内 | 法的な保全で落とす分割からコピーした行 |
 | `ops.platform_audit_events` | 外（追記だけ） | プラットフォームの監査 |
-| `ops.retention_policies` | 外 | 保持の期間の正本 |
+| `ops.retention_policies` | 外 | 保持期間の正本 |
 | `ops.legal_holds` | 外 | 法的な保全 |
 | `ops.platform_state` | 外 | 全体の状態（`sync_epoch`、DR の記録、リマインダーの計画の端） |
 | `ops.reconciliation_findings` | 外 | 照合が見つけた不一致 |
@@ -90,12 +90,12 @@ erDiagram
 
 ### 2.1 `tenant_audit_events`
 
-[ADR-0042](../../decisions/0042-audit-log-and-data-lifecycle.md) の行。予定のタイトル・場所・本文・参加者のメールアドレスを書かない（ID と理由のコードだけ）。
+[ADR-0042](../../decisions/0042-audit-log-and-data-lifecycle.md) の行。予定のタイトル・場所・本文・参加者のメールアドレスを書かない（ID と理由コードだけ）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
-| `at` | `timestamptz` | NOT NULL | `now()` | 分割の鍵 |
+| `at` | `timestamptz` | NOT NULL | `now()` | パーティションキー |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `actor_kind` | `text` | NOT NULL | — | `user`・`admin`・`app`（OAuth のアプリ）・`system`・`operator` |
 | `actor_id` | `uuid` | NULL | — | 実際に操作した人（代理の人を含む） |
@@ -103,7 +103,7 @@ erDiagram
 | `action` | `text` | NOT NULL | — | `acl.grant`・`acl.revoke`・`policy.update`・`admin.role.grant`・`admin.event_access.read`・`room.approve`・`app_password.create`・`oauth_app.create`・`webhook.create`・`ics_publish.rotate`・`reply.accept_unverified`・`invite.accept_pending`・`export.create`・`sso.update`・`scim.update` など |
 | `target_kind` | `text` | NOT NULL | — | `calendar`・`event_object`・`user`・`group`・`resource`・`app`・`channel` など |
 | `target_id` | `text` | NOT NULL | — | 対象の ID |
-| `changed_fields` | `text[]` | NOT NULL | `'{}'` | 変えた項目の名前（値は書かない） |
+| `changed_fields` | `text[]` | NOT NULL | `'{}'` | 変えた項目名（値は書かない） |
 | `reason_code` | `text` | NULL | — | |
 | `request_id` | `text` | NULL | — | |
 | `ip_hash` | `bytea` | NULL | — | IP の HMAC |
@@ -111,22 +111,22 @@ erDiagram
 | `row_hash` | `bytea` | NOT NULL | — | `SHA-256(prev_hash ‖ 行の正規化した形)` |
 
 - キー：PK `(tenant_id, at, id)`。
-- 索引：`(tenant_id, at DESC)` — 管理の画面と書き出し。`(tenant_id, target_kind, target_id, at)` — 対象ごとの履歴。
-- 書き込み：操作と同じトランザクション（I-19）。連鎖の前の行は、テナントの日ごとの行のロック（`pg_advisory_xact_lock(hash(tenant_id, 日))`）の中で読む。
-- 分割：`RANGE (at)`、1 か月、1 年。1 時間ごとに log-archive へ写し、日の終わりの `row_hash` を写す（[stores.md](stores.md) の 2 節）。
+- 索引：`(tenant_id, at DESC)` — 管理画面と書き出し。`(tenant_id, target_kind, target_id, at)` — 対象ごとの履歴。
+- 書き込み：操作と同じトランザクション（I-19）。連鎖の前の行は、テナントの日ごとの行ロック（`pg_advisory_xact_lock(hash(tenant_id, 日))`）の中で読む。
+- 分割：`RANGE (at)`、1 か月、1 年。1 時間ごとに log-archive へコピーし、日の終わりの `row_hash` をコピーする（[stores.md](stores.md) の 2 節）。
 - RLS：テナント。書き手のロールには `INSERT` だけ。読むのは組織の `auditor`・`super_admin`（個人のテナントは本人）。S1 の量：1 日 約 100 万行（仮定）。
 
 ### 2.2 `ops.platform_audit_events`
 
-運用者の JIT のアクセス、break-glass、テナントをまたぐ関数の呼び出しの集計、tzdb のバージョンの採用、`sync_epoch` の更新、データの直接の修正、テナントの削除、送信の上限の変更。
+運用者の JIT のアクセス、break-glass、テナントをまたぐ関数の呼び出しの集計、tzdb のバージョンの採用、`sync_epoch` の更新、データの直接の修正、テナントの削除、送信上限の変更。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `at` | `timestamptz` | NOT NULL | `now()` | 分割の鍵 |
+| `at` | `timestamptz` | NOT NULL | `now()` | パーティションキー |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `tenant_id` | `uuid` | NULL | — | 関わるテナント（全体の操作は NULL） |
 | `actor_kind` | `text` | NOT NULL | — | `operator`・`service`・`workflow` |
-| `actor_id` | `text` | NOT NULL | — | 運用者の ID かサービスの名前 |
+| `actor_id` | `text` | NOT NULL | — | 運用者の ID かサービス名 |
 | `action` | `text` | NOT NULL | — | `jit.grant`・`break_glass`・`cross_tenant.summary`・`tzdata.activate`・`sync_epoch.bump`・`data.fix`・`tenant.purge`・`quota.override` など |
 | `target_kind`・`target_id` | `text` | NULL | — | |
 | `detail` | `jsonb` | NOT NULL | `'{}'` | 数と ID だけ（予定の中身を入れない） |
@@ -136,11 +136,11 @@ erDiagram
 - キー：PK `(at, id)`。
 - 索引：`(tenant_id, at) WHERE tenant_id IS NOT NULL`。
 - 分割：`RANGE (at)`、1 か月。DB は 1 年、log-archive に 5 年（L5 の確認待ち）。
-- RLS：なし（`ops`）。全ロールが追記だけ。読むのはセキュリティの担当。S1 の量：1 日 数万行。
+- RLS：なし（`ops`）。全ロールが追記だけ。読むのはセキュリティ担当。S1 の量：1 日 数万行。
 
 ### 2.3 `legal_hold_rows`
 
-法的な保全の間に落とす分割の、保全のテナントの行の写し（[ADR-0042](../../decisions/0042-audit-log-and-data-lifecycle.md)、D-22）。
+法的な保全の間に落とす分割の、保全のテナントの行のコピー（[ADR-0042](../../decisions/0042-audit-log-and-data-lifecycle.md)、D-22）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -152,14 +152,14 @@ erDiagram
 | `copied_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, hold_id, source_table, source_pk)`。
-- 書き込み：`partition-maintenance` が分割を落とす前に、`legal_holds` の有効なテナントの行を写す。
-- RLS：テナント。保持：保全の終わりの後、元の表の保持の期間が過ぎたら消す。S1 の量：平常は 0。
+- 書き込み：`partition-maintenance` がパーティションを削除する前に、`legal_holds` の有効なテナントの行をコピーする。
+- RLS：テナント。保持：保全の終わりの後、元の表の保持期間が過ぎたら消す。S1 の量：平常は 0。
 
 ## 3. 保持と保全（`ops`）
 
 ### 3.1 `ops.retention_policies`
 
-保持の期間の正本（[ADR-0042](../../decisions/0042-audit-log-and-data-lifecycle.md)）。CI が Terraform の S3 のライフサイクルと比べる。
+保持期間の正本（[ADR-0042](../../decisions/0042-audit-log-and-data-lifecycle.md)）。CI が Terraform の S3 のライフサイクルと比べる。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -167,11 +167,11 @@ erDiagram
 | `store` | `text` | NOT NULL | — | `aurora`・`s3`・`cloudwatch`・`client` |
 | `period_days` | `integer` | NULL | — | NULL は「決めるまで消さない」（`booking_pii`） |
 | `basis` | `text` | NOT NULL | — | 根拠（ADR、法務の結論） |
-| `l5_version` | `text` | NULL | — | 法務の L5 の結論のバージョン（それまで NULL で、既定の値） |
+| `l5_version` | `text` | NULL | — | 法務の L5 の結論のバージョン（それまで NULL で、既定値） |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `data_kind`。
-- RLS：なし（`ops`）。書くのは `maintenance`（マイグレーションの種の値と、L5 の後の更新）。S1 の量：数十行。
+- RLS：なし（`ops`）。書くのは `maintenance`（マイグレーションのシードの値と、L5 の後の更新）。S1 の量：数十行。
 
 ### 3.2 `ops.legal_holds`
 
@@ -197,34 +197,34 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `smallint` | NOT NULL | `1` | |
-| `sync_epoch` | `integer` | NOT NULL | `1` | 同期のトークンの `epoch`。DR の切り替えと時点への復元で上げる（D-11） |
-| `dr_epoch` | `integer` | NOT NULL | `0` | DR の切り替えの回。切り替えと時点への復元で、書き込みを開ける前に、前に使ったどの値よりも大きくする。`version`・`change_seq` の跳びと、`event_objects.seq_margin_epoch` との比べに使う |
+| `sync_epoch` | `integer` | NOT NULL | `1` | 同期トークンの `epoch`。DR の切り替えと時点への復元で上げる（D-11） |
+| `dr_epoch` | `integer` | NOT NULL | `0` | DR の切り替えの回。切り替えと時点への復元で、書き込みを再開する前に、前に使ったどの値よりも大きくする。`version`・`change_seq` の飛びと、`event_objects.seq_margin_epoch` との比較に使う |
 | `dr_epoch_started_at` | `timestamptz` | NULL | — | 最後の切り替えの時刻 |
 | `reminder_planned_through` | `timestamptz` | NOT NULL | `now()` | リマインダーの計画の行を書き終えた端（送る時刻。[ADR-0030](../../decisions/0030-reminder-planning-horizon-and-replan.md)） |
 | `switch_log` | `jsonb` | NOT NULL | `'[]'` | 切り替えの記録（時刻、向き、RPO の見積もり） |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `id`。CHECK：`id = 1`。
-- 読み出し：全サービスが 10 秒ごとに読み、写しを持つ。トークンの検査に使う。
+- 読み出し：全サービスが 10 秒ごとに読み、コピーを持つ。トークンの検査に使う。
 - RLS：なし（`ops`）。書くのは DR のワークフロー（`maintenance`）。プラットフォームの監査に書く。`reminder_planned_through` の列だけは、`reminder-planner` が毎時に書く（`app` にこの列の `UPDATE` だけを許す。監査には書かない）。
 
 ### 4.2 `ops.reconciliation_findings`
 
-照合が見つけた不一致（[observability.md](../observability.md) の 4 節）。ID と理由のコードだけ。
+照合が見つけた不一致（[observability.md](../observability.md) の 4 節）。ID と理由コードだけ。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `found_at` | `timestamptz` | NOT NULL | `now()` | 分割の鍵 |
+| `found_at` | `timestamptz` | NOT NULL | `now()` | パーティションキー |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `kind` | `text` | NOT NULL | — | `occurrence_index`・`stale_tzdata`・`attendee_copy`・`room_overlap`・`reminder_missing`・`redact_audit`・`change_seq_gap` |
 | `tenant_id` | `uuid` | NULL | — | |
 | `target_kind` | `text` | NOT NULL | — | `event_object`・`calendar`・`resource`・`reminder` など |
 | `target_id` | `text` | NOT NULL | — | |
 | `reason_code` | `text` | NOT NULL | — | `missing_row`・`extra_row`・`time_mismatch`・`stale_tzdata`・`no_plan`・`late`・`dropped_unexpected` など |
-| `route` | `text` | NULL | — | 応答の監査の経路（`api`・`caldav`・`ics`・`freebusy`） |
+| `route` | `text` | NULL | — | 応答の監査経路（`api`・`caldav`・`ics`・`freebusy`） |
 | `fixed_at` | `timestamptz` | NULL | — | 直した時刻 |
 
 - キー：PK `(found_at, id)`。
 - 索引：`(kind, found_at) WHERE fixed_at IS NULL`。
 - 分割：`RANGE (found_at)`、1 か月、90 日（本システムの値。L5 の確認待ち）。
-- RLS：なし（`ops`）。書くのは照合のジョブ、読むのは `slo_aggregator` と運用。S1 の量：平常は 1 日 数件。
+- RLS：なし（`ops`）。書くのは照合ジョブ、読むのは `slo_aggregator` と運用。S1 の量：平常は 1 日 数件。

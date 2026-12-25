@@ -7,9 +7,9 @@
 | `booking_pages` | 内（持ち主） | ページの設定 |
 | `booking_availability` | 内 | 曜日ごとの受け付けの時間 |
 | `booking_date_overrides` | 内 | 日付ごとの上書き |
-| `booking_questions` | 内 | 足した質問 |
+| `booking_questions` | 内 | 追加した質問 |
 | `bookings` | 内 | 予約と予約者 |
-| `booking_reservations` | 内 | 予約の区間（排他の制約） |
+| `booking_reservations` | 内 | 予約の区間（排他制約） |
 | `booking_idempotency` | 内 | `Idempotency-Key`（24 時間） |
 | `ops.booking_slug_directory` | 外 | `slug` → テナントとページ（X6） |
 | `ops.booking_manage_directory` | 外 | 管理のリンクのハッシュ → テナントと予約（X6） |
@@ -122,7 +122,7 @@ erDiagram
 
 - `bookings ||--|{ booking_reservations` は、予約 1 つに区間が 1 つ以上（時刻を変えた予約は、新しい予約と区間を作る）。
 - `bookings ||--o| event_objects` は、予約から作った予定（`confirmed` になってから作る。`held` の間は NULL）。予約から作られていない予定は多い。
-- `reminder_plans`（`ops`）は `kind = booker` の行で `booking_id` を持つ論理の参照。
+- `reminder_plans`（`ops`）は `kind = booker` の行で `booking_id` を持つ論理参照。
 
 ## 2. `booking_pages`
 
@@ -134,7 +134,7 @@ erDiagram
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `host_user_id` | `uuid` | NOT NULL | — | 持ち主 |
 | `target_calendar_id` | `uuid` | NOT NULL | — | 予定を作るカレンダー |
-| `check_calendar_ids` | `uuid[]` | NOT NULL | — | 空きを確かめるカレンダー（持ち主が `writer` 以上、10 まで。既定は主のカレンダー） |
+| `check_calendar_ids` | `uuid[]` | NOT NULL | — | 空きを確認するカレンダー（持ち主が `writer` 以上、10 まで。既定はメインカレンダー） |
 | `title` | `text` | NOT NULL | — | |
 | `description`・`location`・`conference_url` | `text` | NULL | — | |
 | `duration_min` | `smallint` | NOT NULL | `30` | 5〜480 |
@@ -148,7 +148,7 @@ erDiagram
 | `booker_reminders` | `jsonb` | NOT NULL | `'[{"method":"email","minutes":1440}]'` | 予約者へのリマインダー（メールだけ、5 件） |
 | `consent_required` | `boolean` | NOT NULL | `false` | 同意のチェック（既定は L6 の後） |
 | `privacy_links` | `jsonb` | NOT NULL | `'{}'` | 持ち主（組織）の方針のリンク |
-| `answers_in_description` | `boolean` | NOT NULL | `true` | 予約者の答えを予定の説明に入れる |
+| `answers_in_description` | `boolean` | NOT NULL | `true` | 予約者の回答を予定の説明に入れる |
 | `guests_can_invite_others` | `boolean` | NOT NULL | `false` | |
 | `cancel_cutoff_hours` | `smallint` | NOT NULL | `0` | 予約者の取り消し・変更を開始の N 時間前まで |
 | `slug` | `text` | NOT NULL | — | 80 ビットの base32（16 文字）。作り直すと古い URL は 404 |
@@ -156,7 +156,7 @@ erDiagram
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, id)`。UK `slug`（全体で一意）。FK `(tenant_id, host_user_id)` → `users`、`(tenant_id, target_calendar_id)` → `calendars`。
-- 索引：`(tenant_id, host_user_id)` — 持ち主のページの一覧と数。
+- 索引：`(tenant_id, host_user_id)` — 持ち主のページ一覧と数。
 - CHECK：上の範囲、`step_min IN (15,30,60) OR step_min = duration_min`、`cardinality(check_calendar_ids) BETWEEN 1 AND 10`、`jsonb_array_length(booker_reminders) <= 5`、`slug ~ '^[a-z2-7]{16}$'`、`status IN (...)`。
 - RLS：テナント。組織の `booking_pages_policy = disabled` で全ページを `paused` にする。`slug` を書くトランザクションで `ops.booking_slug_directory` も書く。S1 の量：約 10 万行。
 
@@ -169,10 +169,10 @@ erDiagram
 | `tenant_id`・`page_id` | `uuid` | NOT NULL | — | |
 | `weekday` | `smallint` | NOT NULL | — | 0＝日曜〜6＝土曜 |
 | `idx` | `smallint` | NOT NULL | — | 曜日の中の順（0〜2） |
-| `start_local`・`end_local` | `time` | NOT NULL | — | ページのタイムゾーンの壁時計の `[開始, 終わり)` |
+| `start_local`・`end_local` | `time` | NOT NULL | — | ページのタイムゾーンの現地時刻の `[開始, 終わり)` |
 
 - キー：PK `(tenant_id, page_id, weekday, idx)`。FK → `booking_pages ON DELETE CASCADE`。
-- CHECK：`weekday BETWEEN 0 AND 6`、`idx BETWEEN 0 AND 2`、`end_local > start_local`。範囲の重なりは `packages/writer` で拒む。
+- CHECK：`weekday BETWEEN 0 AND 6`、`idx BETWEEN 0 AND 2`、`end_local > start_local`。範囲の重なりは `packages/writer` で拒否する。
 
 ### 3.2 `booking_date_overrides`
 
@@ -197,7 +197,7 @@ erDiagram
 
 - キー：PK `(tenant_id, page_id, idx)`。FK → `booking_pages ON DELETE CASCADE`。
 - CHECK：`idx BETWEEN 0 AND 4`、`max_length BETWEEN 1 AND 500`。
-- RLS：3 表ともテナント。S1 の量：ページの数の数倍。
+- RLS：3 表ともテナント。S1 の量：ページ数の数倍。
 
 ## 4. `bookings`
 
@@ -213,25 +213,25 @@ erDiagram
 | `start_utc`・`end_utc` | `timestamptz` | NOT NULL | — | 予約の枠（派生の値。tzdb の再計算では区間と一緒に直す） |
 | `booker_name_ciphertext` | `bytea` | NULL | — | 予約者の名前（暗号文。消した後は NULL） |
 | `booker_email_ciphertext` | `bytea` | NULL | — | 予約者のメールアドレス（同上） |
-| `booker_email_hash` | `bytea` | NULL | — | 開示・削除の請求で探す SHA-256 |
+| `booker_email_hash` | `bytea` | NULL | — | 開示・削除請求で探す SHA-256 |
 | `answers_ciphertext` | `bytea` | NULL | — | 答え（JSON の暗号文） |
 | `booker_timezone` | `text` | NOT NULL | — | 予約者のタイムゾーン（メールの表示） |
 | `status` | `text` | NOT NULL | — | `held`・`confirmed`・`cancelled`・`rescheduled`・`released` |
 | `manage_token_hash` | `bytea` | NOT NULL | — | 管理のリンクの `token`（160 ビット）の SHA-256 |
 | `verification_code_hash` | `bytea` | NULL | — | 6 桁のコードのハッシュ（`held` の間） |
 | `verification_attempts` | `smallint` | NOT NULL | `0` | 5 回まで |
-| `verification_sends` | `smallint` | NOT NULL | `0` | 送り直し 3 回まで |
-| `rescheduled_to` | `uuid` | NULL | — | 変更の後の新しい予約 |
+| `verification_sends` | `smallint` | NOT NULL | `0` | 再送 3 回まで |
+| `rescheduled_to` | `uuid` | NULL | — | 変更後の新しい予約 |
 | `consent_at` | `timestamptz` | NULL | — | 同意のチェック |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `confirmed_at`・`cancelled_at` | `timestamptz` | NULL | — | |
-| `pii_redacted_at` | `timestamptz` | NULL | — | 予約者の情報を伏せた時刻（期間は L5・L6 の後。それまで消さない） |
+| `pii_redacted_at` | `timestamptz` | NULL | — | 予約者の情報をマスクした時刻（期間は L5・L6 の後。それまで消さない） |
 
 - キー：PK `(tenant_id, id)`。UK `manage_token_hash`。FK `(tenant_id, page_id)` → `booking_pages`、`(tenant_id, event_object_id)` → `event_objects`、`(tenant_id, rescheduled_to)` → `bookings`。
-- 索引：`(tenant_id, host_user_id, start_utc)` — 持ち主の予約の一覧、1 日の上限の数え。`(tenant_id, booker_email_hash)` — 開示・削除の請求。`(tenant_id, event_object_id)` — 持ち主が予定を消した・動かした時に予約を引く。
+- 索引：`(tenant_id, host_user_id, start_utc)` — 持ち主の予約一覧、1 日の上限のカウント。`(tenant_id, booker_email_hash)` — 開示・削除請求。`(tenant_id, event_object_id)` — 持ち主が予定を消した・動かした時に予約を引く。
 - CHECK：`status IN (...)`、`verification_attempts <= 5`、`verification_sends <= 3`、`status <> 'confirmed' OR event_object_id IS NOT NULL`、`end_utc > start_utc`。
 - 管理のリンク `https://book.<brand>.<domain>/m/<token>` からテナントを決めるのは `ops.booking_manage_directory`（8 節。ADR-0004 の X6）。
-- 暗号文の鍵は `app-secrets`、暗号化のコンテキスト `booking-pii`（[ADR-0041](../../decisions/0041-encryption-keys-and-secret-storage.md)）。予約の要求の IP は持たない。
+- 暗号文の鍵は `app-secrets`、暗号化コンテキスト `booking-pii`（[ADR-0041](../../decisions/0041-encryption-keys-and-secret-storage.md)）。予約のリクエストの IP は持たない。
 - RLS：テナント。S1 の量：約 300 万行（仮定）。
 
 ## 5. `booking_reservations`
@@ -242,7 +242,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `host_user_id` | `uuid` | NOT NULL | — | 持ち主（全部のページで共通の区間） |
+| `host_user_id` | `uuid` | NOT NULL | — | 持ち主（すべてのページで共通の区間） |
 | `page_id` | `uuid` | NOT NULL | — | |
 | `booking_id` | `uuid` | NOT NULL | — | |
 | `span` | `tstzrange` | NOT NULL | — | `[開始, 終わり + 間の時間)` |
@@ -258,10 +258,10 @@ ALTER TABLE booking_reservations ADD CONSTRAINT booking_reservations_no_overlap
 ```
 
 - キー：PK `(tenant_id, id)`。FK `(tenant_id, booking_id)` → `bookings`、`(tenant_id, page_id)` → `booking_pages`。
-- 排他の制約：上（I-2）。取り消し・変更・期限切れは `status = released`（行を消さない）。
-- 索引：GiST の排他の制約 — 枠の計算で持ち主の区間を読む（`span && [from, to)`）。`(tenant_id, host_user_id, hold_expires_at) WHERE status = 'held'` — 期限の切れた `held` を、同じ持ち主の次の予約のトランザクションで `released` にする。`(tenant_id, host_user_id) WHERE status = 'needs_review'` — 制約の外の区間を、枠の計算と新しい予約で読む。
+- 排他制約：上（I-2）。取り消し・変更・期限切れは `status = released`（行を消さない）。
+- 索引：GiST の排他制約 — 枠の計算で持ち主の区間を読む（`span && [from, to)`）。`(tenant_id, host_user_id, hold_expires_at) WHERE status = 'held'` — 期限の切れた `held` を、同じ持ち主の次の予約のトランザクションで `released` にする。`(tenant_id, host_user_id) WHERE status = 'needs_review'` — 制約の外の区間を枠の計算と新しい予約で読む。
 - CHECK：`status IN ('held','confirmed','needs_review','released')`、`(status = 'held') = (hold_expires_at IS NOT NULL)`、`NOT isempty(span)`。
-- 書き込み：持ち主の主のカレンダーの行をロックした同じトランザクションで書き、`calendars.booking_seq` を上げる（D-19。枠のキャッシュの鍵）。`calendars.booking_tzdata_version` が今のバージョンと違えば、先に持ち主の区間をまとめて置き直す（D-33）。予定のない `held` の行は、前のバージョンのページのタイムゾーンで壁時計の時刻に戻してから解き直す。
+- 書き込み：持ち主のメインカレンダーの行をロックした同じトランザクションで書き、`calendars.booking_seq` を上げる（D-19。枠のキャッシュのキー）。`calendars.booking_tzdata_version` が現在のバージョンと違えば、先に持ち主の区間をまとめて入れ直す（D-33）。予定のない `held` の行は、前のバージョンのページのタイムゾーンで現地時刻に戻してから解き直す。
 - 分割：しない（D-5）。`lifecycle` が毎日、`upper(span) < now() − 30 日` の `released` の行を消す。終わった `confirmed`・`needs_review` の行も 30 日後に消す（予約の記録は `bookings` に残る）。
 - RLS：テナント。S1 の量：約 50 万行。
 
@@ -276,7 +276,7 @@ ALTER TABLE booking_reservations ADD CONSTRAINT booking_reservations_no_overlap
 | `request_hash` | `bytea` | NOT NULL | — | 本文の SHA-256（同じキーで本文が違えば 422） |
 | `booking_id` | `uuid` | NULL | — | |
 | `response_status` | `smallint` | NOT NULL | — | |
-| `response` | `jsonb` | NOT NULL | — | 予約者に返した本文（予約の ID と状態だけ。個人の情報を入れない） |
+| `response` | `jsonb` | NOT NULL | — | 予約者に返した本文（予約の ID と状態だけ。個人情報を入れない） |
 | `expires_at` | `timestamptz` | NOT NULL | `now() + interval '24 hours'` | |
 
 - キー：PK `(tenant_id, page_id, idem_key)`。
@@ -296,7 +296,7 @@ ALTER TABLE booking_reservations ADD CONSTRAINT booking_reservations_no_overlap
 
 - キー：PK `slug`。
 - 索引：`(tenant_id, page_id)` — 作り直し・削除で古い行を消す。
-- RLS：なし（`ops`）。読むのは `resolver`（`booking`）。状態（`paused` など）は持たず、解決の後にテナントの中で確かめる。S1 の量：約 10 万行。
+- RLS：なし（`ops`）。読むのは `resolver`（`booking`）。状態（`paused` など）は持たず、解決の後にテナントの中で確認する。S1 の量：約 10 万行。
 
 ## 8. `ops.booking_manage_directory`
 

@@ -3,7 +3,7 @@
 [data-model.md](../data-model.md) の一部。テナントの設定、データ辞書（テーブル・フィールド・上書き・選択肢）、番号、メタデータのバージョン、設定のパッケージの表を定義する。振る舞い（保存の流れ、型の検証、2 段の削除、パッケージのプレビュー）は [data-dictionary-and-tables.md](../data-dictionary-and-tables.md) を正とする。規約（ID、RLS、NULL の行、共通の列）は [data-model.md](../data-model.md) の 3 節にある。
 
 - 「メタデータの共通の列」は `stable_key`、`rev`、`content_hash`、`updated_in_version`、`deleted_at`、`created_at`、`created_by`、`updated_at`、`updated_by` の 9 列（[data-model.md](../data-model.md) の 3.9 節）。表では 1 行にまとめて書く。
-- NULL の行を持つ表（`dict_table`、`dict_field`、`dict_choice_set`、`dict_choice`、`number_def`）は、主キーを `id` だけにし、参照の先が同じテナントか NULL の行であることをトリガー `check_shared_ref()` で確かめる（[data-model.md](../data-model.md) の 3.3 節）。
+- NULL の行を持つ表（`dict_table`、`dict_field`、`dict_choice_set`、`dict_choice`、`number_def`）は、主キーを `id` だけにし、参照先が同じテナントか NULL の行であることをトリガー `check_shared_ref()` で確認する（[data-model.md](../data-model.md) の 3.3 節）。
 
 ## 1. ER 図
 
@@ -113,21 +113,21 @@ erDiagram
 
 ### 2.1 `tenant_setting`
 
-テナントの既定の値（言語、タイムゾーン、環境、業務の既定）。1 テナント 1 行。テナントの作成の時に作る。2026-09-28 の統合で足した（各文書の「テナントの設定」の置き場所）。
+テナントの既定値（言語、タイムゾーン、環境、業務の既定）。1 テナント 1 行。テナントの作成時に作る。2026-09-28 の統合で足した（各文書の「テナントの設定」の置き場所）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `default_language` | `text` | NOT NULL | `'ja'` | `ja`・`en`（[portal-and-ui.md](../portal-and-ui.md) の 7.1 節） |
-| `time_zone` | `text` | NOT NULL | `'Asia/Tokyo'` | IANA の名前。表示と日次のジョブの境目 |
-| `environment` | `text` | NOT NULL | — | `production`・`sub_production`。制御の面の台帳の写し（[ADR-0002](../../decisions/0002-tenancy-and-isolation.md)） |
+| `time_zone` | `text` | NOT NULL | `'Asia/Tokyo'` | IANA の名前。表示と日次ジョブの境目 |
+| `environment` | `text` | NOT NULL | — | `production`・`sub_production`。コントロールプレーンの台帳の複製（[ADR-0002](../../decisions/0002-tenancy-and-isolation.md)） |
 | `options` | `jsonb` | NOT NULL | `'{}'` | 小さな業務の既定。キーは Zod で検証する：`reopen_window_days`（14）、`auto_close_days`（7、0〜30）、`accept_unregistered_sender`（偽）、`treat_unverified_as_untrusted`（偽）、`show_unreadable_changes_on_schedule`（偽）、`assignee_overlap_check`（真）、`prod_package_apply_requires_approval`（真）、`default_assignment_group`（テーブルの ID → グループの ID。割り当ての規則に一致がないとき）。ログインと成り代わりの方針は `tenant_auth_policy`（[identity-and-access.md](identity-and-access.md) の 6.3 節）に持つ |
 | `version` | `bigint` | NOT NULL | `1` | |
 | `updated_at`・`updated_by` | `timestamptz`・`uuid` | NOT NULL・NULL | — | |
 
 - キー：PK `(tenant_id)`。
 - CHECK：`default_language IN ('ja','en')`、`environment IN ('production','sub_production')`。
-- 設定の変更はメタデータの変更として `meta_version` を上げる（[ADR-0010](../../decisions/0010-metadata-versions-and-config-packages.md)）。パッケージでは移さない（テナントごとの値）。
+- 設定変更はメタデータの変更として `meta_version` を上げる（[ADR-0010](../../decisions/0010-metadata-versions-and-config-packages.md)）。パッケージでは移さない（テナントごとの値）。
 - 保持：テナント。S1 の量：300 行。
 
 ### 2.2 `tenant_meta`
@@ -137,18 +137,18 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
-| `meta_version` | `bigint` | NOT NULL | `1` | 単調に増える。メタデータの変更のトランザクションで 1 上げる |
+| `meta_version` | `bigint` | NOT NULL | `1` | 単調に増える。メタデータ変更のトランザクションで 1 上げる |
 | `acl_version` | `bigint` | NOT NULL | `1` | ロール・所属・利用者の属性・ACL の変更で 1 上げる |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id)`。
-- CHECK：`meta_version > 0`、`acl_version > 0`。更新のトリガーで減る値を拒む。
-- 同じテナントのメタデータの変更は、この行の `FOR UPDATE` で直列になる。
+- CHECK：`meta_version > 0`、`acl_version > 0`。更新のトリガーで減る値を拒否する。
+- 同じテナントのメタデータ変更は、この行の `FOR UPDATE` で直列になる。
 - 保持：テナント。S1 の量：300 行。
 
 ### 2.3 `meta_change`
 
-メタデータの変更の記録（追記だけ）。定義元：[data-dictionary-and-tables.md](../data-dictionary-and-tables.md) の 9.1 節。
+メタデータの変更記録（追記だけ）。定義元：[data-dictionary-and-tables.md](../data-dictionary-and-tables.md) の 9.1 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -162,7 +162,7 @@ erDiagram
 | `objects` | `jsonb` | NOT NULL | — | `[{kind, stable_key, id, op, before_hash, after_hash}]` |
 
 - キー：PK `(tenant_id, meta_version)`。FK `(tenant_id, package_id)` → `config_package`、`(tenant_id, package_apply_id)` → `config_package_apply`。
-- 索引：`(tenant_id, package_id) WHERE package_id IS NOT NULL` — パッケージを固めるときに変更を集める。`(tenant_id, committed_at DESC)` — 管理の画面の変更の履歴。
+- 索引：`(tenant_id, package_id) WHERE package_id IS NOT NULL` — パッケージを固めるときに変更を集める。`(tenant_id, committed_at DESC)` — 管理画面の変更履歴。
 - アプリのロールは `INSERT`・`SELECT` だけ（追記だけ）。
 - 保持：監査と同じ 7 年（[security.md](../security.md) の 9 節）。パーティションを持たない（量が小さい）ので、保守のジョブが古い行を消す。S1 の量：1 テナント 1 日 数百行、全体で年 1,000 万行。
 
@@ -176,18 +176,18 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | 組み込みはコードのバージョンで固定の値 |
 | `tenant_id` | `uuid` | NULL | — | 組み込みは NULL |
-| `name` | `text` | NOT NULL | — | 内部の名前。作成の後に変えない。テナントは `c_` で始める |
-| `label` | `text` | NOT NULL | — | 作成の時の言語の文言。訳は `translation` |
+| `name` | `text` | NOT NULL | — | 内部の名前。作成後に変えない。テナントは `c_` で始める |
+| `label` | `text` | NOT NULL | — | 作成時の言語の文言。訳は `translation` |
 | `parent_id` | `uuid` | NULL | — | 親のクラス（→ `dict_table`）。独立のテーブルは NULL |
 | `kind` | `text` | NOT NULL | — | `builtin`・`tenant_class`・`tenant_table` |
-| `physical` | `text` | NOT NULL | — | 置く物理の表：`task`・`ci`・`custom_record`・専用の表の名前（`user`、`kb_article` など） |
-| `depth` | `smallint` | NOT NULL | — | ルートからの段（0 始まり）。保存の時に計算する |
+| `physical` | `text` | NOT NULL | — | 置く物理の表：`task`・`ci`・`custom_record`・専用表名（`user`、`kb_article` など） |
+| `depth` | `smallint` | NOT NULL | — | ルートからの段（0 始まり）。保存時に計算する |
 | `audited` | `boolean` | NOT NULL | `true` | 組み込みは常に真（止められない） |
-| `requires_explicit_approval` | `boolean` | NOT NULL | `false` | 承認の期限切れの自動の承認を禁止する（[ADR-0016](../../decisions/0016-approvals.md)）。`change` は組み込みで真 |
+| `requires_explicit_approval` | `boolean` | NOT NULL | `false` | 承認の期限切れの自動承認を禁止する（[ADR-0016](../../decisions/0016-approvals.md)）。`change` は組み込みで真 |
 | `number_def_id` | `uuid` | NULL | — | → `number_def` |
 | `display_field_id` | `uuid` | NULL | — | 参照の表示の値に使うフィールド（→ `dict_field`） |
-| `searchable` | `boolean` | NOT NULL | `false` | 検索の索引 `record` に入れるか（[search.md](../search.md) の 3 節） |
-| メタデータの共通の列 | | | | `deleted_at` はテナントのテーブルの削除（行が 0 件のときだけ） |
+| `searchable` | `boolean` | NOT NULL | `false` | 検索用索引 `record` に入れるか（[search.md](../search.md) の 3 節） |
+| メタデータの共通の列 | | | | `deleted_at` はテナントテーブルの削除（行が 0 件のときだけ） |
 
 - キー：PK `(id)`。FK `parent_id` → `dict_table(id)`、`number_def_id` → `number_def(id)`、`display_field_id` → `dict_field(id)`（どれも `check_shared_ref()` で同じテナントか NULL の行）。UK `NULLS NOT DISTINCT (tenant_id, name)`。UK `(tenant_id, id)`（テナントの行からの複合の参照のため）。
 - 索引：`(tenant_id, parent_id)` — 子のクラスの一覧と継承のたどり。
@@ -203,21 +203,21 @@ erDiagram
 | `id` | `uuid` | NOT NULL | `uuidv7()` | `ext` のキー（短い形）にも使う |
 | `tenant_id` | `uuid` | NULL | — | |
 | `table_id` | `uuid` | NOT NULL | — | 宣言したクラス（→ `dict_table`） |
-| `name` | `text` | NOT NULL | — | 内部の名前。参照のフィールドは `_id` を付けない名前（`assignment_group`）。作成の後に変えない |
+| `name` | `text` | NOT NULL | — | 内部の名前。参照のフィールドは `_id` を付けない名前（`assignment_group`）。作成後に変えない |
 | `label` | `text` | NOT NULL | — | |
-| `type` | `text` | NOT NULL | — | 14 種：`string`・`text`・`integer`・`decimal`・`boolean`・`date`・`datetime`・`duration`・`choice`・`reference`・`email`・`url`・`journal`・`condition` |
+| `type` | `text` | NOT NULL | — | 14 種類：`string`・`text`・`integer`・`decimal`・`boolean`・`date`・`datetime`・`duration`・`choice`・`reference`・`email`・`url`・`journal`・`condition` |
 | `storage` | `text` | NOT NULL | — | `column`（型付きの列）・`ext`・`none`（`journal`） |
 | `column_name` | `text` | NULL | — | `storage = column` のとき。参照は `<name>_id` |
 | `max_length` | `integer` | NULL | — | `string`（既定 255、上限 4,000） |
 | `precision`・`scale` | `smallint` | NULL | — | `decimal` |
 | `ref_table_id` | `uuid` | NULL | — | `reference` の参照先（→ `dict_table`） |
-| `ref_condition` | `jsonb` | NULL | — | 参照の絞り込みの式の木 |
+| `ref_condition` | `jsonb` | NULL | — | 参照の絞り込みの式のツリー |
 | `on_delete` | `text` | NULL | `'clear'` | `reference`：`restrict`・`clear`・`cascade` |
 | `choice_set_id` | `uuid` | NULL | — | `choice`（→ `dict_choice_set`） |
 | `mandatory`・`read_only` | `boolean` | NOT NULL | `false` | |
 | `default_expr` | `jsonb` | NULL | — | 既定値の式 |
-| `indexed` | `boolean` | NOT NULL | `false` | `ext_index` に写すか。`reference` は常に真 |
-| `index_state` | `text` | NOT NULL | `'none'` | `none`・`building`（写すジョブの途中。「索引の準備中」）・`ready` |
+| `indexed` | `boolean` | NOT NULL | `false` | `ext_index` にコピーするか。`reference` は常に真 |
+| `index_state` | `text` | NOT NULL | `'none'` | `none`・`building`（コピーするジョブの途中。「索引の準備中」）・`ready` |
 | `searchable` | `boolean` | NOT NULL | `false` | 検索の入れ子の枠に入れるか。`string`・`text` だけ、1 テーブル 20 まで |
 | `audited` | `boolean` | NOT NULL | `true` | 外せるのはテナントのフィールドだけ |
 | `help` | `text` | NULL | — | |
@@ -228,7 +228,7 @@ erDiagram
 - キー：PK `(id)`。FK `table_id`・`ref_table_id` → `dict_table(id)`、`choice_set_id` → `dict_choice_set(id)`（`check_shared_ref()`）。UK `NULLS NOT DISTINCT (tenant_id, table_id, name)`。UK `(tenant_id, id)`。
 - 索引：`(table_id, tenant_id)` — 実効の辞書のコンパイル（組み込み ＋ テナント）。`(purge_after) WHERE purge_after IS NOT NULL` — 値を消すジョブ。`(tenant_id, ref_table_id) WHERE type = 'reference'` — 参照先の削除の逆引き。
 - CHECK：`tenant_id IS NULL OR name LIKE 'c\_%'`、`(storage = 'column') = (column_name IS NOT NULL)`、`type <> 'reference' OR (ref_table_id IS NOT NULL AND indexed)`、`type <> 'choice' OR choice_set_id IS NOT NULL`、`NOT searchable OR type IN ('string','text')`、`tenant_id IS NULL OR storage <> 'column'`（テナントのフィールドは `ext` だけ）。
-- 上限（1 クラスと祖先のテナントのフィールド 300、索引 20、参照 50）は保存の時にアプリで数える（[ADR-0007](../../decisions/0007-physical-layout-and-extension-index.md)）。
+- 上限（1 クラスと祖先のテナントのフィールド 300、索引 20、参照 50）は保存時にアプリで数える（[ADR-0007](../../decisions/0007-physical-layout-and-extension-index.md)）。
 - 保持：メタデータ。S1 の量：組み込み 約 1,500 行、テナントの行は全体で数十万行。
 
 ### 3.3 `dict_override`
@@ -313,8 +313,8 @@ erDiagram
 | `next` | `bigint` | NOT NULL | — | 次に払い出す数 |
 
 - キー：PK `(tenant_id, number_def_id)`。FK `number_def_id` は `check_shared_ref()`。
-- CHECK：`next >= 1`。減らす更新はトリガーで拒む（巻き戻しの誤りを防ぐ。runbook `number-counter-exhausted-or-reset.md`）。
-- テナントの移動では、そのまま写す（[infrastructure.md](../infrastructure.md) の 4.2 節）。
+- CHECK：`next >= 1`。減らす更新はトリガーで拒否する（巻き戻しの誤りを防ぐ。runbook `number-counter-exhausted-or-reset.md`）。
+- テナントの移動では、そのままコピーする（[infrastructure.md](../infrastructure.md) の 4.2 節）。
 - 保持：テナント。S1 の量：1 テナント 10 行ほど。
 
 ## 5. 設定のパッケージ
@@ -335,13 +335,13 @@ erDiagram
 | `item_count` | `integer` | NULL | — | |
 | `created_at`・`created_by`・`sealed_at`・`sealed_by` | | | | |
 
-- キー：PK `(tenant_id, id)`。UK `(tenant_id, created_by) WHERE state = 'open'`（1 人が「今のパッケージ」にできるのは 1 つ）。
+- キー：PK `(tenant_id, id)`。UK `(tenant_id, created_by) WHERE state = 'open'`（1 人が「現在のパッケージ」にできるのは 1 つ）。
 - CHECK：`(state = 'sealed') = (body IS NOT NULL AND signature IS NOT NULL)`、`item_count <= 5000`。固めた行は更新のトリガーで変えさせない。
 - 保持：テナント（`tenant_admin` が消すまで）。S1 の量：1 テナント 年 数百行。
 
 ### 5.2 `config_package_apply`
 
-移送先での、パッケージのプレビューと適用の記録。パッケージの JSON は、元のテナントでダウンロードしたものを移送先にアップロードして受ける（テナントをまたいで DB を読まない。署名と `config_package_source` で確かめる）。定義元：同じ文書の 10.4・10.5 節。
+移送先での、パッケージのプレビューと適用の記録。パッケージの JSON は、元のテナントでダウンロードしたものを移送先にアップロードして受ける（テナントをまたいで DB を読まない。署名と `config_package_source` で確認する）。定義元：同じ文書の 10.4・10.5 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -354,7 +354,7 @@ erDiagram
 | `state` | `text` | NOT NULL | `'previewed'` | `previewed`・`awaiting_approval`・`applied`・`failed`・`cancelled` |
 | `preview` | `jsonb` | NOT NULL | — | 項目ごとの DT-PKG-001 の判定 |
 | `resolutions` | `jsonb` | NOT NULL | `'{}'` | 衝突ごとの人の選択（`take_package`・`keep_target`） |
-| `before_content` | `jsonb` | NULL | — | 適用の前の各項目の内容（取り消しの逆のパッケージの元） |
+| `before_content` | `jsonb` | NULL | — | 適用前の各項目の内容（取り消しの逆のパッケージの元） |
 | `approval_set_id` | `uuid` | NULL | — | 本番への適用の別の人の承認（→ `approval_set`） |
 | `reverses_apply_id` | `uuid` | NULL | — | 取り消しの適用のとき、元の適用 |
 | `applied_meta_version` | `bigint` | NULL | — | |
@@ -377,5 +377,5 @@ erDiagram
 | `created_at`・`created_by` | | | | |
 
 - キー：PK `(tenant_id, source_tenant_id)`。
-- 同じ顧客・同じセルであることは、登録の時に制御の面の台帳の写しで確かめる（[ADR-0002](../../decisions/0002-tenancy-and-isolation.md)）。
+- 同じ顧客・同じセルであることは、登録時にコントロールプレーンの台帳の複製で確認する（[ADR-0002](../../decisions/0002-tenancy-and-isolation.md)）。
 - 保持：テナント。S1 の量：数百行。

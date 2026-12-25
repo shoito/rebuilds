@@ -107,9 +107,9 @@ fork のネットワーク。objects を共有する単位で、配置の単位�
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | bigint | NO | IDENTITY | ディスク上の `/data/networks/<下 2 桁>/<id>/` |
-| `root_repo_id` | bigint | YES | | ネットワークの根。根を削除したら別の fork に移す |
+| `root_repo_id` | bigint | YES | | ネットワークのルート。ルートを削除したら別の fork に移す |
 | `visibility_class` | text | NO | | `public`・`private`（`internal` は `private` に入れる） |
-| `placement_class` | text | NO | `'standard'` | `standard`・`large`（専用のノードの群） |
+| `placement_class` | text | NO | `'standard'` | `standard`・`large`（専用ノードのグループ） |
 | `size_bytes` | bigint | NO | 0 | 保守のたびに書く |
 | `created_at` | timestamptz | NO | now() | |
 | `updated_at` | timestamptz | NO | now() | |
@@ -122,7 +122,7 @@ fork のネットワーク。objects を共有する単位で、配置の単位�
 
 リポジトリ。権限・採番・ネットワークの参照の中心。出典：[identity-and-permissions.md](../identity-and-permissions.md) の 4.1・11 節、[issues.md](../issues.md) の 1 節、[pull-requests.md](../pull-requests.md) の 6.1 節。
 
-- 区分：R（`metadata:read`）／分割：なし／保持：削除で `deleted_at`。90 日の後に消去（[ADR-0030](../../decisions/0030-data-retention-and-deletion.md)）／S1：100 万行（削除済みを含め 110 万）
+- 区分：R（`metadata:read`）／分割：なし／保持：削除で `deleted_at`。90 日後に消去（[ADR-0030](../../decisions/0030-data-retention-and-deletion.md)）／S1：100 万行（削除済みを含め 110 万）
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -145,25 +145,25 @@ fork のネットワーク。objects を共有する単位で、配置の単位�
 | `archived_at` | timestamptz | YES | | |
 | `disabled_reason` | text | YES | | `abuse`・`legal`（HTTP 451）・`dmca`。`enforcement_actions` に残っている行から求める。措置の関数だけが書く |
 | `disabled_at` | timestamptz | YES | | 残っている行のうち、最も古い時刻 |
-| `search_version` | bigint | NO | 1 | 検索の文書とシャードに入る値（名前、公開の種類、持ち主、主な言語、トピック、アーカイブなど）を変えるたびに 1 上げる。文書のバージョンに足す（[search.md](../search.md) の 4.3・5.3 節） |
+| `search_version` | bigint | NO | 1 | 検索の文書とシャードに入る値（名前、公開範囲、持ち主、主な言語、トピック、アーカイブなど）を変えるたびに 1 上げる。文書のバージョンに追加する（[search.md](../search.md) の 4.3・5.3 節） |
 | `created_at` | timestamptz | NO | now() | |
 | `updated_at` | timestamptz | NO | now() | |
 | `deleted_at` | timestamptz | YES | | |
 
 - PK：`id`。FK：`owner_id` → `owners.id`、`network_id` → `repository_networks.id`、`parent_repo_id` → `repositories.id`。
 - UK：`(owner_id, name) WHERE deleted_at IS NULL`。
-- CHECK：`visibility IN (...)`、`parent_repo_id <> id`、`next_issue_number >= 1`、`(disabled_reason IS NULL) = (disabled_at IS NULL)`。`owner_id` が bot・ghost でないことはアプリで確かめる。
+- CHECK：`visibility IN (...)`、`parent_repo_id <> id`、`next_issue_number >= 1`、`(disabled_reason IS NULL) = (disabled_at IS NULL)`。`owner_id` が bot・ghost でないことはアプリで確認する。
 - 索引：
   - UK — `/{owner}/{repo}` の解決。
   - `(owner_id, visibility) WHERE deleted_at IS NULL` — `accessPredicate` の持ち主の単位の条件と、持ち主のリポジトリの一覧。
-  - `(network_id)` — ネットワークの全リポジトリ（保守、分割、根の付け替え）。
+  - `(network_id)` — ネットワークの全リポジトリ（保守、分割、ルートの付け替え）。
   - `(parent_repo_id) WHERE parent_repo_id IS NOT NULL` — fork の一覧。
-  - `(deleted_at) WHERE deleted_at IS NOT NULL` — 消去のジョブ。
+  - `(deleted_at) WHERE deleted_at IS NOT NULL` — 消去ジョブ。
 - 採番：`UPDATE repositories SET next_issue_number = next_issue_number + 1 WHERE id = $1 RETURNING next_issue_number - 1`（ADR-0017）。`next_issue_number` を採番の関数の外で書くことを lint で禁止する。
 
 ### `repository_stats`
 
-リポジトリの統計。`repositories` の行のロックと取り合わないよう分けた（ADR-0017 の Consequences）。
+リポジトリの統計。`repositories` の行ロックと取り合わないよう分けた（ADR-0017 の Consequences）。
 
 - 区分：R／分割：なし／保持：リポジトリと一緒に消す／S1：100 万行
 
@@ -177,14 +177,14 @@ fork のネットワーク。objects を共有する単位で、配置の単位�
 | `size_kib` | bigint | NO | 0 | 表示用（ネットワークの `size_bytes` とは別） |
 | `primary_language` | text | YES | | go-enry の判定。変わったら `repositories.search_version` も上げる（Issue の文書にも入るため） |
 | `pushed_at` | timestamptz | YES | | |
-| `search_version` | bigint | NO | 0 | この行の更新ごとに 1 上げる。`repos` の文書のバージョンに足す |
+| `search_version` | bigint | NO | 0 | この行の更新ごとに 1 上げる。`repos` の文書のバージョンに追加する |
 | `updated_at` | timestamptz | NO | now() | |
 
 - PK：`repo_id`。FK：`repo_id` → `repositories.id`（CASCADE）。`fillfactor = 70`。
 
 ### `repository_topics`
 
-トピック。検索の `topics` に写す。
+トピック。検索の `topics` にコピーする。
 
 - 区分：R／分割：なし／保持：リポジトリと一緒に消す／S1：150 万行
 
@@ -193,7 +193,7 @@ fork のネットワーク。objects を共有する単位で、配置の単位�
 | `repo_id` | bigint | NO | | |
 | `topic` | citext | NO | | 小文字・数字・ハイフン、50 文字まで |
 
-- PK：`(repo_id, topic)`。索引：`(topic)` — トピックの一覧。1 つのリポジトリに 20 まで（アプリで確かめる）。
+- PK：`(repo_id, topic)`。索引：`(topic)` — トピックの一覧。1 つのリポジトリに 20 まで（アプリで確認する）。
 
 ### `repository_collaborators`
 
@@ -225,7 +225,7 @@ fork のネットワーク。objects を共有する単位で、配置の単位�
 | `invitee_id` | bigint | NO | | |
 | `inviter_id` | bigint | NO | | |
 | `role` | text | NO | | |
-| `expires_at` | timestamptz | NO | | 7 日。その人を外した時は、今の時刻にする |
+| `expires_at` | timestamptz | NO | | 7 日。その人を外した時は、現在の時刻にする |
 | `accepted_at` | timestamptz | YES | | |
 | `created_at` | timestamptz | NO | now() | |
 
@@ -286,15 +286,15 @@ fork のネットワーク。objects を共有する単位で、配置の単位�
 
 ### `repository_redirects`
 
-リポジトリの名前の変更・移管の後の転送。旧い `owner/name` に同じ名前のリポジトリが作られたら消す。出典：[web.md](../web.md) の 2 節、[identity-and-permissions.md](../identity-and-permissions.md) の 14 節。
+リポジトリ名の変更・移管の後の転送。旧い `owner/name` に同じ名前のリポジトリが作られたら消す。出典：[web.md](../web.md) の 2 節、[identity-and-permissions.md](../identity-and-permissions.md) の 14 節。
 
-- 区分：R（転送の先も判定を通す）／分割：なし／保持：同じ名前が使われるまで／S1：30 万行
+- 区分：R（転送先も判定を通す）／分割：なし／保持：同じ名前が使われるまで／S1：30 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `owner_id` | bigint | NO | | 旧い持ち主 |
 | `name` | citext | NO | | 旧い名前 |
-| `repo_id` | bigint | NO | | 今のリポジトリ |
+| `repo_id` | bigint | NO | | 現在のリポジトリ |
 | `created_at` | timestamptz | NO | now() | |
 
 - PK：`(owner_id, name)`。FK：`repo_id` → `repositories.id`（CASCADE）。
@@ -302,7 +302,7 @@ fork のネットワーク。objects を共有する単位で、配置の単位�
 
 ### `name_reservations`
 
-削除したアカウントの名前（90 日）と、人気のある公開のリポジトリの `OWNER/REPOSITORY`（永久）の予約。repojacking を防ぐ。出典：[ADR-0030](../../decisions/0030-data-retention-and-deletion.md)。
+削除したアカウントの名前（90 日）と、人気のある公開リポジトリの `OWNER/REPOSITORY`（永久）の予約。repojacking を防ぐ。出典：[ADR-0030](../../decisions/0030-data-retention-and-deletion.md)。
 
 - 区分：S／分割：なし／保持：`reserved_until` を過ぎたら消す。永久の予約は消さない／S1：10 万行
 
@@ -314,4 +314,4 @@ fork のネットワーク。objects を共有する単位で、配置の単位�
 | `reason` | text | NO | | `account_deleted`・`org_deleted`・`popular_repo` |
 | `created_at` | timestamptz | NO | now() | |
 
-- PK：`(kind, name)`。アカウント・リポジトリの作成と名前の変更の前に引く。
+- PK：`(kind, name)`。アカウント・リポジトリの作成と名前の変更前に引く。

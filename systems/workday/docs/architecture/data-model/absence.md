@@ -1,10 +1,10 @@
 # Data model: 休暇
 
-休暇の種類、付与の方針、年休と特別休暇の付与と台帳、残り、年 5 日の義務、休暇の申請、年次有給休暇管理簿。休職は持たない（[core-hr.md](core-hr.md) の `employment_status`）。振る舞いは [absence-and-leave.md](../absence-and-leave.md)、決定は [ADR-0024](../../decisions/0024-annual-leave-grant-ledger.md)、[ADR-0025](../../decisions/0025-special-leave-and-leave-of-absence-boundary.md)。規約は [data-model.md](../data-model.md) の 3 節。
+休暇の種類、付与の方針、年休と特別休暇の付与と台帳、残り、年 5 日の義務、休暇申請、年次有給休暇管理簿。休職は持たない（[core-hr.md](core-hr.md) の `employment_status`）。振る舞いは [absence-and-leave.md](../absence-and-leave.md)、決定は [ADR-0024](../../decisions/0024-annual-leave-grant-ledger.md)、[ADR-0025](../../decisions/0025-special-leave-and-leave-of-absence-boundary.md)。規約は [data-model.md](../data-model.md) の 3 節。
 
 - 日数は `numeric(5,1)`（0.5 日の単位）、時間は `smallint`（時間の単位。MVP は 1 時間）。
 - 残りは有効日付の facet にしない。台帳の `leave_date` と `recorded_at` の 2 つで絞って足す（時点の残り。[absence-and-leave.md](../absence-and-leave.md) の 4.1 節）。
-- 保存：付与・台帳・義務は「年次有給休暇管理簿」（履行期間の満了から、既定 5 年）。
+- 保存：付与・台帳・義務は「年次有給休暇管理簿」（履行期間の満了から既定 5 年）。
 
 ## 1. ER 図
 
@@ -111,7 +111,7 @@ erDiagram
 | `pay_basis` | `text` | NOT NULL | `'none'` | `none`・`normal_wage`・`average_wage`・`fixed`（[payroll-jp-rules.md](../payroll-jp-rules.md) の 7.3 節） |
 | `units` | `text[]` | NOT NULL | — | `day`・`half_day`・`hour` |
 | `entitlement` | `text` | NOT NULL | — | `ledger`・`per_event`・`unlimited` |
-| `per_event_rules` | `jsonb` | NULL | — | `per_event`：事象の種類ごとの日数の上限（本人の結婚、忌引の続柄など） |
+| `per_event_rules` | `jsonb` | NULL | — | `per_event`：イベントの種類ごとの日数の上限（本人の結婚、忌引の続柄など） |
 | `ledger_rules` | `jsonb` | NULL | — | `ledger` の特別休暇：付与の日、日数、繰越の可否と上限、失効 |
 | `counts_as_attendance` | `boolean` | NOT NULL | `false` | 出勤率で出勤とみなすか（DT-ABS-001 の #4） |
 | `requires_attachment` | `boolean` | NOT NULL | `false` | |
@@ -137,7 +137,7 @@ erDiagram
 | `version` | `int` | NOT NULL | — | |
 | `valid` | `daterange` | NOT NULL | — | |
 | `rules` | `jsonb` | NOT NULL | — | `uniform_date`（`MM-DD`）、`on_hire`、`first_uniform`（`full`・`prorate`）、`extra_by_service_years`、`attendance_rate_treatment`、`service_continuation_on_rehire` |
-| `statutory_check` | `jsonb` | NOT NULL | — | 法定を下回らない検査の結果（366 日 × 所定の 5 区分 × 10 年。PROP-ABS-003）。下回れば保存を拒む |
+| `statutory_check` | `jsonb` | NOT NULL | — | 法定を下回らない検査結果（366 日 × 所定の 5 区分 × 10 年。PROP-ABS-003）。下回れば保存を拒否する |
 | `status` | `text` | NOT NULL | `'draft'` | `draft`・`active`・`retired` |
 | `activation_case_id` | `uuid` | NULL | — | |
 
@@ -166,7 +166,7 @@ erDiagram
 | `recorded_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, employment_id, leave_type_id, grant_date)`（二重の付与の防止）。
-- 索引：`(tenant_id, employment_id, leave_type_id, grant_date)` — 古い付与から充てる。`(tenant_id, expires_on)` — 失効の日次の実行。
+- 索引：`(tenant_id, employment_id, leave_type_id, grant_date)` — 古い付与から充てる。`(tenant_id, expires_on)` — 失効の日次実行。
 - CHECK：`days >= 0`、`statutory_days <= days`、`days * 2 = trunc(days * 2)`（0.5 日の単位）、`expires_on > grant_date`。
 - 更新：追記のみ。付与の誤りは台帳の `adjust` の行で直す。
 - 運用：RLS。保存は年次有給休暇管理簿。
@@ -184,9 +184,9 @@ erDiagram
 | `grant_id` | `uuid` | NULL | — | 充てた付与（`unlimited`・`per_event` は NULL） |
 | `leave_type_id` | `uuid` | NOT NULL | — | |
 | `kind` | `text` | NOT NULL | — | `take`・`take_cancel`・`expire`・`adjust`・`migrate`・`day_to_hours` |
-| `days` | `numeric(5,1)` | NOT NULL | `0` | 符号つき（取得は負） |
-| `hours` | `smallint` | NOT NULL | `0` | 符号つき |
-| `leave_date` | `date` | NULL | — | 取得の日（`expire` は失効の日、`migrate` は移行の基準の日） |
+| `days` | `numeric(5,1)` | NOT NULL | `0` | 符号付き（取得は負） |
+| `hours` | `smallint` | NOT NULL | `0` | 符号付き |
+| `leave_date` | `date` | NULL | — | 取得日（`expire` は失効の日、`migrate` は移行基準の日） |
 | `half` | `text` | NULL | — | 半日：`am`・`pm` |
 | `time_off_request_id` | `uuid` | NULL | — | |
 | `case_id` | `uuid` | NOT NULL | — | |
@@ -198,7 +198,7 @@ erDiagram
 - キー：PK `(tenant_id, id)`。FK `(tenant_id, grant_id)` → `leave_grants`、`(tenant_id, time_off_request_id)` → `time_off_requests`、`(tenant_id, case_id)` → `bp_cases`。
 - 索引：`(tenant_id, employment_id, leave_date)` — 管理簿、勤怠の日の計算。`(tenant_id, grant_id)` — 付与ごとの残り。
 - CHECK：`kind IN (...)`、`days <> 0 OR hours <> 0`、`kind <> 'take' OR days <= 0`。
-- 遅延制約のトリガー：付与ごとに `days + Σ台帳の days ≥ 0`（時間は `day_to_hours` を含めて ≥ 0）をコミットで確かめる（[data-model.md](../data-model.md) の 5 節）。
+- 遅延制約トリガー：付与ごとに `days + Σ台帳の days ≥ 0`（時間は `day_to_hours` を含めて ≥ 0）をコミットで確認する（[data-model.md](../data-model.md) の 5 節）。
 - 更新：追記のみ。
 - 運用：RLS。保存は年次有給休暇管理簿。
 - S1 の量：年 1,500 万行（取得が大半）。
@@ -243,12 +243,12 @@ erDiagram
 - キー：PK `(tenant_id, id)`。
 - 一意：`(tenant_id, employment_id, base_grant_id) WHERE state <> 'superseded'`。
 - 索引：`(tenant_id, period_end) WHERE state = 'open'` — 案内と期間の終わりの判定。
-- 更新：作り直しは前の行を `superseded` にして新しい行を足す。
+- 更新：作り直しは前の行を `superseded` にして新しい行を追加する。
 - 運用：RLS。保存は年次有給休暇管理簿。
 
 ### 2.7 `time_off_requests`
 
-休暇の申請（`time_off_request` と `annual_leave_designation` の案件の中身の射影）。定義元：[absence-and-leave.md](../absence-and-leave.md) の 5.2・8 節。
+休暇申請（`time_off_request` と `annual_leave_designation` の案件の中身の射影）。定義元：[absence-and-leave.md](../absence-and-leave.md) の 5.2・8 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -262,15 +262,15 @@ erDiagram
 | `half` | `text` | NULL | — | `am`・`pm` |
 | `start_time`・`end_time` | `time` | NULL | — | 時間単位 |
 | `hours` | `smallint` | NULL | — | |
-| `event` | `jsonb` | NULL | — | `per_event` の事象の日と続柄。P2 |
+| `event` | `jsonb` | NULL | — | `per_event` のイベントの日と続柄。P2 |
 | `designated` | `boolean` | NOT NULL | `false` | 時季の指定（本人の意見の聴取の記録は案件の payload） |
 | `state` | `text` | NOT NULL | `'requested'` | `requested`・`approved`・`denied`・`cancelled` |
-| `deny_reason_code` | `text` | NULL | — | 年休の却下は時季変更の理由の区分が必須 |
+| `deny_reason_code` | `text` | NULL | — | 年休の却下は時季変更理由の区分が必須 |
 
 - キー：PK `(tenant_id, id)`。FK `(tenant_id, case_id)` → `bp_cases`。
 - 一意（重なり）：`(tenant_id, employment_id, leave_date) WHERE state IN ('requested','approved') AND unit = 'day'`。半日・時間の重なりは受付の検査（DT-ABS-004 の #7）。
 - 索引：`(tenant_id, employment_id, leave_date)` — 勤怠の日の計算、重なりの検査。
-- CHECK：`unit IN (...)`、`state IN (...)`、`(unit = 'hour') = (hours IS NOT NULL)`。年休の却下に理由の区分があることは、種類を見るトリガーで確かめる。
+- CHECK：`unit IN (...)`、`state IN (...)`、`(unit = 'hour') = (hours IS NOT NULL)`。年休の却下に理由の区分があることは、種類を見るトリガーで確認する。
 - 運用：RLS。保存は年次有給休暇管理簿。S1 の量：月 300 万行。
 
 ## 3. ビュー

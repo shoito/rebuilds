@@ -3,8 +3,8 @@
 [data-model.md](../data-model.md) の一部。振る舞いは [api-and-webhooks.md](../api-and-webhooks.md) の 7〜9・12 節、決定は [ADR-0020](../../decisions/0020-github-app-model.md)・[ADR-0022](../../decisions/0022-webhook-signing-and-delivery.md)・[ADR-0025](../../decisions/0025-secrets-and-fork-pr-policy.md)。
 
 - App は「ロールを持たない主体」。インストールの権限 × インストールのリポジトリで決まる（区分 A として `packages/authz` が読む）。
-- トークンは SHA-256 のハッシュだけを持つ。Webhook の秘密と OAuth のクライアントの秘密は `app-secrets` のエンベロープ暗号化。App の秘密鍵は保存しない（公開鍵だけ）。
-- Actions の `<BRAND>_TOKEN` は、組み込みの App のインストールのトークンとして `installation_tokens` に載る（ADR-0025）。
+- トークンは SHA-256 のハッシュだけを持つ。Webhook のシークレットと OAuth のクライアントシークレットは `app-secrets` のエンベロープ暗号化。App の秘密鍵は保存しない（公開鍵だけ）。
+- Actions の `<BRAND>_TOKEN` は、組み込みの App のインストールアクセストークンとして `installation_tokens` に載る（ADR-0025）。
 
 ## ER 図
 
@@ -172,7 +172,7 @@ App（本家の GitHub App に相当）。出典：[api-and-webhooks.md](../api-
 | `public` | boolean | NO | false | 非公開は持ち主のアカウントにだけ入れられる |
 | `builtin` | boolean | NO | false | Actions の組み込みの App |
 | `permissions` | jsonb | NO | `'{}'` | 権限の名前と水準 |
-| `events` | text[] | NO | `'{}'` | 購読する事象。要る権限を持つものだけ |
+| `events` | text[] | NO | `'{}'` | 購読するイベント。必要な権限を持つものだけ |
 | `webhook_url` | text | YES | | `https` だけ |
 | `webhook_secret_ciphertext` | bytea | YES | | |
 | `webhook_secret_dek` | bytea | YES | | |
@@ -182,7 +182,7 @@ App（本家の GitHub App に相当）。出典：[api-and-webhooks.md](../api-
 | `updated_at` | timestamptz | NO | now() | |
 
 - PK：`id`。FK：`owner_id` → `owners.id`、`bot_user_id` → `users.id`。UK：`slug`、`client_id`、`bot_user_id`。
-- CHECK：`webhook_url IS NULL OR webhook_url LIKE 'https://%'`、`(webhook_url IS NULL) = (webhook_secret_ciphertext IS NULL)`（秘密は必須）。
+- CHECK：`webhook_url IS NULL OR webhook_url LIKE 'https://%'`、`(webhook_url IS NULL) = (webhook_secret_ciphertext IS NULL)`（シークレットは必須）。
 
 ### `app_keys`
 
@@ -203,7 +203,7 @@ App の公開鍵。秘密鍵は作成時に 1 回だけ渡し、保存しない�
 
 ### `app_client_secrets`
 
-App のクライアントの秘密（ユーザーのトークンの取得に使う）。検証だけなのでハッシュで持つ。
+App のクライアントシークレット（ユーザーのトークン取得に使う）。検証だけなのでハッシュで持つ。
 
 - 区分：O／分割：なし／保持：削除で消す／S1：6 万行
 
@@ -230,15 +230,15 @@ App × アカウントのインストール。出典：同 7.1 節。
 | `app_id` | bigint | NO | | |
 | `target_owner_id` | bigint | NO | | ユーザーか Organization |
 | `repository_selection` | text | NO | | `all`・`selected` |
-| `permissions` | jsonb | NO | | 承認済みの権限。増やす要求は `app_permission_requests` |
-| `events` | text[] | NO | `'{}'` | 承認済みの事象 |
+| `permissions` | jsonb | NO | | 承認済みの権限。増やすリクエストは `app_permission_requests` |
+| `events` | text[] | NO | `'{}'` | 承認済みのイベント |
 | `app_suspended_at`・`app_suspended_by_id` | timestamptz・bigint | YES | | App の持ち主が止めた時刻と人。App の持ち主だけが消せる |
 | `account_suspended_at`・`account_suspended_by_id` | timestamptz・bigint | YES | | 入れたアカウントが止めた時刻と人。そのアカウントだけが消せる。どちらかが入っている間は、トークンも配信も止める（2026-12-24 に 2 つに分けた） |
 | `created_at` | timestamptz | NO | now() | |
 | `updated_at` | timestamptz | NO | now() | |
 
 - PK：`id`。FK：`app_id` → `apps.id`、`target_owner_id` → `owners.id`。UK：`(app_id, target_owner_id)`。
-- 索引：`(target_owner_id)` — 持ち主の事象を購読するインストールを探す（Webhook の配信）。
+- 索引：`(target_owner_id)` — 持ち主のイベントを購読するインストールを探す（Webhook の配信）。
 
 ### `app_installation_repositories`
 
@@ -253,11 +253,11 @@ App × アカウントのインストール。出典：同 7.1 節。
 | `created_at` | timestamptz | NO | now() | |
 
 - PK：`(installation_id, repo_id)`。FK：`installation_id` → `app_installations.id`（CASCADE）、`repo_id` → `repositories.id`（CASCADE）。
-- 索引：`(repo_id)` — リポジトリの事象を購読するインストール（`filterActorsCanRead` に渡す bot の集合）。
+- 索引：`(repo_id)` — リポジトリのイベントを購読するインストール（`filterActorsCanRead` に渡す bot の集合）。
 
 ### `app_permission_requests`
 
-App が権限を増やしたときの、インストールの持ち主への承認の要求。承認までは旧い権限で動く。
+App が権限を増やしたときの、インストールの持ち主への承認リクエスト。承認までは旧い権限で動く。
 
 - 区分：O／分割：なし／保持：決着の 90 日後に消す／S1：5 万行
 
@@ -276,7 +276,7 @@ App が権限を増やしたときの、インストールの持ち主への承�
 
 ### `installation_tokens`
 
-インストールのトークン（1 時間）。`<BRAND>_TOKEN` もここに載る。出典：同 7.2 節、[actions.md](../actions.md) の 6.5 節。
+インストールアクセストークン（1 時間）。`<BRAND>_TOKEN` もここに載る。出典：同 7.2 節、[actions.md](../actions.md) の 6.5 節。
 
 - 区分：S／分割：`expires_at` の時間ごとの範囲／保持：期限の 1 日後に `DROP`／S1：常時 500 万行
 
@@ -292,8 +292,8 @@ App が権限を増やしたときの、インストールの持ち主への承�
 | `revoked_at` | timestamptz | YES | | ジョブの完了で失効 |
 | `created_at` | timestamptz | NO | now() | |
 
-- PK：`(id, expires_at)`。UK：`(token_hash, expires_at)`（パーティションのキーを含める。検証は `token_hash` と「期限が今より後」で引く）。
-- 索引：`(workflow_job_id) WHERE workflow_job_id IS NOT NULL` — ジョブの完了の失効。
+- PK：`(id, expires_at)`。UK：`(token_hash, expires_at)`（パーティションキーを含める。検証は `token_hash` と「期限が今より後」で引く）。
+- 索引：`(workflow_job_id) WHERE workflow_job_id IS NOT NULL` — ジョブ完了の失効。
 
 ### `app_user_tokens`
 
@@ -312,7 +312,7 @@ App のユーザーのトークン（8 時間）とリフレッシュトーク�
 | `expires_at` | timestamptz | NO | | |
 | `refresh_expires_at` | timestamptz | NO | | |
 | `rotated_at` | timestamptz | YES | | リフレッシュトークンを最初に使い、次のトークンに入れ替えた時刻。再送を受け付ける 60 秒はここから数える |
-| `response_ciphertext` | bytea | YES | | この行のトークンの組を、1 つ前のリフレッシュトークンから導出した鍵で暗号化した値。再送への応答に使う。鍵は保存しない。この行のリフレッシュトークンが使われたら消す（同 7.3 節。2026-12-25 に追加） |
+| `response_ciphertext` | bytea | YES | | この行のトークンの組を、1 つ前のリフレッシュトークンから導出した鍵で暗号化した値。再送への応答に使う。鍵は保存しない。この行のリフレッシュトークンが使われたら消す（同 7.3 節） |
 | `revoked_at` | timestamptz | YES | | |
 | `created_at` | timestamptz | NO | now() | |
 
@@ -322,7 +322,7 @@ App のユーザーのトークン（8 時間）とリフレッシュトーク�
 
 ### `oauth_apps`
 
-OAuth アプリ。既存の道具との互換のために持つ。出典：同 8 節。
+OAuth アプリ。既存のツールとの互換性のために持つ。出典：同 8 節。
 
 - 区分：O／分割：なし／保持：削除でトークンと一緒に消す／S1：10 万行
 
@@ -414,7 +414,7 @@ Organization の OAuth アプリの利用の承認。
 | `repo_id` | bigint | YES | | `repository` のとき |
 | `url` | text | NO | | `https` だけ |
 | `content_type` | text | NO | `'json'` | `json`・`form` |
-| `secret_ciphertext` | bytea | NO | | 秘密は必須 |
+| `secret_ciphertext` | bytea | NO | | シークレットは必須 |
 | `secret_dek` | bytea | NO | | |
 | `key_version` | integer | NO | 1 | |
 | `events` | text[] | NO | `'{push}'` | |
@@ -425,11 +425,11 @@ Organization の OAuth アプリの利用の承認。
 
 - PK：`id`。FK：`repo_id` → `repositories.id`。
 - CHECK：`url LIKE 'https://%'`、`(owner_type = 'repository') = (repo_id IS NOT NULL)`。App の Webhook は `apps.webhook_url` を正とし、この表には配信の束ねのための行を 1 つ持つ。
-- 索引：`(owner_type, owner_ref_id) WHERE active` — 事象に合う Webhook を探す。1 つの対象に事象の種類ごとに 20 まで。
+- 索引：`(owner_type, owner_ref_id) WHERE active` — イベントに合う Webhook を探す。1 つの対象にイベントの種類ごとに 20 まで。
 
 ### `webhook_deliveries`
 
-配信の記録。ペイロードは事象の時点の写しで、S3 に圧縮して置く。出典：同 9.3〜9.5 節。
+配信の記録。ペイロードはイベントの時点のスナップショットで、S3 に圧縮して置く。出典：同 9.3〜9.5 節。
 
 - 区分：R・O（Webhook と同じ）／分割：`created_at` の日ごとの範囲／保持：本文（S3）は 3 日、行は 30 日で `DROP`／S1：4 億行（1 日 1,300 万件 × 30 日）
 
@@ -438,7 +438,7 @@ Organization の OAuth アプリの利用の承認。
 | `id` | bigint | NO | IDENTITY | |
 | `guid` | uuid | NO | | `X-<Brand>-Delivery`。再試行・再配信で変えない |
 | `hook_id` | bigint | NO | | |
-| `repo_id` | bigint | YES | | 事象のリポジトリ（送る直前の判定に使う） |
+| `repo_id` | bigint | YES | | イベントのリポジトリ（送る直前の判定に使う） |
 | `installation_id` | bigint | YES | | App の配信 |
 | `event` | text | NO | | |
 | `action` | text | YES | | |
@@ -456,9 +456,9 @@ Organization の OAuth アプリの利用の承認。
 
 ### `webhook_delivery_attempts`
 
-試行ごとの結果。応答の本文は先頭だけ。
+試行ごとの結果。応答本文は先頭だけ。
 
-- 区分：`webhook_deliveries` と同じ／分割：`created_at` の日ごとの範囲／保持：応答の本文は 3 日で消し、行は 30 日で `DROP`／S1：4 億 5,000 万行
+- 区分：`webhook_deliveries` と同じ／分割：`created_at` の日ごとの範囲／保持：応答本文は 3 日で消し、行は 30 日で `DROP`／S1：4 億 5,000 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |

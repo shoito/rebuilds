@@ -2,7 +2,7 @@
 
 スキーマ `global` のテーブル。ワークスペースをまたぐものだけを置く。規約は [data-model.md](../data-model.md) の 1 節にある。
 
-- RLS を付けない。`global` に触れるのは専用のモジュール（`packages/global-store`）だけにし、lint で他からの参照を禁止する（[ADR-0027](../../decisions/0027-shard-router.md)）。
+- RLS を付けない。`global` に触れるのは専用モジュール（`packages/global-store`）だけにし、lint で他からの参照を禁止する（[ADR-0027](../../decisions/0027-shard-router.md)）。
 - シャードのテーブルから `global` へ外部キーは張らない。ID で論理的に参照する（例：`members.account_id`、`integration_installations.public_integration_id`）。
 - S1 は物理クラスタ 1 つの中のスキーマ。S2 で独立した小さなクラスタに移す（[infrastructure.md](../infrastructure.md) の 3.1 節）。
 - 認証のテーブル（`accounts`〜`passkeys`）は、Slack の ADR-0012（Better Auth）の形を先例にする（[permissions-and-sharing.md](../permissions-and-sharing.md) の 1・2.1 節）。
@@ -11,12 +11,12 @@
 
 ```mermaid
 erDiagram
-  accounts ||--o{ auth_identities : "ログインの手段"
+  accounts ||--o{ auth_identities : "ログイン手段"
   accounts ||--o{ sessions : "ログイン中"
   accounts ||--o{ two_factors : "MFA"
   accounts ||--o{ passkeys : "パスキー"
-  accounts ||--o{ account_workspaces : "所属の目録"
-  workspaces ||--o{ account_workspaces : "所属の目録"
+  accounts ||--o{ account_workspaces : "所属のディレクトリ"
+  workspaces ||--o{ account_workspaces : "所属のディレクトリ"
   workspaces ||--o{ operator_stops : "運用者の停止"
   public_integrations ||--o{ operator_stops : "運用者の停止"
   accounts ||--o{ operator_stops : "ログインの停止"
@@ -31,7 +31,7 @@ erDiagram
   accounts ||--o{ oauth_authorization_codes : "認可した人"
   accounts ||--o{ mcp_tokens : "委任した人"
   workspaces ||--o{ mcp_tokens : "対象のワークスペース"
-  accounts ||--o{ account_notification_settings : "通知の設定"
+  accounts ||--o{ account_notification_settings : "通知設定"
   accounts ||--o{ push_subscriptions : "端末"
   accounts ||--o{ platform_audit_events : "アカウントの操作"
 
@@ -76,14 +76,14 @@ erDiagram
   }
   migration_ledger {
     int logical_shard PK "0 から 479"
-    text last_applied "最後に当てた番号"
+    text last_applied "最後に適用した番号"
     text status "適用の状態"
   }
   public_integrations {
     uuid id PK "UUIDv7"
     uuid owner_account_id FK "作った人"
     text client_secret_hash "SHA-256"
-    jsonb capabilities "能力の上限"
+    jsonb capabilities "ケイパビリティの上限"
   }
   oauth_authorization_codes {
     text code_hash PK "SHA-256"
@@ -175,20 +175,20 @@ erDiagram
 | `time_zone` | text | YES | | IANA のタイムゾーン |
 | `created_at` | timestamptz | NO | `now()` | |
 | `updated_at` | timestamptz | NO | `now()` | |
-| `previous_emails` | jsonb | NO | `'[]'` | 30 日の中に変えた前のアドレス。`email`、変えた日時（`changed_at`）、本人に知らせた日時（`notified_at`）の並び。変更と削除を知らせるためと、ほかのアカウントに使わせないために持つ。ログインには使わない。30 日で消す（2026-12-25 に使い道を足した） |
-| `deletion_requested_at` | timestamptz | YES | | 本人が削除を頼んだ時刻。7 日の待ちの起点。取り消したら NULL |
-| `deletion_reminded_at` | timestamptz | YES | | 前の日の知らせを、メールの送信の事業者へ渡せた時刻。取り消したら NULL |
+| `previous_emails` | jsonb | NO | `'[]'` | 30 日以内に変えた前のアドレス。`email`、変えた日時（`changed_at`）、本人に通知した日時（`notified_at`）の並び。変更と削除を通知するためと、ほかのアカウントに使わせないために持つ。ログインには使わない。30 日で消す（2026-12-25 に使い道を足した） |
+| `deletion_requested_at` | timestamptz | YES | | 本人が削除を依頼した時刻。7 日の待ちの起点。取り消したら NULL |
+| `deletion_reminded_at` | timestamptz | YES | | 前の日の通知を、メール送信の事業者へ渡せた時刻。取り消したら NULL |
 | `deletion_started_at` | timestamptz | YES | | 消し始めた時刻。ここからは取り消せず、ログインもできない |
-| `deleted_at` | timestamptz | YES | | アカウントの削除の日時 |
+| `deleted_at` | timestamptz | YES | | アカウントの削除日時 |
 
 - PK `(id)`。UK `(email) WHERE email IS NOT NULL`。
-- CHECK：`deleted_at IS NULL OR email IS NULL`（削除したら個人情報を持たない）。`deletion_started_at IS NULL OR (deletion_requested_at IS NOT NULL AND deletion_reminded_at IS NOT NULL)`（知らせずに消し始めない）。
-- 索引 `(deletion_requested_at) WHERE deletion_requested_at IS NOT NULL AND deleted_at IS NULL`：知らせる日と、待ちの過ぎた依頼を探す。
-- 索引 `GIN (previous_emails jsonb_path_ops) WHERE previous_emails <> '[]'`：そのアドレスが、ほかの人の前のアドレスかを調べる（2026-12-25 に足した）。
+- CHECK：`deleted_at IS NULL OR email IS NULL`（削除したら個人情報を持たない）。`deletion_started_at IS NULL OR (deletion_requested_at IS NOT NULL AND deletion_reminded_at IS NOT NULL)`（通知せずに消し始めない）。
+- 索引 `(deletion_requested_at) WHERE deletion_requested_at IS NOT NULL AND deleted_at IS NULL`：通知する日と、待ちの過ぎた依頼を探す。
+- 索引 `GIN (previous_emails jsonb_path_ops) WHERE previous_emails <> '[]'`：そのアドレスがほかの人の前のアドレスかを調べる。
 
 ## auth_identities
 
-- 目的：ログインの手段（メールのリンク、Google、S2 以降の SAML）と、提供元の ID。Better Auth の `account` を改名した表（Slack と同じ）。
+- 目的：ログイン手段（メールのリンク、Google、S2 以降の SAML）と、提供元の ID。Better Auth の `account` を改名した表（Slack と同じ）。
 - 正：Slack の identity-and-access.md（[permissions-and-sharing.md](../permissions-and-sharing.md) の 1 節）
 - 保持・削除：アカウントの削除で消す。
 - 規模（S1）：15 万行
@@ -202,7 +202,7 @@ erDiagram
 | `created_at` | timestamptz | NO | `now()` | |
 
 - PK `(id)`。FK `account_id` → `accounts(id)` ON DELETE CASCADE。UK `(provider, subject)`。
-- 索引 `(account_id)`：アカウントのログインの手段の一覧。
+- 索引 `(account_id)`：アカウントのログイン手段の一覧。
 
 ## sessions
 
@@ -215,7 +215,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `id` | uuid | NO | | UUIDv7 |
 | `account_id` | uuid | NO | | `accounts.id` |
-| `token_hash` | text | NO | | セッションのトークンの SHA-256。平文は持たない |
+| `token_hash` | text | NO | | セッショントークンの SHA-256。平文は持たない |
 | `ip` | inet | YES | | 作成時の IP |
 | `user_agent` | text | YES | | |
 | `created_at` | timestamptz | NO | `now()` | |
@@ -223,7 +223,7 @@ erDiagram
 | `revoked_at` | timestamptz | YES | | 取り消し。取り消すと `ws:{w}:m:{member_id}` へ失効を流す |
 
 - PK `(id)`。FK `account_id` → `accounts(id)`。UK `(token_hash)`。
-- 索引 `(account_id, expires_at)`：ログイン中の端末の一覧と一括の取り消し。
+- 索引 `(account_id, expires_at)`：ログイン中の端末一覧と一括の取り消し。
 
 ## verifications、two_factors、passkeys
 
@@ -252,37 +252,37 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 | `logical_shard` | int | NO | | ID から計算した値の控え。ルーターが計算と照合する |
 | `status` | text | NO | `'active'` | `active` / `suspended` / `pending_deletion` / `deleted`。残っている理由から求める値で、直接は書かない（下の「状態の求め方」） |
 | `status_version` | bigint | NO | `1` | `status` を求め直すたびに 1 上げる |
-| `status_copied_version` | bigint | NO | `1` | シャードへ写し終えた番号（下の「状態の写し」） |
+| `status_copied_version` | bigint | NO | `1` | シャードへコピーし終えた番号（下の「状態のコピー」） |
 | `plan_id` | text | NO | `'free'` | `plans.id` |
 | `created_by_account_id` | uuid | NO | | 作った人 |
 | `created_at` | timestamptz | NO | `now()` | |
-| `deletion_requested_at` | timestamptz | YES | | 所有者の削除の依頼。取り消したら NULL |
+| `deletion_requested_at` | timestamptz | YES | | 所有者の削除依頼。取り消したら NULL |
 | `deleted_at` | timestamptz | YES | | 物理削除の完了 |
 
 - PK `(id)`。FK `plan_id` → `plans(id)`。UK `(slug) WHERE slug IS NOT NULL`。
 - CHECK：`logical_shard BETWEEN 0 AND 479`。`status IN (...)`。
-- 索引 `(slug)`：URL からワークスペースを引く。`(status, deletion_requested_at) WHERE status = 'pending_deletion'`：猶予の切れた削除を拾う。`(id) WHERE status_copied_version < status_version`：まだ写していない状態を拾う。
+- 索引 `(slug)`：URL からワークスペースを引く。`(status, deletion_requested_at) WHERE status = 'pending_deletion'`：猶予の切れた削除を拾う。`(id) WHERE status_copied_version < status_version`：まだコピーしていない状態を拾う。
 
 **状態の求め方**（2026-12-24 の決定）：止める理由は別々に持つ。所有者の依頼は `deletion_requested_at`、運用者の停止は `operator_stops` の行である。
 
-- 理由を足す時も終わらせる時も、先に `workspaces` の行をロックする。それから残っている理由を読み、同じトランザクションで `status` を求める。
+- 理由を追加する時も終わらせる時も、先に `workspaces` の行をロックする。それから残っている理由を読み、同じトランザクションで `status` を求める。
 - 依頼があれば `pending_deletion`、なくて運用者の停止があれば `suspended`、どちらもなければ `active` にする。
 - 終わらせるのは、自分の理由だけである。所有者が依頼を取り消しても、運用者の停止が残っていれば `suspended` に戻る。
-- 運用者の停止がある間は、`workspace_delete` のジョブを始めない。外す前に、残っている依頼を所有者に確かめる。
+- 運用者の停止がある間は、`workspace_delete` のジョブを始めない。外す前に、残っている依頼を所有者に確認する。
 
-**状態の写し**（2026-12-24 の決定）：要求は `global` を読まない。止まっているかは、シャードの `workspace_acl_versions` に置いた写しで見る（[permissions-and-sharing.md](../permissions-and-sharing.md) の 4.5 節）。
+**状態のコピー**（2026-12-24 の決定）：リクエストは `global` を読まない。止まっているかは、シャードの `workspace_acl_versions` に置いたコピーで見る（[permissions-and-sharing.md](../permissions-and-sharing.md) の 4.5 節）。
 
 1. `status` を求め直すトランザクションで、`status_version` を 1 上げる。
-2. 確定した後に、シャードへ `status` と `status_version` を書く。**手元の番号より大きい時だけ書く。** 同じトランザクションで `acl_version` を 1 上げ、`root_page_id` のない `acl.changed` を積む。
+2. 確定した後に、シャードへ `status` と `status_version` を書く。**ローカルの番号より大きい時だけ書く。** 同じトランザクションで `acl_version` を 1 上げ、`root_page_id` のない `acl.changed` を積む。
 3. `status_copied_version` をその番号にする。
 
 - 「止めた」「戻した」と答えるのは、2 が済んだ後である。途中で落ちた分は、Worker が 10 秒ごとに拾う。
-- 番号を比べないと、遅れて届いた前の答えが、後の答えを上書きする。止めた後に開いたり、戻した後に閉じたままになったりする。
+- 番号を比べないと、遅れて届いた前の応答が、後の応答を上書きする。止めた後に開いたり、戻した後に閉じたままになったりする。
 - S1 は同じクラスタなので 1 つのトランザクションでも書ける。それでも分けるのは、S2 で `global` を別のクラスタに移しても、手順を変えずに済むからである。
 
 ## operator_stops
 
-- 目的：運用者が、ワークスペース、公開の連携、1 人のログインのどれかを止めた印。**決めたこと 1 つに 1 行**で、1 行でも残っていれば止まっている。
+- 目的：運用者が、ワークスペース、公開連携、1 人のログインのどれかを止めた印。**決めたこと 1 つに 1 行**で、1 行でも残っていれば止まっている。
 - 正：[security.md](../security.md) の 7・8 節
 - 保持・削除：外してから 1 年で消す。外していない行は消さない。
 - 規模（S1）：少ない（運用者が止めた件数）
@@ -292,9 +292,9 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 | `id` | uuid | NO | | UUIDv7 |
 | `subject_kind` | text | NO | | `workspace` / `integration` / `account` |
 | `subject_id` | uuid | NO | | `workspaces.id`・`public_integrations.id`・`accounts.id` のどれか。種類が 3 つあるので、外部キーは張らない |
-| `reason` | text | NO | | 理由のコード。監査ログにも残す |
+| `reason` | text | NO | | 理由コード。監査ログにも残す |
 | `source_ref` | text | YES | | もとの通報の番号 |
-| `operator_id` | text | NO | | 止めた運用者。本人が、削除かアドレスの変更の知らせから止めた時は `self` |
+| `operator_id` | text | NO | | 止めた運用者。本人が、削除かアドレスの変更通知から止めた時は `self` |
 | `created_at` | timestamptz | NO | `now()` | |
 | `lifted_at` | timestamptz | YES | | 外した時刻 |
 
@@ -303,8 +303,8 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 
 ## account_workspaces
 
-- 目的：アカウントが属するワークスペースの目録。ワークスペースの切り替えの一覧と、ログイン後の振り分けに使う。**正本はシャードの `members`** で、これは写しである（2026-09-28 の決定。[design-log.md](../design-log.md) の決定）。
-- 更新：`members` を変えたトランザクションが outbox に `member.changed` を積み、Worker がこの行を upsert する。数秒遅れうる。要求の認可には使わない（認可は必ずシャードの `members` で行う）。
+- 目的：アカウントが属するワークスペースの一覧。ワークスペースの切り替えの一覧と、ログイン後の振り分けに使う。**正本はシャードの `members`** で、これはコピーである（2026-09-28 の決定。[design-log.md](../design-log.md) の決定）。
+- 更新：`members` を変えたトランザクションが outbox に `member.changed` を積み、Worker がこの行を upsert する。数秒遅れうる。リクエストの認可には使わない（認可は必ずシャードの `members` で行う）。
 - 保持・削除：外れたら `removed_at` を入れ、30 日後に消す。
 - 規模（S1）：15 万行
 
@@ -313,7 +313,7 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 | `account_id` | uuid | NO | | `accounts.id` |
 | `workspace_id` | uuid | NO | | `workspaces.id` |
 | `member_id` | uuid | NO | | シャードの `members.id` |
-| `role` | text | NO | | 表示用の写し |
+| `role` | text | NO | | 表示用コピー |
 | `updated_at` | timestamptz | NO | `now()` | |
 | `removed_at` | timestamptz | YES | | 無効化・削除 |
 
@@ -348,7 +348,7 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 | `key` | text | NO | | `limit.*` / `feature.*` の名前。`packages/entitlements` に定義のあるものだけ |
 | `value` | jsonb | NO | | |
 | `reason` | text | NO | | |
-| `expires_at` | timestamptz | YES | | 期限切れは日次で検出して Ops に知らせる |
+| `expires_at` | timestamptz | YES | | 期限切れは日次で検出して Ops に通知する |
 | `created_by_operator_id` | text | NO | | 運用者（社内の SSO の ID）。将来は課金の仕組み |
 | `created_at` | timestamptz | NO | `now()` | |
 
@@ -376,7 +376,7 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 
 ## shard_groups
 
-- 目的：マイグレーションの群れ（G0〜G3）の割り当て（[ADR-0031](../../decisions/0031-migration-rollout-by-shard-groups.md)）。
+- 目的：マイグレーションのグループ（G0〜G3）の割り当て（[ADR-0031](../../decisions/0031-migration-rollout-by-shard-groups.md)）。
 - 規模：480 行
 
 | 列 | 型 | NULL | 既定 | 説明 |
@@ -388,13 +388,13 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 
 ## migration_ledger
 
-- 目的：各シャードの `schema_migrations` の集約。デプロイの関門が読む（[ADR-0031](../../decisions/0031-migration-rollout-by-shard-groups.md)、[delivery.md](../delivery.md) の 7 節）。
+- 目的：各シャードの `schema_migrations` の集約。デプロイのゲートが読む（[ADR-0031](../../decisions/0031-migration-rollout-by-shard-groups.md)、[delivery.md](../delivery.md) の 7 節）。
 - 規模：480 行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `logical_shard` | int | NO | | 0〜479 |
-| `last_applied` | text | NO | | 最後に当てたマイグレーションの番号 |
+| `last_applied` | text | NO | | 最後に適用したマイグレーションの番号 |
 | `status` | text | NO | | `ok` / `running` / `failed` |
 | `last_error` | text | YES | | 失敗の要約 |
 | `updated_at` | timestamptz | NO | `now()` | |
@@ -408,7 +408,7 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `logical_shard` | int | NO | | 0〜479 |
-| `search_cluster` | text | NO | | 検索のドメインの名前 |
+| `search_cluster` | text | NO | | 検索のドメイン名 |
 | `state` | text | NO | `'active'` | `active` / `dual_write`（移行中の二重書き込み） |
 | `next_search_cluster` | text | YES | | 移行先 |
 
@@ -431,7 +431,7 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 
 ## public_integrations
 
-- 目的：公開の連携（OAuth のクライアント）の定義。複数のワークスペースに入る。
+- 目的：公開連携（OAuth のクライアント）の定義。複数のワークスペースに入る。
 - 正：[api-and-integrations.md](../api-and-integrations.md) の 3.1・12 節、[ADR-0024](../../decisions/0024-integration-access-model.md)
 - 規模（S1）：数百行
 
@@ -440,9 +440,9 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 | `id` | uuid | NO | | UUIDv7。OAuth の `client_id` |
 | `name` | text | NO | | |
 | `owner_account_id` | uuid | NO | | 作った開発者 |
-| `client_secret_hash` | text | NO | | SHA-256。平文は作成時に一度だけ見せる |
+| `client_secret_hash` | text | NO | | SHA-256。平文は作成時に一度だけ表示する |
 | `redirect_uris` | text[] | NO | | 完全一致で照合する |
-| `capabilities` | jsonb | NO | | 要求する能力（3.3 節） |
+| `capabilities` | jsonb | NO | | 要求するケイパビリティ（3.3 節） |
 | `status` | text | NO | `'active'` | `active` / `suspended`（運用者の停止が 1 件でも残る間。`operator_stops` から求める） |
 | `created_at` | timestamptz | NO | `now()` | |
 
@@ -450,8 +450,8 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 
 ## oauth_authorization_codes
 
-- 目的：OAuth 2.1 の認可コード。公開の連携（`integration`）と MCP（`mcp`）の両方。コードは 1 回だけ使える。
-- 流れ：認可の画面で、シャードに `integration_installations`・ACL の項目（公開の連携）または `mcp_grants`（MCP）を書いてから、このコードを発行する。トークンのエンドポイントは、コードを消費してからトークンを発行する。公開の連携のトークンはシャードの `api_tokens`、MCP のトークンは `mcp_tokens` に入る。
+- 目的：OAuth 2.1 の認可コード。公開連携（`integration`）と MCP（`mcp`）の両方。コードは 1 回だけ使える。
+- 流れ：認可の画面で、シャードに `integration_installations`・ACL の項目（公開連携）または `mcp_grants`（MCP）を書いてから、このコードを発行する。トークンのエンドポイントは、コードを消費してからトークンを発行する。公開連携のトークンはシャードの `api_tokens`、MCP のトークンは `mcp_tokens` に入る。
 - 保持・削除：期限（10 分）の 1 日後に消す。
 - 規模（S1）：数千行
 
@@ -459,7 +459,7 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 | --- | --- | --- | --- | --- |
 | `code_hash` | text | NO | | SHA-256 |
 | `kind` | text | NO | | `integration` / `mcp` |
-| `client_id` | text | NO | | 公開の連携の ID、または CIMD の URL |
+| `client_id` | text | NO | | 公開連携の ID、または CIMD の URL |
 | `account_id` | uuid | NO | | 認可した人 |
 | `workspace_id` | uuid | NO | | 対象のワークスペース |
 | `member_id` | uuid | NO | | 認可した人のメンバー |
@@ -492,9 +492,9 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 | `access_expires_at` | timestamptz | NO | | |
 | `refresh_token_hash` | text | NO | | SHA-256 |
 | `refresh_expires_at` | timestamptz | NO | | |
-| `used_at` | timestamptz | YES | | リフレッシュトークンを最初に使い、次のトークンに入れ替えた時刻。再送を受け付ける 60 秒はここから数える（2026-12-25 に追加） |
+| `used_at` | timestamptz | YES | | リフレッシュトークンを最初に使い、次のトークンに入れ替えた時刻。再送を受け付ける 60 秒はここから数える |
 | `replaced_by` | uuid | YES | | 入れ替えた先の行 |
-| `response_encrypted` | bytea | YES | | この行のトークンの組を、1 つ前のリフレッシュトークンから導出した鍵で暗号化した値。鍵は保存しない。この行のリフレッシュトークンが使われたら消す（[api-and-integrations.md](../api-and-integrations.md) の 3.1 節。2026-12-25 に追加） |
+| `response_encrypted` | bytea | YES | | この行のトークンの組を、1 つ前のリフレッシュトークンから導出した鍵で暗号化した値。鍵は保存しない。この行のリフレッシュトークンが使われたら消す（[api-and-integrations.md](../api-and-integrations.md) の 3.1 節） |
 | `revoked_at` | timestamptz | YES | | |
 | `created_at` | timestamptz | NO | `now()` | |
 
@@ -504,7 +504,7 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 
 ## account_notification_settings
 
-- 目的：アカウントの通知の設定（メール、常にメール、push、種類ごと）。ページの購読の水準はシャードの `page_subscriptions`（[comments-and-notifications.md](../comments-and-notifications.md) の 5.6 節）。
+- 目的：アカウントの通知設定（メール、常にメール、push、種類ごと）。ページの購読の水準はシャードの `page_subscriptions`（[comments-and-notifications.md](../comments-and-notifications.md) の 5.6 節）。
 - 規模（S1）：10 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
@@ -521,14 +521,14 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 ## push_subscriptions
 
 - 目的：Web Push とデスクトップの push の宛先（[comments-and-notifications.md](../comments-and-notifications.md) の 5.5 節）。
-- 保持・削除：送信で 404・410 が返ったら消す。本人がその端末でログアウトした時は、その場で消す。ほかから切った時と、期限が切れた時は、`sessions` の行を消す時（終わってから 30 日）に、一緒に消す。その間に届くのは、アカウントの削除の知らせだけである（[comments-and-notifications.md](../comments-and-notifications.md) の 5.5 節。2026-12-25 に改めた。前は、取り消した時に消していた）。
+- 保持・削除：送信で 404・410 が返ったら消す。本人がその端末でログアウトした時は、その場で消す。ほかから切った時と、期限が切れた時は、`sessions` の行を消す時（終わってから 30 日）に、一緒に消す。その間に届くのは、アカウントの削除の通知だけである（[comments-and-notifications.md](../comments-and-notifications.md) の 5.5 節。2026-12-25 に改めた。前は、取り消した時に消していた）。
 - 規模（S1）：15 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | uuid | NO | | UUIDv7 |
 | `account_id` | uuid | NO | | |
-| `session_id` | uuid | NO | | 登録した時のセッション。送る直前の確かめに使う。登録し直すと、今のセッションに替わる |
+| `session_id` | uuid | NO | | 登録した時のセッション。送る直前の確認に使う。登録し直すと、現在のセッションに替わる |
 | `endpoint` | text | NO | | push サービスの URL |
 | `p256dh` | text | NO | | 公開鍵 |
 | `auth_secret_encrypted` | bytea | NO | | KMS で暗号化 |
@@ -552,7 +552,7 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 ## platform_audit_events
 
 - 目的：ワークスペースに属さない監査の記録。アカウントのログインの成功・失敗、MFA の変更、セッションの取り消し、運用者のワークスペースをまたぐ操作。ワークスペースに属する操作はシャードの `audit_events`（[operations.md](operations.md)）。Slack の `platform_audit_events` と同じ位置づけ（2026-09-28 の決定。[security.md](../security.md) の 6 節）。
-- 方式：`audit_events` と同じく追記だけ。ハッシュの連鎖を付けて Object Lock の S3 へ送る。
+- 方式：`audit_events` と同じく追記だけ。ハッシュチェーンを付けて Object Lock の S3 へ送る。
 - パーティション：`occurred_at` で月ごと。
 - 保持・削除：DB に 365 日、アーカイブ 2 年。
 - 規模（S1）：1 日 10 万行（ログインの成功・失敗）、365 日で約 3,600 万行
@@ -560,7 +560,7 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | uuid | NO | | UUIDv7 |
-| `occurred_at` | timestamptz | NO | `now()` | パーティションの鍵 |
+| `occurred_at` | timestamptz | NO | `now()` | パーティションキー |
 | `account_id` | uuid | YES | | 対象のアカウント（失敗したログインでは NULL がある） |
 | `actor_kind` | text | NO | | `human` / `operator` / `system` |
 | `operator_id` | text | YES | | 運用者の ID |
@@ -571,5 +571,5 @@ Better Auth の表をそのまま使う（Slack と同じ）。列の細部は E
 | `prev_hash` | bytea | NO | | 直前の行のハッシュ |
 | `hash` | bytea | NO | | この行のハッシュ |
 
-- PK `(id, occurred_at)`（パーティションの鍵を含める。1 節）。
-- 索引 `(account_id, occurred_at)`：アカウントの操作の履歴。
+- PK `(id, occurred_at)`（パーティションキーを含める。1 節）。
+- 索引 `(account_id, occurred_at)`：アカウントの操作履歴。

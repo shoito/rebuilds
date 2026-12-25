@@ -11,7 +11,7 @@ date: 2026-09-28
 
 優先度は、SLA の定義の選び方、割り当て、通知、当番の呼び出しの条件に使う。担当者が思い思いに優先度を付けると、SLA の達成率の比べ方が崩れる。
 
-本家は、優先度を読み取り専用にし、影響度と緊急度から、データの参照の規則で決める。既定の 3 × 3 の表を持つ（[Define priority lookup rules](https://www.servicenow.com/docs/r/it-service-management/incident-management/def-prio-lookup-rules.html)、2026-09-28 に確認）。
+本家は、優先度を読み取り専用にし、影響度と緊急度から、データの参照規則で決める。既定の 3 × 3 の表を持つ（[Define priority lookup rules](https://www.servicenow.com/docs/r/it-service-management/incident-management/def-prio-lookup-rules.html)、2026-09-28 に確認）。
 
 メジャーインシデントについて、本家は、トリガーの規則・提案・直接の作成で候補を作り、メジャーインシデントの管理者が昇格か却下を決める。昇格すると新しい親のインシデントを作り、候補を子にする（[Create a major incident candidate](https://www.servicenow.com/docs/bundle/zurich-it-service-management/page/product/incident-management/task/create-major-incident-candidate.html)、2026-09-28 に確認）。
 
@@ -19,7 +19,7 @@ date: 2026-09-28
 
 ### 優先度
 
-1. **表から導く。上書きは専用の権限と理由で行い、`priority_computed` を別に持つ**
+1. **表から導く。上書きは専用権限と理由で行い、`priority_computed` を別に持つ**
 2. 担当者が自由に書ける。表は既定値だけ
 
 ### メジャーインシデントの昇格
@@ -35,13 +35,13 @@ date: 2026-09-28
 ### 子への伝播
 
 - p. **非同期のまとめての更新（`bulk_job`）**
-- q. 保存の後のルールで同じトランザクション
+- q. 保存後のルールで同じトランザクション
 
 ## Decision
 
 1、a、x、p を採用する。
 
-- `priority_matrix` をテーブルごとに持ち、9 行すべてを持つことを保存の時に検査する。既定の値は本家の既定と同じ形にする。
+- `priority_matrix` をテーブルごとに持ち、9 行すべてを持つことを保存時に検査する。既定値は本家の既定と同じ形にする。
 - 上書きは `major_incident_manager`・`agent_admin` だけができ、理由を必須にする。上書きの間も `priority_computed` を計算し続ける。
 - 候補は `major_incident_candidate` の行で、状態は `proposed`・`promoted`・`rejected`・`withdrawn`。1 つのインシデントに開いている候補は 1 つだけ。
 - 昇格は、候補のインシデントに `major = true` を立て、優先度を 1 に上書きし、組み込みのフロー（当番の呼び出し、関係者への通知、状況の更新の周期）を始める。
@@ -54,7 +54,7 @@ b を採らない理由：メジャーインシデントの宣言は、経営へ
 
 y を採らない理由：依頼者・SLA・作業メモ・番号が 2 つの記録に分かれる。担当者と依頼者が別の番号で話すことになる。新しい親を作る利点（候補と宣言の記録を分ける）は、候補の行で得られる。
 
-q を採らない理由：保存の後のルールは 1 回の保存で 10 件まで（[ADR-0017](0017-no-code-record-rules.md)）。メジャーインシデントの子は数百件になりうる。
+q を採らない理由：保存後のルールは 1 回の保存で 10 件まで（[ADR-0017](0017-no-code-record-rules.md)）。メジャーインシデントの子は数百件になりうる。
 
 ## Consequences
 
@@ -68,5 +68,5 @@ q を採らない理由：保存の後のルールは 1 回の保存で 10 件�
 ## Confirmation
 
 - 決定表 DT-PRIO-001・002、DT-MIM-001。
-- 性質ベーステスト PROP-PRIO-001（上書きがない間は表の値）、PROP-MIM-001（昇格は人の操作からだけ）。
+- プロパティベーステスト PROP-PRIO-001（上書きがない間は表の値）、PROP-MIM-001（昇格は人の操作からだけ）。
 - 障害注入：子 500 件の伝播の途中でプロセスを落とし、すべての子がちょうど 1 回解決される。

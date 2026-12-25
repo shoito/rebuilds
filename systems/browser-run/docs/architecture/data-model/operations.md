@@ -1,6 +1,6 @@
-# Data model: リリース、出来事、知らせ、見張り
+# Data model: リリース、イベント、通知し、監視
 
-段のリリース、緩める変更の承認、止めるフラグ、outbox、Webhook、見張りの結果。振る舞いは [observability-and-release.md](../observability-and-release.md)、方針は [ADR-0100](../../decisions/0100-independent-watch-and-session-canaries.md)・[ADR-0101](../../decisions/0101-staged-rollout-with-automatic-rollback.md)・[ADR-0102](../../decisions/0102-semantic-diff-for-loosening-changes.md)。Webhook の形は [Stripe の ADR-0025](../../../../stripe/docs/decisions/0025-webhook-signing-and-isolated-delivery.md)。
+段階的なリリース、緩める変更の承認、止めるフラグ、outbox、Webhook、監視の結果。振る舞いは [observability-and-release.md](../observability-and-release.md)、方針は [ADR-0100](../../decisions/0100-independent-watch-and-session-canaries.md)・[ADR-0101](../../decisions/0101-staged-rollout-with-automatic-rollback.md)・[ADR-0102](../../decisions/0102-semantic-diff-for-loosening-changes.md)。Webhook の形は [Stripe の ADR-0025](../../../../stripe/docs/decisions/0025-webhook-signing-and-isolated-delivery.md)。
 
 - `probe_runs` だけは、大阪の `watch` のアカウントの DB にある。本番の部品は書けない。
 
@@ -58,9 +58,9 @@ erDiagram
 
 ### 2.1 `rollouts`
 
-成果物 1 つの、段のリリース。
+成果物 1 つの、段階的なリリース。
 
-- 書く者：デプロイの仕組み（CI の役割）。見える範囲：運用。区分 M。
+- 書き込み元：デプロイの仕組み（CI の役割）。見える範囲：運用。区分 M。
 - 保持：1 年。S1 の量：年に約 500 行。
 
 | 列 | 型 | NULL | 説明 |
@@ -79,9 +79,9 @@ erDiagram
 
 ### 2.2 `rollout_decisions`
 
-段の合否の記録。どの数で進めたかを残す。追記だけ。
+段階の合否の記録。どの数で進めたかを残す。追記だけ。
 
-- 書く者：デプロイの仕組み。見える範囲：運用。区分 A。
+- 書き込み元：デプロイの仕組み。見える範囲：運用。区分 A。
 - 保持：1 年。S1 の量：年に約 3,000 行。
 
 | 列 | 型 | NULL | 説明 |
@@ -96,9 +96,9 @@ erDiagram
 
 ### 2.3 `rule_changes`
 
-規則のデータの変更と、緩めたものの一覧（[ADR-0102](../../decisions/0102-semantic-diff-for-loosening-changes.md)）。追記だけ。
+規則のデータ変更と、緩めたものの一覧（[ADR-0102](../../decisions/0102-semantic-diff-for-loosening-changes.md)）。追記だけ。
 
-- 書く者：デプロイの仕組み。見える範囲：運用。区分 A。
+- 書き込み元：デプロイの仕組み。見える範囲：運用。区分 A。
 - 保持：消さない。S1 の量：年に約 200 行。
 
 | 列 | 型 | NULL | 説明 |
@@ -115,7 +115,7 @@ erDiagram
 
 `ops.*` を変えた記録。追記だけ。値の正本は AppConfig。
 
-- 書く者：`api` の運用者の口。見える範囲：運用。区分 A。
+- 書き込み元：`api` の運用者向けのエンドポイント。見える範囲：運用。区分 A。
 - 保持：1 年。S1 の量：年に数百行。
 
 | 列 | 型 | NULL | 説明 |
@@ -123,7 +123,7 @@ erDiagram
 | `event_id` | `uuid` | NOT NULL | 主キー |
 | `flag` | `text` | NOT NULL | |
 | `cause` | `text` | NOT NULL | 障害か変更の番号 |
-| `action` | `text` | NOT NULL | `stop`（一覧に足す）・`lift`（この `cause` だけを外す） |
+| `action` | `text` | NOT NULL | `stop`（一覧に追加する）・`lift`（この `cause` だけを外す） |
 | `causes_after` | `text[]` | NOT NULL | 変えた後に残る理由。空なら開いている |
 | `reason` | `text` | NOT NULL | |
 | `actor` | `text` | NOT NULL | |
@@ -132,28 +132,28 @@ erDiagram
 
 ### 2.5 `outbox`
 
-状態の変化と同じトランザクションで書く、外へ出す出来事。
+状態の変化と同じトランザクションで書く、外へ出すイベント。
 
-- 書く者：状態を変える部品（各サービス）。送るのは `relay`。見える範囲：運用。区分 M。
+- 書き込み元：状態を変える部品（各サービス）。送るのは `relay`。見える範囲：運用。区分 M。
 - 保持：送ってから 7 日。日で分ける。S1 の量：1 日 約 500 万行（仮定）。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
-| `outbox_id` | `uuid` | NOT NULL | 主キー。UUIDv7。分割の鍵 |
+| `outbox_id` | `uuid` | NOT NULL | 主キー。UUIDv7。パーティションキー |
 | `tenant_id` | `uuid` | NULL | |
 | `topic` | `text` | NOT NULL | `session.closed`・`session.expiring`・`secret.registration_closed`・`crawl.finished` など |
 | `ordering_key` | `text` | NOT NULL | `session_id` など。同じ鍵の中では順を守る |
-| `payload` | `jsonb` | NOT NULL | ID・状態・数・理由のコードだけ |
+| `payload` | `jsonb` | NOT NULL | ID・状態・数・理由コードだけ |
 | `created_at` | `timestamptz` | NOT NULL | |
 | `sent_at` | `timestamptz` | NULL | |
 
-- ページの文字、URL、秘密の名前を入れない（DT-LEAK-001 の K11）。
+- ページの文字、URL、シークレットの名前を入れない（DT-LEAK-001 の K11）。
 
 ### 2.6 `webhook_endpoints`
 
-テナントの知らせの先。
+テナントの通知先。
 
-- 書く者：`api`。見える範囲：テナント。区分 S。
+- 書き込み元：`api`。見える範囲：テナント。区分 S。
 - 保持：外してから 90 日。S1 の量：約 500 行。
 
 | 列 | 型 | NULL | 説明 |
@@ -162,7 +162,7 @@ erDiagram
 | `endpoint_id` | `uuid` | NOT NULL | 主キー |
 | `url` | `text` | NOT NULL | `https` だけ |
 | `topics` | `text[]` | NOT NULL | |
-| `signing_secret_ciphertext` | `bytea` | NOT NULL | テナントの鍵で包む。作った時に 1 回だけ見せる |
+| `signing_secret_ciphertext` | `bytea` | NOT NULL | テナントの鍵でラップする。作った時に 1 回だけ表示する |
 | `status` | `text` | NOT NULL | `enabled`・`disabled` |
 | `failing_since` | `timestamptz` | NULL | |
 | `created_at` | `timestamptz` | NOT NULL | |
@@ -171,13 +171,13 @@ erDiagram
 
 送った結果。
 
-- 書く者：Webhook の送り手。見える範囲：テナント。区分 M。
+- 書き込み元：Webhook の送り手。見える範囲：テナント。区分 M。
 - 保持：31 日。日で分ける（引き継ぎ元と同じ）。S1 の量：1 日 約 10 万行（仮定）。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | 主キー |
-| `delivery_id` | `uuid` | NOT NULL | 主キー。UUIDv7。分割の鍵 |
+| `delivery_id` | `uuid` | NOT NULL | 主キー。UUIDv7。パーティションキー |
 | `endpoint_id` | `uuid` | NOT NULL | → `webhook_endpoints` |
 | `outbox_id` | `uuid` | NOT NULL | |
 | `attempts` | `smallint` | NOT NULL | |
@@ -186,13 +186,13 @@ erDiagram
 | `next_attempt_at` | `timestamptz` | NULL | |
 | `created_at` | `timestamptz` | NOT NULL | |
 
-- 応答の本文は残さない。
+- 応答本文は残さない。
 
 ### 2.8 `probe_runs`
 
-見張り 1 回の、段ごとの結果（[ADR-0100](../../decisions/0100-independent-watch-and-session-canaries.md)）。
+監視 1 回の、段階ごとの結果（[ADR-0100](../../decisions/0100-independent-watch-and-session-canaries.md)）。
 
-- 書く者：見張り（`watch`）。見える範囲：watch。区分 A。
+- 書き込み元：監視（`watch`）。見える範囲：watch。区分 A。
 - 保持：1 年。S1 の量：1 日 約 1,700 行（5 分ごと × 6 段）。
 
 | 列 | 型 | NULL | 説明 |
@@ -200,7 +200,7 @@ erDiagram
 | `run_id` | `uuid` | NOT NULL | 主キー |
 | `step` | `smallint` | NOT NULL | 主キー。1〜6 |
 | `result` | `text` | NOT NULL | `passed`・`broken`・`unknown` |
-| `session_id` | `uuid` | NULL | 見張りのセッション。ホストを引くために使う |
+| `session_id` | `uuid` | NULL | 監視用セッション。ホストを引くために使う |
 | `duration_ms` | `integer` | NOT NULL | |
 | `occurred_at` | `timestamptz` | NOT NULL | |
 

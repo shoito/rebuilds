@@ -4,7 +4,7 @@
 
 > この文書は規則の正本である。流れを図で先に知りたいときは、[共通の前提知識](https://shoito.github.io/rebuilds/docs/primer/index.html#lifecycle)の「開発の流れ」「ADR」「要件の書き方」を読む。
 
-骨格は Anthropic の [AI-Native SDLC Playbook](https://claude.com/blog/the-ai-native-sdlc-playbook) の 6 段（Plan → Design → Build → Test → Deploy → Maintain）で、原則「**各段は、次の段が読める成果物をコミットする**」に従う。そこへ次の 3 つを組み合わせる。
+骨格は Anthropic の [AI-Native SDLC Playbook](https://claude.com/blog/the-ai-native-sdlc-playbook) の 6 段（Plan → Design → Build → Test → Deploy → Maintain）で、原則「**各段階は、次の段階が読める成果物をコミットする**」に従う。そこへ次の 3 つを組み合わせる。
 
 - Kiro の EARS 記法と、要件 ID による追跡
 - OpenSpec の「正本 spec」と「変更ごとの差分」の分離
@@ -12,9 +12,9 @@
 
 ## 流れの全体図
 
-### 段の流れ
+### 段階の流れ
 
-各段は、次の段が読める成果物をコミットする。矢印のラベルは、次の段へ進むための承認である。詳しくは「段と成果物」（3 節）にある。
+各段階は、次の段階が読める成果物をコミットする。矢印のラベルは、次の段階へ進むための承認である。詳しくは「段階と成果物」（3 節）にある。
 
 ```mermaid
 flowchart TD
@@ -35,8 +35,8 @@ flowchart TD
     maintain -->|"指標の逸脱・インシデントを<br/>新しい Intent として起票"| plan
 ```
 
-- エージェントは各段の草案と実装を担うが、矢印の承認はしない（「ロールと持ち主」）。
-- すべての変更がすべての段の成果物を持つわけではない。重さは「規模に応じた経路」（4 節）で決める。
+- エージェントは各段階の草案と実装を担うが、矢印の承認はしない（「ロールと持ち主」）。
+- すべての変更がすべての段階の成果物を持つわけではない。重さは「規模に応じた経路」（4 節）で決める。
 
 ### 成果物の置き場所
 
@@ -83,10 +83,10 @@ flowchart LR
 
 | リポジトリ | 置くもの |
 | --- | --- |
-| rebuilds の `systems/<name>/` | `AGENTS.md`（設計の規則）、`docs/` の `intent.md`・`architecture/`・`quality.md`・`roadmap.md`・`runbooks/`・`decisions/`、`lab/`（芯の問いを確かめるモデルとページ。[ADR-0012](decisions/0012-runnable-models-of-core-claims.md)） |
+| rebuilds の `systems/<name>/` | `AGENTS.md`（設計の規則）、`docs/` の `intent.md`・`architecture/`・`quality.md`・`roadmap.md`・`runbooks/`・`decisions/`、`lab/`（中心となる問いを確認するモデルとページ。[ADR-0012](decisions/0012-runnable-models-of-core-claims.md)） |
 | 題材の開発リポジトリ | 実装のコード、`specs/`、`changes/`、CI、IaC、`AGENTS.md`（実装の規則） |
 
-下の図は、両方を合わせた論理的な構成である。`specs/` と `changes/` と実装のコードは、開発リポジトリの側にある。
+下の図は、両方を合わせた論理的な構成である。`specs/` と `changes/` と実装のコードは、開発リポジトリ側にある。
 
 ```
 systems/<name>/
@@ -106,7 +106,7 @@ systems/<name>/
 │       │   ├── plan.md        # Files / Order of work / Risks / Proof
 │       │   └── quality.md     # 任意：リスクの高い変更のテスト設計
 │       └── archive/           # 完了した変更
-└── <実装コード>              # 開発リポジトリの側
+└── <実装コード>              # 開発リポジトリ側
 ```
 
 リポジトリ全体に関わる決定は、ルートの `docs/decisions/` に置く。
@@ -127,22 +127,22 @@ Kiro の Spec-Driven Development に慣れている人向けの対応表。
 
 | Kiro | このリポジトリ | 違い |
 | --- | --- | --- |
-| （なし） | `intent.md` | Kiro には spec の手前で「なぜ作るか」を合意する層がない。Anthropic Playbook の Plan 段にあたる |
+| （なし） | `intent.md` | Kiro には spec の手前で「なぜ作るか」を合意する層がない。Anthropic Playbook の Plan 段階にあたる |
 | `.kiro/steering/product.md` | `docs/intent.md`（題材レベル） | 製品の目的・ユーザー・スコープ |
 | `.kiro/steering/tech.md` | `docs/architecture/README.md` の技術スタック、`docs/decisions/` | 技術選定の理由は ADR として残す |
 | `.kiro/steering/structure.md` | `AGENTS.md` | ディレクトリの責務、コマンド、禁止事項 |
 | `.kiro/specs/<feature>/requirements.md` | `changes/YYMMDD-<slug>/spec.md` の Requirements | EARS と Given/When/Then は同じ。要件 ID を `REQ-<CAP>-NNN` 形式にし、差分（ADDED / MODIFIED / REMOVED）で書く |
 | `.kiro/specs/<feature>/design.md` | `spec.md` の Design ＋ `docs/architecture/` ＋ ADR | 変更に固有の設計だけを spec に書く。横断的な設計や領域の設計は architecture/、選択の理由は ADR に分ける |
-| design.md の Correctness Properties | `spec.md` の Correctness Properties（`PROP-*`） | 同じ考え方。性質ベーステストで検証する |
+| design.md の Correctness Properties | `spec.md` の Correctness Properties（`PROP-*`） | 同じ考え方。プロパティベーステストで検証する |
 | （なし） | `spec.md` の Decision Tables（`DT-*`） | 条件の組み合わせで結果が決まる規則を表で書き、表駆動テストで検証する |
 | `.kiro/specs/<feature>/tasks.md` | `plan.md` | Order of work が tasks.md にあたる。加えて Files that change、Risks、Proof を持つ |
 | tasks.md の `_Requirements: 1.2_` | Order of work と Proof の要件 ID | 要件 ID をテスト名にも含め、CI で追跡を検査する |
 | `bugfix.md` | 規模「小」の `plan.md` | Proof に回帰テストを書く。Kiro の「Unchanged Behavior」（直さないこと）の考え方は Risks に書く |
-| `.kiro/specs/<feature>/` 一式（機能ごとに残り続ける） | `specs/<capability>/spec.md`（正本）＋ `changes/archive/` | Kiro は機能ごとの spec がそのまま残る。ここでは完了した差分を capability ごとの正本へ反映し、変更フォルダは履歴として archive に移す |
+| `.kiro/specs/<feature>/` 一式（機能ごとに残り続ける） | `specs/<capability>/spec.md`（正本）＋ `changes/archive/` | Kiro は機能ごとの spec がそのまま残る。ここでは完了した差分を capability ごとの正本へ反映し、変更フォルダーは履歴として archive に移す |
 | （なし） | `quality.md`（題材・変更） | QA が持つ品質戦略とテスト設計 |
 | （なし） | `runbooks/` | Ops が持つ運用の文書 |
 
-要するに、**spec.md は requirements.md ＋ design.md（のうち、その変更に固有の部分）**、**plan.md は tasks.md に Files・Risks・Proof を足したもの** にあたる。
+要するに、**spec.md は requirements.md ＋ design.md（のうち、その変更に固有の部分）**、**plan.md は tasks.md に Files・Risks・Proof を追加したもの** にあたる。
 
 ## 2. ロールと持ち主
 
@@ -150,7 +150,7 @@ Kiro の Spec-Driven Development に慣れている人向けの対応表。
 
 | ロール | 責任 |
 | --- | --- |
-| PM | 何を、なぜ作るか。要件の最終判断 |
+| PM | 何をなぜ作るか。要件の最終判断 |
 | Dev | どう作るか。設計・実装の最終判断（テックリードを含む） |
 | QA | 何をもって正しいとするか。品質の判定 |
 | Ops | 本番で動かし続けること。SLO、リリース、障害対応。題材にアプリの基盤があれば、配布型のアプリの審査も担う |
@@ -172,11 +172,11 @@ Kiro の Spec-Driven Development に慣れている人向けの対応表。
 | `specs/` | Dev | アーカイブの PR でのみ変更する。中身は承認済みの `spec.md` の反映なので、Dev は反映が正しいことだけを確認する |
 | `AGENTS.md` | Dev | |
 
-`CODEOWNERS` だけでは「複数ロールの全員の承認」を強制できない。`spec.md` の二重承認は、PR テンプレートのチェック項目と、承認者のロールを確かめる CI で担保する。
+`CODEOWNERS` だけでは「複数ロールの全員の承認」を強制できない。`spec.md` の二重承認は、PR テンプレートのチェック項目と、承認者のロールを確認する CI で担保する。
 
 ### 兼務と自己承認
 
-- **同じ関門で、作成者と承認者は別の人にする。** Dev と QA を兼ねる人が、自分で書いた（またはエージェントに書かせた）`spec.md` を QA として承認してはならない。
+- **同じゲートで、作成者と承認者は別の人にする。** Dev と QA を兼ねる人が、自分で書いた（またはエージェントに書かせた）`spec.md` を QA として承認してはならない。
 - 人数が足りず別の人を立てられない場合は、承認を「AI レビュー＋作成者の承認」で行い、事後に別の人が確認する。事後確認は、Epic の完了時までに行う。
 - エージェントが書いたものは「エージェントに指示した人」が書いたものとみなす。
 - 人間のメンバーが 1 人のときの具体的な運用（エージェントの PR は GitHub App から作り、人が承認する。人が自分で作った PR は管理者のバイパスでマージし、事後に確認する）は、[ADR-0004](decisions/0004-agent-prs-via-github-app.md) にある。主に開発リポジトリに適用する（[ADR-0005](decisions/0005-design-record-repository.md)）。
@@ -192,9 +192,9 @@ Kiro の Spec-Driven Development に慣れている人向けの対応表。
 | 受け入れ基準・決定表・性質をテストとして書けない、判定できない | QA |
 | 本番の制約（SLO、リリース手順、インフラ）に合わない | Ops |
 
-## 3. 段と成果物
+## 3. 段階と成果物
 
-| 段 | 成果物 | 作り手 | 承認者 | 完了条件 |
+| 段階 | 成果物 | 作り手 | 承認者 | 完了条件 |
 | --- | --- | --- | --- | --- |
 | Plan | `intent.md` | 起票者（Claude と壁打ちして作る） | PM | 問題・望む結果・制約・未解決の問いが本人の言葉で書かれている |
 | Design | `spec.md`（差分）、必要なら ADR と `quality.md` | Claude（起票者が指示） | PM、QA（設計に大きな変更があれば Dev も） | 要件がすべて ID と受け入れ基準を持つ。QA が受け入れ基準・決定表・性質をレビュー済み。条件に当たる変更は `quality.md` がある |
@@ -203,7 +203,7 @@ Kiro の Spec-Driven Development に慣れている人向けの対応表。
 | Deploy | PR とレビュー指摘、リリース | Claude（レビュー） | Dev（コードオーナー）、Ops（本番リリース） | `REVIEW.md` の方針で Important の指摘が 0 件。`runbooks/` のリリース手順に従っている |
 | Maintain | 新しい `intent.md` | Ops が検知 → Claude が調査 | PM | 指標が許容範囲を外れたら、調査結果が intent として起票される |
 
-変更が完了したら、`spec.md` の差分を `specs/` の正本に反映し、変更フォルダを `changes/archive/` に移す。これを **アーカイブ** と呼ぶ。アーカイブは変更の最後の PR で行う。変更に `quality.md` がある場合、その内容は正本の `specs/` へは反映しない。他の変更でも使える知見だけを、題材の `quality.md` へ反映する。
+変更が完了したら、`spec.md` の差分を `specs/` の正本に反映し、変更フォルダーを `changes/archive/` に移す。これを **アーカイブ** と呼ぶ。アーカイブは変更の最後の PR で行う。変更に `quality.md` がある場合、その内容は正本の `specs/` へは反映しない。他の変更でも使える知見だけを題材の `quality.md` へ反映する。
 
 ## 4. 規模に応じた経路
 
@@ -211,7 +211,7 @@ Kiro の Spec-Driven Development に慣れている人向けの対応表。
 
 | 規模 | 例 | 必要な成果物 |
 | --- | --- | --- |
-| 軽微 | typo、依存の更新、振る舞いを変えない修正 | PR のみ |
+| 軽微 | typo、依存関係の更新、振る舞いを変えない修正 | PR のみ |
 | 小 | 既存の振る舞いのバグ修正 | `plan.md`（Proof に回帰テストを書く） |
 | 標準 | Story 1 件の機能追加・変更 | `spec.md` ＋ `plan.md` |
 | 大 | 新しい Epic、アーキテクチャに影響する変更 | `intent.md` ＋ `spec.md` ＋ `plan.md` ＋ ADR ＋ `quality.md`。新しい Epic なら `roadmap.md` も更新する |
@@ -221,7 +221,7 @@ Kiro の Spec-Driven Development に慣れている人向けの対応表。
 ## 4.1 ブランチと PR
 
 - トランクベース開発を採る（[ADR-0002](decisions/0002-trunk-based-development.md)）。`main` だけを長く保ち、作業のブランチは 2 日以内を目安にマージする。
-- ブランチ名は `<system>/<YYMMDD-slug>` にし、変更フォルダと対応させる。エージェントは、変更ごとに git worktree とブランチを 1 つずつ持つ。
+- ブランチ名は `<system>/<YYMMDD-slug>` にし、変更フォルダーと対応させる。エージェントは、変更ごとに git worktree とブランチを 1 つずつ持つ。
 - PR は squash でマージし、merge queue を通す。コミットメッセージは Conventional Commits に従う。
 - 題材ごとの CI・デプロイ・リリースの流れは、各題材の `docs/architecture/`（Slack は `delivery.md`）に書く。
 
@@ -229,9 +229,9 @@ Issue・Projects・Actions での回し方（正本の分担、ラベル、項�
 
 ## 5. 粒度
 
-- **Epic** は `roadmap.md` の 1 行。Epic ごとにフォルダは作らない。
-- **Story** は `changes/YYMMDD-<slug>/` の 1 フォルダ。1 PR から数セッションで終わる大きさにする。
-- **Capability** は `specs/<capability>/` の 1 フォルダ。機能領域ごとの正本で、複数の Story から更新される。
+- **Epic** は `roadmap.md` の 1 行。Epic ごとにフォルダーは作らない。
+- **Story** は `changes/YYMMDD-<slug>/` の 1 フォルダー。1 PR から数セッションで終わる大きさにする。
+- **Capability** は `specs/<capability>/` の 1 フォルダー。機能領域ごとの正本で、複数の Story から更新される。
 
 変更がどの Epic に属し、どの状態にあるかは、その変更の `spec.md` の frontmatter（`epic`、`status`）に書く。`roadmap.md` には変更の一覧を持たない。Epic ごとの変更の一覧は、frontmatter から集計して得る。
 
@@ -258,16 +258,16 @@ ID は一度振ったら再利用しない。削除した要件の ID は欠番�
 | パターン | 形 |
 | --- | --- |
 | 常時 | システムは〈振る舞い〉しなければならない |
-| イベント | 〈事象〉とき、システムは〈振る舞い〉しなければならない |
+| イベント | 〈イベント〉とき、システムは〈振る舞い〉しなければならない |
 | 状態 | 〈状態〉の間、システムは〈振る舞い〉しなければならない |
-| 望ましくない事象 | 〈異常〉場合、システムは〈振る舞い〉しなければならない |
+| 望ましくないイベント | 〈異常〉場合、システムは〈振る舞い〉しなければならない |
 | オプション | 〈機能〉が有効なとき、システムは〈振る舞い〉しなければならない |
 
 各要件には Given / When / Then 形式のシナリオを 1 つ以上付ける。
 
 ### 正しさの性質
 
-個々のシナリオとは別に、「どんな入力でも成り立つべきこと」を性質として書く（Kiro の Correctness Properties に相当）。性質は性質ベーステストで検証する。
+個々のシナリオとは別に、「どんな入力でも成り立つべきこと」を性質として書く（Kiro の Correctness Properties に相当）。性質は、プロパティベーステストで検証する。
 
 > PROP-MSG-001：任意の投稿・切断・再送の列に対して、全クライアントが最終的に見るメッセージ列は、DB 上の `seq` 順の列と一致する。
 
@@ -285,9 +285,9 @@ ID は一度振ったら再利用しない。削除した要件の ID は欠番�
 | --- | --- | --- |
 | シナリオ（Given / When / Then） | 代表的な具体例、ユーザーから見た流れ | 例示テスト |
 | 決定表 | 条件の組み合わせで結果が決まる規則 | 表駆動テスト（各行が 1 ケース） |
-| 正しさの性質 | どんな入力・順序・並行度でも成り立つべき不変条件 | 性質ベーステスト |
+| 正しさの性質 | どんな入力・順序・並行度でも成り立つべき不変条件 | プロパティベーステスト |
 
-3 つとも「何が正しいか」を定める仕様なので、`spec.md` に書き、アーカイブ時に正本へ反映する。ジェネレーターの設計、試行回数、障害の注入方法といった「どう確かめるか」は、`plan.md` の Proof か、変更単位の `quality.md` に書く。
+3 つとも「何が正しいか」を定める仕様なので、`spec.md` に書き、アーカイブ時に正本へ反映する。ジェネレーターの設計、試行回数、障害注入方法といった「どう確認するか」は、`plan.md` の Proof か、変更単位の `quality.md` に書く。
 
 ## 7. 追跡
 
@@ -306,19 +306,19 @@ ID は一度振ったら再利用しない。削除した要件の ID は欠番�
 
 ### 8.1 編集の集中
 
-- 多くの人が頻繁に書き換える一覧を、手で管理しない。変更の一覧や状態は、各変更の frontmatter に書き、必要なときに集計する（「粒度」を参照）。
+- 多くの人が頻繁に書き換える一覧を手で管理しない。変更の一覧や状態は、各変更の frontmatter に書き、必要なときに集計する（「粒度」を参照）。
 - 題材レベルの文書は、ロールごとに分ける（`quality.md` は QA、`runbooks/` は Ops）。1 つのファイルを複数のロールが日常的に編集する状態を作らない。
 
 ### 8.2 採番の衝突
 
-- **変更フォルダ** は連番ではなく `YYMMDD-<slug>` で命名する（例：`260926-post-and-list-messages`）。日付と slug の組が衝突することはまれで、衝突したら slug を変える。
+- **変更フォルダー** は連番ではなく `YYMMDD-<slug>` で命名する（例：`260926-post-and-list-messages`）。日付と slug の組が衝突することはまれで、衝突したら slug を変える。
 - **要件 ID・ADR 番号** は連番のまま使う。並行するブランチで同じ番号を採番しうるため、CI で `specs/`・進行中の `changes/`・`decisions/` 全体の重複を検査する。重複したら、後からマージする側が採番し直す。
 
 ### 8.3 仕様の意味の衝突
 
 2 つの変更が同じ要件を同時に書き換えると、テキストとしては衝突しないまま、後からアーカイブした側が先の変更を上書きしてしまう。
 
-- `MODIFIED` と `REMOVED` には、**変更前の本文**（正本からの写し）を書く。
+- `MODIFIED` と `REMOVED` には、**変更前の本文**（正本からコピーしたもの）を書く。
 - アーカイブ時に CI が、変更前の本文と、そのときの正本の本文を比べる。一致しなければ失敗させる（楽観ロック）。失敗したら、最新の正本をもとに差分を書き直し、PM と QA の承認を取り直す。
 - 進行中の複数の変更が、同じ ID を `MODIFIED` または `REMOVED` にしていたら、CI で警告する。どちらを先に進めるかは PM が決める。
 
@@ -331,9 +331,9 @@ ID は一度振ったら再利用しない。削除した要件の ID は欠番�
 - 形式は `docs/templates/adr.md`（MADR を簡略化したもの）に従う。
 - 見出しは決定の名前（60 字まで）にする。決定の中身は Decision に書く。見出しは ADR の一覧の表にそのまま出るため、長い見出しは一覧を読めなくする。
 - `proposed` の間は、同じ ADR を書き換えて最新化してよい。
-- 後の検証や規模の段階を待ってから承認する ADR は、frontmatter に `decide_after`（判断する時点）を書く。[open-decisions.md](open-decisions.md) の承認待ちの表で、今判断が要るものと分けて出る。
+- 後の検証や規模の段階を待ってから承認する ADR は、frontmatter に `decide_after`（判断する時点）を書く。[open-decisions.md](open-decisions.md) の承認待ちの表で、今判断が必要なものと分けて出る。
 - `accepted` になった ADR は書き換えない。方針を変えるときは新しい ADR を書き、古いほうの状態を `superseded by ADR-NNNN` にする。
-  - 例外：題材の最初の設計の間（統合と検証の工程が終わり、開発リポジトリで実装が始まる前）は、その設計の作業で書いた ADR を直接直してよい。まだ誰もその ADR の上に作っていないためである。決定を覆す直しには、日付付きの注記（`> YYYY-MM-DD の注記：…`）を残す。
+  - 例外：題材の最初の設計の間（統合と検証の工程が終わり、開発リポジトリで実装が始まる前）は、その設計の作業で書いた ADR を直接直してよい。まだ誰もその ADR の上に作っていないためである。決定を覆す直しには、日付入りの注記（`> YYYY-MM-DD の注記：…`）を残す。
 
 ## 10. 品質
 
@@ -348,7 +348,7 @@ ID は一度振ったら再利用しない。削除した要件の ID は欠番�
 
 ### 変更単位の quality.md を作る条件
 
-次のいずれかに当たる変更で作る。当たるかどうかの判断は、Design 段で QA が行う。
+次のいずれかに当たる変更で作る。当たるかどうかの判断は、Design 段階で QA が行う。
 
 - 題材の `quality.md` にあるリスク上位 3 件に触れる
 - 新しい種類のテスト基盤（障害注入、負荷生成、新しいテストデータ生成など）が必要になる
@@ -356,16 +356,16 @@ ID は一度振ったら再利用しない。削除した要件の ID は欠番�
 
 中身は [templates/change-quality.md](templates/change-quality.md) に従う。
 
-- テスト設計の詳細（性質ベーステストのジェネレーター、障害注入のシナリオ、負荷のモデル）。決定表そのものは仕様なので `spec.md` に書く
+- テスト設計の詳細（プロパティベーステストのジェネレーター、障害注入のシナリオ、負荷モデル）。決定表そのものは仕様なので `spec.md` に書く
 - テスト環境とテストデータ
 - 合否の判定基準
 - リリース後に見る品質の指標
 
-### QA の関門
+### QA のゲート
 
-- QA は Design 段の承認者として、`spec.md` の受け入れ基準・決定表・性質と、変更単位の `quality.md` をレビューする（シフトレフト）。
-- Test 段では、`plan.md` の Proof と変更単位の `quality.md` の合否基準をもとに判定する。
-- 本番での品質検証（シフトライト）の方針は `quality.md` に書き、許容範囲を外れたら Maintain 段で新しい intent を起票する。
+- QA は Design 段階の承認者として、`spec.md` の受け入れ基準・決定表・性質と、変更単位の `quality.md` をレビューする（シフトレフト）。
+- Test 段階では、`plan.md` の Proof と変更単位の `quality.md` の合否基準をもとに判定する。
+- 本番での品質検証（シフトライト）の方針は `quality.md` に書き、許容範囲を外れたら Maintain 段階で新しい intent を起票する。
 
 ## 11. 運用（runbooks）
 
@@ -399,9 +399,9 @@ QA が品質の指標を新しく必要とするときは、`runbooks/README.md`
 | ADR | [templates/adr.md](templates/adr.md) |
 | runbook | [templates/runbook.md](templates/runbook.md) |
 
-設計の文書の図は、[templates/README.md](templates/README.md) の「図の決まり」に従う。
+設計文書の図は、[templates/README.md](templates/README.md) の「図の決まり」に従う。
 
-文書の規則のうち機械で確かめられるもの（図の構文、リンク、ADR の番号・見出し・一覧、公開する HTML のタグ、表記）は、`npm run check` で確かめる。ローカルと CI（`.github/workflows/docs-check.yml`）が同じ検査を動かす（[ADR-0009](decisions/0009-document-checks-and-ci.md)）。
+文書の規則のうち機械で確認できるもの（図の構文、リンク、ADR の番号・見出し・一覧、公開する HTML のタグ、表記）は、`npm run check` で確認する。ローカルと CI（`.github/workflows/docs-check.yml`）が同じ検査を動かす（[ADR-0009](decisions/0009-document-checks-and-ci.md)）。
 
 ## 13. 参考
 

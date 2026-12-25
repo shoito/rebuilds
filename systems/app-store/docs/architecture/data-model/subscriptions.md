@@ -88,13 +88,13 @@ erDiagram
 
 ## 2. 表
 
-見出しの下の行は、置き場所、書く者、区分（[data-model.md](../data-model.md) の 3.5 節）、量（S1、想定）、保持である。`created_at` は全部の表にあり、下の表では省く。
+見出しの下の行は、置き場所、書き込み元、区分（[data-model.md](../data-model.md) の 3.5 節）、量（S1、想定）、保持である。`created_at` はすべての表にあり、下の表では省く。
 
 ### 2.1 `subscriptions`
 
 契約。まとまりごとに 1 つ。
 
-- 置き場所：`commerce`。書く者：`commerce-service`。区分：linkage。
+- 置き場所：`commerce`。書き込み元：`commerce-service`。区分：linkage。
 - 量：有効 500 万行。1 年に 約 500 万行ずつ増える（想定）。保持：`legal.retention`。
 
 | 列 | 型 | NULL | 説明 |
@@ -107,7 +107,7 @@ erDiagram
 | `agreed_price_rev` | `integer` | 不可 | 同意した価格の改訂 |
 | `billing_time_zone` | `text` | 不可 | 期間の暦 |
 | `current_period_end` | `timestamptz` | 不可 |  |
-| `next_action_at` | `timestamptz` | 可 | 更新・猶予・期限の処理が見る時刻 |
+| `next_action_at` | `timestamptz` | 可 | 更新・猶予・期限処理が見る時刻 |
 | `original_transaction_id` | `uuid` | 不可 | 開発者への通知で使う |
 | `paid_days_total` | `integer` | 不可 | 有効だった日数の合計。1 年を過ぎた率に使う |
 | `row_version` | `bigint` | 不可 |  |
@@ -119,7 +119,7 @@ erDiagram
 
 契約の期間。
 
-- 置き場所：`commerce`。書く者：`commerce-service`。区分：linkage。
+- 置き場所：`commerce`。書き込み元：`commerce-service`。区分：linkage。
 - 量：約 510 万行/月。保持：`orders` と同じ。
 
 | 列 | 型 | NULL | 説明 |
@@ -136,7 +136,7 @@ erDiagram
 
 期間を数える起点。
 
-- 置き場所：`commerce`。書く者：`commerce-service`。区分：linkage。
+- 置き場所：`commerce`。書き込み元：`commerce-service`。区分：linkage。
 - 量：契約に平均 1.2 行。保持：契約と同じ。
 
 | 列 | 型 | NULL | 説明 |
@@ -151,7 +151,7 @@ erDiagram
 
 契約の遷移。追記だけ。
 
-- 置き場所：`commerce`。書く者：`commerce-service`。区分：linkage。
+- 置き場所：`commerce`。書き込み元：`commerce-service`。区分：linkage。
 - 量：約 600 万行/月。保持：契約と同じ。
 
 | 列 | 型 | NULL | 説明 |
@@ -167,7 +167,7 @@ erDiagram
 
 次の更新で効く変更の予約。
 
-- 置き場所：`commerce`。書く者：`commerce-service`。区分：linkage。
+- 置き場所：`commerce`。書き込み元：`commerce-service`。区分：linkage。
 - 量：約 10 万行。保持：効いたら消す。
 
 | 列 | 型 | NULL | 説明 |
@@ -181,7 +181,7 @@ erDiagram
 
 請求を止める印。外れるまで請求しない。
 
-- 置き場所：`commerce`。書く者：`commerce-service`。区分：linkage。
+- 置き場所：`commerce`。書き込み元：`commerce-service`。区分：linkage。
 - 量：ふだん数千行。A5・A6 で最大はそのアプリの契約の数。保持：契約と同じ。
 
 | 列 | 型 | NULL | 説明 |
@@ -196,14 +196,14 @@ erDiagram
 
 値上げへの同意。
 
-- 置き場所：`commerce`。書く者：`commerce-service`。区分：linkage。
+- 置き場所：`commerce`。書き込み元：`commerce-service`。区分：linkage。
 - 量：値上げのたびに契約の数。保持：契約と同じ。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `subscription_id` | `uuid` | 不可 | 主キー。外部キー |
 | `price_rev` | `integer` | 不可 | 主キー |
-| `amount` | `bigint` | 不可 | 見せた額 |
+| `amount` | `bigint` | 不可 | 表示した額 |
 | `consented_by` | `uuid` | 不可 | 外部キー。未成年の契約では保護者のアカウント |
 | `consented_at` | `timestamptz` | 不可 |  |
 
@@ -211,9 +211,9 @@ erDiagram
 
 ### 2.8 `offer_redemptions`
 
-試しと割引を使った記録。
+トライアルと割引を使った記録。
 
-- 置き場所：`commerce`。書く者：`commerce-service`。区分：linkage。
+- 置き場所：`commerce`。書き込み元：`commerce-service`。区分：linkage。
 - 量：約 50 万行/月。保持：契約と同じ。
 
 | 列 | 型 | NULL | 説明 |
@@ -227,5 +227,5 @@ erDiagram
 
 ## 3. 決めたこと
 
-- 遷移の記録 `subscription_events` を足した。領域の文書は `transitionSubscription()` が行を足すと書くが、表の名前がなかった。
-- 「有効だった日数の合計」は、期間を毎回足さずに `paid_days_total` に持つ。正しさは毎晩、期間の行から計算し直して確かめる。
+- 遷移の記録 `subscription_events` を追加した。領域の文書は `transitionSubscription()` が行を追加すると書くが、表名がなかった。
+- 「有効だった日数の合計」は、期間を毎回足さずに `paid_days_total` に持つ。正しさは毎晩、期間の行から計算し直して確認する。

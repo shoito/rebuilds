@@ -2,10 +2,10 @@
 
 正確な住所と位置（vault）、位置の組、行政の区域、税の区域、地名の辞書。振る舞いは [location-and-geo.md](../location-and-geo.md)、方針は [ADR-0014](../../decisions/0014-approximate-location-offset.md)・[ADR-0015](../../decisions/0015-place-dictionary-and-name-normalization.md)・[ADR-0016](../../decisions/0016-geocoding-adapter-and-confirmed-pin.md)。規約は [data-model.md](../data-model.md) の 3 節。
 
-- `exact_locations`・`location_groups` は vault にあり、`listings` のサービスの位置の役割だけが読み書きする。core に正確な位置を写さない。
+- `exact_locations`・`location_groups` は vault にあり、`listings` のサービスの位置の役割だけが読み書きする。core に正確な位置をコピーしない。
 - core の `listings` には、正確な位置から求めた値（`approx_point`、`municipality_code`、`rule_zone_ids`、`tax_zone_ids`、`density_class`、`time_zone`、`location_status`）だけを書く（[listings-content-and-photos.md](listings-content-and-photos.md) の 3.1 節）。
 - 正確な位置を読む関数は `readExactLocation(viewer, listing_id, purpose)` の 1 つ。中で `exactLocationVisible()` を呼び、`vault_access_log` を同じトランザクションで書く（[security-audit-and-lifecycle.md](security-audit-and-lifecycle.md)）。
-- `admin_areas`・`tax_zones`・`places`・`place_names` は core の公開の設定の表（PostGIS）。地名の索引 `places_v<n>` は OpenSearch の写し（[stores.md](stores.md) の 4 節）。`tax_zones` の持ち主は [taxes.md](../taxes.md)。
+- `admin_areas`・`tax_zones`・`places`・`place_names` は core の公開設定の表（PostGIS）。地名の索引 `places_v<n>` は OpenSearch のコピー（[stores.md](stores.md) の 4 節）。`tax_zones` の持ち主は [taxes.md](../taxes.md)。
 
 ## 1. ER 図
 
@@ -72,9 +72,9 @@ erDiagram
 | 制約 | 実装 |
 | --- | --- |
 | 正確な位置は vault だけ | core の表に住所・正確な緯度経度の列がないこと（スキーマの検査）。`ST_Contains` で区域を引くときは点を引数だけで渡し、`log_parameter_max_length = 0` で DB のログに引数を出さない |
-| ずらした位置は作り直さない | `location_groups.approx_lat`・`approx_lng` の `UPDATE` を拒むトリガー（鍵の交換の手順の役割を除く） |
+| ずらした位置は作り直さない | `location_groups.approx_lat`・`approx_lng` の `UPDATE` を拒否するトリガー（鍵の交換手順の役割を除く） |
 | 組の移動は 365 日に 3 回 | `listings.location_group_moves` の CHECK（[listings-content-and-photos.md](listings-content-and-photos.md)） |
-| 正確な位置の読み出しは監査つき | `exact_locations` の `SELECT` の権限を `listings` の位置の役割だけに与え、読み出しの関数が `vault_access_log` を同じトランザクションで書く |
+| 正確な位置の読み出しは監査付き | `exact_locations` の `SELECT` の権限を `listings` の位置の役割だけに与え、読み出しの関数が `vault_access_log` を同じトランザクションで書く |
 
 ## 3. 表
 
@@ -84,7 +84,7 @@ erDiagram
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `listing_id` | `uuid` | NOT NULL | — | core の `listings`（論理の参照） |
+| `listing_id` | `uuid` | NOT NULL | — | core の `listings`（論理参照） |
 | `location_group_id` | `uuid` | NOT NULL | — | |
 | `ciphertext` | `bytea` | NOT NULL | — | 構造の住所（`postal_code`・`prefecture`・`municipality`・`town`・`block`・`building`・`unit`）とピンの緯度経度の JSON の暗号文 |
 | `nonce` | `bytea` | NOT NULL | — | 96 ビット |
@@ -98,7 +98,7 @@ erDiagram
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(listing_id)`。FK `location_group_id → location_groups`。索引：`(address_hmac)`、`(location_group_id)`。
-- RLS：ホストのアカウント（成員。`messages_only` を除く）と、`exactLocationVisible()` を通した予約の 2 者（`confirmed`・`in_stay`・チェックアウトの後 7 日）。どれも `readExactLocation` の関数を通す。区分：V。
+- RLS：ホストのアカウント（成員。`messages_only` を除く）と、`exactLocationVisible()` を通した予約の 2 者（`confirmed`・`in_stay`・チェックアウト後 7 日）。どれも `readExactLocation` の関数を通す。区分：V。
 - 保持：リスティングの削除から 1 年。消し方は主体の鍵の破棄（[ADR-0075](../../decisions/0075-data-classes-and-retention.md)）。
 - S1 の量：15 万行。
 
@@ -109,13 +109,13 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | HMAC の入力（`approx:v1:<id>:<try>`） |
-| `center_geohash7` | `text` | NOT NULL | — | 組の中心の geohash（7 桁、約 150 m）。40 m 以内の候補の引き。vault の中だけ |
+| `center_geohash7` | `text` | NOT NULL | — | 組の中心の geohash（7 桁、約 150 m）。40 m 以内の候補の参照。vault の中だけ |
 | `center_ct` | `bytea` | NOT NULL | — | 組の中心の緯度経度の暗号文（主体 = 組。`purpose = location`） |
 | `nonce` | `bytea` | NOT NULL | — | |
 | `key_version` | `integer` | NOT NULL | — | |
 | `density_class` | `text` | NOT NULL | — | 作った時の区分 |
 | `approx_lat`・`approx_lng` | `numeric(8,5)` | NOT NULL | — | ずらした点（小数 5 桁） |
-| `approx_try` | `smallint` | NOT NULL | `0` | 陸に置くための試行の数（16 まで） |
+| `approx_try` | `smallint` | NOT NULL | `0` | 陸に置くための試行数（16 まで） |
 | `hmac_key_version` | `integer` | NOT NULL | — | `approx-location-hmac` の鍵のバージョン |
 | `member_count` | `integer` | NOT NULL | `0` | 組のリスティングの数 |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -131,7 +131,7 @@ erDiagram
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `municipality_code` | `char(6)` | NOT NULL | — | 全国地方公共団体コード（検査の数字つき） |
+| `municipality_code` | `char(6)` | NOT NULL | — | 全国地方公共団体コード（チェックディジット付き） |
 | `valid_from` | `date` | NOT NULL | — | 合併・改正の日 |
 | `valid_to` | `date` | NULL | — | |
 | `prefecture_code` | `char(2)` | NOT NULL | — | 01〜47 |
@@ -173,13 +173,13 @@ erDiagram
 | `radius_m` | `integer` | NULL | — | 点の地名の半径（駅 2 km、空港 5 km など） |
 | `parent_id` | `uuid` | NULL | — | 親の地名（同じ名前の地名の区別） |
 | `municipality_code` | `char(6)` | NULL | — | |
-| `listing_count` | `integer` | NOT NULL | `0` | 範囲の中の `listed` の数（日次） |
+| `listing_count` | `integer` | NOT NULL | `0` | 範囲内の `listed` の数（日次） |
 | `source`・`source_version` | `text` | NOT NULL | — | 出どころ（ライセンスは `place-dictionary-poc`） |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(id)`。FK `parent_id → places`。索引：`GIST (geom)`、`(kind, municipality_code)`。
 - CHECK：`kind IN (...)`、`(kind IN ('station','poi')) = (radius_m IS NOT NULL)`。
-- RLS：公開の設定。区分：U。保持：消さない（廃止は `valid_to` を足さず `listing_count` を 0 にし、索引から外す）。S1 の量：10 万行。
+- RLS：公開の設定。区分：U。保持：消さない（廃止は `valid_to` を追加せず `listing_count` を 0 にし、索引から外す）。S1 の量：10 万行。
 
 ### 3.6 `place_names`
 
@@ -194,5 +194,5 @@ erDiagram
 | `norm_keys` | `text[]` | NOT NULL | `'{}'` | `normPlaceKey` の鍵（接尾の語の有無の 2 つ） |
 | `is_primary` | `boolean` | NOT NULL | `false` | 表示に使う名前 |
 
-- キー：PK `(place_id, lang, name)`。FK `place_id → places`。索引：`GIN (norm_keys)` — 運用の確かめ（入力の補完は OpenSearch）。
+- キー：PK `(place_id, lang, name)`。FK `place_id → places`。索引：`GIN (norm_keys)` — 運用の確認（入力の補完は OpenSearch）。
 - RLS：公開の設定。区分：U。S1 の量：50 万行。

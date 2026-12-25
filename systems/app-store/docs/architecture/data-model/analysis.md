@@ -1,9 +1,9 @@
 # Data model: 自動の解析
 
-検査の実行、所見、バリアントのハッシュ、振る舞い、似たアプリ、公開の後の見直し。振る舞いは [automated-analysis.md](../automated-analysis.md)。
+検査の実行、所見、バリアントのハッシュ、振る舞い、似たアプリ、公開後の見直し。振る舞いは [automated-analysis.md](../automated-analysis.md)。
 
-- `analysis-prod` は `catalog` に触れない。署名した結果のメッセージを SQS に置き、`review-service` の取り込みの処理が、署名を確かめてから下の表に書く（[ADR-0095](../../decisions/0095-aws-accounts-and-trust-boundaries.md)）。
-- 表に入れるのは、番号・列挙・ハッシュと、逃がし方の決まった短い文だけ。バンドルから取った文を、指示として読まない。
+- `analysis-prod` は `catalog` に触れない。署名した結果のメッセージを SQS に置き、`review-service` の取り込み処理が、署名を検証してから下の表に書く（[ADR-0095](../../decisions/0095-aws-accounts-and-trust-boundaries.md)）。
+- 表に入れるのは、番号・列挙・ハッシュと、逃がし方の決まった短い文だけ。バンドルから取った文を指示として読まない。
 
 ## 1. ER 図
 
@@ -76,13 +76,13 @@ erDiagram
 
 ## 2. 表
 
-見出しの下の行は、置き場所、書く者、区分（[data-model.md](../data-model.md) の 3.5 節）、量（S1、想定）、保持である。`created_at` は全部の表にあり、下の表では省く。
+見出しの下の行は、置き場所、書き込み元、区分（[data-model.md](../data-model.md) の 3.5 節）、量（S1、想定）、保持である。`created_at` はすべての表にあり、下の表では省く。
 
 ### 2.1 `analysis_runs`
 
 検査の 1 回分。
 
-- 置き場所：`catalog`。書く者：`review-service`（取り込み）。区分：submission。
+- 置き場所：`catalog`。書き込み元：`review-service`（取り込み）。区分：submission。
 - 量：約 3,700 行/日（提出 1,000 × 静的・動的と、見直し 1,686 本）。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
@@ -101,7 +101,7 @@ erDiagram
 
 検査ごとの結果。
 
-- 置き場所：`catalog`。書く者：`review-service`（取り込み）。区分：submission。
+- 置き場所：`catalog`。書き込み元：`review-service`（取り込み）。区分：submission。
 - 量：約 18 万行/日（1 回に 50 項目と置く）。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
@@ -114,34 +114,34 @@ erDiagram
 | `evidence_ref` | `text` | 可 | 根拠の場所。S3 の鍵と範囲 |
 | `signature_id` | `uuid` | 可 | 外部キー。当たったマルウェアの型 |
 
-- `inconclusive` を `clear` と読まない。自動の承認の条件は `clear` か `not_applicable` だけを通す。
+- `inconclusive` を `clear` と読まない。自動承認の条件は `clear` か `not_applicable` だけを通す。
 - 月ごとに分ける。主キーに `run_id`（UUIDv7）を含むので、`run_id` の範囲で分ける。
 
 ### 2.3 `finding_attestations`
 
-所見のまとまりへの署名。自動の承認の証拠。
+所見のまとまりへの署名。自動承認の証拠。
 
-- 置き場所：`catalog`。書く者：`review-service`（取り込み）。区分：submission。
+- 置き場所：`catalog`。書き込み元：`review-service`（取り込み）。区分：submission。
 - 量：`analysis_runs` と同じ。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `run_id` | `uuid` | 不可 | 主キー。外部キー |
 | `build_sha256` | `bytea` | 不可 | バンドルのハッシュ |
-| `findings_hash` | `bytea` | 不可 | 所見の全部を正規化したハッシュ |
-| `variants_hash` | `bytea` | 不可 | バリアントのハッシュの一覧のハッシュ |
-| `rules_version` | `text` | 不可 | 検査の規則のバージョン |
+| `findings_hash` | `bytea` | 不可 | 所見のすべてを正規化したハッシュ |
+| `variants_hash` | `bytea` | 不可 | バリアントのハッシュ一覧のハッシュ |
+| `rules_version` | `text` | 不可 | 検査規則のバージョン |
 | `signer_key_id` | `text` | 不可 | `findings-attestor` の鍵 |
 | `signature` | `bytea` | 不可 |  |
 
-- `signing-service` は、この行の署名を自分で確かめてから、自動で承認した更新の目録に署名する（DT-KEY-003）。
+- `signing-service` は、この行の署名を自分で検証してから、自動で承認した更新マニフェストに署名する（DT-KEY-003）。
 
 ### 2.4 `variant_digests`
 
 別の環境で 2 回作ったバリアントのハッシュ。
 
-- 置き場所：`catalog`。書く者：`review-service`（取り込み）。区分：submission。
-- 量：約 1.2 万行/日（ビルドに 12）。保持：目録と同じ。
+- 置き場所：`catalog`。書き込み元：`review-service`（取り込み）。区分：submission。
+- 量：約 1.2 万行/日（ビルドに 12）。保持：マニフェストと同じ。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -156,7 +156,7 @@ erDiagram
 
 振る舞いの集合。後の見直しと比べる。
 
-- 置き場所：`catalog`。書く者：`review-service`（取り込み）。区分：submission。
+- 置き場所：`catalog`。書き込み元：`review-service`（取り込み）。区分：submission。
 - 量：約 2,700 行/日。保持：アプリの公開の間と 1 年。
 
 | 列 | 型 | NULL | 説明 |
@@ -172,7 +172,7 @@ erDiagram
 
 似たアプリを見つける指紋。
 
-- 置き場所：`catalog`。書く者：`review-service`（取り込み）。区分：submission。
+- 置き場所：`catalog`。書き込み元：`review-service`（取り込み）。区分：submission。
 - 量：約 150 万行。保持：アプリの公開の間と 1 年。
 
 | 列 | 型 | NULL | 説明 |
@@ -188,9 +188,9 @@ erDiagram
 
 ### 2.7 `recheck_selections`
 
-公開の後に見直すアプリの選び方の記録。
+公開後に見直すアプリの選び方の記録。
 
-- 置き場所：`catalog`。書く者：`review-service`（取り込み）。区分：submission。
+- 置き場所：`catalog`。書き込み元：`review-service`（取り込み）。区分：submission。
 - 量：1,686 行/日。保持：3 年（想定）。
 
 | 列 | 型 | NULL | 説明 |
@@ -206,7 +206,7 @@ erDiagram
 
 既知の悪いコードの型。
 
-- 置き場所：`catalog`。書く者：`review-service`（取り込み）。区分：submission。
+- 置き場所：`catalog`。書き込み元：`review-service`（取り込み）。区分：submission。
 - 量：約 10 万行。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
@@ -216,7 +216,7 @@ erDiagram
 | `state` | `text` | 不可 | `shadow`・`active`・`stopped` |
 | `pattern_object_key` | `text` | 不可 | 型の本体（S3） |
 
-- `active` にするのはセキュリティの担当。自動の仮の措置（A1〜A3、24 時間）を置けるのは `active` の完全な一致だけ。
+- `active` にするのはセキュリティ担当。自動の仮の措置（A1〜A3、24 時間）を置けるのは `active` の完全一致だけ。
 
 ## 3. 表の外
 

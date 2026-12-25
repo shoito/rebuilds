@@ -121,12 +121,12 @@ erDiagram
 | `id` | `uuid` | NOT NULL | `uuidv7()` | バージョンの ID（案件が固定する） |
 | `process_type` | `text` | NOT NULL | — | [business-process-engine.md](../business-process-engine.md) の 3.1 節の種類 |
 | `version` | `int` | NOT NULL | — | 種類ごとに 1 から |
-| `effective_from` | `date` | NOT NULL | — | 起票の日（テナントの暦）がこの日以後の案件に使う |
-| `body` | `jsonb` | NOT NULL | — | 定義の JSON（ステップ、式の木、`depends_on`、`cancel`・`rescind`・`correct` の方針、`bulk_approval`、`inherit_approval`） |
-| `body_sha256` | `bytea` | NOT NULL | — | RFC 8785 の正規の形のハッシュ |
+| `effective_from` | `date` | NOT NULL | — | 起票の日（テナントのカレンダー）がこの日以後の案件に使う |
+| `body` | `jsonb` | NOT NULL | — | 定義の JSON（ステップ、式のツリー、`depends_on`、`cancel`・`rescind`・`correct` の方針、`bulk_approval`、`inherit_approval`） |
+| `body_sha256` | `bytea` | NOT NULL | — | RFC 8785 の正規形のハッシュ |
 | `status` | `text` | NOT NULL | `'draft'` | `draft`・`pending_activation`・`active`・`retired` |
-| `based_on_version` | `int` | NULL | — | 写した元のバージョン（システムの既定か前のバージョン） |
-| `validation` | `jsonb` | NULL | — | 静的な検査・模擬の実行の結果（警告を含む） |
+| `based_on_version` | `int` | NULL | — | コピーした元のバージョン（システムの既定か前のバージョン） |
+| `validation` | `jsonb` | NULL | — | 静的な検査・模擬の実行結果（警告を含む） |
 | `created_by`・`created_at` | `uuid`・`timestamptz` | NOT NULL | — | 編集者 |
 | `activated_by`・`activated_at` | `uuid`・`timestamptz` | NULL | — | `bp_definition_activation` の承認者と時刻 |
 | `activation_case_id` | `uuid` | NULL | — | 有効化の案件 |
@@ -149,7 +149,7 @@ erDiagram
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `process_type` | `text` | NOT NULL | — | |
 | `definition_id` | `uuid` | NOT NULL | — | 起票の日に選んだバージョン |
-| `parent_case_id` | `uuid` | NULL | — | 親の案件（一括、再編、訂正、退職の後の手続き） |
+| `parent_case_id` | `uuid` | NULL | — | 親の案件（一括、再編、訂正、退職後の手続き） |
 | `relation` | `text` | NULL | — | 親との関係：`child`・`correction`・`rescind`・`bulk_row` |
 | `subject_type` | `text` | NOT NULL | — | `worker`・`employment`・`job_assignment`・`organization`・`position`・`role_assignment`・`payroll_run`・`tenant` など |
 | `subject_id` | `uuid` | NULL | — | 新しい主体を作る案件（入社）は完了で埋める |
@@ -164,7 +164,7 @@ erDiagram
 | `initiated_at` | `timestamptz` | NOT NULL | `now()` | |
 | `completed_at` | `timestamptz` | NULL | — | |
 | `rescinded_by_case_id` | `uuid` | NULL | — | |
-| `bulk_batch_id` | `uuid` | NULL | — | 一括の取り込みの行から作ったとき → `bulk_import_batches` |
+| `bulk_batch_id` | `uuid` | NULL | — | 一括取り込みの行から作ったとき → `bulk_import_batches` |
 | `lock_version` | `int` | NOT NULL | `0` | 楽観ロック |
 
 - キー：PK `(tenant_id, id)`。FK `(tenant_id, definition_id)` → `bp_definitions`、`(tenant_id, parent_case_id)` → `bp_cases`。
@@ -172,7 +172,7 @@ erDiagram
 - CHECK：`state IN (...)`、`state <> 'completed' OR completed_at IS NOT NULL`、`state <> 'rescinded' OR rescinded_by_case_id IS NOT NULL`。
 - 更新：状態は遷移関数だけ（DT-BP-001）。`payload` は起票と差し戻しの後の再起票だけ。
 - 運用：RLS。パーティションなし。保存は案件の対象のデータの種類（例：給与の変更は賃金その他労働関係に関する重要な書類）。
-- S1 の量：月 300 万件（休暇の申請が大半）。年 3,600 万行。
+- S1 の量：月 300 万件（休暇申請が大半）。年 3,600 万行。
 
 ### 2.3 `bp_steps`
 
@@ -187,7 +187,7 @@ erDiagram
 | `step_type` | `text` | NOT NULL | — | `initiation`・`approval`・`approval_group`・`action`・`sub_process`・`service`・`notification`・`completion` |
 | `attempt` | `int` | NOT NULL | `1` | 差し戻しで開き直すと増える（5 回まで） |
 | `state` | `text` | NOT NULL | `'pending'` | `pending`・`open`・`completed`・`skipped`・`sent_back`・`cancelled`・`stuck` |
-| `condition_result` | `boolean` | NULL | — | `when` の評価の結果 |
+| `condition_result` | `boolean` | NULL | — | `when` の評価結果 |
 | `due_at` | `timestamptz` | NULL | — | |
 | `opened_at`・`closed_at` | `timestamptz` | NULL | — | |
 | `acted_by` | `uuid` | NULL | — | 実際の操作者 |
@@ -216,8 +216,8 @@ erDiagram
 | `removed_at` | `timestamptz` | NULL | — | 付け替えで外した時刻 |
 
 - キー：PK `(tenant_id, step_id, worker_id)`。FK `(tenant_id, step_id)` → `bp_steps`、`(tenant_id, worker_id)` → `workers`。
-- 索引：`(tenant_id, worker_id) WHERE removed_at IS NULL` — 担当の変化の影響の調べ（異動の発効）。
-- 更新：同じトランザクションで `inbox_items` を足す・閉じる。
+- 索引：`(tenant_id, worker_id) WHERE removed_at IS NULL` — 担当の変化の影響の調査（異動の発効）。
+- 更新：同じトランザクションで `inbox_items` を追加する・閉じる。
 
 ### 2.5 `bp_events`
 
@@ -231,16 +231,16 @@ erDiagram
 | `seq` | `int` | NOT NULL | — | 案件の中の連番 |
 | `type` | `text` | NOT NULL | — | `initiated`・`step_opened`・`approved`・`sent_back`・`denied`・`cancelled`・`reassigned`・`timer_fired`・`completed`・`rescinded`・`corrected`・`stale_basis`・`routing_fallback` など |
 | `step_id` | `uuid` | NULL | — | |
-| `payload` | `jsonb` | NOT NULL | `'{}'` | 許可リストのスキーマ。値は入れない（ID、コード、条件の評価の結果） |
+| `payload` | `jsonb` | NOT NULL | `'{}'` | 許可リストのスキーマ。値は入れない（ID、コード、条件の評価結果） |
 | `actor` | `uuid` | NULL | — | 実際の操作者（システムは NULL） |
 | `actor_type` | `text` | NOT NULL | — | `worker`・`integration`・`system` |
 | `on_behalf_of` | `uuid` | NULL | — | |
 | `recorded_at` | `timestamptz` | NOT NULL | `clock_timestamp()` | |
 
-- キー：PK `(tenant_id, id, recorded_at)`。UK `(tenant_id, case_id, seq, recorded_at)`（パーティションの鍵を含む。`seq` の一意は案件の行ロックで守る）。
+- キー：PK `(tenant_id, id, recorded_at)`。UK `(tenant_id, case_id, seq, recorded_at)`（パーティションキーを含む。`seq` の一意は案件の行ロックで守る）。
 - 索引：`(tenant_id, case_id, seq)`。
 - 更新：追記のみ（`app` は `INSERT`・`SELECT`）。
-- 運用：RLS。`recorded_at` の月ごとのパーティション。保存は案件の対象のデータの種類の最長。監査の連鎖への入れ方は持ち越し（[data-model.md](../data-model.md) の 8 節）。
+- 運用：RLS。`recorded_at` の月ごとのパーティション。保存は案件の対象のデータの種類の最長。監査ログのハッシュチェーンへの入れ方は持ち越し（[data-model.md](../data-model.md) の 8 節）。
 - S1 の量：月 3,000 万行。
 
 ### 2.6 `bp_commands`
@@ -253,13 +253,13 @@ erDiagram
 | `command_id` | `uuid` | NOT NULL | — | 画面・API が付ける |
 | `case_id` | `uuid` | NULL | — | 起票では結果の案件 |
 | `operation` | `text` | NOT NULL | — | `initiate`・`approve` など |
-| `actor` | `uuid` | NOT NULL | — | 同じ `command_id` を別の人が送ったら拒む |
+| `actor` | `uuid` | NOT NULL | — | 同じ `command_id` を別の人が送ったら拒否する |
 | `result` | `jsonb` | NOT NULL | — | 1 回目の応答（状態と ID だけ） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, command_id)`。
 - 索引：`(created_at)` — 30 日を過ぎた行の削除。
-- 運用：RLS。日次のジョブで 30 日より古い行を消す。
+- 運用：RLS。日次ジョブで 30 日より古い行を消す。
 - S1 の量：常時 数千万行（30 日分）。
 
 ### 2.7 `bp_timers`
@@ -296,7 +296,7 @@ erDiagram
 | `alternate_id` | `uuid` | NULL | — | 代理人の不在のとき受ける人 |
 | `scope` | `text` | NOT NULL | — | `initiate`・`inbox`・`both` |
 | `process_types` | `text[]` | NOT NULL | `'{}'` | 空は委任できるすべての種類 |
-| `start_on`・`end_on` | `date` | NOT NULL | — | テナントの暦。両端を含む。最長 180 日 |
+| `start_on`・`end_on` | `date` | NOT NULL | — | テナントのカレンダー。両端を含む。最長 180 日 |
 | `created_by_case_id` | `uuid` | NOT NULL | — | `delegation` の案件 |
 | `revoked_at` | `timestamptz` | NULL | — | |
 
@@ -304,7 +304,7 @@ erDiagram
 - 排他：`EXCLUDE USING gist (tenant_id WITH =, delegator_id WITH =, daterange(start_on, end_on, '[]') WITH &&) WHERE (revoked_at IS NULL AND process_types = '{}')`。種類を指定した委任の重なりは、種類ごとにアプリで検査する（配列の重なりを排他制約で書けないため）。
 - 索引：`(tenant_id, delegate_id, start_on, end_on) WHERE revoked_at IS NULL` — 受信箱の結び（今日有効な委任）。
 - CHECK：`delegate_id <> delegator_id`、`end_on >= start_on`、`end_on - start_on <= 180`、`process_types` に `security_policy_activation`・`bp_definition_activation` を含まない。
-- 運用：RLS。保存は監査ログと同じ（権限の変更に準じる）。
+- 運用：RLS。保存は監査ログと同じ（権限変更に準じる）。
 
 ### 2.9 `inbox_items`
 
@@ -313,7 +313,7 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
-| `worker_id` | `uuid` | NOT NULL | — | 担当の人（委任は写さない） |
+| `worker_id` | `uuid` | NOT NULL | — | 担当の人（委任はコピーしない） |
 | `step_id` | `uuid` | NOT NULL | — | |
 | `case_id` | `uuid` | NOT NULL | — | |
 | `process_type` | `text` | NOT NULL | — | |
@@ -330,7 +330,7 @@ erDiagram
 
 ### 2.10 `attachments`
 
-案件と記録に付けるファイル（労働条件の通知の写し、紙の同意書の写し、協定の書面など）の索引。本体は S3 の `attachments/{tenant}/{id}`（[stores.md](stores.md)）。[data-model.md](../data-model.md) の 6 節の DM-14 で定義した。
+案件と記録に付けるファイル（労働条件の通知のコピー、紙の同意書の写し、協定の書面など）の索引。本体は S3 の `attachments/{tenant}/{id}`（[stores.md](stores.md)）。[data-model.md](../data-model.md) の 6 節の DM-14 で定義した。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -338,7 +338,7 @@ erDiagram
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `case_id` | `uuid` | NULL | — | 付けた案件 |
 | `purpose` | `text` | NOT NULL | — | `labor_conditions_notice`・`wage_payment_consent`・`overtime_agreement`・`labor_office_approval`・`other` |
-| `domain` | `text` | NOT NULL | — | 閲覧の権限のドメイン |
+| `domain` | `text` | NOT NULL | — | 閲覧権限のドメイン |
 | `file_name` | `text` | NOT NULL | — | |
 | `content_type` | `text` | NOT NULL | — | PDF・画像だけ |
 | `size_bytes` | `bigint` | NOT NULL | — | 20 MB まで |
@@ -348,5 +348,5 @@ erDiagram
 
 - キー：PK `(tenant_id, id)`。
 - 索引：`(tenant_id, case_id)`。
-- アップロードのときに個人番号の形を走査し、あれば拒む（[integrations-and-bulk.md](../integrations-and-bulk.md) の 11 節と同じ）。
+- アップロードのときに個人番号の形式を走査し、あれば拒否する（[integrations-and-bulk.md](../integrations-and-bulk.md) の 11 節と同じ）。
 - 運用：RLS。保存は `purpose` から決まるデータの種類（例：協定は賃金その他労働関係に関する重要な書類）。

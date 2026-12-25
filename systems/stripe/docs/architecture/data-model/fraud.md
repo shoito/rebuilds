@@ -3,7 +3,7 @@
 ルール、リスト、評価の記録、レビュー、プラットフォームのルールとブロックリスト。振る舞いは [fraud.md](../fraud.md)、方針は [ADR-0021](../../decisions/0021-fraud-rules-engine.md) にある。速度の集計は Valkey に置く（[stores.md](stores.md) の 1 節）。規約は [data-model.md](../data-model.md) の 3 節。
 
 - 加盟店のルールとリストはテナントテーブル（`account_id NOT NULL`）。プラットフォームのルールとブロックリストは別のテーブル（`platform_fraud_rules`・`platform_fraud_list_items`、RLS の例外）に置き、テナントテーブルに `account_id IS NULL` の行を作らない。
-- 評価は Payments のプロセスの中で行い、ルールとリストは加盟店ごとにバージョンつきでキャッシュする（最大 10 秒の遅れ）。
+- 評価は Payments のプロセスの中で行い、ルールとリストは加盟店ごとにバージョン付きでキャッシュする（最大 10 秒の遅れ）。
 
 ## 1. ER 図
 
@@ -99,15 +99,15 @@ erDiagram
 | `phase` | `text` | NOT NULL | — | `request_3ds`（段 1）・`pre_auth`（段 2）・`post_auth`（段 3） |
 | `action` | `text` | NOT NULL | — | `request_3ds`・`allow`・`block`・`review` |
 | `source` | `text` | NOT NULL | — | ルールの文（`Block if ...`） |
-| `ast` | `jsonb` | NOT NULL | — | 保存時に構文解析と型の検査をした結果 |
-| `traffic_pct` | `smallint` | NOT NULL | `100` | 0 は影の評価 |
+| `ast` | `jsonb` | NOT NULL | — | 保存時に構文解析と型検査をした結果 |
+| `traffic_pct` | `smallint` | NOT NULL | `100` | 0 はシャドー評価 |
 | `status` | `text` | NOT NULL | `'active'` | `active`・`disabled` |
 | `version` | `integer` | NOT NULL | `1` | 楽観ロック |
 | `created_by` | `uuid` | NULL | — | 作った利用者（API キーなら NULL） |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | — | |
 
 - キー：PK `(account_id, id)`。索引：`(account_id) WHERE status = 'active'`（評価のキャッシュの読み込み）。
-- CHECK：`traffic_pct BETWEEN 0 AND 100`、`phase` と `action` の組（`request_3ds` の段は `request_3ds` だけ）。
+- CHECK：`traffic_pct BETWEEN 0 AND 100`、`phase` と `action` の組（`request_3ds` の段階は `request_3ds` だけ）。
 - 上限：加盟店ごとに 200 件（作成のときに数える）。変更は監査ログに残す。S1 の量：数万行。
 
 ### 2.2 `fraud_lists`
@@ -155,16 +155,16 @@ erDiagram
 | `account_id` | `uuid` | NOT NULL | — | |
 | `charge_id` | `uuid` | NOT NULL | — | 決済の試行（冪等キー） |
 | `phase` | `text` | NOT NULL | — | `pre_auth`・`post_auth` |
-| `evaluated_at` | `timestamptz` | NOT NULL | — | パーティションの鍵（Charge の ID の時刻と同じ値にする） |
+| `evaluated_at` | `timestamptz` | NOT NULL | — | パーティションキー（Charge の ID の時刻と同じ値にする） |
 | `outcome` | `text` | NOT NULL | — | `allow`・`block`・`review`・`none` |
-| `matched_rule_ids` | `uuid[]` | NOT NULL | `'{}'` | 合致した加盟店のルール（影の評価を含む） |
+| `matched_rule_ids` | `uuid[]` | NOT NULL | `'{}'` | 合致した加盟店のルール（シャドー評価を含む） |
 | `matched_platform_rule_ids` | `uuid[]` | NOT NULL | `'{}'` | |
 | `attributes` | `jsonb` | NOT NULL | — | 評価に使った属性のスナップショット（PAN・CVC を含まない。メール・IP は PII） |
 | `risk_score` | `smallint` | NULL | — | 外部のサービス |
 | `risk_level` | `text` | NULL | — | |
-| `degraded` | `boolean` | NOT NULL | `false` | Valkey・外部のサービスの障害で欠損した属性がある |
+| `degraded` | `boolean` | NOT NULL | `false` | Valkey・外部サービスの障害で欠損した属性がある |
 
-- キー：PK `(account_id, charge_id, phase, evaluated_at)`（Charge の ID の時刻と同じ値なので、同じ試行・段の 2 回目は衝突する）。
+- キー：PK `(account_id, charge_id, phase, evaluated_at)`（Charge の ID の時刻と同じ値なので、同じ試行・段階の 2 回目は衝突する）。
 - 索引：`(account_id, evaluated_at)` — ルールの試験。
 - パーティション：`evaluated_at` の日。2 年を過ぎたパーティションは `attributes` から PII の属性を消す（[security.md](../security.md) の 13 節）。
 - S1 の量：1 日 約 1,800 万行。
@@ -199,7 +199,7 @@ erDiagram
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `phase`・`action`・`source` | `text` | NOT NULL | — | `fraud_rules` と同じ |
 | `ast` | `jsonb` | NOT NULL | — | 内部向けの指紋（`fingerprint_internal`）を属性に使える |
-| `scope_account_id` | `uuid` | NULL | — | 特定の加盟店だけに当てる一時的なルール（カードテスティングの急増） |
+| `scope_account_id` | `uuid` | NULL | — | 特定の加盟店だけに適用する一時的なルール（カードテスティングの急増） |
 | `tier` | `text` | NOT NULL | — | `platform`（上書き不可）・`default`（加盟店が無効にできる） |
 | `status` | `text` | NOT NULL | — | |
 | `expires_at` | `timestamptz` | NULL | — | |

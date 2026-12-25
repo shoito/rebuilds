@@ -141,7 +141,7 @@ erDiagram
 | `state` | `text` | NO | `'fetching'` | `server_only`、`enum<fetching,mapping,planned,committing,paused,done,undoing,undone,failed>` | |
 | `created_by` | `uuid` | YES | | `server_only`、`ref:User`、`on_delete: nullify` | 取り込みを行う管理者（`actor`） |
 | `counts` | `jsonb` | NO | `'{}'` | `server_only`、`schema: ImportCounts` | 取り出し・計画・書き込みの件数 |
-| `plan_summary` | `jsonb` | YES | | `server_only`、`schema: ImportPlanSummary` | 試しの実行の組ごとの件数と誤り |
+| `plan_summary` | `jsonb` | YES | | `server_only`、`schema: ImportPlanSummary` | テスト実行の組ごとの件数と誤り |
 | `error` | `text` | YES | | `server_only`、`max: 1024` | 値を含めない理由 |
 | `last_sync_id` | `bigint` | YES | | `server_only`、`api: internal` | ジョブの最後の書き込み。取り消しで「人が触れた行」の判定に使う |
 | `started_at`・`finished_at` | `timestamptz` | YES | | `server_only` | |
@@ -169,7 +169,7 @@ erDiagram
 | `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, job_id, kind, source_value)`。外部キー：`(workspace_id, job_id)` → `import_jobs`（`CASCADE`）。
-- 保持：ジョブの終わりから 30 日（段置きと同じ）。
+- 保持：ジョブの終わりから 30 日（中間保存と同じ）。
 - S1 の規模：1 ジョブ 数百〜数千行。
 
 ### import_items
@@ -182,15 +182,15 @@ erDiagram
 | `source_key` | `text` | NO | | |
 | `kind` | `text` | NO | | `user`・`issue`・`comment`・`label`・`status`・`project`・`attachment` |
 | `source_id` | `text` | NO | | |
-| `model` | `text` | NO | | 作ったモデルの名前 |
+| `model` | `text` | NO | | 作ったモデル名 |
 | `model_id` | `uuid` | NO | | 決定的な UUIDv7（5.3 節） |
 | `job_id` | `uuid` | NO | | 最後に書いたジョブ |
-| `content_hash` | `bytea` | NO | | 元の記録の SHA-256（元が変わったかの数え） |
+| `content_hash` | `bytea` | NO | | 元の記録の SHA-256（元が変わったかのカウント） |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, source_key, kind, source_id)`。
 - 索引：`(workspace_id, job_id)`（取り消し）、`(workspace_id, model, model_id)`。
-- 保持：ワークスペースがある間（次のジョブの重複の検出のため）。取り消しで消した行は消す。
+- 保持：ワークスペースがある間（次のジョブの重複検出のため）。取り消しで消した行は消す。
 - S1 の規模：取り込んだ記録の数。数千万行。
 
 ### import_secrets
@@ -206,7 +206,7 @@ erDiagram
 | `expires_at` | `timestamptz` | NO | 作成 + 7 日 | |
 
 - 主キー：`(workspace_id, job_id)`。外部キー：→ `import_jobs`（`CASCADE`）。
-- 削除：`done`・`failed`・`expires_at` のどれかで消す（ジョブの状態の変更と同じトランザクション、または 1 時間ごとのジョブ）。
+- 削除：`done`・`failed`・`expires_at` のどれかで消す（ジョブの状態変更と同じトランザクション、または 1 時間ごとのジョブ）。
 - 読む主体：import-worker（`worker-egress`）だけ。
 - S1 の規模：数十行。
 
@@ -214,7 +214,7 @@ erDiagram
 
 ### export_jobs（`ExportJob`）
 
-書き出しのジョブ（[import-export.md](../import-export.md) の 7 節）。頼んだ本人に届く。
+書き出しのジョブ（[import-export.md](../import-export.md) の 7 節）。依頼した本人に届く。
 
 - モデル：グループ `user`（`from: requested_by`）、`instant`、`delete: hard`。
 
@@ -239,13 +239,13 @@ erDiagram
 
 ### audit_events
 
-ワークスペースの監査（[security.md](../security.md) の 6 節、ADR-0047）。監査の対象の操作と同じ DB のトランザクションで書く（I-16）。
+ワークスペースの監査（[security.md](../security.md) の 6 節、ADR-0047）。監査対象の操作と同じ DB のトランザクションで書く（I-16）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `workspace_id` | `uuid` | NO | | |
 | `id` | `uuid` | NO | | UUIDv7 |
-| `created_on` | `date` | NO | | パーティションの鍵 |
+| `created_on` | `date` | NO | | パーティションキー |
 | `at` | `timestamptz` | NO | `now()` | |
 | `actor_kind` | `text` | NO | | `user`・`api_key`・`oauth_app`・`system`・`operator` |
 | `actor_id` | `uuid` | YES | | |
@@ -257,37 +257,37 @@ erDiagram
 | `detail` | `jsonb` | NO | `'{}'` | ID と変わったフィールドの名前だけ。タイトル・本文を入れない |
 
 - 主キー：`(workspace_id, id, created_on)`。
-- 索引：`(workspace_id, at)`（log-archive への写し、後の監査ログの画面）。
+- 索引：`(workspace_id, at)`（log-archive へのコピー、後の監査ログの画面）。
 - 追記だけ：`writer`・`auth` に `INSERT` だけを与える。`UPDATE`・`DELETE` はトリガーでも拒否する。
 - パーティション：`RANGE (created_on)`、1 日。DB に 1 年（`DROP`）、log-archive に 3 年。
-- 書く主体：Writer（モデルの操作と同じトランザクション）、認証のサービス（`auth.*` の種類）、Public API（キー・アプリの操作）、Worker（書き出しの取り出し）。
+- 書く主体：Writer（モデルの操作と同じトランザクション）、認証サービス（`auth.*` の種類）、Public API（キー・アプリの操作）、Worker（書き出しの取り出し）。
 - S1 の規模：1 日 数十万行（ログインの失敗を含む）。
 
 ### audit_export_checkpoints
 
-log-archive への 1 時間ごとの写しの位置と、ハッシュの連鎖の最後の値。
+log-archive への 1 時間ごとのコピーの位置と、ハッシュチェーンの最後の値。
 
-> 2026-09-28、この文書で足した。[security.md](../security.md) の 6 節の「ワークスペースごとのハッシュの連鎖」を続けるには、前の写しの最後のハッシュを持つ場所が要る。
+> 2026-09-28、この文書で追加した。[security.md](../security.md) の 6 節の「ワークスペースごとのハッシュチェーン」を続けるには、前のコピーの最後のハッシュを持つ場所が必要である。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `workspace_id` | `uuid` | NO | | |
-| `last_event_id` | `uuid` | YES | | 写した最後の `audit_events.id` |
+| `last_event_id` | `uuid` | YES | | コピーした最後の `audit_events.id` |
 | `last_hash` | `bytea` | YES | | その行までの連鎖の SHA-256 |
 | `exported_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id)`。
-- 書く主体：監査の写しの Worker（ワークスペースごとにコンテキストを設定して読む）。
+- 書く主体：監査ログの複製の Worker（ワークスペースごとにコンテキストを設定して読む）。
 - S1 の規模：5,000 行。
 
 ### platform_audit_events
 
-プラットフォームの監査（運用者のアクセス、サポートの参照、`sync_epoch` の引き上げ、DR のやり直し、PITR、リーガルホールド、break-glass、ワークスペースの削除の完了）。
+プラットフォームの監査（運用者のアクセス、サポートの参照、`sync_epoch` の引き上げ、DR のやり直し、PITR、リーガルホールド、break-glass、ワークスペースの削除完了）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NO | | UUIDv7 |
-| `created_on` | `date` | NO | | パーティションの鍵 |
+| `created_on` | `date` | NO | | パーティションキー |
 | `at` | `timestamptz` | NO | `now()` | |
 | `actor_kind` | `text` | NO | | `operator`・`system`・`workflow` |
 | `actor_id` | `text` | NO | | 運用者の ID（IAM のロールの名前など）か、ジョブの名前 |
@@ -303,32 +303,32 @@ log-archive への 1 時間ごとの写しの位置と、ハッシュの連鎖�
 
 ### legal_holds
 
-リーガルホールド。保持の期限とワークスペースの削除に優先する（[security.md](../security.md) の 9 節）。
+リーガルホールド。保持期限とワークスペースの削除に優先する（[security.md](../security.md) の 9 節）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NO | | |
 | `workspace_id` | `uuid` | NO | | |
 | `reason_ref` | `text` | NO | | 法務の案件の参照（中身は書かない） |
-| `scope` | `text` | NO | `'workspace'` | S1 はワークスペースの全体だけ |
+| `scope` | `text` | NO | `'workspace'` | S1 はワークスペース全体だけ |
 | `created_by` | `text` | NO | | 運用者の ID |
 | `created_at` | `timestamptz` | NO | `now()` | |
 | `released_at` | `timestamptz` | YES | | |
 
-- 主キー：`(id)`。索引：`(workspace_id) WHERE released_at IS NULL`（保持のジョブと削除のジョブが、止めるワークスペースを引く）。
+- 主キー：`(id)`。索引：`(workspace_id) WHERE released_at IS NULL`（保持期間のジョブと削除ジョブが、止めるワークスペースを引く）。
 - テナント：RLS の外。読み書きは `platform`（法務の指示）。変更は `platform_audit_events` に残す。
 - S1 の規模：数件。
 
 ### workspace_support_grants
 
-サポートの参照の許し（[security.md](../security.md) の 8 節）。オーナーが期限つき（最長 7 日）で出す。
+サポートの参照の許可（[security.md](../security.md) の 8 節）。オーナーが期限付き（最長 7 日）で出す。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `workspace_id` | `uuid` | NO | | |
 | `id` | `uuid` | NO | | |
 | `granted_by` | `uuid` | NO | | オーナーの `User` |
-| `private_team_ids` | `uuid[]` | NO | `'{}'` | 許しの中で明示した非公開のチーム |
+| `private_team_ids` | `uuid[]` | NO | `'{}'` | 許可の中で明示した非公開チーム |
 | `reason` | `text` | NO | | 問い合わせの番号など |
 | `expires_at` | `timestamptz` | NO | | 最長 7 日 |
 | `revoked_at` | `timestamptz` | YES | | |
@@ -336,6 +336,6 @@ log-archive への 1 時間ごとの写しの位置と、ハッシュの連鎖�
 
 - 主キー：`(workspace_id, id)`。索引：`(workspace_id, expires_at) WHERE revoked_at IS NULL`。
 - CHECK：`expires_at <= created_at + interval '7 days'`。
-- 使い方：サポートの読み取りの専用のロールは、有効な許しがあるときだけ、そのワークスペースのコンテキストを設定できる（許しの確かめは `platform` の関数で行い、参照を両方の監査に書く）。
+- 使い方：サポートの読み取りの専用ロールは、有効な許可があるときだけ、そのワークスペースのコンテキストを設定できる（許可の確認は `platform` の関数で行い、参照を両方の監査に書く）。
 - 保持：期限の後 1 年（監査と揃える）。
 - S1 の規模：数百行。

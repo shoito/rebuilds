@@ -31,25 +31,25 @@
   <p class="lead">A と B が、同じ図形を開いています。<strong>次に起こることを選んで、どちらかの変更を消すか、2 人の画面を食い違わせてください。</strong></p>
 
   <section id="play" aria-labelledby="name">
-    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#lww">Figma の設計の資料</a>で読めます。</p></noscript>
+    <noscript><p>動かすには JavaScript が必要です。答えだけなら、<a href="../docs/primer/index.html#lww">Figma の設計の資料</a>で読めます。</p></noscript>
   </section>
 
   <section>
-    <h2>起こりうる順番を、全部試す</h2>
-    <p>上では、あなたが順番を選びました。実際には、どの順番で起こるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <h2>起こりうる順番を全部試す</h2>
+    <p>上では自分で順番を選びましたが、実際にはどの順番で起こるか分かりません。そこで、同じ規則のまま、起こりうる順番をすべて試しました。</p>
     <div id="orders"></div>
     <div class="found">
-      <p><strong>工夫 3 は、この題材の設計の文書に書いてあった手順です。</strong>サーバーが順番を決めることも、記録に書いてから答えることも、決めてありました。抜けていたのは、答えを聞く前に通信が切れた人のことです。つなぎ直したその人に、本人の変更をどこまで記録したかの番号だけを返し、中身を送っていませんでした。</p>
-      <p>つながっている間は、番号だけで足ります。変更の中身は、本人の手元にあるからです。それに、サーバーにも相手の画面にも、正しい色が残ります。本人の画面を見ないと、気づけません。文書は 2026 年 12 月 23 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/multiplayer.md">同時編集の設計</a>の 9 節）。「元に戻す」が、ほかの人の変更を古い値で上書きする穴もありました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+      <p><strong>工夫 3 は、この題材の設計文書に書いてあった手順です。</strong>サーバーが順番を決めることも、記録に書いてから答えることも、決めてありました。抜けていたのは、答えを聞く前に通信が切れた人のことです。つなぎ直したその人に、本人の変更をどこまで記録したかの番号だけを返し、中身を送っていませんでした。</p>
+      <p>つながっている間は、番号だけで足ります。変更の中身は、本人の手元にあるからです。それに、サーバーにも相手の画面にも、正しい色が残ります。本人の画面を見ないと、気づけません。文書は 2026 年 12 月 23 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/multiplayer.md">同時編集の設計</a>の 9 節）。「元に戻す」が、ほかの人の変更を古い値で上書きしてしまう問題もありました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/design-log.md">見直しの記録</a>）。</p>
     </div>
   </section>
 
   <section>
     <h2>自分の設計で確かめる 3 つのこと</h2>
-    <p>図形に限りません。2 人が同じものを同時に変えられる画面なら、どこでも同じです。</p>
+    <p>図形に限らず、2 人が同じものを同時に変えられる画面なら、同じことが起こります。</p>
     <ul class="plain">
       <li><strong>変えていない所まで、送っていないか。</strong>まとめて送ると、まだ見ていない相手の変更を、古い値で上書きします。</li>
-      <li><strong>「保存した」と答える時、それはどこに書いてあるか。</strong>メモリにしかなければ、落ちたときに消えます。答えを聞いた人は、もう送り直しません。</li>
+      <li><strong>「保存した」と答える時、それはどこに書いてあるか。</strong>メモリにしかなければ、落ちたときに消えます。答えを聞いた人は、もう再送ません。</li>
       <li><strong>「相手はもう持っている」と、思い込んでいないか。</strong>通信が切れると、送ったはずのものが届いていないことがあります。何を持っているかは、相手に聞きます。</li>
     </ul>
   </section>
@@ -58,9 +58,9 @@
     <h2>このプログラムで分からないこと</h2>
     <ul class="plain">
       <li><strong>どのくらいの頻度で起きるか。</strong>最後の失敗は、変更が届いてから答えが返るまでの短い間に、通信が切れたときだけ起きます。ここでは、好きな所で切れます。</li>
-      <li><strong>どのくらい遅くなるか。</strong>記録に書くのを待つ分、相手の画面に出るのは遅れます。どのくらいかは、実物で測るしかありません。</li>
+      <li><strong>どのくらい遅くなるか。</strong>記録に書くのを待つ分、相手の画面に出るのは遅れます。どのくらいかは、実際に動かして測るしかありません。</li>
       <li><strong>負けた人が、それで困らないか。</strong>同じ所を 2 人が変えたら、残るのは片方だけです。それでよいかどうかは、順番を試しても分かりません。</li>
-      <li><strong>ここに書いていない動き。</strong>図形を消すこと、グループに入れること、文字を 2 人で打つこと、「元に戻す」、サーバーが断る変更は入れていません。上では、サーバーの知らせはすぐ届き、B が変えるのは 1 回だけです。知らせが遅れる場合と、B が 2 回変える場合は、同じ規則の検査に入れてあります。</li>
+      <li><strong>ここに書いていない動き。</strong>図形を消すこと、グループに入れること、文字を 2 人で打つこと、「元に戻す」、サーバーが断る変更は入れていません。上では、サーバーからの通知はすぐ届き、B が変えるのは 1 回だけです。通知が遅れる場合や、B が 2 回変える場合も、同じ規則で検査してあります。</li>
     </ul>
   </section>
 
@@ -70,13 +70,13 @@
       <li>似た問い：<a href="../../dropbox/lab/index.html">2 台で同時に直したファイルは、どちらが残るのか</a>（Dropbox）。こちらは、負けたほうも、別の名前のコピーで残す話です。</li>
       <!-- generated:next -->
       <li>次の問い：<a href="../../notion/lab/index.html">なぜ同じ段落を同時に打っても文字が消えないのか</a>（Notion）</li>
-      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k6">古い知らせが、後から着く</a>、<a href="../../../docs/breaking/index.html#k8">残る前に、先へ進む</a></li>
+      <li>同じ壊れ方を、ほかの題材で見る：<a href="../../../docs/breaking/index.html#k6">古い通知が後から届く</a>、<a href="../../../docs/breaking/index.html#k8">保存する前に先へ進む</a></li>
       <!-- /generated:next -->
       <li><a href="../docs/primer/index.html">Figma の設計の資料</a>（約 20 分）。図形の描き方、文字、部品の使い回し、履歴まで広げて読めます。</li>
       <li><a href="model.js">このページの規則</a>（約 120 行のプログラム）。</li>
-      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0002-central-authoritative-multiplayer.md">順番をサーバーが決めるという決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0003-journal-and-checkpoints.md">記録に書いてから答えるという決定</a>。文書では、記録をジャーナル、サーバーを Document Server と呼んでいます。</li>
+      <li>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0002-central-authoritative-multiplayer.md">順番をサーバーが決めるという決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/decisions/0003-journal-and-checkpoints.md">記録に書いてから答えるという決定</a>。文書では、記録をジャーナル、サーバーを Document Server と呼んでいます。</li>
     </ul>
-    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Figma の運営会社とは関係がなく、実際の Figma の作りとも異なります。</p>
+    <p class="small">設計もこのページも、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Figma の運営会社とは関係がなく、実際の Figma の作りとも異なります。</p>
   </section>
 </main>
 <script type="module">

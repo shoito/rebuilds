@@ -7,7 +7,7 @@ date: 2026-09-26
 
 ## Context
 
-[ADR-0010](0010-accounts-and-workspace-members.md) で、認証はグローバルな `accounts` で 1 回だけ行い、ワークスペースの中ではメンバーとして振る舞うと決めた。認証の中身（ログインの手段、セッション、MFA、ワークスペースごとの SSO）をどう実装するかを決める。
+[ADR-0010](0010-accounts-and-workspace-members.md) で、認証はグローバルな `accounts` で 1 回だけ行い、ワークスペースの中ではメンバーとして振る舞うと決めた。認証の中身（ログイン手段、セッション、MFA、ワークスペースごとの SSO）をどう実装するかを決める。
 
 求めることは次のとおり（詳細は [identity-and-access.md](../architecture/identity-and-access.md)）。
 
@@ -30,7 +30,7 @@ date: 2026-09-26
 
 1 を採用する。SAML・SCIM が足りなくなったら 5 へ広げる余地を残す。
 
-### 確かめたこと（2026-09-26、Better Auth v1.6.23 の文書とソース）
+### 確認したこと（2026-09-26、Better Auth v1.6.23 の文書とソース）
 
 | 必要なもの | Better Auth | 確認の結果 |
 | --- | --- | --- |
@@ -51,13 +51,13 @@ date: 2026-09-26
 
 ### 使い方の規則
 
-- **Better Auth が持つのは「だれか」だけにする。** アカウント、認証手段、セッション、パスキー、MFA、SSO の接続を Better Auth に任せる。ワークスペース、メンバー、ロール、招待、権限は、RLS の下にある自前のテーブルと `authorization.ts` で持つ（[ADR-0005](0005-single-authorization-check.md)、[ADR-0009](0009-pooled-tenancy-with-rls.md)）。
+- **Better Auth が持つのは「誰か」だけにする。** アカウント、認証手段、セッション、パスキー、MFA、SSO の接続を Better Auth に任せる。ワークスペース、メンバー、ロール、招待、権限は、RLS の下にある自前のテーブルと `authorization.ts` で持つ（[ADR-0005](0005-single-authorization-check.md)、[ADR-0009](0009-pooled-tenancy-with-rls.md)）。
 - **`organization` プラグインは使わない。** 組織とメンバーシップをテナントの外に二重に持つと、正本がずれる。これに伴い、SSO の接続は組織に紐付けずに登録し、ワークスペースとの対応は自前のテーブルで持つ。SCIM は S2 で自前で実装する（組織なしの SCIM プラグインは、無効化ではなくユーザーの削除になりうるため）。
-- **Better Auth のエンドポイントは許可したものだけを公開する。** `/api/auth/*` のうち、ログイン・ログアウト・セッション・MFA・パスキーの経路だけを Hono から Better Auth に渡す。SSO の接続の登録など管理系の操作は、本システムの管理 API で権限を確かめてから、サーバー側で `auth.api.*` を呼ぶ。
+- **Better Auth のエンドポイントは許可したものだけを公開する。** `/api/auth/*` のうち、ログイン・ログアウト・セッション・MFA・パスキーの経路だけを Hono から Better Auth に渡す。SSO の接続の登録など管理系の操作は、本システムの管理 API で権限を確認してから、サーバー側で `auth.api.*` を呼ぶ。
   - SSO プラグインには、組織の一般メンバーが SSO の接続を登録できる脆弱性（CVE-2026-53515、1.2.10〜1.6.10、1.6.11 で修正）があった。ライブラリの権限判定に頼らない方式にする。
 - **API トークン（ボット・エージェント）は自前で実装する。** Better Auth の API キーのプラグインはキーをユーザーに結び付けるが、ボットはアカウントを持たないメンバーである（ADR-0010）。
 - **セッションの正本は Aurora に置く。** Valkey には Cookie キャッシュとレート制限だけを置く（Valkey は失われてもよい。[ADR-0003](0003-redis-pubsub-for-fanout.md)）。
-- **ADR-0008 の例外**：Better Auth の経路は Hono RPC の `AppType` に含まれない。Web は Better Auth のクライアント（`createAuthClient`）を使うが、直接ではなく `packages/api-client` の中に包んで公開し、「Web は `packages/api-client` だけを使う」規則を保つ。
+- **ADR-0008 の例外**：Better Auth の経路は Hono RPC の `AppType` に含まれない。Web は Better Auth のクライアント（`createAuthClient`）を使うが、直接ではなく `packages/api-client` の中にラップして公開し、「Web は `packages/api-client` だけを使う」規則を保つ。
 - **バージョンを固定する。** `better-auth` と `@better-auth/*` を完全なバージョンで固定し、更新は PR で行う。更新のたびに、認証の結合テストと 6 節の決定表のテストを通す。セキュリティ勧告を監視する（Dependabot と GitHub Advisory）。
 
 ### 他の選択肢を採らない理由
@@ -69,7 +69,7 @@ date: 2026-09-26
   - アカウント数に比例する料金になる（Cognito も月間アクティブユーザー単位）。無料・小規模のワークスペースが大半の SaaS では、規模とともに重くなる。
   - ログイン画面とメールの体験の自由度が下がる。
   - Cognito は AWS 上で完結する利点があるが、ユーザープールのリージョン間の移設とセル構成（S3）の設計が読みにくい。
-- **5（外部サービスで補う）**：今は採らない。次のどれかが起きたら、SAML と SCIM だけを WorkOS などに移すことを、新しい ADR で検討する。
+- **5（外部サービスで補う）**：今は採らない。次のどれかが起きたら、SAML と SCIM だけを WorkOS などに移すことを新しい ADR で検討する。
   - 顧客の IdP との相互運用の不具合（SAML の方言、証明書の更新）が、E7 以降に四半期で 3 件を超える
   - SAML・SCIM の脆弱性への対応が、リリースを止める頻度で起きる
   - SCIM の Groups や、IdP ごとの検定（Okta Integration Network など）が必要になる
@@ -77,22 +77,22 @@ date: 2026-09-26
 ## Consequences
 
 - 良くなること：
-  - アカウントとセッションが自分たちの Aurora にあり、RLS の外のグローバルなデータとして扱える。S3 では、この部分をセルの外の「アイデンティティ面」に切り出せる。
-  - 認証のプロトコルの実装をライブラリに任せ、エージェントが書くのはワークスペースとの結び付け（メンバーの解決、ポリシーの検査）に絞れる。
+  - アカウントとセッションが自分たちの Aurora にあり、RLS の外のグローバルなデータとして扱える。S3 では、この部分をセル外の「アイデンティティ面」に切り出せる。
+  - 認証のプロトコルの実装をライブラリに任せ、エージェントが書くのはワークスペースとの結び付け（メンバーの解決、ポリシー検査）に絞れる。
   - アカウント数に比例する外部の費用がない。
 - 引き受けるコスト：
   - 認証の脆弱性への対応（ライブラリの更新、勧告の監視）を自分たちで持つ。SAML は特に攻撃面が大きく、E2 の完了前に外部のペネトレーションテストを受ける。
-  - Better Auth のスキーマと設定の変更に、ライブラリの更新のたびに追従する必要がある。モデル名を変えているため（`user` → `accounts`、`account` → `auth_identities`）、マイグレーションの生成結果をレビューする。
+  - Better Auth のスキーマと設定変更に、ライブラリの更新のたびに追従する必要がある。モデル名を変えているため（`user` → `accounts`、`account` → `auth_identities`）、マイグレーションの生成結果をレビューする。
   - organization・SCIM・API キー・`deleteUser` のプラグインを使わないぶん、同等の機能を自前で書く。
   - 絶対タイムアウトとワークスペースごとのセッションの方針は、Better Auth の外で補う。MFA 完了時のセッションの作り直しは Better Auth が行う（2026-09-26 に確認。[identity-and-access.md](../architecture/identity-and-access.md) の 3.2 節）。
 
 ## Confirmation
 
-- 結合テスト（Testcontainers）で、各ログインの手段、MFA、セッションの取り消し、SSO（OIDC はテスト用の IdP、SAML はテスト用の IdP のコンテナ）を実際に通す。
-- `/api/auth/*` のうち Better Auth に渡すパスの許可リストを、テストで固定する。許可リストにないパス（例：`/api/auth/sso/register`）が 404 になることを確かめる。
+- 結合テスト（Testcontainers）で、各ログイン手段、MFA、セッションの取り消し、SSO（OIDC はテスト用の IdP、SAML はテスト用の IdP のコンテナ）を実際に通す。
+- `/api/auth/*` のうち Better Auth に渡すパスの許可リストをテストで固定する。許可リストにないパス（例：`/api/auth/sso/register`）が 404 になることを確認する。
 - lint：`apps/api/src/auth/` の外から、Better Auth の `auth.api` と認証のテーブルを import しない。Web から `better-auth/client` を直接 import しない。
 - `package.json` で `better-auth` と `@better-auth/*` のバージョンが完全に固定されていることを CI で検査する。
-- 次の項目は、2026-09-26 に Better Auth の文書とソースで確かめ、結果を identity-and-access.md に書いた。E2 の結合テストで実際の動きを確かめる。
+- 次の項目は、2026-09-26 に Better Auth の文書とソースで確認し、結果を identity-and-access.md に書いた。E2 の結合テストで実際の動きを確認する。
   - `secondaryStorage` を設定したときに、セッションを DB に置いたままにできるか：`storeSessionInDatabase: true` で DB にも書けるが、Valkey にも置かれ、先に読まれる（3.2 節）
   - Cookie の名前に `__Host-` の接頭辞を使えるか：使えない。`__Secure-` が必ず付く（3.1 節）
   - MFA の完了時にセッションが作り直されるか：作り直される（3.2 節）

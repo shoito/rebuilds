@@ -20,12 +20,12 @@ export const page = {
     },
     {
       id: 'several', name: '2 秒ためて組み、残りにも頼む',
-      text: '2 秒ごとに区切り、その間に呼んだ人の待ちの合計が、いちばん短くなる組を選びます。早く決まるように、残った空車にも同時に頼み、先に届いた「はい」で決めます。',
+      text: '2 秒ごとに区切り、その間に呼んだ人の待ちの合計がいちばん短くなる組を選びます。早く決まるように、残った空車にも同時に頼み、先に届いた「はい」で決めます。',
       hint: '今度は、ドライバーを困らせてください。1 人だけが車を呼ぶと？',
-      why: { 'a driver said yes for nothing': '1 人の客を、2 台に同時に頼みました。使うのは、先に届いた「はい」だけです。もう 1 台のドライバーは、受けたのに、行く所がありません。' },
+      why: { 'a driver said yes for nothing': '1 人の客を、2 台に同時に頼みました。使うのは、先に届いた「はい」だけです。もう 1 台のドライバーは、受けたのに行く所がありません。' },
     },
     {
-      id: 'any', name: '1 人の客に、1 台ずつ頼む',
+      id: 'any', name: '1 人の客に 1 台ずつ頼む',
       text: '1 台に頼んだら、返事を 15 秒ほど待ちます。断られるか、時間切れになったら、次の区切りで別の車に頼みます。',
       hint: '「はい」の返事が、時間切れのあとで届いたら？',
       why: { 'two cars for one person': '「はい」が途中で遅れている間に、時間切れになりました。サービスに分かるのは、返事がないことだけなので、別の車にも頼みました。遅れた「はい」もあとから届いて、両方が使われました。' },
@@ -38,7 +38,7 @@ export const page = {
     },
     {
       id: 'now', name: '1 人だけでも、2 秒待つ',
-      text: '待っている人が 1 人だけでも、2 秒の区切りまで待ってから組みます。最大 2 秒遅くなりますが、すぐ後に呼んだ人と、まとめて組めます。',
+      text: '待っている人が 1 人だけでも、2 秒の区切りまで待ってから組みます。最大 2 秒遅くなりますが、すぐ後に呼んだ人とまとめて組めます。',
       hint: 'A のすぐ後に B が呼んでも、もう大丈夫でしょうか。',
       why: {},
     },
@@ -51,15 +51,15 @@ export const page = {
     ...Object.fromEntries([1, 2].flatMap((n) => [
       [`car ${n} says yes`, `車 ${n} が「はい」と答える`],
       [`car ${n} says no or nothing`, `車 ${n} が断るか、返事をしない`],
-      [`the yes of car ${n} is held up`, `車 ${n} の「はい」が、途中で遅れる`],
-      [`the time for car ${n} is over`, `車 ${n} の返事が、時間切れになる`],
-      [`the yes of car ${n} arrives`, `車 ${n} の「はい」が、遅れて届く`],
+      [`the yes of car ${n} is held up`, `車 ${n} の「はい」が途中で遅れる`],
+      [`the time for car ${n} is over`, `車 ${n} の返事が時間切れになる`],
+      [`the yes of car ${n} arrives`, `車 ${n} の「はい」が遅れて届く`],
     ])),
   },
   wrongs: {
     'they wait longer than they have to': 'B は 9 分待ちます。2 人の合計は 11 分で、5 分で済むはずでした。',
     'a driver said yes for nothing': '「はい」と答えたドライバーに、客がいません。',
-    'two cars for one person': '1 人の客に、車が 2 台向かっています。片方は、無駄に走ります。',
+    'two cars for one person': '1 人の客に、車が 2 台向かっています。片方は無駄に走ります。',
   },
   fine(s) {
     const asked = ['A', 'B'].filter((p) => s.asked[p] !== null);
@@ -71,7 +71,7 @@ export const page = {
     if (wait(s, 'A') + wait(s, 'B') === best) return `${both}。合わせて ${best} 分で、いちばん短い組です。`;
     return `${both}です。${s.out.A.length || s.out.B.length ? '断るか、時間切れになった車があるときの長さは' : 'B が呼んだのは、次の 2 秒になってからなので'}、失敗に数えていません。`;
   },
-  promise: '同じ 2 秒の間に呼んだ 2 人は、頼んだ車が時間内に「はい」と答えれば、どの順番でも、合わせて 5 分で乗れます。1 人に 2 台が向かうことも、時間内の「はい」が無駄になることもありません。',
+  promise: '同じ 2 秒間に呼んだ 2 人は、頼んだ車が時間内に「はい」と答えれば、どの順番でも、合わせて 5 分で乗れます。1 人に 2 台が向かうことも、時間内の「はい」が無駄になることもありません。',
   cards(s, design) {
     const { moves, wrong } = model(design);
     const over = (s.asked.A ?? s.asked.B) !== null && moves(s).every((m) => m.failure || m.outside);

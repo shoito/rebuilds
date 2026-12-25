@@ -2,9 +2,9 @@
 
 [data-model.md](../data-model.md) の一部。振る舞いは [notifications.md](../notifications.md)、決定は [ADR-0016](../../decisions/0016-notification-fanout.md)。
 
-- 受け手の決定は購読（`thread_subscriptions`）と watch（`repo_watches`）から行い、配る直前に `filterActorsCanRead` で確かめ直す。
-- 受信箱（`notification_inbox`）は 1 人 1 スレッド 1 行。書き込みは `last_event_id` で古い更新を捨てる。一覧を返す前に `repo_id` の集合を `canMany` で確かめる。
-- 通知の行に本文の写しを持たない。題名などは、スレッドの元（Issue など）を通常の経路で読んで作る。
+- 受け手の決定は購読（`thread_subscriptions`）と watch（`repo_watches`）から行い、配る直前に `filterActorsCanRead` で確認し直す。
+- 受信箱（`notification_inbox`）は 1 人 1 スレッド 1 行。書き込みは `last_event_id` で古い更新を捨てる。一覧を返す前に `repo_id` の集合を `canMany` で確認する。
+- 通知の行に本文のコピーを持たない。題名などは、スレッドの元（Issue など）を通常の経路で読んで作る。
 
 ## ER 図
 
@@ -107,7 +107,7 @@ erDiagram
 
 人 × スレッドの購読。出典：同 2.2・2.3 節。
 
-- 区分：U（配信の planner は S として読む）／分割：なし／保持：スレッドの削除で消す。読めなくなった人の行は掃除のジョブで消す／S1：1 億行
+- 区分：U（配信の planner は S として読む）／分割：なし／保持：スレッドの削除で消す。読めなくなった人の行は掃除ジョブで消す／S1：1 億行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -126,7 +126,7 @@ erDiagram
 
 人 × リポジトリの watch の水準。行がなければ既定（Participating and @mentions）。出典：同 2.1 節。
 
-- 区分：U（planner は S）／分割：なし／保持：読めなくなった人の行は掃除のジョブで消す／S1：2,000 万行
+- 区分：U（planner は S）／分割：なし／保持：読めなくなった人の行は掃除ジョブで消す／S1：2,000 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -206,7 +206,7 @@ Organization ごとのメールの宛先。
 
 ### `notification_deliveries`
 
-メールの送信の冪等性の記録。行を作れたときだけ送る。出典：同 7.1 節。
+メール送信の冪等性の記録。行を作れたときだけ送る。出典：同 7.1 節。
 
 - 区分：S／分割：`event_created_at` の日ごとの範囲／保持：14 日で `DROP`／S1：7,000 万行
 
@@ -215,7 +215,7 @@ Organization ごとのメールの宛先。
 | `user_id` | bigint | NO | | |
 | `event_id` | bigint | NO | | outbox の `id` |
 | `channel` | text | NO | | `email`（Web の受信箱は `last_event_id` で冪等にするので持たない） |
-| `event_created_at` | timestamptz | NO | | イベントの作成の時刻。再試行でも同じ値になるので主キーに含める |
+| `event_created_at` | timestamptz | NO | | イベントの作成時刻。再試行でも同じ値になるので主キーに含める |
 | `state` | text | NO | `'pending'` | `pending`・`sent`・`skipped`・`digested` |
 | `message_id` | text | YES | | イベントと受け手から決めた `Message-ID` |
 | `sent_at` | timestamptz | YES | | |
@@ -226,14 +226,14 @@ Organization ごとのメールの宛先。
 
 バウンス・苦情で送信を止めたアドレス。主のアドレスと追加のアドレスの両方に効く。出典：同 7.4 節。
 
-- 区分：S（利用者には設定の画面で状態を見せる）／分割：なし／保持：確かめ直して戻したら消す／S1：5 万行
+- 区分：S（利用者には設定画面で状態を表示する）／分割：なし／保持：確認し直して戻したら消す／S1：5 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `email` | citext | NO | | |
 | `state` | text | NO | | `bouncing`（ハード）・`soft_suspended`・`complained` |
 | `soft_bounce_count` | integer | NO | 0 | 72 時間に 3 回で 24 時間止める |
-| `suspended_until` | timestamptz | YES | | ソフトバウンスの停止の期限 |
+| `suspended_until` | timestamptz | YES | | ソフトバウンスの停止期限 |
 | `updated_at` | timestamptz | NO | now() | |
 
 - PK：`email`。

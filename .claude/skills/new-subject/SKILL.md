@@ -1,6 +1,6 @@
 ---
 name: new-subject
-description: rebuilds に新しい題材（再構築する SaaS）の設計を立ち上げる。基礎（intent・architecture・ADR・quality・roadmap・runbooks）→ 領域の文書 → 統合と事実の確認 → データモデル → 前提知識の資料と索引への追加、の 5 つの工程を、工程ごとの完了の条件と検査つきで進める。「〇〇を題材に追加して」「新しい題材を始めて」のときに使う。
+description: rebuilds に新しい題材（再構築する SaaS）の設計を立ち上げる。基礎（intent・architecture・ADR・quality・roadmap・runbooks）→ 領域の文書 → 統合と事実の確認 → データモデル → 前提知識の資料と索引への追加、の 5 つの工程を、工程ごとの完了の条件と検査付きで進める。「〇〇を題材に追加して」「新しい題材を始めて」のときに使う。
 ---
 
 # 新しい題材を立ち上げる
@@ -24,14 +24,14 @@ description: rebuilds に新しい題材（再構築する SaaS）の設計を�
 | 1. 基礎 | AGENTS.md、intent、architecture/README、核の ADR、quality、roadmap、runbooks | README の 7 節に全領域と ADR の範囲がある |
 | 2. 領域の文書 | README の 7 節の全行 | 全領域の文書が揃い、7 節と一致している |
 | 3. 統合と事実の確認 | 食い違いの解消、design-log、本家の値の出典 | 題材の状態を「設計済み」にできる |
-| 4. データモデル | data-model.md と data-model/ | 全表が目録にあり、ER 図と道筋の図がある |
+| 4. データモデル | data-model.md と data-model/ | 全表がマニフェストにあり、ER 図と流れの図がある |
 | 5. 資料と索引 | primer、docs/questions.json（トップページ）、README の表、patterns.md | サイトから題材の資料に行ける |
 
 工程に入ったら、[references/phase-checklist.md](references/phase-checklist.md) のその工程の節を読み、チェックリストを満たす。
 
 ## 判断の決まり
 
-- 新しい設計の判断は `status: proposed` の ADR にする（`adr` の Skill）。承認はしない。
+- 新しい設計判断は `status: proposed` の ADR にする（`adr` の Skill）。承認はしない。
 - MVP の範囲と法令の解釈は決めない。選択肢と推奨を示し、intent の Open questions に残す。
 - 本家の振る舞い・数値には出典と確認日を付ける。確かめられないものは「未検証」と書く。
 - 本文と表が食い違ったら、表を正とし、食い違いをユーザーに報告する。

@@ -3,15 +3,15 @@ status: accepted
 date: 2026-09-27
 ---
 
-# ADR-0033: MVP の後の中身の検索は、Worker がチェックポイントからノードの名前とテキストを取り出し、OpenSearch に索引する。権限は資源の連鎖を文書に持たせて問い合わせの時点で絞り、判定関数で読み直す
+# ADR-0033: MVP の後の中身の検索は、Worker がチェックポイントからノードの名前とテキストを取り出し、OpenSearch に索引する。権限はリソースの連鎖を文書に持たせて問い合わせの時点で絞り、判定関数で読み直す
 
 ## Context
 
-MVP の後に、ファイルの中のノードの名前とテキストを検索する。本家のファイルブラウザの検索も、ファイルの中のテキストを一致させる（[Search for files, folders, and people](https://help.figma.com/hc/en-us/articles/4422774037271-Search-for-files-folders-and-people)、2026-09-27 に確認）。
+MVP の後に、ファイル内のノードの名前とテキストを検索する。本家のファイルブラウザの検索も、ファイル内のテキストを一致させる（[Search for files, folders, and people](https://help.figma.com/hc/en-us/articles/4422774037271-Search-for-files-folders-and-people)、2026-09-27 に確認）。
 
 ファイルの中身は Aurora になく、Document Server のメモリ、ジャーナル、S3 のチェックポイントにある（[ADR-0003](0003-journal-and-checkpoints.md)）。インスタンスの子は保存せず導出する（[ADR-0021](0021-derived-instances-and-override-keys.md)）。
 
-本家は AI の検索のために、非同期の job でサーバーの上の画面のないエディタを動かしてファイルの中を列挙し、索引を最大 4 時間に 1 回に間引いて、処理するデータを 12% にした（[The infrastructure behind AI search in Figma](https://www.figma.com/blog/the-infrastructure-behind-ai-search-in-figma/)、2024-10-15）。権限は、前処理で filter を作り、後処理で確かめる（[The search for speed in Figma](https://www.figma.com/blog/the-search-for-speed-in-figma-opensearch/)、2024-10-10）。いずれも 2026-09-27 に確認。
+本家は AI の検索のために、非同期の job でサーバーの上の画面のないエディタを動かしてファイルの中を列挙し、索引を最大 4 時間に 1 回に間引いて、処理するデータを 12% にした（[The infrastructure behind AI search in Figma](https://www.figma.com/blog/the-infrastructure-behind-ai-search-in-figma/)、2024-10-15）。権限は、前処理で filter を作り、後処理で確認する（[The search for speed in Figma](https://www.figma.com/blog/the-search-for-speed-in-figma-opensearch/)、2024-10-10）。いずれも 2026-09-27 に確認。
 
 ## Options
 
@@ -23,7 +23,7 @@ MVP の後に、ファイルの中のノードの名前とテキストを検索�
 
 権限：
 
-- a. **資源の連鎖（`org_id`・`team_id`・`project_id`・`file_id`）を文書に持たせ、問い合わせの時点で読めうる資源の集合で絞り、判定関数で読み直す**
+- a. **リソースの連鎖（`org_id`・`team_id`・`project_id`・`file_id`）を文書に持たせ、問い合わせの時点で読めうるリソースの集合で絞り、判定関数で読み直す**
 - b. **読める主体のキーを文書に持たせる**（rebuilds の Notion の形）
 
 ## Decision
@@ -31,14 +31,14 @@ MVP の後に、ファイルの中のノードの名前とテキストを検索�
 1 と a を採用する。詳細は [search.md](../architecture/search.md) の 4 節。
 
 - チェックポイントの書き込み（`file.checkpointed`）を契機に、同じファイルは 30 分に 1 回まで索引する。ファイルを手放すときに最後の 1 回を行う。
-- 文書は `(file_id, page_id)` の単位。ノードの名前とテキストを持ち、ファイルの名前は持たない。
+- 文書は `(file_id, page_id)` の単位。ノードの名前とテキストを持ち、ファイル名は持たない。
 - 解析は rebuilds の Notion の search.md の 4 節（N-gram と Sudachi）を使う。
 - 役割の変更では文書を書き換えない。移動、一般アクセスの変更、ゴミ箱の出し入れだけ、連鎖のフィールド（置き場所）を書き換える。
 - 文書は、文字の番号（チェックポイントの `seq`）と置き場所の番号（組織の `acl_version`）を別に持つ。1 つのスクリプトで、それぞれ新しいときだけ置き換える。Worker は、書いた後に置き場所をもう一度読む。置き場所の書き換えは、索引を反映してから、古い番号の文書がなくなるまで繰り返す。
 
-> 2026-12-24 の注記：当初は `seq` を外部のバージョンにし、置き場所だけを `update_by_query` で書き換えるとしていた。部分の更新は文書のバージョンを 1 つ進めるので（[Update document](https://docs.opensearch.org/latest/api-reference/document-apis/update-document/)、2026-12-24 に確認）、文字を 1 か所直しただけの次の更新が捨てられた。まだ索引にない新しいページは書き換えの対象にならず、前の置き場所のまま残った（使い捨てのモデルで確かめた）。
+> 2026-12-24 の注記：当初は `seq` を外部バージョンにし、置き場所だけを `update_by_query` で書き換えるとしていた。部分の更新は文書のバージョンを 1 つ進めるので（[Update document](https://docs.opensearch.org/latest/api-reference/document-apis/update-document/)、2026-12-24 に確認）、文字を 1 か所直しただけの次の更新が捨てられた。まだ索引にない新しいページは書き換えの対象にならず、前の置き場所のまま残った（使い捨てのモデルで確認した）。
 
-- 2 を採らない理由：編集の経路（NFR-001）に索引の仕事を足す。変更のたびの更新は、本家の間引きの結果（12%）から見て無駄が大きい。
+- 2 を採らない理由：編集の経路（NFR-001）に索引の仕事を追加する。変更のたびの更新は、本家の間引きの結果（12%）から見て無駄が大きい。
 - 3 を採らない理由：クライアントは信頼できない。他の人のファイルの索引を、改ざんした内容で書けてしまう。
 - b を採らない理由：Figma の役割はチーム・プロジェクト・ファイルの 3 段に広く付き、役割の変更のたびに多くの文書を書き換えることになる。問い合わせの時点の集合（上位集合）で絞れば、役割の変更は即時に効く。
 
@@ -51,11 +51,11 @@ MVP の後に、ファイルの中のノードの名前とテキストを検索�
 - 引き受けるコスト：
   - 最大 30 分（とチェックポイントの 60 秒）の遅れ。
   - Worker がチェックポイントを読んで導出する費用。大きなファイルほど重い。
-  - 抜粋に、既に消した文言が出うる（今読める人にだけ）。
+  - 抜粋に、すでに消した文言が出うる（今読める人にだけ）。
 
 ## Confirmation
 
-- 性質ベーステスト：結果のすべてを判定関数で読める。
-- 性質ベーステスト：組み立てた要求が、必ず `org_id`・資源の集合・`in_trash` の `filter` を含む。
-- 性質ベーステスト：文字の変更・移動・削除と、索引の書き込み・反映を任意の順序で重ねても、最後の文書が、最新の文字と置き場所を持つ。
+- プロパティベーステスト：結果のすべてを判定関数で読める。
+- プロパティベーステスト：組み立てたリクエストが、必ず `org_id`・リソースの集合・`in_trash` の `filter` を含む。
+- プロパティベーステスト：文字の変更・移動・削除と、索引の書き込み・反映を任意の順序で重ねても、最後の文書が、最新の文字と置き場所を持つ。
 - 計測：索引の遅れ、1 ファイルの索引の時間、読み直しで落ちた件数。

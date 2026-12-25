@@ -3,7 +3,7 @@
 //   <!-- generated:cover -->      the question on the slide cover
 //   <!-- generated:audience -->   goals, the three ways to read and the symbol guide, at the end of the hero
 //   <!-- generated:summary -->    「5 分で読む要点」: the big-picture SVG, three points, the biggest decision
-//   <!-- generated:decisions -->  「設計の判断の地図」: chosen and rejected options with their cost, as SVG
+//   <!-- generated:decisions -->  「設計判断の地図」: chosen and rejected options with their cost, as SVG
 // Reader hooks (ADR-0011), from `question`, `scene`, `goals`, `level`, `prerequisites`, `uses` and `decisions[].choice`:
 //   「素朴に作ると」 before the summary, 「あなたなら、どれを選ぶか」 before the decision map,
 //   and 「振り返り」 after it.
@@ -185,7 +185,7 @@ function choiceSection(id, s) {
   return `
   <section class="s" id="choose">
     <h2>あなたなら、どれを選ぶか</h2>
-    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <p>設計判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
     ${quizzes}
   </section>
   `;
@@ -323,12 +323,12 @@ function blocks(id, s, html) {
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#${firstBodyId(html)}"><strong>${minutes} 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計判断の地図へ</span></a>
     </nav>
     <details class="before">
       <summary>読む前に：記号の意味${uses ? 'と、先に読むと楽な共通の資料' : ''}</summary>
       <ul>
-        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="${common}#adr">ADR とは</a>）。</li>
+        <li><strong>ADR-0001</strong> などは、設計判断の記録の番号です（<a href="${common}#adr">ADR とは</a>）。</li>
         <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="${common}#stages">規模の段階</a>）。</li>
         <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="${common}#requirements">要件の書き方</a>）。</li>
         <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="${common}#lifecycle">開発の流れ</a>）。</li>
@@ -350,12 +350,12 @@ function blocks(id, s, html) {
       ${points}
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：${esc(s.biggest.title)}。${esc(s.biggest.body)}（<a href="${esc(adrHref(id, s.biggest.adr))}">ADR-${esc(s.biggest.adr)}</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   `;
   const decisions = `${choiceSection(id, s)}
   <section class="s" id="decisions">
-    <h2>設計の判断の地図</h2>
+    <h2>設計判断の地図</h2>
     <p>${esc(s.decisionsLead)}</p>
     <figure class="diagram">
       ${decisionsSvg(id, s.decisions)}

@@ -1,8 +1,8 @@
 # Data model: 検知とインシデント
 
-検知、つながり、インシデント、判定、知らせ、調査のメモ、要約、SIEM への書き出し。振る舞いは [cloud-detection-and-incidents.md](../cloud-detection-and-incidents.md) と [admin-console-and-investigation.md](../admin-console-and-investigation.md)。
+検知、つながり、インシデント、判定、通知し、調査のメモ、要約、SIEM への書き出し。振る舞いは [cloud-detection-and-incidents.md](../cloud-detection-and-incidents.md) と [admin-console-and-investigation.md](../admin-console-and-investigation.md)。
 
-表の保持・分割・量・見える範囲は [../data-model.md](../data-model.md) の 3.1 節にある。
+表の保持・パーティション・量・見える範囲は [../data-model.md](../data-model.md) の 3.1 節にある。
 
 - テナントの表が持つ `tenant_id uuid NOT NULL` は、列の表で省く。
 - 「可」は NULL を許す列。
@@ -129,18 +129,18 @@ erDiagram
 
 ### 2.1 `detections`
 
-検知 1 件。`observe` の段の行も入るが、**管理画面の役割からは見えない**（RLS の条件に `stage <> 'observe'` を足す）。
+検知 1 件。`observe` の段階の行も入るが、**管理画面の役割からは見えない**（RLS の条件に `stage <> 'observe'` を追加する）。
 
 主キーは `(tenant_id, detection_id)`。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
-| `detection_id` | `uuid` | — | 中身から決まる ID。端末の検知は記録の番号、クラウドの検知は規則・対象・窓から作る。同じ検知は 2 行にならない |
+| `detection_id` | `uuid` | — | 中身から決まる ID。端末の検知は記録の番号、クラウドの検知は規則・対象・ウィンドウから作る。同じ検知は 2 行にならない |
 | `device_id`・`source` | `uuid`・`text` | — | 端末と、`sensor`・`cloud` |
-| `rule_id`・`rule_revision`・`stage` | `text`・`integer`・`text` | — | 規則と、その時の段 |
+| `rule_id`・`rule_revision`・`stage` | `text`・`integer`・`text` | — | 規則と、その時の段階 |
 | `event_time`・`time_quality`・`received_at` | `timestamptz`・`text`・`timestamptz` | — | 起きた時刻、その質、届いた時刻 |
-| `confidence`・`severity` | `smallint`・`text` | — | 規則から写す |
-| `entities` | `jsonb` | — | 木の根、`user_ref`、宛先、ハッシュ。つながりに使う。端末から来た文字を含む |
+| `confidence`・`severity` | `smallint`・`text` | — | 規則からコピーする |
+| `entities` | `jsonb` | — | ツリーのルート、`user_ref`、宛先、ハッシュ。つながりに使う。端末から来た文字を含む |
 | `merged_count` | `integer` | — | 1 時間 1,000 件を超えた分をまとめた数（普段は 1） |
 
 ### 2.2 `incidents`
@@ -169,7 +169,7 @@ erDiagram
 | --- | --- | --- | --- |
 | `detection_id` | `uuid` | — | 主キー |
 | `incident_id` | `uuid` | — | → `incidents` |
-| `added_at` | `timestamptz` | — | 足した時刻 |
+| `added_at` | `timestamptz` | — | 追加した時刻 |
 
 ### 2.4 `incident_links`
 
@@ -186,7 +186,7 @@ erDiagram
 
 ### 2.5 `incident_devices`
 
-端末ごとの確からしさ。
+端末ごとの確信度。
 
 主キーは `(tenant_id, incident_id, device_id)`。
 
@@ -194,8 +194,8 @@ erDiagram
 | --- | --- | --- | --- |
 | `incident_id` | `uuid` | — | 主キー |
 | `device_id` | `uuid` | — | 主キー |
-| `own_confidence`・`confidence` | `smallint` | — | その端末の値と、足した後の値（最大 99） |
-| `corroborated_by` | `uuid` | 可 | 裏づけた検知 |
+| `own_confidence`・`confidence` | `smallint` | — | その端末の値と、追加した後の値（最大 99） |
+| `corroborated_by` | `uuid` | 可 | 裏付けた検知 |
 
 ### 2.6 `detection_verdicts`
 
@@ -213,7 +213,7 @@ erDiagram
 
 ### 2.7 `entity_rarity`
 
-珍しさの表。14 日間に、その宛先や利用者を使った端末の数。
+珍しさの表。14 日間に、その宛先や利用者を使った端末数。
 
 主キーは `(tenant_id, day, kind, entity)`。
 
@@ -221,7 +221,7 @@ erDiagram
 | --- | --- | --- | --- |
 | `day`・`kind` | `date`・`text` | — | 作った日と、`destination`・`user` |
 | `entity` | `text` | — | 宛先か `user_ref` |
-| `device_count` | `integer` | — | 端末の数 |
+| `device_count` | `integer` | — | 端末数 |
 
 ### 2.8 `rule_scores`
 
@@ -238,15 +238,15 @@ erDiagram
 
 ### 2.9 `incident_notifications`
 
-出した知らせ。
+出した通知。
 
 主キーは `(tenant_id, incident_id, reason, target)`。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `incident_id` | `uuid` | — | 主キー |
-| `reason`・`target` | `text` | — | 理由と送り先 |
-| `state`・`attempts` | `text`・`smallint` | — | `pending`・`sent`・`failed`。24 時間まで送り直す |
+| `reason`・`target` | `text` | — | 理由と送信先 |
+| `state`・`attempts` | `text`・`smallint` | — | `pending`・`sent`・`failed`。24 時間まで再送する |
 | `sent_at` | `timestamptz` | 可 | 送れた時刻 |
 
 ### 2.10 `investigation_notes`
@@ -297,7 +297,7 @@ AI の下書き。**ほかの表は、この表を参照しない**（REQ-ADM-00
 | --- | --- | --- | --- |
 | `destination_id` | `uuid` | — | 主キー |
 | `kind`・`endpoint` | `text` | — | 形と宛先 |
-| `secret_ref` | `text` | — | 資格の参照 |
+| `secret_ref` | `text` | — | 資格情報の参照 |
 | `state` | `text` | — | `active`・`paused` |
 
 ### 2.14 `export_cursors`

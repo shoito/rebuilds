@@ -1,6 +1,6 @@
 # Data model: 台帳と売上金
 
-複式簿記の台帳（口座、残高、仕訳、仕訳の行）、預かりの決着、売上金のロット、期限の状態、利用者の資金の日次の集計、外部の明細、3 段の照合、運送会社の請求、売上金の保留、手数料の表。振る舞いは [ledger-and-proceeds.md](../ledger-and-proceeds.md)、方針は [ADR-0003](../../decisions/0003-escrow-and-double-entry-ledger.md)・[ADR-0004](../../decisions/0004-proceeds-model-under-payment-services-act.md)・[ADR-0034](../../decisions/0034-chart-of-accounts-journal-types-and-fee-rounding.md)・[ADR-0035](../../decisions/0035-proceeds-lots-expiry-and-kyc-conversion.md)・[ADR-0036](../../decisions/0036-three-tier-reconciliation-and-suspense.md)・[ADR-0060](../../decisions/0060-ops-money-interventions-and-proceeds-hold.md)。規約は [data-model.md](../data-model.md) の 3.5 節。
+複式簿記の台帳（口座、残高、仕訳、仕訳の行）、預かりの決着、売上金のロット、期限の状態、利用者の資金の日次集計、外部の明細、3 段の照合、運送会社の請求、売上金の保留、手数料の表。振る舞いは [ledger-and-proceeds.md](../ledger-and-proceeds.md)、方針は [ADR-0003](../../decisions/0003-escrow-and-double-entry-ledger.md)・[ADR-0004](../../decisions/0004-proceeds-model-under-payment-services-act.md)・[ADR-0034](../../decisions/0034-chart-of-accounts-journal-types-and-fee-rounding.md)・[ADR-0035](../../decisions/0035-proceeds-lots-expiry-and-kyc-conversion.md)・[ADR-0036](../../decisions/0036-three-tier-reconciliation-and-suspense.md)・[ADR-0060](../../decisions/0060-ops-money-interventions-and-proceeds-hold.md)。規約は [data-model.md](../data-model.md) の 3.5 節。
 
 - 手数料の表（`fee_tables`・`fee_table_rows`）は core のクラスタ、他は ledger のクラスタ。ledger の表は `ledger` のサービスだけが書く。
 - 仕訳は `ledger_post(type, key, lines[])` の 1 つの関数だけが書く。アプリから `journals`・`journal_lines` に直接 `INSERT` しない（lint）。
@@ -126,14 +126,14 @@ erDiagram
 
 | 制約 | 実装 |
 | --- | --- |
-| 仕訳ごとの釣り合い、2〜20 行、0 の行がない | `journal_lines` の `AFTER INSERT` の制約トリガー `ledger_check_journal()`（`DEFERRABLE INITIALLY DEFERRED`）。コミットの時に、そのトランザクションで書いた仕訳ごとに `SUM(amount) = 0` と行の数を確かめる。`amount <> 0` は CHECK |
+| 仕訳ごとの貸借の一致、2〜20 行、0 の行がない | `journal_lines` の `AFTER INSERT` の制約トリガー `ledger_check_journal()`（`DEFERRABLE INITIALLY DEFERRED`）。コミット時に、そのトランザクションで書いた仕訳ごとに `SUM(amount) = 0` と行数を確認する。`amount <> 0` は CHECK |
 | 追記だけ | `journals`・`journal_lines`・`escrow_settlements`・`proceeds_lot_consumptions` の持ち主は `ledger_owner`（ログインなし）。`ledger_app` と `ledger_migrator` に `UPDATE`・`DELETE`・`TRUNCATE` を与えない。加えて `BEFORE UPDATE OR DELETE` のトリガーで例外（[ADR-0078](../../decisions/0078-pipeline-schema-ordering-ledger-migrations-and-flag-governance.md)） |
-| 冪等（1 つの事象に 1 つの仕訳） | `journals` の `UNIQUE (source_type, source_id, event)`。`ledger_post` は `INSERT … ON CONFLICT DO NOTHING RETURNING` で、衝突したら前の仕訳を返す |
+| 冪等（1 つのイベントに 1 つの仕訳） | `journals` の `UNIQUE (source_type, source_id, event)`。`ledger_post` は `INSERT … ON CONFLICT DO NOTHING RETURNING` で、衝突したら前の仕訳を返す |
 | release・refund・settle は取引ごとに 1 回 | `escrow_settlements (transaction_id PRIMARY KEY)` を決着の仕訳と同じトランザクションで挿入。種類が同じ 2 回目は成功、違えば page |
-| 決着した預かりは 0 | 決着のトランザクションの終わりに、`escrow:<transaction_id>` の `account_balances.balance = 0` を制約トリガーで確かめる |
+| 決着した預かりは 0 | 決着のトランザクションの終わりに、`escrow:<transaction_id>` の `account_balances.balance = 0` を制約トリガーで確認する |
 | 負にならない口座 | `account_balances` の CHECK（3.2 節）。更新は `balance = balance + $d` の 1 文で、CHECK の違反は仕訳ごと失敗する |
-| ロットの和 = 売上金 | 照合 I4（夜間と、ロットを動かす仕訳のたびの関数の中の確かめ） |
-| 無効の `legal.*` の型を書かない | `ledger_post` の入口で `legal` の構成を確かめる。照合 I6 |
+| ロットの和 = 売上金 | 照合 I4（夜間と、ロットを動かす仕訳のたびの関数の中の確認） |
+| 無効の `legal.*` の型を書かない | `ledger_post` の入口で `legal` の構成を確認する。照合 I6 |
 
 ## 3. 表
 
@@ -143,7 +143,7 @@ erDiagram
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `id` | `bigint` | NOT NULL | `GENERATED ALWAYS AS IDENTITY` | 行の数が多く、行から何度も指すので 8 バイトにした（D-2） |
+| `id` | `bigint` | NOT NULL | `GENERATED ALWAYS AS IDENTITY` | 行数が多く、行から何度も指すので 8 バイトにした（D-2） |
 | `kind` | `text` | NOT NULL | — | 22 の種類（3.1.1） |
 | `owner_type` | `text` | NOT NULL | — | `user`・`transaction`・`platform` |
 | `owner_id` | `uuid` | NULL | — | 利用者の ID、取引の ID。`platform` は NULL |
@@ -153,10 +153,10 @@ erDiagram
 | `closed_at` | `timestamptz` | NULL | — | 決着した `escrow` に夜間に付ける |
 
 - キー：PK `(id)`。UK `(kind, owner_type, owner_id, sub_key) NULLS NOT DISTINCT`。
-- 索引：`(owner_id, kind) WHERE owner_type = 'user'` — 本人の口座の一覧（残高・明細の API）。
+- 索引：`(owner_id, kind) WHERE owner_type = 'user'` — 本人の口座一覧（残高・明細の API）。
 - CHECK：`kind IN (…22…)`。`(owner_type = 'platform') = (owner_id IS NULL)`。種類と持ち主の組（`escrow` は `transaction`、`seller_proceeds`・`seller_proceeds_held`・`user_balance`・`balance_reserved`・`points`・`payout_in_transit`・`chargeback_receivable` は `user`、ほかは `platform`）。種類と `normal_side` の組（下の表）。
 - 作り方：`escrow` は最初の hold の仕訳で作る。`points` はロットごとに付与の仕訳で作る（`sub_key` = ロットの ID）。
-- RLS：持ち主（`owner_type = 'user' AND owner_id = app.actor_id`）は読みだけ。サービスの役割：`ledger`、照合（読み出しの写し）。
+- RLS：持ち主（`owner_type = 'user' AND owner_id = app.actor_id`）は読みだけ。サービスのロール：`ledger`、照合（リードレプリカ）。
 - 区分：F。保持：10 年。
 - S1 の量：`escrow` 1 年 3,650 万、利用者の口座 900 万 × 平均 2、ポイントのロット 1,000 万（見込み）。計 6,500 万行前後。
 
@@ -196,7 +196,7 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `account_id` | `bigint` | NOT NULL | — | → `ledger_accounts(id)` |
-| `kind` | `text` | NOT NULL | — | 口座の種類の写し（CHECK のため） |
+| `kind` | `text` | NOT NULL | — | 口座の種類のコピー（CHECK のため） |
 | `balance` | `bigint` | NOT NULL | `0` | 正常な側の向きの残高（借方が正常なら Σ、貸方なら −Σ。`either` は Σ） |
 | `last_journal_id` | `uuid` | NULL | — | |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -205,12 +205,12 @@ erDiagram
 - CHECK：`kind NOT IN ('psp_chargeback_held','escrow','seller_proceeds','seller_proceeds_held','user_balance','balance_reserved','points','payout_in_transit','unapplied_payments','chargeback_receivable') OR balance >= 0`。
 - 照合 I2：残高の行 = 仕訳の行の和（夜間）。ずれたら残高の行だけを直す（仕訳は変えない）。
 - 消し方：決着して `closed_at` の付いた `escrow` の行は夜間に消す（仕訳は残す）。S2 でスロットに分けた口座は残高の行を持たず、残高は仕訳の行の和を 1 分ごとに集計する。
-- 設定：`fillfactor = 50`（熱い口座の HOT 更新）。
+- 設定：`fillfactor = 50`（ホットな口座の HOT 更新）。
 - RLS：持ち主は読みだけ（口座の持ち主を `ledger_accounts` から引く方針）。区分：F。S1 の量：生きている口座の数（3,000 万行前後）。
 
 ### 3.3 `journals`
 
-仕訳の頭（追記だけ）。定義元：同 4.2・4.3 節。
+仕訳のヘッダー（追記だけ）。定義元：同 4.2・4.3 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -223,7 +223,7 @@ erDiagram
 | `transaction_id` | `uuid` | NULL | — | 取引に結び付く仕訳（明細と照合 T1〜T4） |
 | `fee_table_version` | `integer` | NULL | — | release・settle・payout_request |
 | `shipping_rate_table_version` | `integer` | NULL | — | release・settle |
-| `legal_config_version` | `integer` | NULL | — | `legal.*` で動く型（期限・移し替え・失効・期限の後の自動の振込） |
+| `legal_config_version` | `integer` | NULL | — | `legal.*` で動く型（期限・移し替え・失効・期限の後の自動振込） |
 | `reverses_journal_id` | `uuid` | NULL | — | 打ち消しの仕訳のとき、元の仕訳（D-16） |
 | `approved_by` | `uuid[]` | NULL | — | 手の仕訳と運用の介入の承認者 |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -231,8 +231,8 @@ erDiagram
 - キー：PK `(id)`。UK `(source_type, source_id, event)`。FK `reverses_journal_id` → `journals(id)`。
 - 索引：`(transaction_id) WHERE transaction_id IS NOT NULL` — 第 1 段の照合と取引ごとの仕訳。`(type, created_at)` — 型ごとの集計、I6。`(reverses_journal_id) WHERE reverses_journal_id IS NOT NULL`。
 - CHECK：`type IN (…30…)`。`type NOT IN ('suspense_resolve') OR cardinality(approved_by) >= 2`。`reverses_journal_id IS NULL OR cardinality(approved_by) >= 2`。`type NOT IN ('points_expire','proceeds_to_balance','proceeds_forfeit') OR legal_config_version IS NOT NULL`。
-- 分割しない：冪等の一意の制約を全期間に張るため（D-15）。S2 の後に大きさを見て、`journal_keys` の表への分け方を ADR で決める（9 節の持ち越し）。
-- RLS：なし（`ledger` の役割。明細は `journal_lines` と口座の RLS を通して出す）。区分：F。保持：10 年（L8 と財務の確認待ち）。
+- 分割しない：冪等の一意制約を全期間に張るため（D-15）。S2 の後に大きさを見て、`journal_keys` の表への分け方を ADR で決める（9 節の持ち越し）。
+- RLS：なし（`ledger` のロール。明細は `journal_lines` と口座の RLS を通して出す）。区分：F。保持：10 年（L8 と財務の確認待ち）。
 - S1 の量：1 日 40 万行（取引 10 万 × 3〜4）、1 年 1.5 億行。
 
 #### 3.3.1 仕訳の型（30）
@@ -274,7 +274,7 @@ erDiagram
 
 - 10 と 11 は同じ冪等キー（1 つのチャージバックの負けはどちらか 1 つ）。
 - 16 は 1 つの案件に補償 1 回（ADR-0003 の冪等キーのまま）。追加の補償・別の利用者への補償は案件を分ける（[disputes-and-customer-support.md](../disputes-and-customer-support.md) の 7.2 節）。
-- 打ち消しの仕訳は型を足さず、元の型のまま `source_type = 'journal'`・`source_id` = 元の仕訳・`event = 'reverse'`・`reverses_journal_id` で書く（D-16）。
+- 打ち消しの仕訳は型を追加せず、元の型のまま `source_type = 'journal'`・`source_id` = 元の仕訳・`event = 'reverse'`・`reverses_journal_id` で書く（D-16）。
 
 ### 3.4 `journal_lines`
 
@@ -282,16 +282,16 @@ erDiagram
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `journal_id` | `uuid` | NOT NULL | — | 分割の鍵 |
+| `journal_id` | `uuid` | NOT NULL | — | パーティションキー |
 | `line_no` | `smallint` | NOT NULL | — | 1〜20 |
 | `account_id` | `bigint` | NOT NULL | — | → `ledger_accounts(id)` |
 | `amount` | `bigint` | NOT NULL | — | 借方が正、貸方が負。1 行 1〜99,999,999 円 |
 
 - キー：PK `(journal_id, line_no)`。FK `journal_id` → `journals(id)`、`account_id` → `ledger_accounts(id)`。
-- 分割：`journal_id` の範囲（UUIDv7 の月の境）。仕訳の頭と行が同じ月に入る。
+- 分割：`journal_id` の範囲（UUIDv7 の月の境目）。仕訳のヘッダーと行が同じ月に入る。
 - 索引：`(account_id, journal_id)`（区切りごと）— 明細の API（本人の口座で絞り、新しい順に 100 行）、I2 の再計算。
 - CHECK：`amount <> 0`。`abs(amount) <= 99999999`。`line_no BETWEEN 1 AND 20`。
-- RLS：口座の持ち主（`account_id` が本人の口座）。区分：F。保持：10 年。13 か月を過ぎた区切りは S3 の `records` に Parquet で写し、2 年を過ぎた区切りを `DETACH` して保管する（行は消さない。[stores.md](stores.md) の 3 節）。
+- RLS：口座の持ち主（`account_id` が本人の口座）。区分：F。保持：10 年。13 か月を過ぎた区切りは S3 の `records` に Parquet でコピー、2 年を過ぎた区切りを `DETACH` して保管する（行は消さない。[stores.md](stores.md) の 3 節）。
 - S1 の量：1 日 150 万行（1 仕訳 3.7 行）。
 
 ### 3.5 `escrow_settlements`
@@ -306,7 +306,7 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(transaction_id)`。UK `(journal_id)`。CHECK：`kind IN (...)`。
-- 守る物（ADR-0078）。RLS：なし（`ledger` の役割）。区分：F。保持：10 年。S1 の量：1 日 10 万行。
+- 保護対象（ADR-0078）。RLS：なし（`ledger` のロール）。区分：F。保持：10 年。S1 の量：1 日 10 万行。
 
 ### 3.6 `proceeds_lots`
 
@@ -328,12 +328,12 @@ erDiagram
 - キー：PK `(id)`。UK `(source_journal_id, account_id)`。
 - 索引：`(owner_id, expires_at NULLS LAST, entered_at) WHERE remaining > 0` — 期限の近い順の消費。`(expires_at) WHERE remaining > 0 AND expires_at IS NOT NULL` — `proceeds-expiry-runner`（毎日 00:10）。
 - CHECK：`amount > 0`。`remaining BETWEEN 0 AND amount`。
-- 更新：`remaining` だけ（消費と戻し、`proceeds_lot_consumptions` と同じトランザクション）。期限は戻しで変えない。
+- 更新：`remaining` だけ（消費と戻し入れ、`proceeds_lot_consumptions` と同じトランザクション）。期限は戻しで変えない。
 - RLS：本人は読みだけ。区分：F。保持：10 年（`remaining = 0` から）。S1 の量：1 日 10 万行。
 
 ### 3.7 `proceeds_lot_consumptions`
 
-ロットの消費と戻しの記録。戻しは消した記録の通りに元のロットへ（ADR-0035）。
+ロットの消費と戻し入れの記録。戻し入れは消した記録の通りに元のロットへ（ADR-0035）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -341,12 +341,12 @@ erDiagram
 | `lot_id` | `uuid` | NOT NULL | — | → `proceeds_lots(id)` |
 | `owner_id` | `uuid` | NOT NULL | — | |
 | `amount` | `bigint` | NOT NULL | — | 正は消費、負は戻し |
-| `restores_journal_id` | `uuid` | NULL | — | 戻しのとき、元の消費の仕訳 |
+| `restores_journal_id` | `uuid` | NULL | — | 戻し入れのとき、元の消費の仕訳 |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(journal_id, lot_id)`。FK `lot_id`。索引：`(lot_id)`、`(restores_journal_id) WHERE restores_journal_id IS NOT NULL`。
 - CHECK：`amount <> 0`。`(amount < 0) = (restores_journal_id IS NOT NULL)`。上限 1 仕訳 500 ロット（関数で分ける）。
-- RLS：なし（`ledger` の役割）。区分：F。保持：10 年。S1 の量：1 日 15 万行（見込み）。
+- RLS：なし（`ledger` のロール）。区分：F。保持：10 年。S1 の量：1 日 15 万行（見込み）。
 
 ### 3.8 `proceeds_expiry_state`
 
@@ -365,7 +365,7 @@ erDiagram
 
 ### 3.9 `customer_funds_daily`
 
-利用者の資金の日次の集計（保全の枠。L1）。定義元：同 8 節。
+利用者の資金の日次集計（保全の枠。L1）。定義元：同 8 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -375,7 +375,7 @@ erDiagram
 | `accounts_count` | `bigint` | NOT NULL | — | 残高のある口座の数 |
 | `computed_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(as_of_date, kind)`。名前：領域の文書の `date` は型の名前と紛れるので `as_of_date` にした（D-13）。
+- キー：PK `(as_of_date, kind)`。名前：領域の文書の `date` は型名と紛れるので `as_of_date` にした（D-13）。
 - RLS：なし（財務）。区分：F。保持：10 年。
 
 ### 3.10 `external_statement_files`
@@ -394,7 +394,7 @@ erDiagram
 | `line_count` | `integer` | NOT NULL | — | |
 | `imported_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(file_id)`。UK `(sha256)`。索引：`(source, period_to)` — 提供者ごとの猶予（2 営業日）の確かめ。
+- キー：PK `(file_id)`。UK `(sha256)`。索引：`(source, period_to)` — 提供者ごとの猶予（2 営業日）の確認。
 - RLS：なし（`reconcilers`・財務）。区分：F。保持：10 年。
 
 ### 3.11 `external_statement_lines`
@@ -405,10 +405,10 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `file_id` | `uuid` | NOT NULL | — | |
 | `line_no` | `integer` | NOT NULL | — | |
-| `source` | `text` | NOT NULL | — | ファイルの写し |
+| `source` | `text` | NOT NULL | — | ファイルのコピー |
 | `line_kind` | `text` | NOT NULL | — | `capture`・`refund`・`chargeback`・`fee`・`deposit`・`withdrawal`・`return`・`shipping_charge` |
 | `external_ref` | `text` | NOT NULL | — | 試行の ID、返金の ID、`payout_ref`、配送の受け付けの番号など |
-| `amount` | `bigint` | NOT NULL | — | 符号つき |
+| `amount` | `bigint` | NOT NULL | — | 符号付き |
 | `value_date` | `date` | NOT NULL | — | |
 | `matched_journal_id` | `uuid` | NULL | — | 突き合わせた仕訳 |
 | `matched_at` | `timestamptz` | NULL | — | |
@@ -486,7 +486,7 @@ ledger の照合の実行（第 1〜3 段）。
 | `amount` | `bigint` | NOT NULL | — | 保留した額（全額の指定でも、その時の残りの額） |
 | `scope` | `text` | NOT NULL | — | `amount`・`all` |
 | `reason` | `text` | NOT NULL | — | `dispute`・`chargeback`・`ts_investigation`・`legal` |
-| `case_id` | `uuid` | NULL | — | 案件（content。論理の参照） |
+| `case_id` | `uuid` | NULL | — | 案件（content。論理参照） |
 | `chargeback_id` | `uuid` | NULL | — | |
 | `status` | `text` | NOT NULL | `'active'` | `active`・`released`・`recovered` |
 | `applied_by` | `uuid` | NOT NULL | — | |
@@ -503,7 +503,7 @@ ledger の照合の実行（第 1〜3 段）。
 
 ### 3.16 `fee_tables`・`fee_table_rows`（core）
 
-手数料の表（バージョンつき）。取引は作成の時のバージョンを記録し、完了でもそれを使う（ADR-0034）。定義元：[ledger-and-proceeds.md](../ledger-and-proceeds.md) の 5.1 節。
+手数料の表（バージョン付き）。取引は作成時のバージョンを記録し、完了でもそれを使う（ADR-0034）。定義元：[ledger-and-proceeds.md](../ledger-and-proceeds.md) の 5.1 節。
 
 `fee_tables`
 
@@ -532,7 +532,7 @@ ledger の照合の実行（第 1〜3 段）。
 
 ## 4. 例：3,000 円の売買の仕訳
 
-[ledger-and-proceeds.md](../ledger-and-proceeds.md) の 5.2 節の例を、表の行で書く。前提：価格 3,000 円、カード、提供者 `psp_a`、売り手 S が送料を負担（運送会社 A、`ymt.post_flat` 210 円）、手数料の表のバージョン 7（`standard` 1,000 bp）、提供者の手数料 108 円（例）、S は全額を振り込む。
+[ledger-and-proceeds.md](../ledger-and-proceeds.md) の 5.2 節の例を表の行で書く。前提：価格 3,000 円、カード、提供者 `psp_a`、売り手 S が送料を負担（運送会社 A、`ymt.post_flat` 210 円）、手数料の表のバージョン 7（`standard` 1,000 bp）、提供者の手数料 108 円（例）、S は全額を振り込む。
 
 **口座**（`ledger_accounts`。ID は例）
 
@@ -573,12 +573,12 @@ ledger の照合の実行（第 1〜3 段）。
 | 16 `psp_fee_expense`（借方） | 0 | 0 | 108 | 108 | 108 | 108 |
 | 502 `payout_in_transit`（貸方） | 0 | 0 | 0 | 0 | 2,290 | 0 |
 
-- 各仕訳の行の和は 0。最後の符号つきの和：借方の口座 392 ＋ 108 = 500、貸方の口座 300 ＋ 200 = 500 で、全口座の和は 0。本システムの手元は 392 円（手数料 500 円 − 提供者の手数料 108 円）。
+- 各仕訳の行の和は 0。最後の符号付きの和：借方の口座 392 ＋ 108 = 500、貸方の口座 300 ＋ 200 = 500 で、全口座の和は 0。本システムの手元は 392 円（手数料 500 円 − 提供者の手数料 108 円）。
 - 照合：T1（hold がある）、T2（release が 1 つ）、T4（2,490 ＋ 300 ＋ 210 = 3,000 を表のバージョン 7・3 で計算し直して一致）、I3（`escrow` 0）、I4（ロットの残り 0 = 売上金 0）、E1（精算の行 42 = 試行の ID）、E3（`payout_ref` で銀行の出金と一致）。
 - 期限を有効にした環境（開発の値 180 日）では、2 のロットの `expires_at` は入った日 ＋ 180 日の 23:59:59 になる（[ledger-and-proceeds.md](../ledger-and-proceeds.md) の 6.4 節）。
 
 ## 5. 外の置き場所
 
-- S3：`records` の `ledger/statements/<source>/<yyyy>/<mm>/<dd>/<file>`、仕訳の区切りの写し `archive/ledger/journal_lines/…`（[stores.md](stores.md) の 3 節）。
-- outbox の話題：`ledger.proceeds_available`、`ledger.refund_due`、`ledger.payout_due`、`ledger.proceeds_expiring`、`ledger.recon_break`、`proceeds_hold.applied`、`proceeds_hold.released`。
+- S3：`records` の `ledger/statements/<source>/<yyyy>/<mm>/<dd>/<file>`、仕訳の区切りのコピー `archive/ledger/journal_lines/…`（[stores.md](stores.md) の 3 節）。
+- outbox のトピック：`ledger.proceeds_available`、`ledger.refund_due`、`ledger.payout_due`、`ledger.proceeds_expiring`、`ledger.recon_break`、`proceeds_hold.applied`、`proceeds_hold.released`。
 - AppConfig：`legal.proceeds_*`・`legal.balance_*`（[stores.md](stores.md) の 10 節）。

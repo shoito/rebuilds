@@ -1,8 +1,8 @@
 # Data model: ログのパイプラインと索引
 
-[data-model.md](../data-model.md) の一部。規約はそちらの 3 節に従う。振る舞いは [logs-pipeline.md](../logs-pipeline.md)（6〜11 節）と [log-storage-and-search.md](../log-storage-and-search.md)（4.2・7 節）を正とする。決定は [ADR-0030](../../decisions/0030-log-pipeline-execution-model.md)〜[ADR-0032](../../decisions/0032-index-routing-and-derived-metrics.md)、[ADR-0033](../../decisions/0033-log-segment-format-and-tokenizer.md)。`logs-raw`・`logs`・`derived-partials` のメッセージの形は [stores.md](stores.md) の 1 節。
+[data-model.md](../data-model.md) の一部。規約はそちらの 3 節に従う。振る舞いは [logs-pipeline.md](../logs-pipeline.md)（6〜11 節）と [log-storage-and-search.md](../log-storage-and-search.md)（4.2・7 節）を正とする。決定は [ADR-0030](../../decisions/0030-log-pipeline-execution-model.md)〜[ADR-0032](../../decisions/0032-index-routing-and-derived-metrics.md)、[ADR-0033](../../decisions/0033-log-segment-format-and-tokenizer.md)。`logs-raw`・`logs`・`derived-partials` のメッセージの形式は [stores.md](stores.md) の 1 節。
 
-**編集の正本と実行の形を分ける。** 組織が画面・API・Terraform で直すのは 2〜8 節の表（編集の正本）。`api` は変更のたびに、パイプライン・処理器・マスクの規則・索引・除外・ログから作るメトリクス・引きの表を 1 つの設定のバンドルにまとめ、バージョン `N` を上げて `pipeline_config_versions` に書き、コンパイルの結果を S3 に置く。`log-processor` はバンドルだけを読み、編集の表を読まない（[ADR-0030](../../decisions/0030-log-pipeline-execution-model.md)）。
+**編集の正本と実行形式を分ける。** 組織が画面・API・Terraform で直すのは 2〜8 節の表（編集の正本）。`api` は変更のたびに、パイプライン・処理器・マスクの規則・索引・除外・ログから作るメトリクス・参照テーブルを 1 つの設定のバンドルにまとめ、バージョン `N` を上げて `pipeline_config_versions` に書き、コンパイルの結果を S3 に置く。`log-processor` はバンドルだけを読み、編集の表を読まない（[ADR-0030](../../decisions/0030-log-pipeline-execution-model.md)）。
 
 | 表 | 置き場所 | 書く |
 | --- | --- | --- |
@@ -123,18 +123,18 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
-| `version` | `bigint` | NOT NULL | — | 組織の中で単調に増える `N` |
-| `bundle` | `jsonb` | NOT NULL | — | バンドルの全体（パイプライン、処理器、マスクの規則、索引、除外、ログから作るメトリクス、引きの表の参照、`tenant_settings` のマスクの列） |
+| `version` | `bigint` | NOT NULL | — | 組織内で単調に増える `N` |
+| `bundle` | `jsonb` | NOT NULL | — | バンドルの全体（パイプライン、処理器、マスクの規則、索引、除外、ログから作るメトリクス、参照テーブルの参照、`tenant_settings` のマスクの列） |
 | `compiled_s3_key` | `text` | NOT NULL | — | `<cell>/<tenant_id>/config/pipelines/v<N>.bin` |
-| `compiled_xxh3` | `bytea` | NOT NULL | — | コンパイルの結果の xxh3_128（`log-processor` が読んで確かめる） |
+| `compiled_xxh3` | `bytea` | NOT NULL | — | コンパイルの結果の xxh3_128（`log-processor` が読んで確認する） |
 | `compiler_version` | `text` | NOT NULL | — | `log-pipeline` の crate のバージョン |
 | `scrub_rules_version` | `integer` | NOT NULL | — | マスクの規則の部分の番号。各ログに書く |
 | `cost_estimate` | `bigint` | NOT NULL | — | 1 件あたりの手順の見積もり |
 | `created_by`・`created_at` | — | — | — | |
 
 - キー：PK `(tenant_id, version)`。
-- 作り方：`api` は `SELECT max(version) … FOR UPDATE`（組織の `tenant_settings` の行のロック）で次の番号を取り、同じトランザクションで `outbox` に `pipeline-config-updated(tenant, N)` を書く。S3 の PUT は行の確定の前に終える（`log-processor` が行を見たら必ずファイルがある）。
-- トリガー：更新と削除を拒む（保持のジョブを除く）。`version` を飛ばさない。
+- 作り方：`api` は `SELECT max(version) … FOR UPDATE`（組織の `tenant_settings` の行ロック）で次の番号を取り、同じトランザクションで `outbox` に `pipeline-config-updated(tenant, N)` を書く。S3 の PUT は行の確定前に終える（`log-processor` が行を見たら必ずファイルがある）。
+- トリガー：更新と削除を拒否する（保持期間のジョブを除く）。`version` を飛ばさない。
 - RLS：テナントの表。保持：最新の 100 と、直近 30 日に作ったもの（MSK の読み直し 24 時間より長く）。S1 の量：約 10 万行。
 
 ### 2.2 `log_pipelines`・`log_processors`
@@ -162,13 +162,13 @@ erDiagram
 | `enabled` | `boolean` | NOT NULL | `true` | |
 
 - キー：`log_pipelines` PK `(tenant_id, pipeline_id)`、UK `(tenant_id, parent_pipeline_id, position)`（`NULLS NOT DISTINCT`）、FK `(tenant_id, parent_pipeline_id)` → `log_pipelines`。`log_processors` PK `(tenant_id, pipeline_id, position)`、UK `(tenant_id, processor_id)`、FK → `log_pipelines`（`ON DELETE CASCADE`）、FK `(tenant_id, lookup_table_id)` → `log_lookup_tables`。
-- トリガー：親が親を持つ行を拒む（1 段）。入れ子のパイプラインは処理器だけを持つ。
-- 並びの変更はバンドルの全体の置き換え（`PUT pipelines`）で行い、`position` の一意は遅延の制約（`DEFERRABLE INITIALLY DEFERRED`）にする。
+- トリガー：親が親を持つ行を拒否する（1 段）。入れ子のパイプラインは処理器だけを持つ。
+- 並びの変更はバンドルの全体の置き換え（`PUT pipelines`）で行い、`position` の一意は遅延制約（`DEFERRABLE INITIALLY DEFERRED`）にする。
 - RLS：テナントの表。S1 の量：パイプライン 約 2 万行、処理器 約 15 万行。
 
 ### 2.3 `log_lookup_tables`
 
-`lookup` の処理器が引く表（組織ごと、1 つの表 1 万行まで。[logs-pipeline.md](../logs-pipeline.md) の 7.2 節）。この文書で足した（D-37）。
+`lookup` の処理器が引く表（組織ごと、1 つの表 1 万行まで。[logs-pipeline.md](../logs-pipeline.md) の 7.2 節）。この文書で追加した（D-37）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -182,16 +182,16 @@ erDiagram
 
 ### 2.4 `scrub_rules`
 
-PII のマスクの組織の規則（[logs-pipeline.md](../logs-pipeline.md) の 8 節、[ADR-0031](../../decisions/0031-pii-scrubbing-before-routing.md)）。既定の有効化は `tenant_settings.scrub_default_profile`（**L1 の確認待ち**）。本システムのキーの形（`secret_key`）は案に依らず常に伏せる提案（L1）。
+PII のマスクの組織の規則（[logs-pipeline.md](../logs-pipeline.md) の 8 節、[ADR-0031](../../decisions/0031-pii-scrubbing-before-routing.md)）。既定の有効化は `tenant_settings.scrub_default_profile`（**L1 の確認待ち**）。本システムのキーの形式（`secret_key`）は案によらず常にマスクする提案（L1）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id`・`rule_id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `position` | `integer` | NOT NULL | — | 同じ長さの一致の優先の順（組み込みの種類の後） |
+| `position` | `integer` | NOT NULL | — | 同じ長さの一致の優先順位（組み込みの種類の後） |
 | `kind` | `text` | NOT NULL | — | `email`・`phone_jp`・`credit_card`・`my_number`・`ipv4`・`ipv6`・`jwt`・`secret_key`・`custom` |
 | `action` | `text` | NOT NULL | `'redact'` | `redact`・`partial`・`hash` |
-| `attribute_paths` | `text[]` | NULL | — | 対象の属性の道。NULL は本文とすべての文字列の属性 |
-| `numeric_paths` | `text[]` | NULL | — | 数の属性を文字列として調べる道 |
+| `attribute_paths` | `text[]` | NULL | — | 対象の属性のパス。NULL は本文とすべての文字列の属性 |
+| `numeric_paths` | `text[]` | NULL | — | 数の属性を文字列として調べる経路 |
 | `custom_regex` | `text` | NULL | — | `custom` のとき。線形の時間の正規表現（後方参照・先読みなし） |
 | `exclude_reserved_ips` | `boolean` | NOT NULL | `true` | `ipv4`・`ipv6` で予約のアドレスを除く |
 | `enabled` | `boolean` | NOT NULL | `true` | |
@@ -204,7 +204,7 @@ PII のマスクの組織の規則（[logs-pipeline.md](../logs-pipeline.md) の
 
 ### 2.5 `log_indexes`
 
-索引（[logs-pipeline.md](../logs-pipeline.md) の 9 節、[ADR-0005](../../decisions/0005-log-storage-columnar-with-bloom.md)）。監査の索引 `audit` と、再水和の履歴の索引も同じ表に持つ（D-22）。
+索引（[logs-pipeline.md](../logs-pipeline.md) の 9 節、[ADR-0005](../../decisions/0005-log-storage-columnar-with-bloom.md)）。監査の索引 `audit` と、リハイドレートの履歴の索引も同じ表に持つ（D-22）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -213,7 +213,7 @@ PII のマスクの組織の規則（[logs-pipeline.md](../logs-pipeline.md) の
 | `kind` | `text` | NOT NULL | `'standard'` | `standard`・`audit`（組織に 1 つ、本システムが作る）・`rehydrated` |
 | `position` | `integer` | NULL | — | 振り分けの順。`standard` だけ |
 | `filter_query` | `text` | NULL | — | `standard` だけ |
-| `daily_limit` | `bigint` | NULL | — | 1 日の件数の上限。NULL はなし |
+| `daily_limit` | `bigint` | NULL | — | 1 日の件数上限。NULL はなし |
 | `day_boundary` | `time` | NOT NULL | `'00:00'` | 日の区切りの時刻 |
 | `day_timezone` | `text` | NOT NULL | `'Asia/Tokyo'` | |
 | `retention_days` | `smallint` | NOT NULL | — | `standard`・`rehydrated` は 3・7・15・30、`audit` は 3・7・15・30・90（既定 90。**L6 の確認待ち**） |
@@ -233,7 +233,7 @@ PII のマスクの組織の規則（[logs-pipeline.md](../logs-pipeline.md) の
 
 ### 2.6 `log_exclusion_filters`
 
-索引ごとの除外（サンプリングの率つき。[ADR-0032](../../decisions/0032-index-routing-and-derived-metrics.md)）。
+索引ごとの除外（サンプリングの率付き。[ADR-0032](../../decisions/0032-index-routing-and-derived-metrics.md)）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -256,7 +256,7 @@ PII のマスクの組織の規則（[logs-pipeline.md](../logs-pipeline.md) の
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id`・`metric_id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `name` | `text` | NOT NULL | — | 指標の名前。`<brand>.` は使えない |
+| `name` | `text` | NOT NULL | — | 指標名。`<brand>.` は使えない |
 | `filter_query` | `text` | NOT NULL | — | |
 | `aggregation` | `text` | NOT NULL | — | `count`・`distribution` |
 | `value_path` | `text` | NULL | — | `distribution` の数の属性 |
@@ -273,12 +273,12 @@ PII のマスクの組織の規則（[logs-pipeline.md](../logs-pipeline.md) の
 
 ### 2.8 `log_facets`・`log_id_attributes`
 
-ファセット（組織あたり 1,000）と ID の属性（20 まで。`trace_id`・`span_id` は組み込み）。どちらもバンドルに入り、セグメントの列の作り方と語の分け方に効く（[log-storage-and-search.md](../log-storage-and-search.md) の 4.1・4.2・7 節）。
+ファセット（組織あたり 1,000）と ID の属性（20 まで。`trace_id`・`span_id` は組み込み）。どちらもバンドルに入り、セグメントの列の作り方と単語分割に効く（[log-storage-and-search.md](../log-storage-and-search.md) の 4.1・4.2・7 節）。
 
 | `log_facets` の列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
-| `path` | `text` | NOT NULL | — | 属性の道（`http.status_code`） |
+| `path` | `text` | NOT NULL | — | 属性のパス（`http.status_code`） |
 | `value_type` | `text` | NOT NULL | — | `string`・`int`・`double`・`bool` |
 | `display_name` | `text` | NULL | — | |
 | `created_by`・`created_at` | — | — | — | |
@@ -289,9 +289,9 @@ PII のマスクの組織の規則（[logs-pipeline.md](../logs-pipeline.md) の
 | `path` | `text` | NOT NULL | — | 値をそのまま `道=値` の 1 語にする |
 | `created_by`・`created_at` | — | — | — | |
 
-- キー：`log_facets` PK `(tenant_id, path)`（同じ道で型の違う列は、ファセットでは 1 つの型だけ選ぶ）。`log_id_attributes` PK `(tenant_id, path)`。
+- キー：`log_facets` PK `(tenant_id, path)`（同じパスで型の違う列は、ファセットでは 1 つの型だけ選ぶ）。`log_id_attributes` PK `(tenant_id, path)`。
 - トリガー：上限（1,000・20）。予約属性（`service`・`status`・`host`・`source`）は既定のファセットで、行を持たない。
-- ID の属性の追加は、新しいセグメントからだけ効く（古いセグメントでは語がないので、その道の条件はブルームフィルターで絞らずに列を読む）。
+- ID の属性の追加は、新しいセグメントからだけ効く（古いセグメントでは語がないので、そのパスの条件はブルームフィルターで絞らずに列を読む）。
 - RLS：テナントの表。S1 の量：約 20 万行と 約 5,000 行。
 
 ## 3. `log-processor` のバッチの記録（S3）
@@ -300,10 +300,10 @@ PII のマスクの組織の規則（[logs-pipeline.md](../logs-pipeline.md) の
 
 - キー：`<cell>/log-processor/batches/p<partition>/<start_offset 20 桁>.bin`（組織をまたぐ運用の記録。テレメトリーを持たない）。
 - 中身：`logs-raw` のパーティション、`start_offset`、そのバッチで使った組織ごとの `pipeline_config_version` の組。
-- 書くのは、組の中のどれかの組織のバージョンが前のバッチと変わったときだけ。トランザクションの確定の前に置く。読み直しでは、`start_offset ≤ 読み直しの位置` の最後のファイルの組を使う。変わらない間は書かないので、PUT はバージョンの切り替え（設定の変更）の回数だけになる。
-- 保持：区分 `ckpt-24h`（ライフサイクルで 24 時間＋1 日。MSK の 24 時間より長い）。ただし、組の最新のファイルはバージョンが変わるまで要るので、`log-processor` は 12 時間ごとに今の組を書き直す。
+- 書くのは、組の中のどれかの組織のバージョンが前のバッチと変わったときだけ。トランザクションの確定前に置く。読み直しでは、`start_offset ≤ 読み直しの位置` の最後のファイルの組を使う。変わらない間は書かないので、PUT はバージョンの切り替え（設定変更）の回数だけになる。
+- 保持：区分 `ckpt-24h`（ライフサイクルで 24 時間＋1 日。MSK の 24 時間より長い）。ただし、組の最新のファイルはバージョンが変わるまで必要なので、`log-processor` は 12 時間ごとに現在の組を書き直す。
 
-## 4. 振り分けと 1 日の上限の数え
+## 4. 振り分けと 1 日の上限のカウント
 
 - 振り分けの結果は `logs` のメッセージの `route`（`indexed(index_id)`・`excluded(index_id, rule_id)`・`over_quota(index_id)`・`unrouted`）。Aurora に書かない。
-- 1 日の上限の数えは Valkey `idxq:{tenant_id}:{index_id}:{day}`（D-23。取り込みの割り当ての `quota:` と名前を分けた）。失ってよい。`day` は索引の時間帯の日。
+- 1 日の上限のカウントは Valkey `idxq:{tenant_id}:{index_id}:{day}`（D-23。取り込みの割り当ての `quota:` と名前を分けた）。失ってよい。`day` は索引の時間帯の日。

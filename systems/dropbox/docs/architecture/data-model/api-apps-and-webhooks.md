@@ -1,6 +1,6 @@
 # Data model: 公開 API・アプリ・Webhook・書き出し
 
-[data-model.md](../data-model.md) の一部。規約はそちらの 3 節に従う。振る舞いは [api-and-webhooks.md](../api-and-webhooks.md)（4〜9 節）を正とする。決定は [ADR-0038](../../decisions/0038-public-api-shape-and-change-feeds.md)、[ADR-0039](../../decisions/0039-oauth-apps-scopes-and-rate-limits.md)、[ADR-0040](../../decisions/0040-signed-webhooks-delivery.md)、[ADR-0054](../../decisions/0054-server-assembled-downloads.md)。トークンの形と Webhook の本文・見出しは [stores.md](stores.md) の 5・6 節、レート制限の鍵は同 2 節。
+[data-model.md](../data-model.md) の一部。規約はそちらの 3 節に従う。振る舞いは [api-and-webhooks.md](../api-and-webhooks.md)（4〜9 節）を正とする。決定は [ADR-0038](../../decisions/0038-public-api-shape-and-change-feeds.md)、[ADR-0039](../../decisions/0039-oauth-apps-scopes-and-rate-limits.md)、[ADR-0040](../../decisions/0040-signed-webhooks-delivery.md)、[ADR-0054](../../decisions/0054-server-assembled-downloads.md)。トークンの形式と Webhook の本文・見出しは [stores.md](stores.md) の 5・6 節、レート制限の鍵は同 2 節。
 
 | 表 | 置き場所 | 書く |
 | --- | --- | --- |
@@ -107,8 +107,8 @@ erDiagram
     }
 ```
 
-- `oauth_*` の主体（`accounts`）への関係は論理の参照（S2 で同じディレクトリのクラスタにあるので外部キーを張ってよいが、`auth` スキーマとの間は張らない）。
-- `oauth_grants.app_folder_ns_id` → `namespaces` は論理の参照（RLS の外の表から名前空間の表へ）。
+- `oauth_*` の主体（`accounts`）への関係は論理参照（S2 で同じディレクトリのクラスタにあるので外部キーを張ってよいが、`auth` スキーマとの間は張らない）。
+- `oauth_grants.app_folder_ns_id` → `namespaces` は論理参照（RLS の外の表から名前空間の表へ）。
 
 ## 2. 表
 
@@ -120,24 +120,24 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `app_id` | `uuid` | NOT NULL | `uuidv7()` | `client_id` として使う |
 | `developer_account_id` | `uuid` | NOT NULL | — | |
-| `name` | `text` | NOT NULL | — | アプリの名前（アプリのフォルダーの名前 `アプリ/<アプリの名前>` にも使う） |
+| `name` | `text` | NOT NULL | — | アプリ名（アプリのフォルダー名 `アプリ/<アプリの名前>` にも使う） |
 | `kind` | `text` | NOT NULL | — | `full`・`app_folder` |
 | `client_type` | `text` | NOT NULL | — | `confidential`・`public`（どちらも PKCE の `S256` を求める） |
-| `client_secret_hash` | `bytea` | NULL | — | 秘密を持つアプリの秘密の SHA-256 |
+| `client_secret_hash` | `bytea` | NULL | — | シークレットを持つアプリシークレットの SHA-256 |
 | `redirect_uris` | `text[]` | NOT NULL | — | 完全一致（ループバックはポートだけ任意） |
 | `allowed_scopes` | `text[]` | NOT NULL | — | [api-and-webhooks.md](../api-and-webhooks.md) の 7.2 節のスコープの部分集合 |
 | `webhook_url` | `text` | NULL | — | `https`、私的なアドレスに解決しないもの |
 | `webhook_state` | `text` | NOT NULL | `'none'` | `none`・`pending`（`challenge` の待ち）・`enabled`・`retrying`・`disabled_failing`・`disabled_by_developer` |
 | `webhook_failing_since` | `timestamptz` | NULL | — | 24 時間で `disabled_failing` |
-| `webhook_secret_ciphertext` | `bytea` | NULL | — | `<brand>_whsec_…`（`kms-secrets` の封筒の暗号化） |
-| `webhook_secret_prev_ciphertext` | `bytea` | NULL | — | 入れ替えの間の古い秘密 |
+| `webhook_secret_ciphertext` | `bytea` | NULL | — | `<brand>_whsec_…`（`kms-secrets` のエンベロープ暗号化） |
+| `webhook_secret_prev_ciphertext` | `bytea` | NULL | — | 入れ替えの間の古いシークレット |
 | `webhook_secret_prev_until` | `timestamptz` | NULL | — | 新旧を並べて署名する期限（24 時間） |
 | `status` | `text` | NOT NULL | `'active'` | `active`・`suspended` |
-| `first_party` | `boolean` | NOT NULL | `false` | 自社のクライアント（レート制限のアカウントの桶を共有） |
+| `first_party` | `boolean` | NOT NULL | `false` | 自社のクライアント（レート制限のアカウントのバケットを共有） |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `app_id`。
-- 索引：`(developer_account_id)` — 開発者の画面。`(webhook_state) WHERE webhook_state IN ('enabled','retrying')` — 送りの対象。
+- 索引：`(developer_account_id)` — 開発者の画面。`(webhook_state) WHERE webhook_state IN ('enabled','retrying')` — 送信の対象。
 - CHECK：`kind IN (…)`、`client_type IN (…)`、`client_type = 'public' OR client_secret_hash IS NOT NULL`、`webhook_state = 'none' OR webhook_url IS NOT NULL`、`webhook_url IS NULL OR webhook_url LIKE 'https://%'`、`(webhook_secret_prev_ciphertext IS NULL) = (webhook_secret_prev_until IS NULL)`。
 - 保持：削除まで（削除で認可とトークンを無効にする）。S1 の量：約 1 万行。
 
@@ -153,8 +153,8 @@ erDiagram
 | `app_folder_ns_id` | `uuid` | NULL | — | アプリのフォルダーの名前空間（`kind = 'app_folder'`。トークンの `root_ns` をここに固定） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `revoked_at` | `timestamptz` | NULL | — | 取り消しで、すべてのトークンを無効にし、Webhook の対象から外す |
-| `hook_seq` | `bigint` | NOT NULL | `0` | このアカウントに変更があるたびに 1 上げる（1 秒の窓。Webhook を持つアプリだけ） |
-| `hook_sent_seq` | `bigint` | NOT NULL | `0` | アプリに知らせ終えた `hook_seq`。小さい間は「未送」 |
+| `hook_seq` | `bigint` | NOT NULL | `0` | このアカウントに変更があるたびに 1 上げる（1 秒のウィンドウ。Webhook を持つアプリだけ） |
+| `hook_sent_seq` | `bigint` | NOT NULL | `0` | アプリに通知し終えた `hook_seq`。小さい間は「未送」 |
 
 - キー：PK `(account_id, app_id)`。FK `app_id` → `oauth_apps`。
 - 索引：`(app_id, account_id) WHERE revoked_at IS NULL` — Webhook の扇（名前空間を読める主体 ∩ Webhook を持つアプリの認可）。`(app_id, account_id) WHERE hook_seq > hook_sent_seq` — 未送のアカウント。
@@ -175,7 +175,7 @@ erDiagram
 | `root_ns_id` | `uuid` | NULL | — | アプリのフォルダーのとき固定する名前空間 |
 | `expires_at` | `timestamptz` | NOT NULL | — | `at` 4 時間、`rt` は使わないまま 90 日 |
 | `used_at` | `timestamptz` | NULL | — | `rt` を最初に使った時刻（使うたびに替える） |
-| `token_ciphertext` | `bytea` | NULL | — | `rt` の行だけ。このトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[api-and-webhooks.md](../api-and-webhooks.md) の 7.1 節。2026-12-25 に足した） |
+| `token_ciphertext` | `bytea` | NULL | — | `rt` の行だけ。このトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[api-and-webhooks.md](../api-and-webhooks.md) の 7.1 節） |
 | `revoked_at` | `timestamptz` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
@@ -196,7 +196,7 @@ erDiagram
 | `scopes` | `text[]` | NOT NULL | — | |
 | `code_challenge` | `text` | NOT NULL | — | PKCE の `S256` の値（`plain` を受けない） |
 | `redirect_uri` | `text` | NOT NULL | — | |
-| `auth_epoch` | `bigint` | NOT NULL | — | ログインの手段を確かめた時の `accounts.auth_epoch`。交換の時に、今の値と違えば拒む（[accounts-and-teams.md](../accounts-and-teams.md) の 5.4 節） |
+| `auth_epoch` | `bigint` | NOT NULL | — | ログイン手段を確認した時の `accounts.auth_epoch`。交換の時に、現在の値と違えば拒否する（[accounts-and-teams.md](../accounts-and-teams.md) の 5.4 節） |
 | `expires_at` | `timestamptz` | NOT NULL | `now() + 10 min` | |
 | `used_at` | `timestamptz` | NULL | — | 2 回目の使用で、そのコードから出したトークンを無効にする |
 
@@ -217,11 +217,11 @@ erDiagram
 
 - キー：PK `(tenant_id, app_id)`。
 - `block` にしたら、同じトランザクションで outbox に `access_changed` を書き、`auth` がそのテナントのメンバーの、そのアプリのトークンを無効にする。
-- RLS：テナント。Webhook の送る前の確かめは 60 秒の写し（Valkey）。S1 の量：約 1 万行。
+- RLS：テナント。Webhook の送る前の確認は 60 秒のキャッシュ（Valkey）。S1 の量：約 1 万行。
 
 ### 2.6 `webhook_deliveries`
 
-Webhook の送りの記録（[ADR-0040](../../decisions/0040-signed-webhooks-delivery.md)）。本文のアカウントの一覧は持たない（数だけ）。
+Webhook の送信の記録（[ADR-0040](../../decisions/0040-signed-webhooks-delivery.md)）。本文のアカウントの一覧は持たない（数だけ）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -237,7 +237,7 @@ Webhook の送りの記録（[ADR-0040](../../decisions/0040-signed-webhooks-del
 | `delivered_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `delivery_id`。FK `app_id` → `oauth_apps`。
-- 索引：`(app_id, created_at)` — 開発者の画面、送りの失敗の続き。`(next_attempt_at) WHERE result = 'retrying'` — 再試行。
+- 索引：`(app_id, created_at)` — 開発者の画面、送信の失敗の続き。`(next_attempt_at) WHERE result = 'retrying'` — 再試行。
 - 未送のアカウントは、`oauth_grants` の `hook_seq > hook_sent_seq` の行（2.2 節）。
 - 保持：30 日。S1 の量：約 3,000 万行。
 

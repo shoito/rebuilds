@@ -174,11 +174,11 @@ erDiagram
     }
 ```
 
-## 2. テナントの外の表
+## 2. テナント外の表
 
-Better Auth のモデルを snake_case の表名・列名に写す。**Better Auth のバージョンで列が増減する。** ここには、本システムが依存する列と、追加した列だけを書く。生成されるスキーマ（Better Auth の CLI）は、この表と差分を確かめてからマイグレーションにする。
+Better Auth のモデルを snake_case の表名・列名に変換する。**Better Auth のバージョンで列が増減する。** ここには、本システムが依存する列と、追加した列だけを書く。生成されるスキーマ（Better Auth の CLI）は、この表と差分を確認してからマイグレーションにする。
 
-どの表も RLS を持たない。触れてよいのは `apps/api/src/auth/` のモジュールだけ（lint で禁止する）。テナントの中の表は、これらを参照しない（ADR-0010。例外は `members.account_id`）。`push_subscriptions.session_id` は、外部キーのない値として持つ。
+どの表も RLS を持たない。触れてよいのは `apps/api/src/auth/` のモジュールだけ（lint で禁止する）。テナント内の表は、これらを参照しない（ADR-0010。例外は `members.account_id`）。`push_subscriptions.session_id` は、外部キーのない値として持つ。
 
 ### accounts
 
@@ -192,16 +192,16 @@ Better Auth のモデルを snake_case の表名・列名に写す。**Better Au
 | `name` | `text` | NO | `''` | Better Auth が必須とする項目。本システムは使わない（表示名は `members`） |
 | `image` | `text` | YES | | 同上。使わない |
 | `two_factor_enabled` | `boolean` | NO | `false` | Better Auth の 2FA プラグインが持つ |
-| `email_suppressed_at` | `timestamptz` | YES | | SES のバウンス・苦情で、通知のメールを止めた時刻（[read-state-and-notifications.md](../read-state-and-notifications.md) の 7.2 節） |
+| `email_suppressed_at` | `timestamptz` | YES | | SES のバウンス・苦情で、通知メールを止めた時刻（[read-state-and-notifications.md](../read-state-and-notifications.md) の 7.2 節） |
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
-| `previous_emails` | `jsonb` | NO | `'[]'` | 30 日の中に替えた前のアドレス。`email`、替えた日時（`changed_at`）、本人に知らせた日時（`notified_at`）の並び。変更と削除を知らせるためと、ほかのアカウントに使わせないために持つ。ログインには使わない。30 日で消す |
-| `deletion_requested_at` | `timestamptz` | YES | | 本人が削除を頼んだ時刻。7 日の待ちの起点。取り消したら NULL |
-| `deletion_reminded_at` | `timestamptz` | YES | | 消す前の日の知らせを、全部の宛先の分、メールの事業者へ渡せた時刻。取り消したら NULL |
-| `deleted_at` | `timestamptz` | YES | | 消し始めた時刻。アカウントの削除の手順の 3 で書き、ここからは取り消せない。全ジョブの完了後に行を消す（[identity-and-access.md](../identity-and-access.md) の 12 節） |
+| `previous_emails` | `jsonb` | NO | `'[]'` | 30 日以内に替えた前のアドレス。`email`、替えた日時（`changed_at`）、本人に通知した日時（`notified_at`）の並び。変更と削除を通知するためと、ほかのアカウントに使わせないために持つ。ログインには使わない。30 日で消す |
+| `deletion_requested_at` | `timestamptz` | YES | | 本人が削除を依頼した時刻。7 日の待ちの起点。取り消したら NULL |
+| `deletion_reminded_at` | `timestamptz` | YES | | 消す前の日の通知を、すべての宛先の分、メールの事業者へ渡せた時刻。取り消したら NULL |
+| `deleted_at` | `timestamptz` | YES | | 消し始めた時刻。アカウントの削除手順の 3 で書き、ここからは取り消せない。全ジョブの完了後に行を消す（[identity-and-access.md](../identity-and-access.md) の 12 節） |
 
 - 一意：`UNIQUE (email) WHERE deleted_at IS NULL`。削除済みのアカウントと同じメールで、新しいアカウントを作れる。
-- 索引：一意索引が、メールでのログインを受ける。`(deletion_requested_at) WHERE deletion_requested_at IS NOT NULL AND deleted_at IS NULL`（知らせる日の来た依頼と、7 日の過ぎた依頼を探す）。`GIN (previous_emails jsonb_path_ops) WHERE previous_emails <> '[]'`（替えられた前のアドレスを探す。2026-12-25 に足した）。
-- CHECK：`deleted_at IS NULL OR (deletion_requested_at IS NOT NULL AND deletion_reminded_at IS NOT NULL)`（知らせずに消し始めない）。
+- 索引：一意索引がメールでのログインを受ける。`(deletion_requested_at) WHERE deletion_requested_at IS NOT NULL AND deleted_at IS NULL`（通知する日の来た依頼と、7 日の過ぎた依頼を探す）。`GIN (previous_emails jsonb_path_ops) WHERE previous_emails <> '[]'`（替えられた前のアドレスを探す）。
+- CHECK：`deleted_at IS NULL OR (deletion_requested_at IS NOT NULL AND deletion_reminded_at IS NOT NULL)`（通知せずに消し始めない）。
 - 保持：削除の手順の 5 で物理削除。
 - S1 の規模：約 15 万行。
 
@@ -284,7 +284,7 @@ WebAuthn の公開鍵。
 
 ### two_factors
 
-TOTP の秘密とバックアップコード。
+TOTP のシークレットとバックアップコード。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -306,7 +306,7 @@ OIDC・SAML の接続設定。Better Auth の `ssoProvider` モデル。organiza
 | `provider_id` | `text` | NO | | 接続の名前（本システムが `ws-<workspace_id>-<連番>` の形で付ける） |
 | `issuer` | `text` | NO | | |
 | `domain` | `text` | NO | | Better Auth が必須とする。振り分けの正本は `workspace_domains` |
-| `oidc_config` / `saml_config` | `text` | YES | | JSON。クライアントの秘密を含むので、Better Auth の暗号化を使う |
+| `oidc_config` / `saml_config` | `text` | YES | | JSON。クライアントシークレットを含むので、Better Auth の暗号化を使う |
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 一意：`UNIQUE (provider_id)`。
@@ -352,7 +352,7 @@ OAuth のクライアント。アプリ（[apps.md](../apps.md)）1 つにつき
 | `client_id` | `text` | NO | | アプリなら生成した値、MCP なら URL |
 | `client_secret` | `text` | YES | | ハッシュ。公開クライアント（MCP）は NULL |
 | `app_id` | `uuid` | YES | | 追加の列。→ `apps.id`（アプリの ID と 1 対 1）。MCP は NULL |
-| `name`、`uri`、`logo_uri` | `text` | YES | | 同意の画面に出す |
+| `name`、`uri`、`logo_uri` | `text` | YES | | 同意画面に出す |
 | `redirect_uris` | `text[]` | NO | | |
 | `token_endpoint_auth_method` | `text` | NO | | アプリは `client_secret_basic`、MCP は `none` |
 | `disabled` | `boolean` | NO | `false` | |
@@ -377,7 +377,7 @@ Better Auth の oauth-provider が発行するトークン。アクセストー�
 | `scopes` | `text[]` | NO | | |
 | `expires_at` | `timestamptz` | NO | | アクセス 1 時間、リフレッシュ 30 日 |
 | `revoked_at` | `timestamptz` | YES | | |
-| `rotated_at`、`rotation_replay_response`、`rotation_replay_expires_at` | `timestamptz`、`text`、`timestamptz` | YES | | リフレッシュだけ。入れ替えた時刻、再送に返す応答（Better Auth が暗号化する）、その期限。60 秒（2026-12-25 に追加） |
+| `rotated_at`、`rotation_replay_response`、`rotation_replay_expires_at` | `timestamptz`、`text`、`timestamptz` | YES | | リフレッシュだけ。入れ替えた時刻、再送に返す応答（Better Auth が暗号化する）、その期限。60 秒 |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 一意：`UNIQUE (token)`。索引：`(account_id, client_id)`（一覧と取り消し）、`(expires_at)`（掃除）。
@@ -408,7 +408,7 @@ OAuth の postLogin の画面で選んだワークスペースを、同意まで
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `session_id` | `uuid` | NO | | 主キー。→ `sessions.id` |
-| `workspace_id` | `uuid` | NO | | 選んだワークスペース。外部キーは張らない（テナントの外の短命の行） |
+| `workspace_id` | `uuid` | NO | | 選んだワークスペース。外部キーは張らない（テナント外の短命の行） |
 | `expires_at` | `timestamptz` | NO | | 10 分後 |
 
 - 主キー：`(session_id)`。同じセッションで選び直したら上書きする。
@@ -419,7 +419,7 @@ OAuth の postLogin の画面で選んだワークスペースを、同意まで
 
 ### workspaces
 
-テナントの根。テナントの外の表だが、RLS を持つ（2026-09-28 に決定）。
+テナントのルート。テナント外の表だが、RLS を持つ（2026-09-28 に決定）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -429,49 +429,49 @@ OAuth の postLogin の画面で選んだワークスペースを、同意まで
 | `status` | `text` | NO | `'active'` | `active` / `suspended` / `pending_deletion` / `deleted`。残っている理由から求める値で、直接は書かない（下の「状態の求め方」） |
 | `primary_owner_member_id` | `uuid` | YES | | 主たる所有者。作成のトランザクションの最後に設定する。`(id, primary_owner_member_id)` → `members (workspace_id, id)` |
 | `default_channel_id` | `uuid` | YES | | 全員が参加する既定のチャンネル。@everyone を使える場所（[messaging.md](../messaging.md)）。`(id, default_channel_id)` → `channels (workspace_id, id)` |
-| `created_by_account_id` | `uuid` | NO | | 作った人。開発用のワークスペースの作成の上限（1 人 2 つまで）に使う。→ `accounts.id` |
-| `expires_at` | `timestamptz` | YES | | 開発用のワークスペースの有効期限（6 か月） |
+| `created_by_account_id` | `uuid` | NO | | 作った人。開発用ワークスペースの作成上限（1 人 2 つまで）に使う。→ `accounts.id` |
+| `expires_at` | `timestamptz` | YES | | 開発用ワークスペースの有効期限（6 か月） |
 | `deletion_requested_at` | `timestamptz` | YES | | owner の削除の依頼（ADR-0019）。取り消したら NULL |
 | `contract_ended_at` | `timestamptz` | YES | | 契約の終了による削除を、運用者が始めた時刻（ADR-0019）。契約が続くことになったら NULL |
 | `purge_after` | `timestamptz` | YES | | 猶予期間（30 日）の終わり。上の 2 つの両方があれば、遅いほうから 30 日 |
-| `deleted_at` | `timestamptz` | YES | | 消去の完了。行は ID と日時だけの墓標として残る |
+| `deleted_at` | `timestamptz` | YES | | 消去の完了。行は ID と日時だけのトゥームストーンとして残る |
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(id)`。
 - 外部キー：上の 3 つ。`primary_owner_member_id` と `default_channel_id` は、循環するので `DEFERRABLE INITIALLY DEFERRED` にする。
 - CHECK：`kind = 'developer'` なら `expires_at IS NOT NULL`。`status = 'deleted'` なら `deleted_at IS NOT NULL`。
-- 索引：`(created_by_account_id, created_at)`（開発用の作成の上限）、`(status, purge_after) WHERE status = 'pending_deletion'`（消去のジョブ）。
+- 索引：`(created_by_account_id, created_at)`（開発用作成の上限）、`(status, purge_after) WHERE status = 'pending_deletion'`（消去ジョブ）。
 - RLS：`USING (id = current_setting('app.workspace_id')::uuid)`。コンテキストの前の読み取り（`auth_resolve_member`、一覧）は `tenant_resolver` の関数で行う。
-- 保持：消去の後、墓標（`id`、`status`、`deleted_at`）を残し、他の列は消す（ADR-0019）。
+- 保持：消去後、トゥームストーン（`id`、`status`、`deleted_at`）を残し、他の列は消す（ADR-0019）。
 - S1 の規模：約 1 万行。
 
 **状態の求め方**（2026-12-24 に決定）：止める理由は、理由ごとに別に持つ。owner の依頼は `deletion_requested_at`、契約の終了は `contract_ended_at`、運用者の停止は `operator_stops` の行である。
 
-- 理由を足す時も終わらせる時も、先に `workspaces` の行をロックする。それから残っている理由を読み、同じトランザクションで `status` を求める。
+- 理由を追加する時も終わらせる時も、先に `workspaces` の行をロックする。それから残っている理由を読み、同じトランザクションで `status` を求める。
 - 上の 2 つの列のどちらかがあれば `pending_deletion`、なくて運用者の停止があれば `suspended`、何もなければ `active` にする。
 - 終わらせるのは、自分の理由だけである。owner が取り消せるのは、自分の依頼だけである。
-- 消去のジョブは、`purge_after` を過ぎ、運用者の停止がないワークスペースだけを消す。消す直前に、行をロックしてもう一度確かめる。
+- 消去ジョブは、`purge_after` を過ぎ、運用者の停止がないワークスペースだけを消す。消す直前に、行をロックしてもう一度確認する。
 
 ### operator_stops
 
-運用者が、ワークスペース、アプリ、1 人のログインのどれかを止めた印（テナントの外）。1 人のログインは、本人が、削除かアドレスの変更の知らせから止めることもある。**決めたこと 1 つに 1 行**で、1 行でも残っていれば止まっている。
+運用者が、ワークスペース、アプリ、1 人のログインのどれかを止めた印（テナントの外）。1 人のログインは、本人が、削除かアドレスの変更通知から止めることもある。**決めたこと 1 つに 1 行**で、1 行でも残っていれば止まっている。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NO | `uuidv7()` | |
 | `subject_kind` | `text` | NO | | `workspace` / `app` / `account` |
 | `subject_id` | `uuid` | NO | | `workspaces.id`・`apps.id`・`accounts.id` のどれか。種類が 3 つあるので、外部キーは張らない |
-| `reason` | `text` | NO | | 理由のコード。監査ログにも残す |
+| `reason` | `text` | NO | | 理由コード。監査ログにも残す |
 | `source_ref` | `text` | YES | | もとの通報か審査の番号 |
-| `created_by` | `text` | NO | | 運用者の ID。知らせの「これは私ではない」から止めた時は `self` |
+| `created_by` | `text` | NO | | 運用者の ID。通知の「これは私ではない」から止めた時は `self` |
 | `created_at` | `timestamptz` | NO | `now()` | |
 | `lifted_at` | `timestamptz` | YES | | 外した時刻 |
 
 - 主キー：`(id)`。
-- 索引：`(subject_kind, subject_id) WHERE lifted_at IS NULL`。一意にしない（2 件の通報で止めたら 2 行）。`(subject_id, lifted_at) WHERE subject_kind = 'account'`（最後に開けた時刻より前に出たトークンを断るため）。
-- 書くのは、運用者の操作と、削除とアドレスの変更の知らせの「これは私ではない」だけ。外すのは運用者だけで、その件の行だけを外す。どれも `platform_audit_events` に残す。
-- アプリの停止は、この表だけで表す。アプリの審査の状態と、各ワークスペースのインストールの状態は変えない（[apps.md](../apps.md) の 14.2 節）。
-- 1 人のログインの停止も、この表だけで表す。`accounts` に止めた時刻の列は足さない。1 つの列だと、2 件の疑いで止めた時に、片方の片付けで開く。外すのは、本人と見直した後だけである（[identity-and-access.md](../identity-and-access.md) の 12.1 節。2026-12-24 に足した）。
+- 索引：`(subject_kind, subject_id) WHERE lifted_at IS NULL`。一意にしない（2 件の通報で止めたら 2 行）。`(subject_id, lifted_at) WHERE subject_kind = 'account'`（最後に開けた時刻より前に出たトークンを拒否するため）。
+- 書くのは、運用者の操作と、削除とアドレスの変更通知の「これは私ではない」だけ。外すのは運用者だけで、その件の行だけを外す。どれも `platform_audit_events` に残す。
+- アプリの停止は、この表だけで表す。アプリの審査状態と、各ワークスペースのインストールの状態は変えない（[apps.md](../apps.md) の 14.2 節）。
+- 1 人のログインの停止も、この表だけで表す。`accounts` に止めた時刻の列は足さない。1 つの列だと、2 件の疑いで止めた時に、片方の片付けで開く。外すのは、本人と見直した後だけである（[identity-and-access.md](../identity-and-access.md) の 12.1 節）。
 - 保持：外してから 1 年で消す。外していない行は消さない。
 - S1 の規模：少ない（運用者が止めた件数）。
 
@@ -484,7 +484,7 @@ OAuth の postLogin の画面で選んだワークスペースを、同意まで
 | `workspace_id` | `uuid` | NO | | 主キー。→ `workspaces.id` |
 | `messaging` | `jsonb` | NO | `'{}'` | リンクのプレビューの無効化、@channel などの送信前の確認の無効化、@channel / @here / @everyone を使えるロール、ユーザーグループを作れるロール、メンバーの招待をメンバーに許すか（[messaging.md](../messaging.md)、[identity-and-access.md](../identity-and-access.md) の 6.3 節） |
 | `notifications` | `jsonb` | NO | `'{}'` | Web Push・メールの本文のプレビューを管理者が無効にするか（[read-state-and-notifications.md](../read-state-and-notifications.md) の 7 節） |
-| `profile` | `jsonb` | NO | `'{}'` | メールアドレスを同じワークスペースのメンバーに見せるか（[identity-and-access.md](../identity-and-access.md) の「プロフィールとステータス」） |
+| `profile` | `jsonb` | NO | `'{}'` | メールアドレスを同じワークスペースのメンバーに表示するか（[identity-and-access.md](../identity-and-access.md) の「プロフィールとステータス」） |
 | `apps` | `jsonb` | NO | `'{}'` | ゲストにスラッシュコマンドを出すか（[apps.md](../apps.md) の 9.2 節） |
 | `analytics` | `jsonb` | NO | `'{}'` | GA4 を読み込むか（ADR-0025。既定は entitlement の `feature.analytics_default_off`） |
 | `updated_at` | `timestamptz` | NO | `now()` | |
@@ -536,7 +536,7 @@ OAuth の postLogin の画面で選んだワークスペースを、同意まで
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `workspace_id`、`id` | `uuid` | NO | | 主キー |
-| `sso_provider_id` | `text` | NO | | → `sso_providers.provider_id`（テナントの外の表への参照。`accounts` ではないので、ADR-0010 の lint には当たらない） |
+| `sso_provider_id` | `text` | NO | | → `sso_providers.provider_id`（テナント外の表への参照。`accounts` ではないので、ADR-0010 の lint には当たらない） |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 一意：`UNIQUE (sso_provider_id)`（1 つの接続は 1 つのワークスペースだけ）。
@@ -546,13 +546,13 @@ OAuth の postLogin の画面で選んだワークスペースを、同意まで
 
 ### members
 
-ワークスペースの中の主体。人間、ボット、エージェント、ひな形のダミー。
+ワークスペース内の主体。人間、ボット、エージェント、ひな形のダミー。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `workspace_id`、`id` | `uuid` | NO | | 主キー |
 | `account_id` | `uuid` | YES | | → `accounts.id`。ボット・エージェント・ダミー・削除されたユーザーは NULL |
-| `kind` | `text` | NO | `'human'` | `human` / `bot` / `agent` / `sample`（開発用のワークスペースのダミー。[public-api.md](../public-api.md) の 11 節） |
+| `kind` | `text` | NO | `'human'` | `human` / `bot` / `agent` / `sample`（開発用ワークスペースのダミー。[public-api.md](../public-api.md) の 11 節） |
 | `role` | `text` | NO | `'member'` | `owner` / `admin` / `member` / `guest_multi` / `guest_single` |
 | `display_name` | `text` | NO | | 一意にしない |
 | `real_name` | `text` | YES | | |
@@ -561,7 +561,7 @@ OAuth の postLogin の画面で選んだワークスペースを、同意まで
 | `time_zone` | `text` | NO | `'Asia/Tokyo'` | IANA。DND・リマインダー・検索の日付の解釈に使う |
 | `locale` | `text` | NO | `'ja-JP'` | |
 | `installation_id` | `uuid` | YES | | ボットなら、そのインストール（[apps.md](../apps.md) の 5.2 節） |
-| `deactivated_at` | `timestamptz` | YES | | 無効化・退出・アンインストール。S2 で `deactivated_by_admin_at` と `deactivated_by_idp_at` を足し、この列は 2 つから求める（[identity-and-access.md](../identity-and-access.md) の 5.4 節） |
+| `deactivated_at` | `timestamptz` | YES | | 無効化・退出・アンインストール。S2 で `deactivated_by_admin_at` と `deactivated_by_idp_at` を追加し、この列は 2 つから求める（[identity-and-access.md](../identity-and-access.md) の 5.4 節） |
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, id)`。
@@ -599,7 +599,7 @@ OAuth の postLogin の画面で選んだワークスペースを、同意まで
 | `kind` | `text` | NO | `'email'` | `email` / `link`（S2） |
 | `email` | `text` | YES | | 招待先。`link` は NULL |
 | `role` | `text` | NO | | 招待のロール（`owner` は不可） |
-| `channel_ids` | `uuid[]` | NO | `'{}'` | 参加させるチャンネル。受諾の関数が読めるかを確かめる |
+| `channel_ids` | `uuid[]` | NO | `'{}'` | 参加させるチャンネル。受諾の関数が読めるかを確認する |
 | `invited_by_member_id` | `uuid` | NO | | → `members` |
 | `token_hash` | `bytea` | NO | | SHA-256 |
 | `max_uses` / `use_count` | `integer` | NO | `1` / `0` | `link` の上限 |
@@ -609,7 +609,7 @@ OAuth の postLogin の画面で選んだワークスペースを、同意まで
 
 - 一意：`UNIQUE (token_hash)`（全体。受諾の関数がトークンから引く）。
 - CHECK：`kind = 'email'` なら `email IS NOT NULL`。`role <> 'owner'`。
-- 索引：`(workspace_id, email) WHERE accepted_at IS NULL AND revoked_at IS NULL`（未処理の招待の一覧）。
+- 索引：`(workspace_id, email) WHERE accepted_at IS NULL AND revoked_at IS NULL`（未処理の招待一覧）。
 - 保持：期限切れから 90 日で消す。
 - S1 の規模：数十万行。
 
@@ -626,9 +626,9 @@ OAuth の postLogin の画面で選んだワークスペースを、同意まで
 | `secret_hash` | `bytea` | NO | | SHA-256 |
 | `scopes` | `text[]` | NO | | |
 | `expires_at` | `timestamptz` | YES | | 既定は無期限。入れ替えでは旧いトークンに 24 時間後を設定する。短命のトークンを選んだアプリは 12 時間 |
-| `refresh_secret_hash` | `bytea` | YES | | 短命のトークンを選んだアプリだけ。同時に発行したリフレッシュトークンの SHA-256（2026-12-25 に追加） |
-| `refresh_used_at` | `timestamptz` | YES | | リフレッシュトークンを最初に使い、次のトークンに入れ替えた時刻（2026-12-25 に追加） |
-| `refresh_response_enc` | `bytea` | YES | | この行のトークンの組を、1 つ前のリフレッシュトークンから導出した鍵で暗号化した値。鍵は保存しない。この行のリフレッシュトークンが使われたら消す（[apps.md](../apps.md) の 5.3 節。2026-12-25 に追加） |
+| `refresh_secret_hash` | `bytea` | YES | | 短命のトークンを選んだアプリだけ。同時に発行したリフレッシュトークンの SHA-256 |
+| `refresh_used_at` | `timestamptz` | YES | | リフレッシュトークンを最初に使い、次のトークンに入れ替えた時刻 |
+| `refresh_response_enc` | `bytea` | YES | | この行のトークンの組を、1 つ前のリフレッシュトークンから導出した鍵で暗号化した値。鍵は保存しない。この行のリフレッシュトークンが使われたら消す（[apps.md](../apps.md) の 5.3 節） |
 | `last_used_at` | `timestamptz` | YES | | 1 分に 1 回までにまとめて書く |
 | `revoked_at` | `timestamptz` | YES | | |
 | `created_by_member_id` | `uuid` | YES | | |
@@ -651,7 +651,7 @@ MCP の利用の設定（[mcp.md](../mcp.md) の 3.3 節）。行がなければ
 | `enabled` | `boolean` | NO | | MCP の利用 |
 | `client_mode` | `text` | NO | `'all'` | `all` / `allowlist` |
 | `client_allowlist` | `text[]` | NO | `'{}'` | `client_id` の URL、またはドメイン |
-| `write_scopes_allowed` | `boolean` | NO | `false` | 書き込みのスコープを同意の画面に出すか（`feature.mcp_write` が上限） |
+| `write_scopes_allowed` | `boolean` | NO | `false` | 書き込みのスコープを同意画面に出すか（`feature.mcp_write` が上限） |
 | `guests_allowed` | `boolean` | NO | `false` | |
 | `updated_at` | `timestamptz` | NO | `now()` | |
 

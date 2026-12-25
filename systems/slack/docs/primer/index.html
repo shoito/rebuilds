@@ -16,11 +16,11 @@
 <meta property="og:site_name" content="rebuilds">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Slack の前提知識 | rebuilds">
-<meta property="og:description" content="Slack の再構築の設計の文書を読む前に知っておくとよい、チャットの分野の概念・用語・業界の決まり。">
+<meta property="og:description" content="Slack の再構築の設計文書を読む前に知っておくとよい、チャットの分野の概念・用語・業界の決まり。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/slack/docs/primer/">
 <meta property="og:image" content="https://shoito.github.io/rebuilds/systems/slack/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="Slack の再構築の設計の文書を読む前に知っておくとよい、チャットの分野の概念・用語・業界の決まり。">
+<meta name="description" content="Slack の再構築の設計文書を読む前に知っておくとよい、チャットの分野の概念・用語・業界の決まり。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261223f">
@@ -35,23 +35,23 @@
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 20 分<span class="sep"> · </span>前提：HTTP と WebSocket の基本。SQL のトランザクションの意味</p>
     <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
-    <p class="lead">チームのチャットは「メッセージを保存して見せる」だけに見えますが、順序・リアルタイム配信・未読・通知・検索のそれぞれに、分野に固有の決まりがあります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
+    <p class="lead">チームのチャットは「メッセージを保存して見せる」だけに見えますが、順序・リアルタイム配信・未読・通知・検索のそれぞれに、分野に固有の決まりがあります。設計文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
-    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>時刻で並べると欠けに気づけない理由を説明できる</li><li>配信が落ちても投稿が失われない仕組みを説明できる</li><li>検索の結果を後から絞ると何が漏れるかを挙げられる</li></ul></div>
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>時刻で並べると抜けに気づけない理由を説明できる</li><li>配信が落ちても投稿が失われない仕組みを説明できる</li><li>検索結果を後から絞ると何が漏れるかを挙げられる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#product"><strong>20 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計判断の地図へ</span></a>
     </nav>
     <details class="before">
       <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
       <ul>
-        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>ADR-0001</strong> などは、設計判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
         <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
         <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
         <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
       </ul>
-      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#outbox">正本と outbox</a>・<a href="../../../../docs/primer/index.html#fanout">ファンアウト：1 つの出来事を多くの人へ</a>・<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a>・<a href="../../../../docs/primer/index.html#search">検索の索引は遅れる写し</a></p>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#outbox">正本と outbox</a>・<a href="../../../../docs/primer/index.html#fanout">ファンアウト：1 つのイベントを多くの人へ</a>・<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a>・<a href="../../../../docs/primer/index.html#search">検索用の索引は、正本より遅れる</a></p>
     </details>
     <!-- /generated:audience -->
   </header>
@@ -76,8 +76,8 @@
     <details class="reveal">
       <summary>何が壊れるか、考えてから開く</summary>
       <div class="compare scene">
-        <div class="bad"><span class="label">壊れる場面</span><p>トンネルで接続が切れた人は、その間の投稿を受け取れません。つなぎ直しても、どの投稿が抜けたのかが分かりません。</p></div>
-        <div class="good"><span class="label">この設計では</span><p>投稿にチャンネルごとの連番 seq を振ります。受け手は番号の飛びで欠けに気づき、DB から差分を取り直します。配信は落ちてよいものにします。</p><p><a href="#gap">仕組みを読む →</a></p></div>
+        <div class="bad"><span class="label">壊れる場面</span><p>トンネルで接続が切れた人は、その間の投稿を受け取れない。つなぎ直しても、どの投稿が抜けたのかが分からない。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>投稿にチャンネルごとの連番 seq を振る。受け手は番号が飛んでいれば抜けに気づき、DB から差分を取り直す。配信は、失敗してもよい前提で作る。</p><p><a href="#gap">仕組みを読む →</a></p></div>
       </div>
     </details>
   </section>
@@ -91,11 +91,11 @@
     </figure>
     <div class="cards summary-points">
       <div class="card"><p class="point-n">1</p><h3>順序はチャンネルごとの連番</h3><p>投稿のたびに、チャンネルの中で 1 ずつ増える番号（seq）を振ります。受け取った番号が飛んでいれば、抜けたことが分かり、差分を取り直せます。</p><p><a href="#ordering">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>配信は落ちてよい、DB は落とさない</h3><p>リアルタイムの配信は、届かないこともある前提（ベストエフォート）にして、正しさは DB と差分の取得で守ります。保存と配信は、送る予定を DB に一緒に書いておく仕組み（outbox）でつなぎます。</p><p><a href="#realtime">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>見えないものは存在しない</h3><p>権限の判定を 1 つの関数に集め、読めないチャンネルは検索・通知・API のどこにも出しません。テナントの分離は、DB が行ごとに読める範囲を絞る機能（RLS）でも守らせます。</p><p><a href="#authz">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>配信は落ちてよい、DB は落とさない</h3><p>リアルタイムの配信は、届かないこともある前提（ベストエフォート）にして、正しさは DB と差分取得で守ります。保存と配信は、送る予定を DB に一緒に書いておく仕組み（outbox）でつなぎます。</p><p><a href="#realtime">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>見えないものは存在しない</h3><p>権限判定を 1 つの関数に集め、読めないチャンネルは検索・通知・API のどこにも出しません。テナント分離は、DB が行ごとに読める範囲を絞る機能（RLS）でも守らせます。</p><p><a href="#authz">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：DB を唯一の正本にし、リアルタイムの配信はベストエフォートにする。配信の経路を Kafka などで完全にするより、欠けたらクライアントが差分を取り直す形のほうが、部品が少なく壊れにくいためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0002-db-as-source-of-truth-with-outbox.md">ADR-0002</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
 
@@ -115,12 +115,12 @@
       <div class="card" data-frag><h3>積み上がる知識</h3><p>過去のやり取りを検索でき、チームの記録として残る。</p></div>
     </div>
     <p>この 3 つが、再構築の intent が掲げる価値です。規模の感覚は、S1 で 1 ワークスペース最大 5,000 人、全体で同時接続 5 万です。1 人が 1 日に何十ものチャンネルを開き、タブを開いたまま何時間も過ごす、という使われ方が設計の前提になっています。</p>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/intent.md">intent.md</a> の「Proposed outcome」と「守るべき振る舞い」。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/intent.md">intent.md</a> の「Proposed outcome」と「守るべき振る舞い」。</div>
   </section>
 
   <section class="s" id="workspace">
     <h2>ワークスペース・アカウント・メンバー</h2>
-    <p>顧客の組織 1 つが 1 つの<a class="t" href="#g-workspace">ワークスペース</a>です。これがテナントの単位です。1 人の人間は、ログインのための<a class="t" href="#g-account">アカウント</a>を 1 つ持ち、所属するワークスペースごとに別の<a class="t" href="#g-member">メンバー</a>になります。表示名・アイコン・ロールはワークスペースごとに違ってよいのです。</p>
+    <p>顧客の組織 1 つが 1 つの<a class="t" href="#g-workspace">ワークスペース</a>です。これがテナントの単位です。1 人の人間は、ログインのための<a class="t" href="#g-account">アカウント</a>を 1 つ持ち、所属するワークスペースごとに別の<a class="t" href="#g-member">メンバー</a>になります。表示名・アイコン・ロールは、ワークスペースごとに変えられます。</p>
     <figure class="diagram">
       <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="テナントの外に 1 人 1 つのアカウントがあり、テナントの中ではワークスペース A のメンバー（admin）とワークスペース B のメンバー（guest_single）に分かれる。ワークスペース A にはアカウントを持たないボットのメンバーもいる">
         <text x="125" y="24" text-anchor="middle" class="v-small">テナントの外</text>
@@ -151,14 +151,14 @@
     </figure>
     <table>
       <tr><th>ロール</th><th>できること（概要）</th></tr>
-      <tr><td><code>owner</code></td><td>すべて。主たる所有者（1 人）だけが所有権の移転とワークスペースの削除をできる</td></tr>
+      <tr><td><code>owner</code></td><td>すべて。主たる所有者（1 人）だけが所有権の移転とワークスペースの削除ができる</td></tr>
       <tr><td><code>admin</code></td><td>メンバーの管理、SSO などの設定</td></tr>
       <tr><td><code>member</code></td><td>チャンネルを作る・参加する・投稿する</td></tr>
       <tr><td><code>guest_multi</code></td><td>招かれた複数のチャンネルだけに参加できる<a class="t" href="#g-guest">ゲスト</a></td></tr>
       <tr><td><code>guest_single</code></td><td>1 つのチャンネルだけに参加できるゲスト</td></tr>
     </table>
     <p>ボットと AI エージェントも、<strong>アカウントを持たないメンバー</strong>として表します（<code>account_id</code> が NULL）。人と同じ権限の表で判定し、トークンのスコープで上限をかけます。</p>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0010-accounts-and-workspace-members.md">ADR-0010</a>（テナントの中は <code>member_id</code> だけを参照する）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/identity-and-access.md">identity-and-access.md</a> の 6 節。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0010-accounts-and-workspace-members.md">ADR-0010</a>（テナントの中は <code>member_id</code> だけを参照する）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/identity-and-access.md">identity-and-access.md</a> の 6 節。</div>
   </section>
 
   <section class="s" id="channels">
@@ -167,8 +167,8 @@
     <div class="tabs">
       <div data-tab="パブリック"><p><code>kind = channel</code>、<code>is_private = false</code>。ゲスト以外のメンバーは、<strong>参加していなくても読め、検索でき、自分で参加できます</strong>。<code>#general</code> のように全員が入る既定のチャンネルが 1 つあります。</p></div>
       <div data-tab="プライベート"><p><code>kind = channel</code>、<code>is_private = true</code>。招かれた人だけが存在を知り、読めます。owner や admin でも、入っていなければ読めません。</p></div>
-      <div data-tab="DM"><p><a class="t" href="#g-dm">DM</a>（1:1）。<code>kind = dm</code>。名前を持たず、参加者の組（<code>dm_key</code>）で一意です。</p></div>
-      <div data-tab="グループ DM"><p>少人数の DM。<code>kind = group_dm</code>。参加者の組が同じなら、同じ場を使い回します。</p></div>
+      <div data-tab="DM"><p><a class="t" href="#g-dm">DM</a>（1:1）。<code>kind = dm</code>。名前はなく、参加者の組み合わせ（<code>dm_key</code>）ごとに 1 つだけです。</p></div>
+      <div data-tab="グループ DM"><p>少人数の DM。<code>kind = group_dm</code>。参加者が同じなら、同じ会話を使い回します。</p></div>
     </div>
     <figure class="diagram">
       <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="4 種類の会話の場を、誰が読めるかで比べた表。参加している人はすべて読める。参加していないメンバーは、owner や admin でもパブリックだけ読め、プライベート・DM・グループ DM は存在が見えない。参加していないゲストはどれも見えない">
@@ -212,7 +212,7 @@
       <figcaption>読めるかは「種別 × 参加しているか × ゲストか」で決まる。パブリック以外は、入っていなければ owner・admin でも存在が見えない</figcaption>
     </figure>
     <p>チャンネルは削除せず<strong>アーカイブ</strong>します。アーカイブ済みのチャンネルは読めますが、投稿できません。</p>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/data-model/conversations.md">data-model/conversations.md</a> の <code>channels</code>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/identity-and-access.md">identity-and-access.md</a> の 6.4 節の決定表。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/data-model/conversations.md">data-model/conversations.md</a> の <code>channels</code>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/identity-and-access.md">identity-and-access.md</a> の 6.4 節の決定表。</div>
   </section>
 
   <section class="s" id="messages">
@@ -257,7 +257,7 @@
       <li data-frag><strong>リアクションは絵文字で 1 人 1 回ずつ。</strong>同じ絵文字をもう一度押すと外れます。ただし API はトグルにせず、付ける（PUT）と外す（DELETE）を分けます。再送で結果が反転しないためです。</li>
       <li data-frag><strong>本文は HTML でも Markdown でもない。</strong>独自の軽い構文木（<a class="t" href="#g-ast">AST</a>）を JSON で持ち、メンションは表示名ではなく <code>member_id</code> で持ちます。</li>
     </ul>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/messaging.md">messaging.md</a> の「編集」「削除」「スレッド」「リアクション」、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0006-message-body-ast.md">ADR-0006</a>。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/messaging.md">messaging.md</a> の「編集」「削除」「スレッド」「リアクション」、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0006-message-body-ast.md">ADR-0006</a>。</div>
   </section>
 
   <section class="s" id="mentions">
@@ -312,20 +312,20 @@
     <div class="quiz" data-answer="3">
       <p class="q">投稿を編集して @佐藤 を書き足しました。佐藤さんにはどうなりますか？</p>
       <div class="opts">
-        <button data-why="編集のたびに通知を送ると、古い投稿を書き換えて大勢に通知を送り直す手段になります。">通知が届き、メンションのバッジも増える</button>
+        <button data-why="編集のたびに通知を送ると、古い投稿を書き換えて大勢に通知を再送する手段になります。">通知が届き、メンションのバッジも増える</button>
         <button>何も起きない。編集のメンションは無視される</button>
         <button>一覧とバッジには出るが、通知は送らない</button>
       </div>
       <p class="why">メンションの一覧とバッジには反映しますが、通知は送りません（messaging.md の「編集」）。新しい投稿と同じに通知すると、後から大量に通知を送る手段になるためです。</p>
     </div>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/messaging.md">messaging.md</a> の「メンション」、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/design-log.md">architecture/design-log.md</a> の決定。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/messaging.md">messaging.md</a> の「メンション」、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/design-log.md">architecture/design-log.md</a> の決定。</div>
   </section>
 
   <section class="s" id="ordering">
     <h2>なぜ「順序」が難しいのか</h2>
     <p>チャンネルの全員が<strong>同じ順</strong>でメッセージを見る必要があります。時刻で並べればよさそうですが、うまくいきません。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="左は時刻で並べた場合。受け取った時刻 .100、.180、.250 の間に欠けがあるかは分からない。右はチャンネル内の連番 seq で並べた場合。41、42、44 と届けば 43 が無いと分かり、差分取得で取り戻せる">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="左は時刻で並べた場合。受け取った時刻 .100、.180、.250 の間に抜けがあるかは分からない。右はチャンネル内の連番 seq で並べた場合。41、42、44 と届けば 43 が無いと分かり、差分取得で取り戻せる">
         <rect x="20" y="20" width="370" height="210" rx="8" class="v-box v-ng"/>
         <text x="205" y="50" text-anchor="middle" class="v-title v-ng">時刻（created_at）で並べる</text>
         <rect x="44" y="72" width="92" height="44" rx="6" class="v-box"/>
@@ -338,7 +338,7 @@
         <text x="264" y="100" text-anchor="middle" class="v-ng v-strong">?</text>
         <text x="205" y="158" text-anchor="middle">時計はサーバーごとにずれる</text>
         <text x="205" y="182" text-anchor="middle">同じミリ秒は順が決まらない</text>
-        <text x="205" y="210" text-anchor="middle" class="v-ng v-strong">間の欠けを判定できない</text>
+        <text x="205" y="210" text-anchor="middle" class="v-ng v-strong">間の抜けを判定できない</text>
         <rect x="410" y="20" width="370" height="210" rx="8" class="v-box v-ok"/>
         <text x="595" y="50" text-anchor="middle" class="v-title v-ok">チャンネル内の連番 seq</text>
         <rect x="430" y="72" width="76" height="44" rx="6" class="v-box"/>
@@ -353,26 +353,26 @@
         <text x="595" y="182" text-anchor="middle">投稿と同じ tx で last_seq を +1</text>
         <text x="595" y="210" text-anchor="middle" class="v-ok v-strong">43 だけを差分取得で取り戻す</text>
       </svg>
-      <figcaption>時刻では抜けに気づけない。連番なら「直前 + 1 か」を見るだけで欠けが分かる</figcaption>
+      <figcaption>時刻では抜けに気づけない。連番なら「直前 + 1 か」を見るだけで抜けが分かる</figcaption>
     </figure>
-    <p>連番なら「受け取った <code>seq</code> が直前 + 1 か」だけで欠けを見つけられます。既読の位置・未読数・差分取得も、すべて <code>seq</code> で表せます。編集・削除・リアクションも、<code>seq</code> を 1 つ消費する「イベント」にします。</p><p>代わりに、採番のたびにチャンネルの行をロックします。書き込みが集中するチャンネルでの待ちは、負荷試験で確かめる項目です。</p>
+    <p>連番なら「受け取った <code>seq</code> が直前 + 1 か」だけで抜けを見つけられます。既読の位置・未読数・差分取得も、すべて <code>seq</code> で表せます。編集・削除・リアクションも、<code>seq</code> を 1 つ消費する「イベント」にします。</p><p>代わりに、採番のたびにチャンネルの行をロックします。書き込みが集中するチャンネルでの待ちは、負荷試験で確かめる項目です。</p>
     <div class="quiz" data-answer="2">
       <p class="q">メッセージに付いたリアクションを外しました。チャンネルの <code>seq</code> はどうなりますか？</p>
       <div class="opts">
-        <button data-why="リアクションの増減も、ほかの人の画面を変える出来事です。番号を振らないと、切断中の変化を差分で取り戻せません。">変わらない。リアクションはメッセージの付属物だから</button>
+        <button data-why="リアクションの増減も、ほかの人の画面を変えるイベントです。番号を振らないと、切断中の変化を差分で取り戻せません。">変わらない。リアクションはメッセージの付属物だから</button>
         <button>1 つ消費される。状態を変える操作はイベントになる</button>
         <button>元のメッセージの <code>seq</code> が、新しい値に振り直される</button>
       </div>
       <p class="why">チャンネルの状態を変える操作は、1 つずつ <code>seq</code> を消費します（付いていないリアクションを外すなど、何も変わらない操作は消費しません）。メッセージ本体の <code>seq</code> は作成時の値のままで、振り直すと並びが崩れます。</p>
     </div>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0001-per-channel-sequence.md">ADR-0001</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/data-model.md">data-model.md</a> の不変条件 I-2〜I-4。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0001-per-channel-sequence.md">ADR-0001</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/data-model.md">data-model.md</a> の不変条件 I-2〜I-4。</div>
   </section>
 
   <section class="s" id="gap">
-    <h2>欠けに気づき、取り戻す</h2>
-    <p>配信の途中でイベントが落ちても、受信者は <code>seq</code> の飛びで自分で気づき、DB から差分を取り直します。2 人が同時に投稿したときの採番から、欠けの回復までを順に見ます。</p>
+    <h2>抜けに気づき、取り戻す</h2>
+    <p>配信の途中でイベントが落ちても、受信者は <code>seq</code> の飛びで自分で気づき、DB から差分を取り直します。2 人が同時に投稿したときの採番から、抜けの回復までを順に見ます。</p>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="投稿者 A と B がほぼ同時に投稿し、チャンネルの行のロックで seq 41 と 42 が順に振られる。受信者には 41 が届くが、42 の配信が落ちる。次の 43 が届いたところで 42 の欠けに気づき、after_seq=41 で差分を取り直す">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="投稿者 A と B がほぼ同時に投稿し、チャンネルの行ロックで seq 41 と 42 が順に振られる。受信者には 41 が届くが、42 の配信が落ちる。次の 43 が届いたところで 42 の抜けに気づき、after_seq=41 で差分を取り直す">
         <g data-step="1">
           <rect x="20" y="40" width="140" height="48" rx="6" class="v-box"/>
           <text x="90" y="69" text-anchor="middle">投稿者 A</text>
@@ -423,21 +423,21 @@
         <li>受信者に 41 が届く。</li>
         <li>42 の配信が途中で落ちる。配信はベストエフォートなので、これは起こりうる。</li>
         <li>次の 43 が届く。直前 + 1 ではないので、42 が欠けたと分かる。</li>
-        <li>41 より後の差分を取り、42 を取り戻して seq の順に当てる。</li>
+        <li>41 より後の差分を取り、42 を取り戻して seq の順に適用する。</li>
       </ol>
-      <figcaption>途中の欠けは、受信者が番号の飛びで自分で気づき、DB から取り戻す。配信の経路に再送の仕組みは要らない</figcaption>
+      <figcaption>途中の抜けは、受信者が番号の飛びで自分で気づき、DB から取り戻す。配信の経路に再送の仕組みは要らない</figcaption>
     </figure>
     <p>ただし、落ちた 1 件が<strong>チャンネルの最後</strong>だと、次の番号が来ないので、飛びが現れません。そこで、つながっている間も 60 秒ごとに手元の番号とサーバーの番号を比べ、足りなければ同じように差分を取ります。これがないと何が起きるかは、<a href="../../lab/index.html">動かせるページ</a>で確かめられます。</p>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
-      <li><a href="../../../linear/docs/primer/index.html#syncid">Linear</a>：権限で絞ると番号が飛ぶので、番号の連続の代わりに「この範囲の変更はこれで全部」という範囲の証明で欠けを判定する</li>
+      <li><a href="../../../linear/docs/primer/index.html#syncid">Linear</a>：権限で絞ると番号が飛ぶので、番号の連続の代わりに「この範囲の変更はこれで全部」という範囲の証明で抜けを判定する</li>
       <li><a href="../../../notion/docs/primer/index.html#transactions">Notion</a>：ページごとに seq を振り、端末の再送は端末ごとの連番 tx_counter で適用済みかを判定して二重に当てない</li>
     </ul></aside>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0001-per-channel-sequence.md">ADR-0001</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">realtime.md</a> の 6 節（差分取得と照合）。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0001-per-channel-sequence.md">ADR-0001</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">realtime.md</a> の 6 節（差分取得と照合）。</div>
   </section>
 
   <section class="s" id="realtime">
     <h2>リアルタイム配信の基本</h2>
-    <p>相手の画面にすぐ出すには、サーバーから押し出す（push）経路が要ります。ブラウザとは <a class="t" href="#g-websocket">WebSocket</a> の接続を張りっぱなしにし、その接続を専門に持つ <a class="t" href="#g-gateway">Gateway</a> が配ります。</p>
+    <p>相手の画面にすぐ出すには、サーバーから押し出す（push）経路が必要です。ブラウザとは <a class="t" href="#g-websocket">WebSocket</a> の接続を張りっぱなしにし、その接続を専門に持つ <a class="t" href="#g-gateway">Gateway</a> が配ります。</p>
     <figure class="diagram viz-steps">
       <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="上の段が書き込みの経路：送信者が API に POST し、API が message と outbox を 1 つのトランザクションで DB に書き、seq を返す。下の段が配信の経路：Relay が outbox を 25ms ごとに読み、Valkey の Pub/Sub へ publish し、Gateway が WebSocket で受信者へ push する。配信が落ちても、受信者は DB から差分を取って追いつく">
         <g data-step="1">
@@ -505,17 +505,17 @@
     </figure>
     <p>書き込みの経路（API → DB）と配信の経路（Relay → Gateway）は分かれています。配信は<strong>落としてもよい</strong>ものとして作り、正しさは DB と次の節の差分取得が持ちます（<a href="../../../../docs/primer/index.html#outbox">outbox</a>）。1 投稿を参加者全員の接続へ配ることを<a class="t" href="#g-fanout">ファンアウト</a>と呼び、<a class="t" href="#g-pubsub">Pub/Sub</a> の購読は Gateway のノードごとに 1 回にまとめます。</p>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
-      <li><a href="../../../x/docs/primer/index.html#fanout">X</a>：1 件の投稿を、フォロワーごとの受信箱の写しへ書く時に配り、その写しは正本にせず最近読んだ人にだけ持つ</li>
-      <li><a href="../../../google-calendar/docs/primer/index.html#sync">Google カレンダー</a>：Webhook は「変わった」とだけ知らせ、中身は受け手が同期のトークンで差分を取りに来る</li>
+      <li><a href="../../../x/docs/primer/index.html#fanout">X</a>：1 件の投稿を、フォロワーごとの受信箱のキャッシュへ書く時に配り、そのキャッシュは正本にせず最近読んだ人にだけ持つ</li>
+      <li><a href="../../../google-calendar/docs/primer/index.html#sync">Google カレンダー</a>：Webhook は「変わった」とだけ知らせ、中身は受け手が同期トークンで差分を取りに来る</li>
     </ul></aside>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">realtime.md</a> の 2 節と 5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0002-db-as-source-of-truth-with-outbox.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0013-gateway-scaling-and-presence.md">ADR-0013</a>。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">realtime.md</a> の 2 節と 5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0002-db-as-source-of-truth-with-outbox.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0013-gateway-scaling-and-presence.md">ADR-0013</a>。</div>
   </section>
 
   <section class="s" id="reconnect">
     <h2>接続・切断・差分取得</h2>
     <p>ノート PC を閉じる、電車でトンネルに入る、サーバーをデプロイする。WebSocket は頻繁に切れます。切れても欠けないようにするのが、この設計の要です。</p>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="再接続の流れ。クライアントは手元に seq 41 まで持っている。API から 1 回限りのチケットを受け取り、Gateway に hello で渡す。Gateway は購読してから、API を通して heads を読み、ready で heads 45 を返す。クライアントは after_seq=41 で差分を取り、42〜45 を当てる。差分が 1,000 件を超えたら最新のページを取り直す">
+      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="再接続の流れ。クライアントは手元に seq 41 まで持っている。API から 1 回限りのチケットを受け取り、Gateway に hello で渡す。Gateway は購読してから、API を通して heads を読み、ready で heads 45 を返す。クライアントは after_seq=41 で差分を取り、42〜45 を適用する。差分が 1,000 件を超えたら最新のページを取り直す">
         <g data-step="1">
           <rect x="20" y="30" width="160" height="286" rx="8" class="v-box v-accent"/>
           <text x="100" y="56" text-anchor="middle" class="v-title">クライアント</text>
@@ -552,7 +552,7 @@
           <path d="M180,104 H596" class="v-line v-ok v-thick" marker-end="url(#v-arrow-ok)"/>
           <text x="390" y="97" text-anchor="middle" class="v-mono v-ok">GET events?after_seq=41</text>
           <rect x="32" y="233" width="136" height="32" rx="6" class="v-box v-ok"/>
-          <text x="100" y="254" text-anchor="middle">42〜45 を当てる</text>
+          <text x="100" y="254" text-anchor="middle">42〜45 を適用</text>
         </g>
         <g data-step="7">
           <rect x="220" y="256" width="330" height="56" rx="6" class="v-box v-warn"/>
@@ -566,29 +566,29 @@
         <li>Gateway に接続し、<code>hello</code> でチケットを渡す。</li>
         <li>Gateway は読めるチャンネルを<strong>購読してから</strong>、各チャンネルの <code>last_seq</code> を API に聞く（理由は次の節）。</li>
         <li><code>ready</code> でチャンネルごとの最新の <code>seq</code>（heads）を受け取り、手元の値と比べる。41 と 45 なので 42〜45 が足りない。</li>
-        <li><code>GET …/events?after_seq=41</code> で差分を取り、<code>seq</code> の順に当てる。重複は <code>seq</code> で捨てる。接続中も、受け取った <code>seq</code> が「直前 + 1」でないか、60 秒ごとに比べて足りなければ、同じように取りに行く。</li>
+        <li><code>GET …/events?after_seq=41</code> で差分を取り、<code>seq</code> の順に適用する。重複は <code>seq</code> で捨てる。接続中も、受け取った <code>seq</code> が「直前 + 1」でないとき、または 60 秒ごとの照合で足りないと分かったときは、同じように取りに行く。</li>
         <li>差分が 1,000 件を超えたら、差分をあきらめて最新のページを取り直す。</li>
       </ol>
       <figcaption>再接続は「チケット → hello → ready の heads と比べる → 足りない分だけ取る」の順に進む</figcaption>
     </figure>
-    <p>途中の経路が詰まっても、Gateway はイベントを溜め込まず、その接続を切ります（遅い受信者）。クライアントが差分を取れば追いつけるからです。一斉の再接続に備え、待ち時間にはランダムな揺らぎ（ジッター）を入れます。</p>
+    <p>途中の経路が詰まっても、Gateway はイベントをため込まず、その接続を切ります（遅い受信者）。クライアントが差分を取れば追いつけるからです。一斉の再接続に備え、待ち時間にはランダムな揺らぎ（ジッター）を入れます。</p>
     <div class="quiz" data-answer="1">
       <p class="q">Valkey が数秒止まり、その間のイベントが Gateway に届きませんでした。メッセージはどうなりますか？</p>
       <div class="opts">
         <button>DB に残り、<code>seq</code> の飛びに気づいた画面が取り直す</button>
         <button>失われる。Valkey が配信の正本だから</button>
-        <button data-why="Gateway は状態を持たない部品です。溜めておくと、Gateway が落ちたときにその分が消えます。">Gateway が溜めておき、Valkey の復旧後に再送する</button>
+        <button data-why="Gateway は状態を持たない部品です。ためておくと、Gateway が落ちたときにその分が消えます。">Gateway がためておき、Valkey の復旧後に再送する</button>
       </div>
-      <p class="why">正本は DB だけなので、画面が <code>seq</code> の飛びに気づき、差分取得で取り戻します。Gateway は状態を持たない部品で、溜めて再送する役は持ちません。</p>
+      <p class="why">正本は DB だけなので、画面が <code>seq</code> の飛びに気づき、差分取得で取り戻します。Gateway は状態を持たない部品で、ためて再送する役は持ちません。</p>
     </div>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">realtime.md</a> の 3 節・6〜8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/client.md">client.md</a>（クライアントの同期エンジン）。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">realtime.md</a> の 3 節・6〜8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/client.md">client.md</a>（クライアントの同期エンジン）。</div>
   </section>
 
   <section class="s" id="subscribe-first">
     <h2>購読してから読む：隙間を作らない</h2>
     <p>再接続の 4 段目で、Gateway は「購読を始める」と「<code>last_seq</code> を読む（API に聞く）」の 2 つをします。この順を逆にすると、間に起きたイベントがどちらにも入らず、誰も気づかないまま抜けます。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="上は逆の順：last_seq を先に読み、その後に seq 51 が起き、それから購読を始めるので 51 を取りこぼす。下は正しい順：先に購読を始め、seq 51 は Gateway が溜めておき、last_seq を読んだ後に届くので取りこぼさない">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="上は逆の順：last_seq を先に読み、その後に seq 51 が起き、それから購読を始めるので 51 を取りこぼす。下は正しい順：先に購読を始め、seq 51 は Gateway がためておき、last_seq を読んだ後に届くので取りこぼさない">
         <text x="790" y="22" text-anchor="end" class="v-small">時間 →</text>
         <rect x="20" y="40" width="110" height="64" rx="6" class="v-box v-ng"/>
         <text x="75" y="77" text-anchor="middle" class="v-ng v-strong">逆の順</text>
@@ -609,16 +609,16 @@
         <text x="240" y="197" text-anchor="middle">① 購読を始める</text>
         <circle cx="380" cy="192" r="7" class="v-dot v-ok"/>
         <text x="380" y="166" text-anchor="middle" class="v-small">seq 51 が起きる</text>
-        <text x="380" y="222" text-anchor="middle" class="v-small v-ok">Gateway が溜める</text>
+        <text x="380" y="222" text-anchor="middle" class="v-small v-ok">Gateway がためる</text>
         <rect x="440" y="172" width="150" height="40" rx="6" class="v-box"/>
         <text x="515" y="197" text-anchor="middle">② last_seq を読む</text>
         <rect x="620" y="172" width="150" height="40" rx="6" class="v-box v-ok"/>
         <text x="695" y="197" text-anchor="middle" class="v-ok v-strong">51 も届く</text>
-        <text x="400" y="258" text-anchor="middle" class="v-small">溜めた分は ready の直後に送る。重なった分は seq で捨てる</text>
+        <text x="400" y="258" text-anchor="middle" class="v-small">ためた分は ready の直後に送る。重なった分は seq で捨てる</text>
       </svg>
       <figcaption>先に last_seq を読むと、購読を始めるまでの隙間のイベントが抜ける。購読を先にすれば隙間はできない</figcaption>
     </figure>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">realtime.md</a> の 3.1 節「接続の確立」。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">realtime.md</a> の 3.1 節「接続の確立」。</div>
   </section>
 
   <section class="s" id="presence">
@@ -662,7 +662,7 @@
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../figma/docs/primer/index.html#paths">Figma</a>：在席・カーソル・選択は、編集と同じ接続を通しつつ別のタスクで扱い、保存しない</li>
     </ul></aside>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">realtime.md</a> の 4 節「ストリームの種類」と 9〜10 節。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">realtime.md</a> の 4 節「ストリームの種類」と 9〜10 節。</div>
   </section>
 
   <section class="s" id="readstate">
@@ -711,7 +711,7 @@
       <div data-tab="スレッド"><p>スレッドは購読（フォロー）した人ごとに別の既読位置を持ちます。親の投稿者・返信した人・メンションされた人は自動で購読します。</p></div>
     </div>
     <p>既読の位置は<strong>後退しません</strong>（<code>GREATEST</code> で更新）。古い端末が遅れて既読を送っても、新しい位置を上書きしません。既読の変化は自分の他の端末にだけ配ります。</p>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/read-state-and-notifications.md">read-state-and-notifications.md</a> の 1〜3 節、intent.md の Open questions（未読数の正確さ）。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/read-state-and-notifications.md">read-state-and-notifications.md</a> の 1〜3 節、intent.md の Open questions（未読数の正確さ）。</div>
   </section>
 
   <section class="s" id="notify">
@@ -729,7 +729,7 @@
           <text x="258" y="115" text-anchor="middle">チャンネルをミュートしている</text>
           <circle cx="34" cy="160" r="12" class="v-badge"/><text x="34" y="164" text-anchor="middle" class="v-badge-text">3</text>
           <rect x="56" y="140" width="404" height="40" rx="6" class="v-box"/>
-          <text x="258" y="165" text-anchor="middle">通知レベルで許されない理由</text>
+          <text x="258" y="165" text-anchor="middle">通知レベルの設定で対象外</text>
           <circle cx="34" cy="210" r="12" class="v-badge"/><text x="34" y="214" text-anchor="middle" class="v-badge-text">4</text>
           <rect x="56" y="190" width="404" height="40" rx="6" class="v-box"/>
           <text x="258" y="215" text-anchor="middle">おやすみモード（DND）の間</text>
@@ -774,7 +774,7 @@
       </svg>
       <ol class="viz-cap">
         <li>1 つのメッセージについて、受け手ごとに 7 つの条件を上から順に当てはめる。</li>
-        <li>投稿者本人、チャンネルを読めない人、無効化された人、ミュートしている人、通知レベル（すべて / メンションのみ / なし）で許されない理由の人には送らない。</li>
+        <li>投稿者本人、チャンネルを読めない人、無効化された人、ミュートしている人、通知レベル（すべて / メンションのみ / なし）の設定で対象外になる人には送らない。</li>
         <li><a class="t" href="#g-dnd">おやすみモード</a>の間は、メールだけを終了後に予定する。</li>
         <li>どこかの端末でそのチャンネルを見ていれば、何も送らない。</li>
         <li>どこかの端末を操作中なら、アプリ内だけ。</li>
@@ -783,16 +783,16 @@
       <figcaption>通知は「送らない理由」を上から順に探し、残った人だけに、いま気づける経路で送る</figcaption>
     </figure>
     <p>Web Push は、ブラウザの提供元が運営する Push サービスを経由します。送り手は <a class="t" href="#g-vapid">VAPID</a> の鍵で名乗り、中身は暗号化します。端末に届くまでの時間は Push サービス次第なので、NFR-010 は「送信まで」を測ります。</p>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/read-state-and-notifications.md">read-state-and-notifications.md</a> の 4〜8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0014-sqs-worker-queues-and-notification-delivery.md">ADR-0014</a>。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/read-state-and-notifications.md">read-state-and-notifications.md</a> の 4〜8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0014-sqs-worker-queues-and-notification-delivery.md">ADR-0014</a>。</div>
   </section>
 
   <section class="s" id="search">
     <h2>日本語の全文検索</h2>
     <p>日本語は語の間に空白がないので、「どこで語を区切るか」を決めないと索引を作れません。方法は 2 つあります。</p>
     <div class="tabs">
-      <div data-tab="N-gram"><p>文字を機械的に 2 文字ずつ（<a class="t" href="#g-ngram">N-gram</a>）切る。「東京都庁」→「東京」「京都」「都庁」。辞書が要らず、未知語や語の途中でも見つかる。ただし「京都」でも当たってしまうなど、関係のない一致が混ざる。S1 の <a class="t" href="#g-pgbigm">pg_bigm</a> はこちら。</p>
+      <div data-tab="N-gram"><p>文字を機械的に 2 文字ずつ（<a class="t" href="#g-ngram">N-gram</a>）切る。「東京都庁」→「東京」「京都」「都庁」。辞書が不要で、未知語や語の途中でも見つかる。ただし「京都」で検索しても「東京都庁」が出てしまうなど、関係のない結果が混ざる。S1 の <a class="t" href="#g-pgbigm">pg_bigm</a> はこちら。</p>
         <figure class="diagram">
-          <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="「東京都庁」を 2 文字ずつずらして切ると「東京」「京都」「都庁」の 3 つになる。検索語「京都」は「京都」の断片と一致するので、京都と関係のない「東京都庁」の投稿が当たってしまう">
+          <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="「東京都庁」を 2 文字ずつずらして切ると「東京」「京都」「都庁」の 3 つになる。検索語「京都」は「京都」の断片と一致するので、京都と関係のない「東京都庁」の投稿まで見つかってしまう">
             <text x="188" y="24" text-anchor="middle" class="v-small">投稿の本文</text>
             <rect x="60" y="36" width="64" height="52" rx="4" class="v-box"/>
             <text x="92" y="67" text-anchor="middle" class="v-title">東</text>
@@ -813,13 +813,13 @@
             <path d="M590,88 V150 C590,166 560,170 256,170" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
             <text x="600" y="124" class="v-label v-warn">断片が一致</text>
             <rect x="430" y="196" width="340" height="44" rx="6" class="v-box v-warn"/>
-            <text x="600" y="223" text-anchor="middle">「東京都庁」の投稿が当たる（誤検出）</text>
+            <text x="600" y="223" text-anchor="middle">「東京都庁」の投稿もヒット（誤検出）</text>
           </svg>
           <figcaption>N-gram は辞書なしで切れるので未知語に強い。ただし語の境目をまたぐ断片でも一致してしまう</figcaption>
         </figure></div>
       <div data-tab="形態素解析"><p>辞書で意味のある語に切る（<a class="t" href="#g-morph">形態素解析</a>。Sudachi、Kuromoji）。関連度の順位付けに向く。ただし辞書にない語や語の途中は取りこぼす。S2 の OpenSearch では、一致の判定は N-gram、順位付けは Sudachi と使い分ける。</p></div>
     </div>
-    <p>もう 1 つの要は権限です。<strong>読めるチャンネルの集合を、検索の条件の中に入れます</strong>。PostgreSQL では、RLS のある表に <code>LIKE</code> をかけると pg_bigm の索引が使われません。そこで検索用の表だけ RLS を外し、関数を通してしか読めないようにしています（ADR-0027）。</p>
+    <p>もう 1 つの要は権限です。<strong>読めるチャンネルの集合を、検索条件の中に入れます</strong>。PostgreSQL では、RLS のある表に <code>LIKE</code> をかけると pg_bigm の索引が使われません。そこで検索用の表だけ RLS を外し、関数を通してしか読めないようにしています（ADR-0027）。</p>
     <figure class="diagram">
       <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="左は結果を取ってから除く方式：全チャンネルを検索して 20 件、読めない 3 件を API で除くと 17 件になり、隠れた 3 件の存在が分かってしまう。右は条件の中で絞る方式：読めるチャンネルの集合を条件に入れて検索し、そのまま 20 件を返すので存在は漏れない">
         <text x="205" y="28" text-anchor="middle" class="v-title v-ng">結果を取ってから除く</text>
@@ -843,24 +843,24 @@
         <line x1="400" y1="20" x2="400" y2="236" class="v-line v-dash"/>
         <text x="400" y="258" text-anchor="middle" class="v-small">件数・ページの切れ目・ハイライトのどれからも、読めない投稿の存在を推測させない</text>
       </svg>
-      <figcaption>権限は検索の後ではなく、検索の条件の中で効かせる</figcaption>
+      <figcaption>権限は検索後ではなく、検索条件の中で効かせる</figcaption>
     </figure>
     <div class="quiz" data-answer="2">
-      <p class="q">検索の結果を取ってから、読めないチャンネルのものを API で除く。この方式の問題は？</p>
+      <p class="q">検索結果を取ってから、読めないチャンネルのものを API で除く。この方式の問題は？</p>
       <div class="opts">
         <button data-why="画面に本文が出なくても、件数やページの切れ目は残ります。「20 件のはずが 17 件」から、読めない投稿があると分かります。">特にない。最後に除けば画面に出ないので安全</button>
         <button>件数やページの切れ目から、読めない投稿の存在が漏れる</button>
         <button>除く処理が遅くなるだけで、漏れる心配はない</button>
       </div>
-      <p class="why">後から除くと、「20 件のはずが 17 件」のような形で存在が漏れるので、権限を検索の条件に入れます。速さだけの問題ではなく、読み直しで落ちた件数は 0 件であるべき指標として測ります。</p>
+      <p class="why">後から除くと、「20 件のはずが 17 件」のような形で存在が漏れるので、権限を検索条件に入れます。速さだけの問題ではなく、読み直しで落ちた件数は 0 件であるべき指標として測ります。</p>
     </div>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/search.md">search.md</a> の 3〜5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0004-postgres-fulltext-search-first.md">ADR-0004</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0027-search-table-rls-exception.md">ADR-0027</a>。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/search.md">search.md</a> の 3〜5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0004-postgres-fulltext-search-first.md">ADR-0004</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0027-search-table-rls-exception.md">ADR-0027</a>。</div>
   </section>
 
   <section class="s" id="authz">
     <h2>権限：「見えない」は「存在しない」</h2>
     <p>チャットの権限は、ワークスペースのロールと、チャンネルの種別と、そのチャンネルに入っているかの組み合わせで決まります。この判定を<strong>1 つの関数</strong>にまとめ、API・WebSocket の購読・検索・通知のすべてが同じ関数を使います（ADR-0005）。経路ごとに判定を書くと、どこか 1 つが漏れるからです。</p>
-    <p>判定は 0〜5 の段を順に進みます。途中で <code>SET LOCAL</code> でテナントを決め、以降の DB の読み書きに RLS を効かせます。</p>
+    <p>判定は 0〜5 の段階を順に進みます。途中で <code>SET LOCAL</code> でテナントを決め、以降の DB の読み書きに RLS を効かせます。</p>
     <figure class="diagram">
       <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="リクエストは認証ミドルウェアの 0 主体の解決（401）、1 テナント（404）、2 メンバー（404・403）を通り、SET LOCAL でテナントを決める。その後 authorization.ts の 1 つの関数で 3 ワークスペースの操作（403）、4 チャンネル（404）、5 操作・スコープ（403）を判定し、RLS の効いた DB に届く。WebSocket の購読、検索、通知も同じ関数を通る">
         <rect x="160" y="34" width="470" height="92" rx="8" class="v-zone"/>
@@ -911,7 +911,7 @@
         <path d="M395,284 V260" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
         <path d="M555,284 V260" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
       </svg>
-      <figcaption>先の段で拒否したら後の段は見ない。3〜5 段は 1 つの関数にまとめ、どの経路もそこを通る</figcaption>
+      <figcaption>先の段階で拒否したら後の段階は見ない。3〜5 段は 1 つの関数にまとめ、どの経路もそこを通る</figcaption>
     </figure>
     <pre class="mermaid">flowchart TD
   Q["チャンネルを読みたい"] --> J{"参加している?"}
@@ -932,10 +932,10 @@
       <p class="why">owner や admin でも、入っていないプライベートチャンネルと DM は読めず、存在も漏らさないので 404 を返します。管理者が中身を見るのは別の経路（コンプライアンスのエクスポート）で、監査ログに残します。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
-      <li><a href="../../../notion/docs/primer/index.html#leaks">Notion</a>：検索の索引は候補の ID を出すだけにし、結果を DB で読み直して判定関数を通ったものだけを見せる</li>
-      <li><a href="../../../github/docs/primer/index.html#search-notify">GitHub</a>：「読めるリポジトリ」の条件を検索の前段に入れ、後から削ったときの件数やページの欠けで存在が漏れないようにする</li>
+      <li><a href="../../../notion/docs/primer/index.html#leaks">Notion</a>：検索用の索引は候補の ID を出すだけにし、結果を DB で読み直して判定関数を通ったものだけを見せる</li>
+      <li><a href="../../../github/docs/primer/index.html#search-notify">GitHub</a>：「読めるリポジトリ」の条件を検索の前段に入れ、後から削ったときの件数やページの抜けで存在が漏れないようにする</li>
     </ul></aside>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/identity-and-access.md">identity-and-access.md</a> の 6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0005-single-authorization-check.md">ADR-0005</a>。テナントの分離は<a href="../../../../docs/primer/index.html#tenancy">共通の資料</a>へ。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/identity-and-access.md">identity-and-access.md</a> の 6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0005-single-authorization-check.md">ADR-0005</a>。テナント分離は<a href="../../../../docs/primer/index.html#tenancy">共通の資料</a>へ。</div>
   </section>
 
   <section class="s" id="plans">
@@ -949,7 +949,7 @@
       <tr><td>監査ログ・<a class="t" href="#g-legalhold">リーガルホールド</a></td><td>—</td><td>—</td><td>—</td><td>あり</td></tr>
     </table>
     <p>本家に合わせ、<strong>レート制限はプランで変えません</strong>。外の世界とのつながりは 3 つあります。<a class="t" href="#g-mcp">MCP</a> サーバー（AI エージェント向け。E9）、バージョン付きの公開 API、アプリのプラットフォームです。後の 2 つは MVP の後（E12）に作ります。アプリのボットの投稿は、人間の投稿と別の枠で制限します。</p>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0033-slack-aligned-platform-and-plan-decisions.md">ADR-0033</a>（ADR-0032 の初期値を改めたもの）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/mcp.md">mcp.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/apps.md">apps.md</a>。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0033-slack-aligned-platform-and-plan-decisions.md">ADR-0033</a>（ADR-0032 の初期値を改めたもの）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/mcp.md">mcp.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/apps.md">apps.md</a>。</div>
   </section>
 
   <section class="s" id="governance">
@@ -988,12 +988,12 @@
     </figure>
     <p>日本の個人情報保護法では、ワークスペースの中身は顧客から委託を受けて扱うデータ、アカウントの情報は自ら取得するデータ、という整理で設計しています。</p>
     <div class="callout warn"><span class="label">法務の確認待ち</span>全データのエクスポートで、メンバーへ自動で通知しないこと（本家と同じ既定案）が、個人情報保護法の扱いとして問題ないか。確認が済むまで E8 の <code>workspace-export</code> の spec を承認しません。</div>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0019-data-retention-and-deletion.md">ADR-0019</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/security.md">security.md</a> の 13〜14 節、intent.md の Open questions。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0019-data-retention-and-deletion.md">ADR-0019</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/security.md">security.md</a> の 13〜14 節、intent.md の Open questions。</div>
   </section>
 
   <section class="s" id="datamodel">
     <h2>データモデルの読み方</h2>
-    <p>全部で 85 表ありますが、核は次の数個です。テナントの中の表は、主キーの先頭に <code>workspace_id</code> を持ちます。</p>
+    <p>全部で 85 表ありますが、コアは次の数個です。テナントの中の表は、主キーの先頭に <code>workspace_id</code> を持ちます。</p>
     <p>まず <code>channels</code> と <code>messages</code> の 2 つの表から見てください。</p>
     <pre class="mermaid">erDiagram
   accounts ||--o{ members : "has membership"
@@ -1027,16 +1027,16 @@
   }</pre>
     <ul>
       <li><code>channels.last_seq</code> と <code>channel_members.last_read_seq</code> の差が、未読数の元です。</li>
-      <li><code>messages</code> の自己参照（<code>thread_root_id</code>）がスレッドです。返信もチャンネルの <code>seq</code> を持ちます。<code>client_msg_id</code> の一意で、投稿の再送を 1 件にまとめます（<a href="../../../../docs/primer/index.html#idempotency">冪等</a>）。</li>
+      <li><code>messages</code> の自己参照（<code>thread_root_id</code>）がスレッドです。返信もチャンネルの <code>seq</code> を持ちます。<code>client_msg_id</code> の一意制約で、投稿の再送を 1 件にまとめます（<a href="../../../../docs/primer/index.html#idempotency">冪等</a>）。</li>
       <li>テナントの外にあるのは <code>accounts</code> など認証の表だけで、中の表は <code>member_id</code> を参照します。</li>
       <li>DB の外のストア（Valkey、S3、検索）は正本ではなく、DB から作り直せます。</li>
     </ul>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/data-model.md">data-model.md</a> の 3〜5 節。ER 図の記号は<a href="../../../../docs/primer/index.html#er">共通の資料</a>へ。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/data-model.md">data-model.md</a> の 3〜5 節。ER 図の記号は<a href="../../../../docs/primer/index.html#er">共通の資料</a>へ。</div>
   </section>
 
   <section class="s" id="learn">
     <h2>この題材から学べること</h2>
-    <p>Slack は、ほかの題材が先例にし、ただ 1 つ <code>changes/</code> に spec・plan・quality の実例まで持つ、開発プロセスとチャットの土台（順序・取りこぼし・テナント分離）の手本です。</p>
+    <p>Slack は、ほかの題材が手本にしている題材です。開発プロセスと、チャットの土台（順序・取りこぼし・テナント分離）を学べます。<code>changes/</code> に spec・plan・quality の実例があるのも、この題材だけです。</p>
     <div class="cards">
       <div class="card"><h3>PM</h3><ul>
         <li>価値を「速い会話・取りこぼさない・積み上がる知識」の 3 つに絞り、Huddle や Slack Connect を外した理由が書いてあります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/intent.md">intent.md</a>）</li>
@@ -1046,21 +1046,21 @@
       <div class="card"><h3>Dev</h3><ul>
         <li>チャンネル内連番 <code>seq</code> 1 つで、順序・欠損の検知・既読位置・差分取得を整数で表します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0001-per-channel-sequence.md">ADR-0001</a>）</li>
         <li>DB を唯一の正本にし、リアルタイム配信はベストエフォートと割り切ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0002-db-as-source-of-truth-with-outbox.md">ADR-0002</a>）</li>
-        <li>検索のテーブルだけ RLS を外し、関数を経由してしか読めない例外にしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0027-search-table-rls-exception.md">ADR-0027</a>）</li>
+        <li>検索テーブルだけ RLS を外し、関数を経由してしか読めない例外にしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0027-search-table-rls-exception.md">ADR-0027</a>）</li>
       </ul></div>
       <div class="card"><h3>QA</h3><ul>
         <li>権限外の内容が API・配信・検索・通知・ファイルのどれからも見えないことを、経路ごとに試します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/quality.md">quality.md</a>）</li>
         <li>Valkey や Gateway を止めても、全クライアントが DB と同じ状態に収束することを障害注入で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/quality.md">quality.md</a>）</li>
-        <li>AGENTS.md・Skills の変更を、実タスクの eval で回帰から守ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/quality.md">quality.md</a>）</li>
+        <li>AGENTS.md や Skills を変えたときに品質が落ちていないかを、実タスクの eval で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/quality.md">quality.md</a>）</li>
       </ul></div>
       <div class="card"><h3>Ops</h3><ul>
         <li>クライアントの欠損検知率と未読数の不一致率を SLI にし、QA と同じ数字で品質を判定します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/runbooks/README.md">runbooks</a>）</li>
-        <li>1 つのワークスペースが共有の資源を占有しないよう、テナント単位の上限と上位テナントの監視を置きます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/runbooks/README.md">runbooks</a>）</li>
+        <li>1 つのワークスペースが共有のリソースを占有しないよう、テナント単位の上限と上位テナントの監視を置きます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/runbooks/README.md">runbooks</a>）</li>
         <li>東京の Terraform の状態ファイルを使わずに、大阪へ切り替える訓練をします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/runbooks/disaster-recovery.md">disaster-recovery.md</a>）</li>
       </ul></div>
       <div class="card"><h3>AI エージェント</h3><ul>
         <li>契約（API・イベント・スキーマ）の確定と、テナント分離・権限モデルの最終確認は人が行います。テストの漏れにエージェント自身は気づきにくいからです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>権限の判定は <code>domain/authorization.ts</code> の関数だけを通させ、テナントのテーブルには必ず <code>FORCE ROW LEVEL SECURITY</code> を付けさせます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/AGENTS.md">AGENTS.md</a>）</li>
+        <li>権限判定は <code>domain/authorization.ts</code> の関数だけを通させ、テナントのテーブルには必ず <code>FORCE ROW LEVEL SECURITY</code> を付けさせます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/AGENTS.md">AGENTS.md</a>）</li>
         <li>クライアント型のスナップショットを CI が比べるので、エージェントが契約を勝手に変えると差分で止まります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/roadmap.md">roadmap.md</a>）</li>
       </ul></div>
     </div>
@@ -1069,17 +1069,17 @@
   <!-- generated:decisions -->
   <section class="s" id="choose">
     <h2>あなたなら、どれを選ぶか</h2>
-    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
-    <div class="quiz choice" data-answer="3"><p class="q">メッセージの順序をどう決めるか</p><p class="ctx">前提：全員が同じ順で見る。再接続のときの欠け、既読の位置、差分の取得に「位置」が要る</p><div class="opts"><button>作成の時刻で並べる</button><button>全体で一意の ID で並べる</button><button>チャンネルごとの連番で並べる</button></div><div class="why"><p>この設計は「チャンネルごとの連番で並べる」を選びました。チャンネルごとの連番 seq を、投稿と同じトランザクションで振る（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0001-per-channel-sequence.md">ADR-0001</a>）</p><p class="cost">引き受けたコスト：採番のたびにチャンネルの行をロックする。書き込みが集中するチャンネルでは待ちが出うる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>作成の時刻で並べる</strong>：欠けを見つける必要がなく、表示の順がおおよそ合えばよいとき</li><li><strong>全体で一意の ID で並べる</strong>：1 つの行のロックを避け、多数のノードで別々に採番したいとき</li></ul></div></div>
-    <div class="quiz choice" data-answer="3"><p class="q">リアルタイム配信のバス</p><p class="ctx">前提：同時接続は 5 万。配信のバスは落ちてもよく、DB から取り戻せる</p><div class="opts"><button>NATS のサブジェクトにする</button><button>Kafka のトピックにする</button><button>Valkey の Pub/Sub にする</button></div><div class="why"><p>この設計は「Valkey の Pub/Sub にする」を選びました。Valkey（Redis 互換）の Pub/Sub。同時接続 5 万の MVP には十分で、永続化も要らない（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0003-redis-pubsub-for-fanout.md">ADR-0003</a>）</p><p class="cost">引き受けたコスト：購読するチャンネルの数や量がさらに増えると、NATS などへの移行が要りうる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>NATS のサブジェクトにする</strong>：購読するチャンネルの数や配る量が、さらに大きくなったとき</li><li><strong>Kafka のトピックにする</strong>：配信の経路に、保存と再生が要るとき</li></ul></div></div>
-    <div class="quiz choice" data-answer="1"><p class="q">権限の判定をどこに置くか</p><p class="ctx">前提：読めないチャンネルの内容は、API・配信・検索・通知のどこにも出してはならない</p><div class="opts"><button>判定を 1 つの関数に集める</button><button>機能ごとに判定を書く</button><button>検索の結果から後で除く</button></div><div class="why"><p>この設計は「判定を 1 つの関数に集める」を選びました。判定の関数を 1 か所に置き、API・配信・検索・通知のすべての経路がそれを通る（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0005-single-authorization-check.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：判定の関数を通らない経路を作れてしまう。lint で見つける必要がある</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>機能ごとに判定を書く</strong>：経路が少なく、判定が食い違う余地が小さいとき</li><li><strong>検索の結果から後で除く</strong>：件数から存在が知られても困らないデータを扱うとき</li></ul></div></div>
+    <p>設計判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="3"><p class="q">メッセージの順序をどう決めるか</p><p class="ctx">前提：全員が同じ順で見る。再接続のときの抜け、既読の位置、差分取得に「位置」が要る</p><div class="opts"><button>投稿の作成時刻で並べる</button><button>全体で一意の ID で並べる</button><button>チャンネルごとの連番で並べる</button></div><div class="why"><p>この設計は「チャンネルごとの連番で並べる」を選びました。チャンネルごとの連番 seq を、投稿と同じトランザクションで振る（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0001-per-channel-sequence.md">ADR-0001</a>）</p><p class="cost">引き受けたコスト：採番のたびにチャンネルの行をロックする。書き込みが集中するチャンネルでは待ちが出うる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>投稿の作成時刻で並べる</strong>：抜けを見つける必要がなく、表示の順がおおよそ合えばよいとき</li><li><strong>全体で一意の ID で並べる</strong>：1 つの行ロックを避け、多数のノードで別々に採番したいとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">リアルタイム配信のバス</p><p class="ctx">前提：同時接続は 5 万。配信のバスは落ちてもよく、DB から取り戻せる</p><div class="opts"><button>NATS のサブジェクトにする</button><button>Kafka のトピックにする</button><button>Valkey の Pub/Sub にする</button></div><div class="why"><p>この設計は「Valkey の Pub/Sub にする」を選びました。Valkey（Redis 互換）の Pub/Sub。同時接続 5 万の MVP には十分で、永続化も要らない（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0003-redis-pubsub-for-fanout.md">ADR-0003</a>）</p><p class="cost">引き受けたコスト：購読するチャンネルの数や量がさらに増えると、NATS などへの移行が要りうる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>NATS のサブジェクトにする</strong>：購読するチャンネルの数や配る量が、さらに大きくなったとき</li><li><strong>Kafka のトピックにする</strong>：配信の経路に、保存と再生が必要だとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">権限判定をどこに置くか</p><p class="ctx">前提：読めないチャンネルの内容は、API・配信・検索・通知のどこにも出してはならない</p><div class="opts"><button>機能ごとに判定を書く</button><button>検索結果から後で除く</button><button>判定を 1 つの関数に集める</button></div><div class="why"><p>この設計は「判定を 1 つの関数に集める」を選びました。判定関数を 1 か所に置き、API・配信・検索・通知のすべての経路がそれを通る（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0005-single-authorization-check.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：判定関数を通らない経路を作れてしまう。lint で見つける必要がある</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>機能ごとに判定を書く</strong>：経路が少なく、判定が食い違う余地が小さいとき</li><li><strong>検索結果から後で除く</strong>：件数から存在が知られても困らないデータを扱うとき</li></ul></div></div>
   </section>
   
   <section class="s" id="decisions">
-    <h2>設計の判断の地図</h2>
+    <h2>設計判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 982" role="img" aria-label="メッセージの順序をどう決めるか：チャンネルごとの連番 seq を、投稿と同じトランザクションで振る。配信の正しさをどこで守るか：DB を正本にし、outbox からベストエフォートで配る。欠けはクライアントが差分で取り戻す。リアルタイム配信のバス：Valkey（Redis 互換）の Pub/Sub。同時接続 5 万の MVP には十分で、永続化も要らない。権限の判定をどこに置くか：判定の関数を 1 か所に置き、API・配信・検索・通知のすべての経路がそれを通る。検索をどう作るか：PostgreSQL と pg_bigm で始め、規模に応じて OpenSearch へ移る。テナントをどう分けるか：共有のスキーマにし、PostgreSQL の RLS で DB でも分離を強制する" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">メッセージの順序を</text><text x="4" y="92" style="font-size:15px" class="dm-q">どう決めるか</text><rect x="186" y="56" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">チャンネルごとの連番 seq を、投稿と</text><text x="198" y="98" style="font-size:15px">同じトランザクションで振る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0001-per-channel-sequence.md"><text x="494" y="124" text-anchor="end" class="dm-adr">ADR-0001 →</text></a><text x="190" y="154" style="font-size:13px" class="dm-rej">× 作成の時刻（created_at）</text><text x="190" y="171" style="font-size:13px" class="dm-rej">× Snowflake 型のグローバルな ID</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">採番のたびにチャンネルの行をロック</text><text x="532" y="97" style="font-size:14px">する。書き込みが集中するチャンネル</text><text x="532" y="116" style="font-size:14px">では待ちが出うる</text><line x1="0" y1="188" x2="800" y2="188" class="dm-rule"/><text x="4" y="216" style="font-size:15px" class="dm-q">配信の正しさをどこで</text><text x="4" y="236" style="font-size:15px" class="dm-q">守るか</text><rect x="186" y="200" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="222" style="font-size:15px">DB を正本にし、outbox から</text><text x="198" y="242" style="font-size:15px">ベストエフォートで配る。欠けは</text><text x="198" y="262" style="font-size:15px">クライアントが差分で取り戻す</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0002-db-as-source-of-truth-with-outbox.md"><text x="494" y="288" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="318" style="font-size:13px" class="dm-rej">× Kafka などで配信の経路を exactly-once</text><text x="190" y="335" style="font-size:13px" class="dm-rej">にする</text><text x="190" y="352" style="font-size:13px" class="dm-rej">× API がコミットの後に直接 publish する</text><rect x="520" y="200" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="222" style="font-size:14px">Relay という部品が増え、outbox の</text><text x="532" y="241" style="font-size:14px">表の掃除が要る</text><line x1="0" y1="369" x2="800" y2="369" class="dm-rule"/><text x="4" y="397" style="font-size:15px" class="dm-q">リアルタイム配信</text><text x="4" y="417" style="font-size:15px" class="dm-q">のバス</text><rect x="186" y="381" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="403" style="font-size:15px">Valkey（Redis 互換）の Pub/Sub。</text><text x="198" y="423" style="font-size:15px">同時接続 5 万の MVP には十分で、永続</text><text x="198" y="443" style="font-size:15px">化も要らない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0003-redis-pubsub-for-fanout.md"><text x="494" y="469" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="499" style="font-size:13px" class="dm-rej">× NATS</text><text x="190" y="516" style="font-size:13px" class="dm-rej">× Kafka</text><rect x="520" y="381" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="403" style="font-size:14px">購読するチャンネルの数や量がさらに</text><text x="532" y="422" style="font-size:14px">増えると、NATS などへの移行が要</text><text x="532" y="441" style="font-size:14px">りうる</text><line x1="0" y1="533" x2="800" y2="533" class="dm-rule"/><text x="4" y="561" style="font-size:15px" class="dm-q">権限の判定をどこに</text><text x="4" y="581" style="font-size:15px" class="dm-q">置くか</text><rect x="186" y="545" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="567" style="font-size:15px">判定の関数を 1 か所に置き、API・配信・</text><text x="198" y="587" style="font-size:15px">検索・通知のすべての経路がそれを通る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0005-single-authorization-check.md"><text x="494" y="613" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="643" style="font-size:13px" class="dm-rej">× 各機能がそれぞれ channel_members を見て</text><text x="190" y="660" style="font-size:13px" class="dm-rej">判定する</text><text x="190" y="677" style="font-size:13px" class="dm-rej">× 検索の結果から、読めないものを後で除く</text><rect x="520" y="545" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="567" style="font-size:14px">判定の関数を通らない経路を作れて</text><text x="532" y="586" style="font-size:14px">しまう。lint で見つける必要がある</text><line x1="0" y1="694" x2="800" y2="694" class="dm-rule"/><text x="4" y="722" style="font-size:15px" class="dm-q">検索をどう作るか</text><rect x="186" y="706" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="728" style="font-size:15px">PostgreSQL と pg_bigm で始め、規模</text><text x="198" y="748" style="font-size:15px">に応じて OpenSearch へ移る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0004-postgres-fulltext-search-first.md"><text x="494" y="774" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="804" style="font-size:13px" class="dm-rej">× 最初から OpenSearch を使う</text><rect x="520" y="706" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="728" style="font-size:14px">大きなワークスペースでは性能が足り</text><text x="532" y="747" style="font-size:14px">なくなりうる。関連度の順の並べ替え</text><text x="532" y="766" style="font-size:14px">が弱い</text><line x1="0" y1="821" x2="800" y2="821" class="dm-rule"/><text x="4" y="849" style="font-size:15px" class="dm-q">テナントをどう</text><text x="4" y="869" style="font-size:15px" class="dm-q">分けるか</text><rect x="186" y="833" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="855" style="font-size:15px">共有のスキーマにし、PostgreSQL の</text><text x="198" y="875" style="font-size:15px">RLS で DB でも分離を強制する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0009-pooled-tenancy-with-rls.md"><text x="494" y="901" text-anchor="end" class="dm-adr">ADR-0009 →</text></a><text x="190" y="931" style="font-size:13px" class="dm-rej">× テナントごとに DB を分ける（silo）</text><text x="190" y="948" style="font-size:13px" class="dm-rej">× 共有のスキーマで、分離はアプリのクエリだけ</text><text x="190" y="965" style="font-size:13px" class="dm-rej">で行う</text><rect x="520" y="833" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="855" style="font-size:14px">すべての DB の操作でテナントを設定</text><text x="532" y="874" style="font-size:14px">する必要がある。索引の先頭を</text><text x="532" y="893" style="font-size:14px">workspace_id にしないと遅くなる</text></svg>
+      <svg viewBox="0 0 800 982" role="img" aria-label="メッセージの順序をどう決めるか：チャンネルごとの連番 seq を、投稿と同じトランザクションで振る。配信の正しさをどこで守るか：DB を正本にし、outbox からベストエフォートで配る。抜けはクライアントが差分で取り戻す。リアルタイム配信のバス：Valkey（Redis 互換）の Pub/Sub。同時接続 5 万の MVP には十分で、永続化も要らない。権限判定をどこに置くか：判定関数を 1 か所に置き、API・配信・検索・通知のすべての経路がそれを通る。検索をどう作るか：PostgreSQL と pg_bigm で始め、規模に応じて OpenSearch へ移る。テナントをどう分けるか：共有のスキーマにし、PostgreSQL の RLS で DB でも分離を強制する" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">メッセージの順序を</text><text x="4" y="92" style="font-size:15px" class="dm-q">どう決めるか</text><rect x="186" y="56" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">チャンネルごとの連番 seq を、投稿と</text><text x="198" y="98" style="font-size:15px">同じトランザクションで振る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0001-per-channel-sequence.md"><text x="494" y="124" text-anchor="end" class="dm-adr">ADR-0001 →</text></a><text x="190" y="154" style="font-size:13px" class="dm-rej">× 作成時刻（created_at）</text><text x="190" y="171" style="font-size:13px" class="dm-rej">× Snowflake 型のグローバルな ID</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">採番のたびにチャンネルの行をロック</text><text x="532" y="97" style="font-size:14px">する。書き込みが集中するチャンネル</text><text x="532" y="116" style="font-size:14px">では待ちが出うる</text><line x1="0" y1="188" x2="800" y2="188" class="dm-rule"/><text x="4" y="216" style="font-size:15px" class="dm-q">配信の正しさをどこで</text><text x="4" y="236" style="font-size:15px" class="dm-q">守るか</text><rect x="186" y="200" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="222" style="font-size:15px">DB を正本にし、outbox から</text><text x="198" y="242" style="font-size:15px">ベストエフォートで配る。抜けは</text><text x="198" y="262" style="font-size:15px">クライアントが差分で取り戻す</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0002-db-as-source-of-truth-with-outbox.md"><text x="494" y="288" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="318" style="font-size:13px" class="dm-rej">× Kafka などで配信の経路を exactly-once</text><text x="190" y="335" style="font-size:13px" class="dm-rej">にする</text><text x="190" y="352" style="font-size:13px" class="dm-rej">× API がコミット後に直接 publish する</text><rect x="520" y="200" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="222" style="font-size:14px">Relay という部品が増え、outbox の</text><text x="532" y="241" style="font-size:14px">表の掃除が要る</text><line x1="0" y1="369" x2="800" y2="369" class="dm-rule"/><text x="4" y="397" style="font-size:15px" class="dm-q">リアルタイム配信</text><text x="4" y="417" style="font-size:15px" class="dm-q">のバス</text><rect x="186" y="381" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="403" style="font-size:15px">Valkey（Redis 互換）の Pub/Sub。</text><text x="198" y="423" style="font-size:15px">同時接続 5 万の MVP には十分で、永続</text><text x="198" y="443" style="font-size:15px">化も要らない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0003-redis-pubsub-for-fanout.md"><text x="494" y="469" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="499" style="font-size:13px" class="dm-rej">× NATS</text><text x="190" y="516" style="font-size:13px" class="dm-rej">× Kafka</text><rect x="520" y="381" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="403" style="font-size:14px">購読するチャンネルの数や量がさらに</text><text x="532" y="422" style="font-size:14px">増えると、NATS などへの移行が要</text><text x="532" y="441" style="font-size:14px">りうる</text><line x1="0" y1="533" x2="800" y2="533" class="dm-rule"/><text x="4" y="561" style="font-size:15px" class="dm-q">権限判定をどこに</text><text x="4" y="581" style="font-size:15px" class="dm-q">置くか</text><rect x="186" y="545" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="567" style="font-size:15px">判定関数を 1 か所に置き、API・配信・</text><text x="198" y="587" style="font-size:15px">検索・通知のすべての経路がそれを通る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0005-single-authorization-check.md"><text x="494" y="613" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="643" style="font-size:13px" class="dm-rej">× 各機能がそれぞれ channel_members を見て</text><text x="190" y="660" style="font-size:13px" class="dm-rej">判定する</text><text x="190" y="677" style="font-size:13px" class="dm-rej">× 検索結果から、読めないものを後で除く</text><rect x="520" y="545" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="567" style="font-size:14px">判定関数を通らない経路を作れてしまう。</text><text x="532" y="586" style="font-size:14px">lint で見つける必要がある</text><line x1="0" y1="694" x2="800" y2="694" class="dm-rule"/><text x="4" y="722" style="font-size:15px" class="dm-q">検索をどう作るか</text><rect x="186" y="706" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="728" style="font-size:15px">PostgreSQL と pg_bigm で始め、規模</text><text x="198" y="748" style="font-size:15px">に応じて OpenSearch へ移る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0004-postgres-fulltext-search-first.md"><text x="494" y="774" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="804" style="font-size:13px" class="dm-rej">× 最初から OpenSearch を使う</text><rect x="520" y="706" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="728" style="font-size:14px">大きなワークスペースでは性能が足り</text><text x="532" y="747" style="font-size:14px">なくなりうる。関連度の順の並べ替え</text><text x="532" y="766" style="font-size:14px">が弱い</text><line x1="0" y1="821" x2="800" y2="821" class="dm-rule"/><text x="4" y="849" style="font-size:15px" class="dm-q">テナントをどう</text><text x="4" y="869" style="font-size:15px" class="dm-q">分けるか</text><rect x="186" y="833" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="855" style="font-size:15px">共有のスキーマにし、PostgreSQL の</text><text x="198" y="875" style="font-size:15px">RLS で DB でも分離を強制する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0009-pooled-tenancy-with-rls.md"><text x="494" y="901" text-anchor="end" class="dm-adr">ADR-0009 →</text></a><text x="190" y="931" style="font-size:13px" class="dm-rej">× テナントごとに DB を分ける（silo）</text><text x="190" y="948" style="font-size:13px" class="dm-rej">× 共有のスキーマで、分離はアプリのクエリだけ</text><text x="190" y="965" style="font-size:13px" class="dm-rej">で行う</text><rect x="520" y="833" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="855" style="font-size:14px">すべての DB の操作でテナントを設定</text><text x="532" y="874" style="font-size:14px">する必要がある。索引の先頭を</text><text x="532" y="893" style="font-size:14px">workspace_id にしないと遅くなる</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
   </section>
@@ -1090,9 +1090,9 @@
     <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
     <details class="reveal">
       <summary>この設計の答えと、確かめたいこと</summary>
-      <p>投稿にチャンネルごとの連番 seq を振ります。受け手は番号の飛びで欠けに気づき、DB から差分を取り直します。配信は落ちてよいものにします。</p>
+      <p>投稿にチャンネルごとの連番 seq を振る。受け手は番号が飛んでいれば抜けに気づき、DB から差分を取り直す。配信は、失敗してもよい前提で作る。</p>
       <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
-      <ul class="goals"><li>時刻で並べると欠けに気づけない理由を説明できる</li><li>配信が落ちても投稿が失われない仕組みを説明できる</li><li>検索の結果を後から絞ると何が漏れるかを挙げられる</li></ul>
+      <ul class="goals"><li>時刻で並べると抜けに気づけない理由を説明できる</li><li>配信が落ちても投稿が失われない仕組みを説明できる</li><li>検索結果を後から絞ると何が漏れるかを挙げられる</li></ul>
       <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
     </details>
   </section>
@@ -1106,12 +1106,12 @@
       <tr><td>Huddle（音声・ビデオ）</td><td>作らない。WebRTC / SFU は別の題材（Zoom）</td></tr>
       <tr><td>Slack Connect（組織をまたぐチャンネル）</td><td>作らない。テナントの境界をまたぐ権限が要る</td></tr>
       <tr><td>Canvas・Lists</td><td>作らない。文書の製品は別の題材（Notion）</td></tr>
-      <tr><td>Enterprise Grid（複数ワークスペースの束ね）</td><td>作らない。データモデルの拡張の余地だけ残す</td></tr>
+      <tr><td>Enterprise Grid（複数のワークスペースをまとめて管理する機能）</td><td>作らない。データモデルの拡張の余地だけ残す</td></tr>
       <tr><td>モバイルのネイティブアプリ</td><td>作らない。Web（PWA）で代替。下限は Safari 17</td></tr>
       <tr><td>Workflow Builder</td><td>アプリの基盤（E12）の後に検討</td></tr>
     </table>
     <p>トークンの接頭辞やヘッダーには本家の名前を使わず、<code>&lt;brand&gt;</code> と書きます（例：ボットのトークン <code>&lt;brand&gt;_bot_…</code>）。</p>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/intent.md">intent.md</a> の Non-goals、<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0006-brand-neutral-identifiers.md">ADR-0006</a>（リポジトリ共通）。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/intent.md">intent.md</a> の Non-goals、<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0006-brand-neutral-identifiers.md">ADR-0006</a>（リポジトリ共通）。</div>
   </section>
 
   <section class="s" id="glossary">
@@ -1127,7 +1127,7 @@
       <dt id="g-ast">AST</dt><dd>Abstract Syntax Tree。本文を段落・リンク・メンションなどの節の木として持つ形。</dd>
       <dt id="g-mention">メンション</dt><dd>@名前 で特定の人に気づかせる印。通知とバッジの対象になる。</dd>
       <dt id="g-broadcast">一斉通知</dt><dd>@here・@channel・@everyone。チャンネルやワークスペースの多くの人にまとめて知らせる。</dd>
-      <dt id="g-seq">seq</dt><dd>チャンネルの中で、状態を変える操作ごとに 1 ずつ増える連番。順序・欠けの検知・既読の位置に使う。</dd>
+      <dt id="g-seq">seq</dt><dd>チャンネルの中で、状態を変える操作ごとに 1 ずつ増える連番。順序・抜けの検知・既読の位置に使う。</dd>
       <dt id="g-websocket">WebSocket</dt><dd>ブラウザとサーバーの間で、双方向に送り合える張りっぱなしの接続。</dd>
       <dt id="g-gateway">Gateway</dt><dd>WebSocket の接続を持ち、購読に応じてイベントを配るサーバー。書き込みはしない。</dd>
       <dt id="g-pubsub">Pub/Sub</dt><dd>送り手が名前付きの経路に流し、その経路を購読している受け手全員に届く仕組み。保存はしない。</dd>
@@ -1137,7 +1137,7 @@
       <dt id="g-webpush">Web Push</dt><dd>ブラウザを閉じていても通知を届ける標準の仕組み。ブラウザの提供元の Push サービスを経由する。</dd>
       <dt id="g-vapid">VAPID</dt><dd>Voluntary Application Server Identification。Web Push で送り手のサーバーを鍵で名乗る方式（RFC 8292）。</dd>
       <dt id="g-ngram">N-gram</dt><dd>文字列を N 文字ずつずらして切った断片。2 文字なら bigram。</dd>
-      <dt id="g-pgbigm">pg_bigm</dt><dd>PostgreSQL の拡張。2 文字の断片で全文検索の索引（GIN）を作り、<code>LIKE</code> の部分一致を速くする。</dd>
+      <dt id="g-pgbigm">pg_bigm</dt><dd>PostgreSQL の拡張。2 文字の断片で全文検索用の索引（GIN）を作り、<code>LIKE</code> の部分一致を速くする。</dd>
       <dt id="g-morph">形態素解析</dt><dd>辞書を使って文を意味のある語に区切る処理。Sudachi・Kuromoji など。</dd>
       <dt id="g-entitlement">entitlement</dt><dd>プランや個別の契約から決まる、ワークスペースが使える容量と機能の値。</dd>
       <dt id="g-sso">SSO</dt><dd>Single Sign-On。会社の認証基盤（SAML・OIDC）でログインさせる仕組み。</dd>
@@ -1150,7 +1150,7 @@
   <section class="s" id="reading">
     <h2>読む順</h2>
     <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/intent.md">intent.md</a>（約 6 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/README.md">architecture/README.md</a> の 1 節（約 11 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0002-db-as-source-of-truth-with-outbox.md">ADR-0002</a>（約 1 分）。残りは、気になった節から読みます。</p></div>
-    <p>この資料の順に、設計の文書を読むとつながります。</p>
+    <p>この資料の順に、設計文書を読むとつながります。</p>
     <div class="reading">
       <ol>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/intent.md">intent.md</a> <span>— 何を、なぜ作るか。MVP と Non-goals</span></li>
@@ -1163,7 +1163,7 @@
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/identity-and-access.md">identity-and-access.md</a> <span>— 認証、ロール、決定表</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/data-model.md">data-model.md</a> <span>— 表の正本と不変条件</span></li>
         <li><a href="https://github.com/shoito/rebuilds/tree/main/systems/slack/docs/decisions">decisions/</a> <span>— 残りの ADR（基盤、セキュリティ、アプリ、プラン）</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/design-log.md">architecture/design-log.md</a> <span>— 決めた経緯。設計の工程ごとに決めたことと、その理由</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/design-log.md">architecture/design-log.md</a> <span>— 決めた経緯。設計工程ごとに決めたことと、その理由</span></li>
       </ol>
     </div>
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>

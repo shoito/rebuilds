@@ -3,7 +3,7 @@
 `legal.*` のバージョンと変更、テナントの表明、捜査機関の照会、保全、取り出し。振る舞いは [regulatory-compliance-japan.md](../regulatory-compliance-japan.md)。方針は [ADR-0066](../../decisions/0066-legal-config-catalog-and-privacy-side-defaults.md)・[ADR-0067](../../decisions/0067-legal-request-and-preservation.md)。
 
 - 法令に関わる値の結論は書かない。`legal.*` の鍵の一覧と未設定の時の向きは [regulatory-compliance-japan.md](../regulatory-compliance-japan.md) の 4.2 節が正本で、値は AppConfig にある。
-- `legal_requests`・`legal_holds`・`legal_exports` は法務とセキュリティの役割だけが読み書きする。AI エージェントは経路を持たない（ADR-0067、[ADR-0013](../../decisions/0013-agent-boundaries.md)）。操作は監査のアカウントへハッシュの連鎖で写す。
+- `legal_requests`・`legal_holds`・`legal_exports` は法務とセキュリティの役割だけが読み書きする。AI エージェントは経路を持たない（ADR-0067、[ADR-0013](../../decisions/0013-agent-boundaries.md)）。操作は監査のアカウントへハッシュチェーンでコピーする。
 
 ## 1. ER 図
 
@@ -94,7 +94,7 @@ erDiagram
 
 ### 2.4 `legal_requests`
 
-捜査機関などの照会の案件。書類そのものは法務の保管の場所。区分 A。
+捜査機関などの照会の案件。書類そのものは法務の保管場所。区分 A。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -110,7 +110,7 @@ erDiagram
 
 ### 2.5 `legal_holds`
 
-保全。範囲のイベントは保持の期間を過ぎても消さない（DT-LOG-002 の行 1。I13）。区分 A。
+保全。範囲のイベントは保持期間を過ぎても消さない（DT-LOG-002 の行 1。I13）。区分 A。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -124,7 +124,7 @@ erDiagram
 | `approved_by` | `text[]` | NOT NULL | |
 | `released_at` | `timestamptz` | NULL | |
 
-- 消去の Worker は、消す前に `(tenant_id, event_type, day)` が有効な保全の範囲に入らないことを確かめる。
+- 消去の Worker は、消す前に `(tenant_id, event_type, day)` が有効な保全の範囲に入らないことを確認する。
 
 ### 2.6 `legal_exports`
 
@@ -134,7 +134,7 @@ erDiagram
 | --- | --- | --- | --- |
 | `export_id` | `uuid` | NOT NULL | 主キー |
 | `request_id`・`hold_id` | `uuid` | NOT NULL | |
-| `operators` | `text[]` | NOT NULL | セキュリティの担当と Ops の責任者（JIT 4 時間） |
+| `operators` | `text[]` | NOT NULL | セキュリティ担当と Ops の責任者（JIT 4 時間） |
 | `file_hash` | `bytea` | NOT NULL | |
 | `event_count` | `bigint` | NOT NULL | |
 | `resolved_user` | `boolean` | NOT NULL | |

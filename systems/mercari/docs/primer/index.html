@@ -16,11 +16,11 @@
 <meta property="og:site_name" content="rebuilds">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Mercari の前提知識 | rebuilds">
-<meta property="og:description" content="Mercari の再構築の設計の文書を読む前に知っておくとよい、C2C のフリマの登場人物、取引の流れと期限、一品の一回の購入、預かりと複式簿記の台帳、売上金・ポイント・振込、資金決済法の枠組み、匿名の配送と住所の金庫、日本語の検索と保存した検索、価格の提案、T&amp;S、評価、本人確認、日本の法令の枠組み。">
+<meta property="og:description" content="Mercari の再構築の設計文書を読む前に知っておくとよい、C2C のフリマの登場人物、取引の流れと期限、一品の一回の購入、預かりと複式簿記の台帳、売上金・ポイント・振込、資金決済法の枠組み、匿名配送と住所の保管庫、日本語の検索と保存した検索、価格の提案、T&amp;S、評価、本人確認、日本の法令の枠組み。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/mercari/docs/primer/">
 <meta property="og:image" content="https://shoito.github.io/rebuilds/systems/mercari/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="Mercari の再構築の設計の文書を読む前に知っておくとよい、C2C のフリマの登場人物、取引の流れと期限、一品の一回の購入、預かりと複式簿記の台帳、売上金・ポイント・振込、資金決済法の枠組み、匿名の配送と住所の金庫、日本語の検索と保存した検索、価格の提案、T&amp;S、評価、本人確認、日本の法令の枠組み。">
+<meta name="description" content="Mercari の再構築の設計文書を読む前に知っておくとよい、C2C のフリマの登場人物、取引の流れと期限、一品の一回の購入、預かりと複式簿記の台帳、売上金・ポイント・振込、資金決済法の枠組み、匿名配送と住所の保管庫、日本語の検索と保存した検索、価格の提案、T&amp;S、評価、本人確認、日本の法令の枠組み。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261223f">
@@ -32,26 +32,26 @@
     <h1>フリマアプリの設計を読む前に</h1>
     <!-- generated:intro -->
     <p class="hook-q">数千人が同時に押しても、なぜ一人にだけ売れるのか</p>
-    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：SQL の UPDATE と一意の索引、トランザクションの基本</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：SQL の UPDATE と一意索引、トランザクションの基本</p>
     <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
-    <p class="lead">個人どうしの売買（C2C）の登場人物、取引の流れと期限、「一品は一回だけ売る」の難しさ、代金の預かりと複式簿記の台帳、売上金・ポイント・振込、資金決済法の枠組み、匿名の配送と住所の金庫、日本語の検索と保存した検索、価格の提案、偽ブランドと写真の使い回しの検出、メッセージの悪用と通信の秘密、評価、本人確認、日本の法令の枠組みを、設計の文書の読み方とつなげて説明します。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>に、カード決済と台帳の基礎は <a href="../../../stripe/docs/primer/index.html">Stripe の資料</a>に、熱い行とコンビニ払いは <a href="../../../shopify/docs/primer/index.html">Shopify の資料</a>に、モデレーションの基礎は <a href="../../../x/docs/primer/index.html">X の資料</a>にあります。</p>
+    <p class="lead">1 点しかない品を、同時に押した 2 人のうち 1 人だけに売る。代金は品が届くまで預かり、住所は互いに見せない。個人どうしの売買を成り立たせる仕組みを、取引の流れ、お金、配送、検索、不正の検出の順に説明します。資金決済法や本人確認など、日本の法令の枠組みにも触れます。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>に、カード決済と台帳の基礎は <a href="../../../stripe/docs/primer/index.html">Stripe の資料</a>に、ホットな行とコンビニ払いは <a href="../../../shopify/docs/primer/index.html">Shopify の資料</a>に、モデレーションの基礎は <a href="../../../x/docs/primer/index.html">X の資料</a>にあります。</p>
     <!-- generated:audience -->
-    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>確かめてから挿入する購入が、なぜ二人に売れてしまうかを説明できる</li><li>預かった代金が、振り替えか返金の一方にだけ 1 回動く仕組みを説明できる</li><li>匿名の配送で、誰が住所を見て、誰が見ないかを説明できる</li></ul></div>
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>確かめてから挿入する購入が、なぜ二人に売れてしまうかを説明できる</li><li>預かった代金が、振り替えか返金の一方にだけ 1 回動く仕組みを説明できる</li><li>匿名配送で、誰が住所を見て、誰が見ないかを説明できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#product"><strong>25 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計判断の地図へ</span></a>
     </nav>
     <details class="before">
       <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
       <ul>
-        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>ADR-0001</strong> などは、設計判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
         <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
         <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
         <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
       </ul>
-      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#states">ステートマシンと決定表</a>・<a href="../../../../docs/primer/index.html#ledger">台帳：残高を書き換えない</a>・<a href="../../../../docs/primer/index.html#outbox">正本と outbox</a>・<a href="../../../../docs/primer/index.html#idempotency">冪等：同じ要求を 2 回送っても 1 回分</a></p>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#states">ステートマシンと決定表</a>・<a href="../../../../docs/primer/index.html#ledger">台帳：残高を書き換えない</a>・<a href="../../../../docs/primer/index.html#outbox">正本と outbox</a>・<a href="../../../../docs/primer/index.html#idempotency">冪等：同じリクエストを 2 回送っても 1 回分</a></p>
     </details>
     <!-- /generated:audience -->
   </header>
@@ -71,13 +71,13 @@
     <h2>素朴に作ると、何が壊れるか</h2>
     <p>本家で起きたことではなく、いちばん素直な作り方を選んだと仮定した思考実験です。</p>
     <div class="compare scene">
-      <div class="bad"><span class="label">素朴に作ると</span><p>購入の要求が来たら、出品が販売中かを SELECT で確かめ、販売中なら取引を作る。</p></div>
+      <div class="bad"><span class="label">素朴に作ると</span><p>購入のリクエストが来たら、出品が販売中かを SELECT で確かめ、販売中なら取引を作る。</p></div>
     </div>
     <details class="reveal">
       <summary>何が壊れるか、考えてから開く</summary>
       <div class="compare scene">
-        <div class="bad"><span class="label">壊れる場面</span><p>限定品に同じ 1 秒で数千人が「購入」を押すと、確かめた後に別の要求が割り込み、二人に売れる。片方には謝罪と返金になる。</p></div>
-        <div class="good"><span class="label">この設計では</span><p>販売中の行だけを変える条件つきの 1 文の更新と、出品ごとに進行中の取引を 1 つに限る部分一意の索引で、DB が守る。</p><p><a href="#single-purchase">仕組みを読む →</a></p></div>
+        <div class="bad"><span class="label">壊れる場面</span><p>限定品に同じ 1 秒で数千人が「購入」を押すと、確かめた後に別のリクエストが割り込み、二人に売れる。片方には謝罪と返金になる。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>販売中の行だけを変える条件付きの 1 文の更新と、出品ごとに進行中の取引を 1 つに限る部分一意索引で、DB が守る。</p><p><a href="#single-purchase">仕組みを読む →</a></p></div>
       </div>
     </details>
   </section>
@@ -86,47 +86,47 @@
     <h2>5 分で読む要点</h2>
     <p>Mercari は、個人がスマートフォンで品を出し、知らない相手と売り買いし、売れたお金を次の買い物や振込に使えるフリマです。この設計は、7 つの価値のうち「二人に売らない・預かったお金は 1 回だけ動く・住所を知られない」を中心に置きます。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 268" role="img" aria-label="売り手、買い手、運用者（CS・審査・財務）が、フリマの基盤を使う。フリマの基盤は決済の提供者・提携銀行、運送会社、eKYC の提供者とつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="75" style="font-size:15px" text-anchor="middle">売り手</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">出品・発送・売上金</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">買い手</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">検索・購入・受取評価</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="194" style="font-size:15px" text-anchor="middle">運用者（CS・審査・</text><text x="80" y="212" style="font-size:15px" text-anchor="middle">財務）</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">審査と問い合わせ</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="66" style="font-size:15px" text-anchor="middle">決済の提供者・</text><text x="720" y="84" style="font-size:15px" text-anchor="middle">提携銀行</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">決済・振込・明細</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">運送会社</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">匿名の配送と追跡</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">eKYC の提供者</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">本人確認</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">フリマの基盤</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">取引のステートマシン</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">台帳（複式簿記）</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">検索（OpenSearch）</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">T&amp;S のパイプライン</text></svg>
+      <svg viewBox="0 0 800 268" role="img" aria-label="売り手、買い手、運用者（CS・審査・財務）が、フリマの基盤を使う。フリマの基盤は決済代行会社・提携銀行、運送会社、eKYC の提供者とつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="75" style="font-size:15px" text-anchor="middle">売り手</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">出品・発送・売上金</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">買い手</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">検索・購入・受取評価</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="194" style="font-size:15px" text-anchor="middle">運用者（CS・審査・</text><text x="80" y="212" style="font-size:15px" text-anchor="middle">財務）</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">審査と問い合わせ</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="66" style="font-size:15px" text-anchor="middle">決済代行会社・</text><text x="720" y="84" style="font-size:15px" text-anchor="middle">提携銀行</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">決済・振込・明細</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">運送会社</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">匿名配送と追跡</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">eKYC の提供者</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">本人確認</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">フリマの基盤</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">取引のステートマシン</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">台帳（複式簿記）</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">検索（OpenSearch）</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">T&amp;S のパイプライン</text></svg>
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>一品は一回だけ売る</h3><p>購入は 2 段で DB が守ります。販売中の行だけを変える 1 文の更新（条件つきの更新）と、出品ごとに進行中の取引を 1 つに限る索引（部分一意の索引）です。手前のキャッシュ（Valkey）の先着の印は、流量を絞るだけです。</p><p><a href="#single-purchase">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>一品は一回だけ売る</h3><p>購入は 2 段で DB が守ります。販売中の行だけを変える 1 文の更新（条件付き更新）と、出品ごとに進行中の取引を 1 つに限る索引（部分一意索引）です。手前のキャッシュ（Valkey）の先着マーカーは、流量を絞るだけです。</p><p><a href="#single-purchase">詳しく →</a></p></div>
       <div class="card"><p class="point-n">2</p><h3>代金は取引ごとの預かりに置く</h3><p>買い手の代金は、書き換えずに足していくだけの帳簿（追記だけの複式簿記の台帳）で、取引ごとの預かりの口座に置きます。売り手への振り替えか買い手への返金の、どちらか一方だけが 1 回起きます。</p><p><a href="#escrow">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>住所は金庫に置き、相手に出さない</h3><p>住所は配送ごとの写しを暗号化して、鍵で守る保管庫（金庫）に置きます。配送の部品（shipping）だけが復号して運送会社へ渡し、売り手の画面には QR だけを出します。</p><p><a href="#shipping">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>住所は保管庫に置き、相手に出さない</h3><p>住所は配送ごとのコピーを暗号化して、鍵で守る保管庫（保管庫）に置きます。配送の部品（shipping）だけが復号して運送会社へ渡し、売り手の画面には QR だけを出します。</p><p><a href="#shipping">詳しく →</a></p></div>
     </div>
-    <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：お金の正本を、取引ごとの預かりの口座を持つ追記だけの複式簿記の台帳にする。お金の動きをすべて仕訳で説明して照合でき、売り手への振り替えと返金の排他を DB の一意の制約で守れるためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0003-escrow-and-double-entry-ledger.md">ADR-0003</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
+    <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：お金の正本を、取引ごとの預かりの口座を持つ追記だけの複式簿記の台帳にする。お金の動きをすべて仕訳で説明して照合でき、売り手への振り替えと返金の排他を DB の一意制約で守れるためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0003-escrow-and-double-entry-ledger.md">ADR-0003</a>）</p></div>
+    <p class="hint">続きは、次の節から順に読みます。設計判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
 
   <section class="s" id="product">
     <h2>フリマアプリは何をするサービスか</h2>
-    <p>Mercari は、個人が家の使わない品をスマートフォンで出し、知らない個人に売る <a class="t" href="#g-c2c">C2C</a> のフリマです。本家の日本のマーケットプレイスの月間の利用者は 2,419 万人（2026 年 6 月期の第 4 四半期）です。運営は代金を預かり、取引が終わると、販売の手数料（10%）を引いて売り手に渡します。</p>
+    <p>Mercari は、個人が家の使わない品をスマートフォンで出し、知らない個人に売る <a class="t" href="#g-c2c">C2C</a> のフリマです。本家の日本のマーケットプレイスの月間の利用者は 2,419 万人（2026 年 6 月期の第 4 四半期）です。運営は代金を預かり、取引が終わると、販売手数料（10%）を引いて売り手に渡します。</p>
     <pre class="mermaid">flowchart LR
   SE["売り手"] -- "出品する・発送する" --> SYS["このシステム<br>(代金を預かる)"]
   BU["買い手"] -- "探す・買う・受取評価" --> SYS
-  SYS -- "支払い" --> PAY["決済の提供者"]
-  SYS -- "匿名の配送の手配" --> CA["運送会社"]
-  CA -. "配送の事象" .-> SYS
+  SYS -- "支払い" --> PAY["決済代行会社"]
+  SYS -- "匿名配送の手配" --> CA["運送会社"]
+  CA -. "配送のイベント" .-> SYS
   SYS -- "売上金の振込" --> BK["提携銀行"]
   OP["運用者・CS"] -- "審査・介入" --> SYS</pre>
     <div class="cards">
-      <div class="card" data-frag><h3>売り手</h3><p>写真を撮り、題名・状態・価格を決めて<a class="t" href="#g-listing">出品</a>します。初めて売る人が多く、相場がわかりません。</p></div>
+      <div class="card" data-frag><h3>売り手</h3><p>写真を撮り、題名・状態・価格を決めて<a class="t" href="#g-listing">出品</a>します。初めて売る人が多く、相場が分かりません。</p></div>
       <div class="card" data-frag><h3>買い手</h3><p>中古の品を安く探します。相場を調べる人、欲しい品の新着を待つ人がいます。</p></div>
-      <div class="card" data-frag><h3>運用者・CS</h3><p>問い合わせ、取引への介入（取り消し・返金・売上金の保留）、出品の審査、偽ブランドの確かめをします。</p></div>
+      <div class="card" data-frag><h3>運用者・CS</h3><p>問い合わせ、取引への介入（取り消し・返金・売上金の保留）、出品の審査、偽ブランドの確認をします。</p></div>
     </div>
     <div class="compare">
       <div class="bad"><h3>B2C の EC（Shopify など）</h3><p>事業者が在庫を数で持ち、同じ品を何個も売ります。売り手は事業者で、住所と名前を表示します。代金は事業者に入ります。</p></div>
       <div class="good"><h3>C2C のフリマ</h3><p>1 つの出品は 1 点だけで、売れたら終わりです。売り手も買い手も個人で、互いに信用できず、住所も知られたくありません。だから運営が<strong>代金を預かり</strong>、<strong>配送を匿名にし</strong>、<strong>取引の状態と期限</strong>を管理します。</p></div>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/intent.md">intent.md</a> の Problem と 7 つの価値、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/README.md">architecture/README.md</a> の 1.4 節（本家の形と、意図した違い）。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/intent.md">intent.md</a> の Problem と 7 つの価値、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/README.md">architecture/README.md</a> の 1.4 節（本家の仕様と、意図した違い）。</small></p>
   </section>
 
   <section class="s" id="lifecycle">
     <h2>取引の流れと期限</h2>
-    <p>購入から完了まで、どの段にも期限があります。期限を過ぎると、システムが自動で次の状態に進めます。値はこの設計の既定で、本家に寄せたものと本システムの値があります。</p>
+    <p>購入から完了まで、どの段階にも期限があります。期限を過ぎると、システムが自動で次の状態に進めます。値はこの設計の既定で、本家に寄せたものと本システムの値があります。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="取引の 6 つの段と期限。購入（created）で出品は取引中になる。支払い（paid）はカードが 30 分、コンビニ払いは 3 日目の終わりまで。発送（shipped）は選んだ日数の上限の翌日の終わりまで。配達（delivered）だけでは進まない。受取評価（received）がなければ発送の 9 日後 13:00 に自動で完了へ進む。完了（completed）は受取評価から 72 時間で評価なしでも進む。発送の後、受取評価の前に問題が報告されると、紛争として期限を止める">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="取引の 6 つの段階と期限。購入（created）で出品は取引中になる。支払い（paid）はカードが 30 分、コンビニ払いは 3 日目の終わりまで。発送（shipped）は選んだ日数の上限の翌日の終わりまで。配達（delivered）だけでは進まない。受取評価（received）がなければ発送の 9 日後 13:00 に自動で完了へ進む。完了（completed）は受取評価から 72 時間で評価なしでも進む。発送後、受取評価前に問題が報告されると、紛争として期限を止める">
         <rect x="14" y="40" width="112" height="56" rx="6" class="v-box"/>
         <text x="70" y="64" class="v-mid">購入</text>
         <text x="70" y="84" class="v-mid v-small v-mono">created</text>
@@ -166,35 +166,35 @@
         <text x="400" y="212" class="v-mid v-small">期限を止め、再開で後ろへずらす</text>
         <text x="400" y="266" class="v-mid v-strong">期限は DB の列に持ち、1 分ごとの deadline-runner が次へ進める</text>
       </svg>
-      <figcaption>どの段にも期限がある。発送が遅れたら、買い手は取り消しを申し出られ、売り手は断れない</figcaption>
+      <figcaption>どの段階にも期限がある。発送が遅れたら、買い手は取り消しを申し出られ、売り手は断れない</figcaption>
     </figure>
     <div class="stepper doc-only">
       <ol>
         <li><strong>購入</strong>：買い手が「購入」を押し、<a class="t" href="#g-transaction">取引</a>ができます。出品は「取引中」になり、他の人は買えません。</li>
-        <li><strong>支払い</strong>：カードは購入の時に<a class="t" href="#g-capture">売上を確定</a>します（期限 30 分）。<a class="t" href="#g-konbini">コンビニ払い</a>は、購入日を含む 3 日目の 23:59:59 までに入金を待ちます（本家に寄せた値）。期限が来たら、先に決済の提供者で支払いを閉じてから、取引を終えます。</li>
+        <li><strong>支払い</strong>：カードは購入時に<a class="t" href="#g-capture">売上を確定</a>します（期限 30 分）。<a class="t" href="#g-konbini">コンビニ払い</a>は、購入日を含む 3 日目の 23:59:59 までに入金を待ちます（本家に寄せた値）。期限が来たら、先に決済代行会社で支払いを閉じてから、取引を終えます。</li>
         <li><strong>発送</strong>：売り手は選んだ「発送までの日数」（1〜2・2〜3・4〜7 日）の上限の翌日の 23:59:59 までに発送します。運送会社の引き受けで「発送済み」になります。</li>
         <li><strong>配達</strong>：運送会社が「配達済み」を知らせます。ただし、これだけでは取引は進み切りません。</li>
-        <li><strong><a class="t" href="#g-receipt">受取評価</a></strong>：買い手が中身を確かめて「受け取った」と評価します。しなければ、発送の 9 日後の 13:00 に<a class="t" href="#g-auto-complete">自動の完了</a>が働きます。</li>
+        <li><strong><a class="t" href="#g-receipt">受取評価</a></strong>：買い手が中身を確かめて「受け取った」と評価します。しなければ、発送の 9 日後の 13:00 に<a class="t" href="#g-auto-complete">自動完了</a>が動きます。</li>
         <li><strong>売り手の評価 → 完了</strong>：売り手が買い手を評価すると完了です。受取評価から 72 時間で、評価なしでも完了します（本システムの値）。完了で、預かった代金が売り手の<a class="t" href="#g-proceeds">売上金</a>になります。</li>
       </ol>
     </div>
     <p>途中で問題が報告されると<a class="t" href="#g-dispute">紛争</a>になり、期限は止まります。運用の判断で再開すると、止めた時間だけ期限を後ろにずらします。期限はプロセスのタイマーでなく、DB の列と 1 分ごとの <a class="t" href="#g-deadline-runner"><code>deadline-runner</code></a> で動かします。</p>
-    <p class="doc-only"><small>設計で効くところ：期限の表と例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/transactions-and-state-machine.md">transactions-and-state-machine.md</a> の 7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0025-transaction-decision-table-and-deadline-pause.md">ADR-0025</a>。キャンセルの規則は同じ文書の 8 節と <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0027-cancellation-rules-and-listing-restoration.md">ADR-0027</a>。</small></p>
+    <p class="doc-only"><small>設計文書：期限の表と例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/transactions-and-state-machine.md">transactions-and-state-machine.md</a> の 7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0025-transaction-decision-table-and-deadline-pause.md">ADR-0025</a>。キャンセルの規則は同じ文書の 8 節と <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0027-cancellation-rules-and-listing-restoration.md">ADR-0027</a>。</small></p>
   </section>
 
   <section class="s" id="states">
     <h2>取引のステートマシン</h2>
-    <p>取引は明示の状態を持ち、遷移は 1 つの遷移の関数と決定表（DT-TXN-001）だけが書きます。下の図は主な遷移だけを描いたものです。</p>
+    <p>取引は明示の状態を持ち、遷移は 1 つの遷移関数と決定表（DT-TXN-001）だけが書きます。下の図は主な遷移だけを描いたものです。</p>
     <pre class="mermaid">stateDiagram-v2
     [*] --> created: 購入
     created --> paid: 支払いの成功
-    created --> payment_expired: 支払いの期限
+    created --> payment_expired: 支払い期限
     created --> cancelled: 支払いの失敗
     paid --> shipped: 運送会社の引き受け
     paid --> cancelled: 取り消し（合意・措置）
     shipped --> delivered: 配達済み
-    shipped --> received: 受取評価・自動の完了
-    delivered --> received: 受取評価・自動の完了
+    shipped --> received: 受取評価・自動完了
+    delivered --> received: 受取評価・自動完了
     received --> completed: 売り手の評価・期限
     shipped --> disputed: 問題の報告
     delivered --> disputed: 問題の報告
@@ -204,35 +204,35 @@
     cancelled --> [*]
     payment_expired --> [*]</pre>
     <ul>
-      <li data-frag>状態には順位があります（<code>created</code> 0 &lt; <code>paid</code> 1 &lt; … &lt; <code>completed</code> 5）。遅れて届いた事象で、後ろに戻しません。</li>
-      <li data-frag>出品にも別のステートマシンがあります（<code>on_sale</code> → <code>trading</code> → <code>sold</code> など 9 つ）。取引が取り消されると、発送の前なら <code>on_sale</code>、後なら <code>paused</code> に戻ります。</li>
+      <li data-frag>状態には順位があります（<code>created</code> 0 &lt; <code>paid</code> 1 &lt; … &lt; <code>completed</code> 5）。遅れて届いたイベントで、後ろに戻しません。</li>
+      <li data-frag>出品にも別のステートマシンがあります（<code>on_sale</code> → <code>trading</code> → <code>sold</code> など 9 つ）。取引が取り消されると、発送前なら <code>on_sale</code>、後なら <code>paused</code> に戻ります。</li>
     </ul>
     <div class="quiz" data-answer="2">
-      <p class="q">運送会社から「配達済み」の事象が届きました。取引を完了にして、売り手に売上金を渡してよいですか？</p>
+      <p class="q">運送会社から「配達済み」のイベントが届きました。取引を完了にして、売り手に売上金を渡してよいですか？</p>
       <div class="opts">
         <button data-why="届いた品が説明と違うことがあります。配達済みは受取評価を促すだけで、取引を完了にしません。">よい。配達済みなら品は買い手に届いている</button>
-        <button>よくない。受取評価か自動の完了を待つ</button>
+        <button>よくない。受取評価か自動完了を待つ</button>
         <button>よい。ただし 24 時間待ってから渡す</button>
       </div>
-      <p class="why">買い手が中身を確かめる時間を残すため、配達済みは受取評価を促すだけで、完了は買い手の受取評価か、発送の 9 日後の自動の完了を待ちます。届いたなら渡してよいと考えがちですが、届いた品が説明と違うことがあります（ADR-0002・ADR-0006、決定表の行 31・32）。</p>
+      <p class="why">買い手が中身を確かめる時間を残すため、配達済みは受取評価を促すだけで、完了は買い手の受取評価か、発送の 9 日後の自動完了を待ちます。届いたなら渡してよいと考えがちですが、届いた品が説明と違うことがあります（ADR-0002・ADR-0006、決定表の行 31・32）。</p>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/transactions-and-state-machine.md">transactions-and-state-machine.md</a> の 4 節（全部の遷移）と 6 節（決定表）、出品の状態は <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0011-listing-state-machine-and-versions.md">ADR-0011</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/transactions-and-state-machine.md">transactions-and-state-machine.md</a> の 4 節（すべての遷移）と 6 節（決定表）、出品の状態は <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0011-listing-state-machine-and-versions.md">ADR-0011</a>。</small></p>
   </section>
 
   <section class="s" id="single-purchase">
     <h2>一品は一回だけ売る</h2>
     <p>限定品が出た直後の 1 秒に、数千人が「購入」を押します。在庫が 1 個しかない<a class="t" href="#g-hot-listing">人気の出品</a>で、二人に売ると片方への謝罪と返金になります。この設計は 3 段で守ります。</p>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="人気の出品に、同じ 1 秒に数千件の購入が来る。Valkey の先着の印（SET NX）を取れた 1 件だけを DB へ通し、残りには手続き中を返す。DB では status が on_sale の行だけを更新する条件つきの更新が 1 行を更新し、同じトランザクションで取引を作る。印が消えて 2 件目が DB に届いても、更新は 0 行で拒まれる。最後に部分一意の索引が、終わっていない取引を出品ごとに 1 つに限る">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="人気の出品に、同じ 1 秒に数千件の購入が来る。Valkey の先着マーカー（SET NX）を取れた 1 件だけを DB へ通し、残りには手続き中を返す。DB では status が on_sale の行だけを更新する条件付き更新が 1 行を更新し、同じトランザクションで取引を作る。フラグが消えて 2 件目が DB に届いても、更新は 0 行で拒否される。最後に部分一意索引が、終わっていない取引を出品ごとに 1 つに限る">
         <g data-step="1">
           <rect x="20" y="40" width="150" height="56" rx="6" class="v-box"/>
-          <text x="95" y="64" class="v-mid">購入の要求</text>
+          <text x="95" y="64" class="v-mid">購入のリクエスト</text>
           <text x="95" y="84" class="v-mid v-small">同じ 1 秒に数千件</text>
           <rect x="240" y="40" width="170" height="56" rx="6" class="v-box v-muted"/>
-          <text x="325" y="64" class="v-mid">先着の印</text>
+          <text x="325" y="64" class="v-mid">先着マーカー</text>
           <text x="325" y="84" class="v-mid v-small v-mono">Valkey SET NX</text>
           <rect x="470" y="40" width="230" height="56" rx="6" class="v-box v-accent"/>
-          <text x="585" y="64" class="v-mid">条件つきの更新</text>
+          <text x="585" y="64" class="v-mid">条件付き更新</text>
           <text x="585" y="84" class="v-mid v-small v-mono">WHERE status = 'on_sale'</text>
         </g>
         <g data-step="2">
@@ -253,67 +253,67 @@
         </g>
         <g data-step="5">
           <path d="M95,96 V200 H466" class="v-line v-ng v-dash" marker-end="url(#v-arrow-ng)"/>
-          <text x="280" y="192" class="v-mid v-label v-ng">印が消えて 2 件目が届く</text>
+          <text x="280" y="192" class="v-mid v-label v-ng">フラグが消えて 2 件目が届く</text>
           <rect x="470" y="178" width="230" height="44" rx="6" class="v-box v-ng"/>
           <text x="585" y="205" class="v-mid">0 行 → 拒否する</text>
         </g>
         <g data-step="6">
           <rect x="470" y="236" width="230" height="56" rx="6" class="v-box v-ok v-strong"/>
-          <text x="585" y="260" class="v-mid">部分一意の索引</text>
+          <text x="585" y="260" class="v-mid">部分一意索引</text>
           <text x="585" y="280" class="v-mid v-small">終わっていない取引は 1 つ</text>
         </g>
       </svg>
       <ol class="viz-cap">
         <li>人気の出品に、同じ 1 秒で数千件の「購入」が来る。守りは 3 段。</li>
-        <li>全員がまず Valkey の先着の印（<code>SET … NX PX 15000</code>）を取りに行く。</li>
-        <li>取れた 1 件だけを DB へ通し、残りにはすぐ「手続き中」を返す。印は流量を絞るだけ。</li>
+        <li>全員がまず Valkey の先着マーカー（<code>SET … NX PX 15000</code>）を取りに行く。</li>
+        <li>取れた 1 件だけを DB へ通し、残りにはすぐ「手続き中」を返す。フラグは流量を絞るだけ。</li>
         <li>DB は <code>status = 'on_sale'</code> とバージョンと価格が一致する行だけを更新する。1 行を更新できたら、同じトランザクションで取引を作る。</li>
-        <li>障害や期限切れで印が消え、2 件目が DB に届いても、もう <code>on_sale</code> でないので 0 行で拒まれる。</li>
-        <li>最後の守りは、取引の表の「出品ごとに、終わっていない取引は 1 つ」の部分一意の索引。</li>
+        <li>障害や期限切れでフラグが消え、2 件目が DB に届いても、もう <code>on_sale</code> でないので 0 行で拒否される。</li>
+        <li>最後の防御は、取引の表の「出品ごとに、終わっていない取引は 1 つ」の部分一意索引。</li>
       </ol>
-      <figcaption>速さは Valkey が、正しさは DB が受け持つ。印が消えても二人には売れない</figcaption>
+      <figcaption>速さは Valkey が、正しさは DB が受け持つ。フラグが消えても二人には売れない</figcaption>
     </figure>
     <div class="stepper doc-only">
       <ol>
-        <li><strong><a class="t" href="#g-first-come">先着の印</a></strong>（<a class="t" href="#g-valkey">Valkey</a>）：<code>SET purchase:{id} &lt;attempt&gt; NX PX 15000</code>。取れた 1 件だけを DB へ通し、残りにすぐ「手続き中」を返します。流量を絞るだけで、正本ではありません。</li>
-        <li><strong><a class="t" href="#g-conditional-update">条件つきの更新</a></strong>：<code>UPDATE listings SET status = 'trading' … WHERE status = 'on_sale' AND version = $seen AND price = $seen</code>。1 行を更新できた要求だけが、同じトランザクションで取引を挿入します。</li>
-        <li><strong><a class="t" href="#g-partial-unique">部分一意の索引</a></strong>：取引の表に「<code>listing_id</code> ごとに、終わっていない取引は 1 つ」の索引を張ります。最後の守りです。</li>
+        <li><strong><a class="t" href="#g-first-come">先着マーカー</a></strong>（<a class="t" href="#g-valkey">Valkey</a>）：<code>SET purchase:{id} &lt;attempt&gt; NX PX 15000</code>。取れた 1 件だけを DB へ通し、残りにすぐ「手続き中」を返します。流量を絞るだけで、正本ではありません。</li>
+        <li><strong><a class="t" href="#g-conditional-update">条件付き更新</a></strong>：<code>UPDATE listings SET status = 'trading' … WHERE status = 'on_sale' AND version = $seen AND price = $seen</code>。1 行を更新できたリクエストだけが、同じトランザクションで取引を挿入します。</li>
+        <li><strong><a class="t" href="#g-partial-unique">部分一意索引</a></strong>：取引の表に「<code>listing_id</code> ごとに、終わっていない取引は 1 つ」の索引を張ります。最後の防御です。</li>
       </ol>
     </div>
     <div class="quiz" data-answer="3">
-      <p class="q">「<code>SELECT status</code> で <code>on_sale</code> を確かめてから、取引を挿入する」は、同時の購入に安全ですか？</p>
+      <p class="q">「<code>SELECT status</code> で <code>on_sale</code> を確かめてから、取引を挿入する」は、同時購入に安全ですか？</p>
       <div class="opts">
         <button>安全。確かめてから挿入している</button>
-        <button data-why="Valkey の印は障害や期限切れで失われうるので、流量を絞るだけです。正しさは DB が守ります。">安全。Valkey の先着の印で 1 件に絞られる</button>
+        <button data-why="Valkey のフラグは障害や期限切れで失われうるので、流量を絞るだけです。正しさは DB が守ります。">安全。Valkey の先着マーカーで 1 件に絞られる</button>
         <button>安全でない。確かめた後に割り込まれる</button>
       </div>
-      <p class="why">READ COMMITTED では確かめた後、挿入の前に別の要求が割り込めるので、条件つきの 1 文の更新と部分一意の索引で DB が守ります。Valkey の印で足りると考えがちですが、印は障害や期限切れで失われうるので、流量を絞るだけです（ADR-0002・ADR-0026、NFR-003）。</p>
+      <p class="why">READ COMMITTED では確かめた後、挿入の前に別のリクエストが割り込めるので、条件付きの 1 文の更新と部分一意索引で DB が守ります。Valkey のフラグで足りると考えがちですが、フラグは障害や期限切れで失われうるので、流量を絞るだけです（ADR-0002・ADR-0026、NFR-003）。</p>
     </div>
-    <p>払わない人の取引を 30 分で終えた後に、その人が払うと、別の人に売れた品の代金になります。先に決済の提供者で支払いを閉じ、それでも届いたお金は返します（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
-    <p>行のロックの待ちが詰まる仕組みは <a href="../../../shopify/docs/primer/index.html#hot-rows">Shopify の資料の「熱い行」</a>にあります。</p>
+    <p>払わない人の取引を 30 分で終えた後に、その人が払うと、別の人に売れた品の代金になります。先に決済代行会社で支払いを閉じ、それでも届いたお金は返します（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
+    <p>行ロック待ちが詰まる仕組みは <a href="../../../shopify/docs/primer/index.html#hot-rows">Shopify の資料の「ホットな行」</a>にあります。</p>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
-      <li><a href="../../../airbnb/docs/primer/index.html#exclusion">Airbnb</a>：売るのは 1 つの品でなく日付の範囲なので、同じリスティングで重なる範囲の 2 行を、GiST の排他の制約で DB が拒む</li>
-      <li><a href="../../../google-calendar/docs/primer/index.html#room-exclusion">Google カレンダー</a>：会議室の区間の重なりを排他の制約で拒む。終わりのない毎週の予約は、範囲の端を進めるジョブが回の行を足して守る</li>
+      <li><a href="../../../airbnb/docs/primer/index.html#exclusion">Airbnb</a>：売るのは 1 つの品でなく日付の範囲なので、同じリスティングで重なる範囲の 2 行を、GiST の排他制約で DB が拒否する</li>
+      <li><a href="../../../google-calendar/docs/primer/index.html#room-exclusion">Google カレンダー</a>：会議室の区間の重なりを排他制約で拒否する。終わりのない毎週の予約は、範囲の端を進めるジョブが回の行を足して守る</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/transactions-and-state-machine.md">transactions-and-state-machine.md</a> の 5 節（SQL と 5,000 件/秒の例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0002-transaction-state-machine-and-single-purchase.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0026-hot-listing-purchase-admission.md">ADR-0026</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/transactions-and-state-machine.md">transactions-and-state-machine.md</a> の 5 節（SQL と 5,000 件/秒の例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0002-transaction-state-machine-and-single-purchase.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0026-hot-listing-purchase-admission.md">ADR-0026</a>。</small></p>
   </section>
 
   <section class="s" id="escrow">
     <h2>預かりと複式簿記：3,000 円の例</h2>
     <p>運営は、買い手の代金を取引ごとの<a class="t" href="#g-escrow">預かり</a>の口座（<code>escrow:&lt;取引&gt;</code>）に置きます。完了で売り手へ振り替え（<a class="t" href="#g-release">release</a>）、取り消しで買い手へ戻します（<a class="t" href="#g-refund">refund</a>）。どちらか一方が 1 回だけ起きます。お金は<a class="t" href="#g-double-entry">複式簿記</a>の<a class="t" href="#g-journal">仕訳</a>で動かします（考え方は <a href="../../../stripe/docs/primer/index.html#ledger">Stripe の資料</a>）。</p>
-    <p>例：価格 3,000 円、カード、販売の手数料 10%（1 円未満は切り捨て）、売り手の負担の送料 210 円。</p>
+    <p>例：価格 3,000 円、カード、販売手数料 10%（1 円未満は切り捨て）、売り手の負担の送料 210 円。</p>
     <table class="doc-only">
-      <tr><th>事象</th><th>借方</th><th>貸方</th></tr>
+      <tr><th>イベント</th><th>借方</th><th>貸方</th></tr>
       <tr data-frag><td>カードの確定（hold）</td><td><code>psp_receivable</code> 3,000</td><td><code>escrow:T1</code> 3,000</td></tr>
       <tr data-frag><td>完了（release）</td><td><code>escrow:T1</code> 3,000</td><td><code>seller_proceeds</code> 2,490・<code>fee_revenue:sales</code> 300・<code>shipping_payable</code> 210</td></tr>
-      <tr data-frag><td>振込の申請</td><td><code>seller_proceeds</code> 2,490</td><td><code>payout_in_transit</code> 2,290・<code>fee_revenue:payout</code> 200</td></tr>
+      <tr data-frag><td>振込申請</td><td><code>seller_proceeds</code> 2,490</td><td><code>payout_in_transit</code> 2,290・<code>fee_revenue:payout</code> 200</td></tr>
     </table>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 272" role="img" aria-label="3,000 円の取引のお金の動き。カードの確定で psp_receivable から escrow:T1 へ 3,000 円を預かる。完了で預かりを seller_proceeds 2,490 円、fee_revenue:sales 300 円、shipping_payable 210 円へ振り替え、預かりは 0 になる。振込の申請で seller_proceeds 2,490 円を payout_in_transit 2,290 円と fee_revenue:payout 200 円へ移す">
+      <svg class="viz" viewBox="0 0 800 272" role="img" aria-label="3,000 円の取引のお金の動き。カードの確定で psp_receivable から escrow:T1 へ 3,000 円を預かる。完了で預かりを seller_proceeds 2,490 円、fee_revenue:sales 300 円、shipping_payable 210 円へ振り替え、預かりは 0 になる。振込申請で seller_proceeds 2,490 円を payout_in_transit 2,290 円と fee_revenue:payout 200 円へ移す">
         <g data-step="1">
           <rect x="20" y="40" width="140" height="56" rx="6" class="v-box"/>
           <text x="90" y="64" class="v-mid v-mono">psp_receivable</text>
-          <text x="90" y="84" class="v-mid v-small">提供者から入る</text>
+          <text x="90" y="84" class="v-mid v-small">決済代行会社から入る</text>
           <rect x="210" y="40" width="130" height="56" rx="6" class="v-box v-accent v-strong"/>
           <text x="275" y="64" class="v-mid v-mono">escrow:T1</text>
           <text x="275" y="84" class="v-mid v-small">取引ごとの預かり</text>
@@ -342,7 +342,7 @@
         <g data-step="4">
           <path d="M570,68 H616" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
           <path d="M594,68 V148 H616" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
-          <text x="594" y="28" class="v-mid v-label">振込の申請</text>
+          <text x="594" y="28" class="v-mid v-label">振込申請</text>
           <rect x="620" y="40" width="160" height="56" rx="6" class="v-box"/>
           <text x="700" y="64" class="v-mid v-mono">payout_in_transit</text>
           <text x="700" y="84" class="v-mid v-mono v-ok">+2,290</text>
@@ -353,13 +353,13 @@
       </svg>
       <ol class="viz-cap">
         <li>買い手の代金は、運営の財産でも売り手の売上金でもなく、取引ごとの預かりの口座に置く。</li>
-        <li>カードの確定（hold）で、提供者からの未収 3,000 円を預かりへ入れる。</li>
-        <li>取引の完了（release）で、預かりを売上金 2,490・販売の手数料 300・送料 210 に分ける。預かりは 0 になり、二度と動かない。</li>
-        <li>振込の申請で、売上金 2,490 を振込中 2,290 と振込の手数料 200 に移す。</li>
+        <li>カードの確定（hold）で、決済代行会社からの未収 3,000 円を預かりへ入れる。</li>
+        <li>取引の完了（release）で、預かりを売上金 2,490・販売手数料 300・送料 210 に分ける。預かりは 0 になり、二度と動かない。</li>
+        <li>振込申請で、売上金 2,490 を振込中 2,290 と振込手数料 200 に移す。</li>
       </ol>
-      <figcaption>お金は口座の間を仕訳で移るだけ。どの段でも借方と貸方の和は等しい</figcaption>
+      <figcaption>お金は口座の間を仕訳で移るだけ。どの段階でも借方と貸方の和は等しい</figcaption>
     </figure>
-    <p>どの仕訳も借方と貸方の和が等しく、預かりは決着で 0 になります。運営の取り分は販売の手数料 300 円と振込の手数料 200 円で、ここから提供者の手数料（例 3.6% で 108 円）を引くと、手元に 392 円が残ります。</p>
+    <p>どの仕訳も借方と貸方の和が等しく、預かりは決着で 0 になります。運営の取り分は販売手数料 300 円と振込手数料 200 円で、ここから決済代行会社の手数料（例 3.6% で 108 円）を引くと、手元に 392 円が残ります。</p>
     <div class="quiz" data-answer="3">
       <p class="q">売上金はどう持つのがよいですか？</p>
       <div class="opts">
@@ -367,13 +367,13 @@
         <button>取引の行の「渡した額」の列を合計する</button>
         <button>追記だけの仕訳を合計して残高にする</button>
       </div>
-      <p class="why">売上金は追記だけの仕訳の和として持ち、release は冪等キーと一意の制約で取引ごとに 1 回に限ります（仕訳は <code>(source_type, source_id, event)</code> で一意、決着は <code>escrow_settlements</code> の 1 行で排他）。残高の列を足し引きすると、再試行で二重に足したり、誰がいつ動かしたかを失ったりします。</p>
+      <p class="why">売上金は追記だけの仕訳の和として持ち、release は冪等キーと一意制約で取引ごとに 1 回に限ります（仕訳は <code>(source_type, source_id, event)</code> で一意、決着は <code>escrow_settlements</code> の 1 行で排他）。残高の列を足し引きすると、再試行で二重に足したり、誰がいつ動かしたかを失ったりします。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../airbnb/docs/primer/index.html#fx-ledger">Airbnb</a>：ゲストの通貨とホストの円をまたぐので、1 つの仕訳を 1 つの通貨に閉じ、fx_clearing の口座で結ぶ</li>
-      <li><a href="../../../coinbase/docs/primer/index.html#ledger">Coinbase</a>：日本円・BTC・ETH を最小の単位の整数で持ち、1 つの約定を資産ごとに釣り合った 2 本の仕訳にする</li>
+      <li><a href="../../../coinbase/docs/primer/index.html#ledger">Coinbase</a>：日本円・BTC・ETH を最小単位の整数で持ち、1 つの約定を資産ごとに貸借が一致した 2 本の仕訳にする</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：6 段の完全な例と口座 22・仕訳の型 30 は <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/ledger-and-proceeds.md">ledger-and-proceeds.md</a> の 4・5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0003-escrow-and-double-entry-ledger.md">ADR-0003</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0034-chart-of-accounts-journal-types-and-fee-rounding.md">ADR-0034</a>。カードを購入の時に確定する理由は <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0005-payments-via-providers-and-capture-at-purchase.md">ADR-0005</a>、コンビニ払いは <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0031-konbini-pending-payments-and-late-payments.md">ADR-0031</a>。</small></p>
+    <p class="doc-only"><small>設計文書：6 段の完全な例と口座 22・仕訳の型 30 は <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/ledger-and-proceeds.md">ledger-and-proceeds.md</a> の 4・5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0003-escrow-and-double-entry-ledger.md">ADR-0003</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0034-chart-of-accounts-journal-types-and-fee-rounding.md">ADR-0034</a>。カードを購入時に確定する理由は <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0005-payments-via-providers-and-capture-at-purchase.md">ADR-0005</a>、コンビニ払いは <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0031-konbini-pending-payments-and-late-payments.md">ADR-0031</a>。</small></p>
   </section>
 
   <section class="s" id="proceeds">
@@ -414,31 +414,31 @@
       <figcaption>期限の近いお金から使う。だから失効が少なくなる</figcaption>
     </figure>
     <div class="tabs">
-      <div data-tab="売上金と期限"><p>本家の売上金には、振込の申請の期限 180 日があります。本人確認を済ませると期限のない「残高」になります。期限の後は登録した口座へ自動で振り込み（1 回 200 円、2 回まで）、口座がないか 200 円以下なら失効します。</p><p>この設計は、売上金を入った単位の<a class="t" href="#g-lot">ロット</a>で持ち、期限の近い順に使います。期限・失効・残高への移し替えは <a class="t" href="#g-legal-config"><code>legal.*</code></a> の値で動かし、<strong>本番の既定はすべて無効</strong>です（法務の確認待ち L1）。</p></div>
+      <div data-tab="売上金と期限"><p>本家の売上金には、振込申請の期限 180 日があります。本人確認を済ませると期限のない「残高」になります。期限の後は登録した口座へ自動で振り込み（1 回 200 円、2 回まで）、口座がないか 200 円以下なら失効します。</p><p>この設計は、売上金を入った単位の<a class="t" href="#g-lot">ロット</a>で持ち、期限の近い順に使います。期限・失効・残高への移し替えは <a class="t" href="#g-legal-config"><code>legal.*</code></a> の値で動かし、<strong>本番の既定はすべて無効</strong>です（法務の確認待ち L1）。</p></div>
       <div data-tab="ポイントと使う順"><p>ポイントは付与ごとのロットで、売上金と別の口座です。MVP は運営が付けるポイントだけで、買えず、振り込めず、譲れません。</p><p>購入で使う順は固定です：ポイント（期限の近い順）→ 売上金 → 残高 → カード・コンビニ払い。期限の近いお金から使うので、失効が少なくなります。</p></div>
-      <div data-tab="振込"><p>振込は 1 回 200 円です。申請を銀行の営業日の 08:30〜14:30 に 30 分ごとにまとめ、提携銀行の総合振込の API で依頼します。API が 30 分使えなければ、<a class="t" href="#g-zengin">全銀の形式</a>（120 バイトの固定長）のファイルに切り替えます。</p><p>依頼の時点で口座に入れられなければ、手数料ごと戻します。完了の後の<a class="t" href="#g-kumimodoshi">組戻し</a>は、振り込んだ額だけを戻します。</p></div>
+      <div data-tab="振込"><p>振込は 1 回 200 円です。申請を銀行の営業日の 08:30〜14:30 に 30 分ごとにまとめ、提携銀行の総合振込の API で依頼します。API が 30 分使えなければ、<a class="t" href="#g-zengin">全銀の形式</a>（120 バイトの固定長）のファイルに切り替えます。</p><p>依頼の時点で口座に入れられなければ、手数料ごと戻します。完了後の<a class="t" href="#g-kumimodoshi">組戻し</a>は、振り込んだ額だけを戻します。</p></div>
     </div>
-    <p class="doc-only"><small>設計で効くところ：ロットと 180 日の例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/ledger-and-proceeds.md">ledger-and-proceeds.md</a> の 6 節と <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0035-proceeds-lots-expiry-and-kyc-conversion.md">ADR-0035</a>。振込とポイントは <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/payouts-and-points.md">payouts-and-points.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0038-payout-batching-execution-and-failure-handling.md">ADR-0038</a>〜<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0040-balance-spend-order-and-reservation.md">ADR-0040</a>。銀行への振込の一般は <a href="../../../stripe/docs/primer/index.html#payouts">Stripe の資料</a>。</small></p>
+    <p class="doc-only"><small>設計文書：ロットと 180 日の例は <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/ledger-and-proceeds.md">ledger-and-proceeds.md</a> の 6 節と <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0035-proceeds-lots-expiry-and-kyc-conversion.md">ADR-0035</a>。振込とポイントは <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/payouts-and-points.md">payouts-and-points.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0038-payout-batching-execution-and-failure-handling.md">ADR-0038</a>〜<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0040-balance-spend-order-and-reservation.md">ADR-0040</a>。銀行への振込の一般は <a href="../../../stripe/docs/primer/index.html#payouts">Stripe の資料</a>。</small></p>
   </section>
 
   <section class="s" id="payments-law">
     <h2>資金決済法の枠組み（法務の確認待ち）</h2>
     <p>「代金を預かって売り手に渡す」「売上金を残しておき、次の買い物や振込に使う」「ポイントを付ける」は、資金決済法のどの枠組みに当たるかで、義務が大きく変わります。設計は結論を出さず、どの結論にも合わせられる口座の種類と <code>legal.*</code> の値を用意しています。以下は<strong>すべて法務の確認待ち（L1）</strong>です。</p>
     <div class="tabs">
-      <div data-tab="収納代行"><p><a class="t" href="#g-shuno">収納代行</a>は、売り手（債権者）の代わりに代金を受け取り、売り手に渡す形です。売上金は売り手への支払いの債務になります。この形なら、売上金を長く持ち続けないこと（期限、自動の振込）が求められうる、と設計は見ています。</p></div>
+      <div data-tab="収納代行"><p><a class="t" href="#g-shuno">収納代行</a>は、売り手（債権者）の代わりに代金を受け取り、売り手に渡す形です。売上金は売り手への支払いの債務になります。この形なら、売上金を長く持ち続けないこと（期限、自動振込）が求められうる、と設計は見ています。</p></div>
       <div data-tab="資金移動業"><p><a class="t" href="#g-shikin-ido">資金移動業</a>は、銀行以外が送金を業として行うための登録の制度です。利用者の資金の保全（供託・保証・信託）、送金の額の上限、<a class="t" href="#g-hanshu">犯罪収益移転防止法</a>の取引時確認が関わります。売上金を「送金・支払いに使える資金」として持つなら、この枠組みが候補になります。</p></div>
       <div data-tab="前払式支払手段"><p><a class="t" href="#g-prepaid">前払式支払手段</a>は、先にお金を払って得る価値（買ったポイントなど）です。発行者の店だけで使える自家型と、他でも使える第三者型があります。基準日の未使用の残高が 1,000 万円を超えると、その半額以上を保全します。売上金からポイントへの交換がこれに当たるかが論点です。</p></div>
       <div data-tab="2025 年の改正"><p>2025 年の資金決済法の改正で、<strong>国境を跨ぐ収納代行</strong>（自身が関与しない取引の決済のために国際送金を行う収納代行業者）に、資金移動業の規制を適用することになりました。国内の収納代行の一般の扱いは変えていません（金融庁の説明資料、2025 年 3 月）。施行の日は報道と解説でだけ確かめています（未検証）。</p></div>
     </div>
-    <div class="callout warn">本家がどの会社のどの登録で売上金を持つかは、公式の資料で確かめられていません（未検証）。この節は枠組みだけで、本システムへの当てはめは決まっていません。</div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0004-proceeds-model-under-payment-services-act.md">ADR-0004</a>（枠組みごとの設計への影響と、結論ごとの移し方）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/intent.md">intent.md</a> の L1 と出典。</small></p>
+    <div class="callout warn">本家がどの会社のどの登録で売上金を持つかは、公式資料で確かめられていません（未検証）。この節は枠組みだけで、本システムへの当てはめは決まっていません。</div>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0004-proceeds-model-under-payment-services-act.md">ADR-0004</a>（枠組みごとの設計への影響と、結論ごとの移し方）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/intent.md">intent.md</a> の L1 と出典。</small></p>
   </section>
 
   <section class="s" id="shipping">
-    <h2>匿名の配送と住所の金庫</h2>
+    <h2>匿名配送と住所の保管庫</h2>
     <p>本家の専用の配送の商品（運送会社 2 社）では、売り手にも買い手にも相手の住所・氏名・電話番号が見えません。設計では <code>&lt;Brand&gt;便</code> と書きます。仕組みは、運送会社が<strong>運営から宛先を受け取り、売り手には QR だけを渡す</strong>ことです。</p>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="匿名の配送の流れ。購入の時に買い手の配送先を住所の金庫に写す。売り手が発送の手続きをすると、shipping だけが目的を付けて住所を復号し、運送会社に宛先を渡す。運送会社は QR を返し、売り手には QR だけが届く。売り手はコンビニや営業所で QR を読ませて差し出す。買い手には追跡の番号だけを知らせる">
+      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="匿名配送の流れ。購入時に買い手の配送先を住所の保管庫にコピーする。売り手が発送の手続きをすると、shipping だけが目的を付けて住所を復号し、運送会社に宛先を渡す。運送会社は QR を返し、売り手には QR だけが届く。売り手はコンビニや営業所で QR を読ませて差し出す。買い手には追跡番号だけを知らせる">
         <g data-step="1">
           <rect x="20" y="120" width="140" height="56" rx="6" class="v-box"/>
           <text x="90" y="144" class="v-mid">売り手</text>
@@ -450,8 +450,8 @@
           <text x="420" y="144" class="v-mid v-mono">shipping</text>
           <text x="420" y="164" class="v-mid v-small">復号できる唯一の場所</text>
           <rect x="320" y="250" width="200" height="56" rx="6" class="v-box v-muted"/>
-          <text x="420" y="274" class="v-mid">住所の金庫</text>
-          <text x="420" y="294" class="v-mid v-small">封筒の暗号化</text>
+          <text x="420" y="274" class="v-mid">住所の保管庫</text>
+          <text x="420" y="294" class="v-mid v-small">エンベロープ暗号化</text>
           <rect x="620" y="120" width="160" height="56" rx="6" class="v-box"/>
           <text x="700" y="144" class="v-mid">運送会社</text>
           <text x="700" y="164" class="v-mid v-small v-mono">&lt;Brand&gt;便</text>
@@ -460,7 +460,7 @@
         </g>
         <g data-step="2">
           <path d="M160,278 H316" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
-          <text x="238" y="270" class="v-mid v-label">購入：配送先を写す</text>
+          <text x="238" y="270" class="v-mid v-label">購入：配送先をコピーする</text>
         </g>
         <g data-step="3">
           <path d="M160,138 H316" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
@@ -484,23 +484,23 @@
         </g>
         <g data-step="7">
           <path d="M340,176 V220 H120 V246" class="v-line v-dash" marker-end="url(#v-arrow)"/>
-          <text x="230" y="240" class="v-mid v-label">追跡の番号だけ</text>
+          <text x="230" y="240" class="v-mid v-label">追跡番号だけ</text>
         </g>
       </svg>
       <ol class="viz-cap">
         <li>売り手と買い手は、互いの住所・氏名・電話番号を知らない。住所を開けられるのは <code>shipping</code> だけ。</li>
-        <li>購入の時に、買い手の配送先と売り手の差出人を、配送ごとの写しにして<a class="t" href="#g-address-vault">住所の金庫</a>に置く。利用者ごとの鍵で<a class="t" href="#g-envelope">封筒の暗号化</a>をする。</li>
+        <li>購入時に、買い手の配送先と売り手の差出人を、配送ごとのコピーにして<a class="t" href="#g-address-vault">住所の保管庫</a>に置く。利用者ごとの鍵で<a class="t" href="#g-envelope">エンベロープ暗号化</a>をする。</li>
         <li>売り手がサイズを選んで発送の手続きをする。<code>shipping</code> が <code>openAddress(purpose, subject)</code> で目的を付けて住所を復号し、監査に残す。</li>
-        <li><code>shipping</code> が運送会社の API に、匿名の配送の受け付けを宛先つきで依頼する。</li>
+        <li><code>shipping</code> が運送会社の API に、匿名配送の受け付けを宛先付きで依頼する。</li>
         <li>運送会社は受け付けの番号と QR を返す。売り手の画面には QR だけを出し、配送先は出さない。</li>
         <li>売り手はコンビニ・営業所・宅配ボックスで QR を読ませて差し出す。</li>
-        <li>買い手には、運送会社と追跡の番号だけを知らせる。</li>
+        <li>買い手には、運送会社と追跡番号だけを知らせる。</li>
       </ol>
-      <figcaption>住所を知るのは運営と運送会社だけ。売り手と買い手の間には QR と追跡の番号しか流れない</figcaption>
+      <figcaption>住所を知るのは運営と運送会社だけ。売り手と買い手の間には QR と追跡番号しか流れない</figcaption>
     </figure>
     <p>復号は <code>openAddress(purpose, subject)</code> の 1 つの関数だけが、目的のコードを付けて行い、すべて監査に残します。CS の通常の権限では住所を見られません。</p>
     <div class="quiz" data-answer="1">
-      <p class="q">匿名の配送で、売り手は発送のために買い手の住所を見ますか？</p>
+      <p class="q">匿名配送で、売り手は発送のために買い手の住所を見ますか？</p>
       <div class="opts">
         <button>見ない。売り手は QR を読ませるだけ</button>
         <button>見る。宛名を書くのに住所が要る</button>
@@ -508,15 +508,15 @@
       </div>
       <p class="why">宛先は運営が運送会社の API に渡し、売り手は QR を読ませるだけなので、相手の住所・氏名・電話番号・都道府県をどこにも出しません（NFR-014）。都道府県くらいはよいと考えがちですが、それも出しません。運送会社への渡し方（委託か第三者提供か）は法務の確認待ち（L5）です。</p>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/shipping-integrations.md">shipping-integrations.md</a> の 6・7 節（QR の流れ、復号の目的、漏れの経路）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0044-address-vault-snapshots-and-access.md">ADR-0044</a>、鍵の形は <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0069-key-layout-and-vault-envelope-encryption.md">ADR-0069</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/shipping-integrations.md">shipping-integrations.md</a> の 6・7 節（QR の流れ、復号の目的、漏れの経路）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0044-address-vault-snapshots-and-access.md">ADR-0044</a>、鍵の形式は <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0069-key-layout-and-vault-envelope-encryption.md">ADR-0069</a>。</small></p>
   </section>
 
   <section class="s" id="carrier-events">
-    <h2>運送会社の事象は、順序どおりに届かない</h2>
-    <p>運送会社の Webhook は遅れ、重複し、順序が入れ替わります。設計は事象を 5 段の<a class="t" href="#g-carrier-rank">順位</a>に写し、配送の行の <code>max_rank</code> より高い事象だけで前に進めます。重複は <a class="t" href="#g-inbox">inbox</a> の一意の鍵で捨てます。</p>
+    <h2>運送会社のイベントは、順序どおりに届かない</h2>
+    <p>運送会社の Webhook は遅れ、重複し、順序が入れ替わります。設計はイベントを 5 段の<a class="t" href="#g-carrier-rank">順位</a>に対応付け、配送の行の <code>max_rank</code> より高いイベントだけで前に進めます。重複は <a class="t" href="#g-inbox">inbox</a> の一意の鍵で捨てます。</p>
     <p><code>label_created</code> 0 &lt; <code>accepted</code> 1 &lt; <code>in_transit</code> 2 &lt; <code>out_for_delivery</code> 3 &lt; <code>delivered</code> 4。紛失・破損などの例外は順位の外で、運用の待ち行列に入れます。</p>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 310" role="img" aria-label="運送会社の事象の順位のはしご。0 label_created から 4 delivered まで。10/13 09:10 に in_transit が届き、欠けている accepted を補って順位 2 に進む。09:11 に遅れて届いた accepted は順位 1 で max より低いので記録だけ。10/14 11:30 の delivered で順位 4 に進む。11:31 の同じ delivered は inbox の一意の鍵で捨てる">
+      <svg class="viz" viewBox="0 0 800 310" role="img" aria-label="運送会社のイベントの順位のはしご。0 label_created から 4 delivered まで。10/13 09:10 に in_transit が届き、欠けている accepted を補って順位 2 に進む。09:11 に遅れて届いた accepted は順位 1 で max より低いので記録だけ。10/14 11:30 の delivered で順位 4 に進む。11:31 の同じ delivered は inbox の一意の鍵で捨てる">
         <g data-step="1">
           <text x="150" y="24" class="v-mid v-small">順位（max_rank より上だけ進む）</text>
           <rect x="40" y="34" width="220" height="250" rx="6" class="v-box"/>
@@ -554,28 +554,28 @@
         </g>
       </svg>
       <ol class="viz-cap">
-        <li>運送会社の事象を 5 段の順位に写す。配送の行の <code>max_rank</code> より高い事象だけで前に進める。</li>
-        <li>最初に届いたのは <code>in_transit</code>。引き受けが欠けているので <code>accepted</code> を補い、取引を <code>shipped</code> にする。自動の完了は 10/22 13:00。</li>
+        <li>運送会社のイベントを 5 段の順位に対応付ける。配送の行の <code>max_rank</code> より高いイベントだけで前に進める。</li>
+        <li>最初に届いたのは <code>in_transit</code>。引き受けが欠けているので <code>accepted</code> を補い、取引を <code>shipped</code> にする。自動完了は 10/22 13:00。</li>
         <li>遅れて届いた <code>accepted</code> は順位が低いので記録だけ。期限を前に動かさない。</li>
         <li><code>delivered</code> で順位 4 に進め、取引を <code>delivered</code> にする（受取評価の代わりにはしない）。</li>
-        <li>同じ事象の再送は、inbox の一意の鍵で重複として捨てる。</li>
+        <li>同じイベントの再送は、inbox の一意の鍵で重複として捨てる。</li>
       </ol>
-      <figcaption>届く順ではなく順位で進める。遅れた事象も重複も、取引を後ろへ戻さない</figcaption>
+      <figcaption>届く順ではなく順位で進める。遅れたイベントも重複も、取引を後ろへ戻さない</figcaption>
     </figure>
     <table class="doc-only">
-      <tr><th>受け取り</th><th>事象（運送会社の時刻）</th><th>処理</th></tr>
-      <tr data-frag><td>10/13 09:10</td><td><code>in_transit</code>（10/13 08:00）</td><td>引き受けが欠けている。<code>accepted</code> を補って <code>shipped</code> にし、自動の完了を 10/22 13:00 にする</td></tr>
+      <tr><th>受け取り</th><th>イベント（運送会社の時刻）</th><th>処理</th></tr>
+      <tr data-frag><td>10/13 09:10</td><td><code>in_transit</code>（10/13 08:00）</td><td>引き受けが欠けている。<code>accepted</code> を補って <code>shipped</code> にし、自動完了を 10/22 13:00 にする</td></tr>
       <tr data-frag><td>10/13 09:11</td><td><code>accepted</code>（10/12 17:40）</td><td>順位が低いので記録だけ。期限を前に動かさない</td></tr>
       <tr data-frag><td>10/14 11:30</td><td><code>delivered</code></td><td>4 に進め、取引を <code>delivered</code> にする</td></tr>
       <tr data-frag><td>10/14 11:31</td><td><code>delivered</code>（同じ）</td><td>inbox で重複として捨てる</td></tr>
     </table>
-    <p>Webhook が来ないときに備え、受け付けと引き受けの後は 6 時間ごとに照会します。QR の期間が終わった後と、自動の完了の 24 時間前にも 1 回ずつ照会します。</p>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/shipping-integrations.md">shipping-integrations.md</a> の 5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0006-shipping-orchestration-via-carriers.md">ADR-0006</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0042-carrier-event-ranking-and-implied-acceptance.md">ADR-0042</a>。</small></p>
+    <p>Webhook が来ないときに備え、受け付けと引き受けの後は 6 時間ごとに照会します。QR の期間が終わった後と、自動完了の 24 時間前にも 1 回ずつ照会します。</p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/shipping-integrations.md">shipping-integrations.md</a> の 5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0006-shipping-orchestration-via-carriers.md">ADR-0006</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0042-carrier-event-ranking-and-implied-acceptance.md">ADR-0042</a>。</small></p>
   </section>
 
   <section class="s" id="search">
     <h2>日本語の検索、売れた品、価格の提案</h2>
-    <p>日本語は単語の間に空白がないので、索引には分かち書きが要ります（N-gram と形態素解析の基礎は <a href="../../../x/docs/primer/index.html#search">X の資料</a>）。この設計は <a class="t" href="#g-sudachi">Sudachi</a> の 2 つの<a class="t" href="#g-split-mode">分割の単位</a>と、題名の <a class="t" href="#g-bigram">2-gram</a> を組み合わせます。</p>
+    <p>日本語は単語の間に空白がないので、索引には分かち書きが必要です（N-gram と形態素解析の基礎は <a href="../../../x/docs/primer/index.html#search">X の資料</a>）。この設計は <a class="t" href="#g-sudachi">Sudachi</a> の 2 つの<a class="t" href="#g-split-mode">分割の単位</a>と、題名の <a class="t" href="#g-bigram">2-gram</a> を組み合わせます。</p>
     <table class="doc-only">
       <tr><th>欄</th><th>「ワイヤレスイヤホン」の分け方</th><th>効くとき</th></tr>
       <tr><td>C の単位（長い）</td><td>ワイヤレスイヤホン（辞書による）</td><td>複合語のまま探す</td></tr>
@@ -656,14 +656,14 @@
       <li data-frag>p75：h = 16.75 → 3,400 円と 3,600 円の間の 75% → 3,550 円</li>
     </ul>
     <p>1 人の売り手は 5 件までしか数えず、措置した出品を除きます。提案は参考で、価格を自動で変えません。</p>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/search-and-discovery.md">search-and-discovery.md</a> の 4・5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0018-search-index-layout-and-japanese-analysis.md">ADR-0018</a>。価格の提案は <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/categories-brands-and-pricing-suggestions.md">categories-brands-and-pricing-suggestions.md</a> の 6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0016-price-suggestion-from-sold-percentiles.md">ADR-0016</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/search-and-discovery.md">search-and-discovery.md</a> の 4・5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0018-search-index-layout-and-japanese-analysis.md">ADR-0018</a>。価格の提案は <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/categories-brands-and-pricing-suggestions.md">categories-brands-and-pricing-suggestions.md</a> の 6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0016-price-suggestion-from-sold-percentiles.md">ADR-0016</a>。</small></p>
   </section>
 
   <section class="s" id="saved-search">
     <h2>保存した検索と逆索引</h2>
-    <p>買い手は検索の条件を保存し（1 人 30 件）、合う品が出たら通知を受けます。新しい出品は 1 日 30 万件、保存した検索は 2,000 万件（S1）です。出品ごとに全件を当てると、1 日 6 兆回になります。そこで、保存した検索を<a class="t" href="#g-match-key">照合の鍵</a>で引ける<a class="t" href="#g-inverted-index">逆索引</a>に入れます。</p>
+    <p>買い手は検索条件を保存し（1 人 30 件）、合う品が出たら通知を受けます。新しい出品は 1 日 30 万件、保存した検索は 2,000 万件（S1）です。出品ごとに全件を適用すると、1 日 6 兆回になります。そこで、保存した検索を<a class="t" href="#g-match-key">照合キー</a>で引ける<a class="t" href="#g-inverted-index">逆索引</a>に入れます。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="新しい出品は、祖先のカテゴリとブランドの鍵と語の鍵を全部出す。保存した検索 2,000 万件の逆索引をその鍵で引くと候補は約 2.7 万件、全条件を当てると約 1,280 件に絞れる。通知は利用者ごとに 3 分の窓で 1 通にまとめ、1 人 1 日 20 通まで。全件に当てると 1 日 6 兆回になる">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="新しい出品は、祖先のカテゴリとブランドの鍵と語の鍵を全部出す。保存した検索 2,000 万件の逆索引をその鍵で引くと候補は約 2.7 万件、全条件を適用すると約 1,280 件に絞れる。通知は利用者ごとに 3 分のウィンドウで 1 通にまとめ、1 人 1 日 20 通まで。全件に当てると 1 日 6 兆回になる">
         <rect x="20" y="40" width="240" height="56" rx="6" class="v-box v-accent"/>
         <text x="140" y="64" class="v-mid">新しい出品</text>
         <text x="140" y="84" class="v-mid v-small">【未開封】ワイヤレスイヤホン</text>
@@ -680,38 +680,38 @@
         <rect x="340" y="100" width="400" height="44" rx="6" class="v-box v-accent"/>
         <text x="540" y="127" class="v-mid">鍵で引く → 候補 約 2.7 万件</text>
         <rect x="380" y="160" width="320" height="44" rx="6" class="v-box"/>
-        <text x="540" y="187" class="v-mid">全条件を当てる → 約 1,280 件</text>
+        <text x="540" y="187" class="v-mid">全条件を適用する → 約 1,280 件</text>
         <rect x="420" y="220" width="240" height="56" rx="6" class="v-box v-ok"/>
-        <text x="540" y="244" class="v-mid">3 分の窓で 1 通</text>
+        <text x="540" y="244" class="v-mid">3 分のウィンドウで 1 通</text>
         <text x="540" y="264" class="v-mid v-small">1 人 1 日 20 通まで</text>
         <text x="20" y="290" class="v-small v-ng">全件に当てると 1 日 6 兆回</text>
       </svg>
-      <figcaption>出品が鍵を全部出すので、保存した検索がどの鍵を選んでも取りこぼさない。全件を当てずに済む</figcaption>
+      <figcaption>出品が鍵を全部出すので、保存した検索がどの鍵を選んでも取りこぼさない。全件を適用せずに済む</figcaption>
     </figure>
     <div class="stepper">
       <ol>
-        <li><strong>保存の時</strong>：条件 s =（カテゴリ イヤホン 1203、ブランド 88・91、語「未開封」）。取りうる鍵の組は {<code>cb:1203:88</code>, <code>cb:1203:91</code>}（出品の流量 1 日 190 件）か {<code>t:未開封</code>}（4,000 件）。流量の少ない前者を選び、逆索引に入れます。</li>
-        <li><strong>出品の時</strong>：出品「【未開封】ワイヤレスイヤホン」（カテゴリ 7 &gt; 71 &gt; 1203、ブランド 88）は、祖先のカテゴリとブランドの鍵 <code>cb:1203:88</code>・<code>cb:71:88</code>・<code>b:88</code>・<code>c:1203</code> と、全欄の語の鍵 <code>t:…</code> を全部出します。</li>
+        <li><strong>保存時</strong>：条件 s =（カテゴリ イヤホン 1203、ブランド 88・91、語「未開封」）。取りうる鍵の組は {<code>cb:1203:88</code>, <code>cb:1203:91</code>}（出品の流量 1 日 190 件）か {<code>t:未開封</code>}（4,000 件）。流量の少ない前者を選び、逆索引に入れます。</li>
+        <li><strong>出品時</strong>：出品「【未開封】ワイヤレスイヤホン」（カテゴリ 7 &gt; 71 &gt; 1203、ブランド 88）は、祖先のカテゴリとブランドの鍵 <code>cb:1203:88</code>・<code>cb:71:88</code>・<code>b:88</code>・<code>c:1203</code> と、全欄の語の鍵 <code>t:…</code> を全部出します。</li>
         <li><strong>候補を引く</strong>：鍵ごとに保存した検索を引くと、候補は約 2.7 万件です。s も <code>cb:1203:88</code> で引けます。</li>
-        <li><strong>全条件を当てる</strong>：価格・状態・語を当てて約 1,280 件の一致に絞ります（1 件 1.5µs）。</li>
-        <li><strong>まとめて送る</strong>：利用者ごとに 3 分の窓でまとめ、1 窓 1 通。1 人 1 日 20 通まで。送る前に、売り切れ・措置した出品を外します。</li>
+        <li><strong>全条件を適用する</strong>：価格・状態・語を適用して約 1,280 件の一致に絞ります（1 件 1.5µs）。</li>
+        <li><strong>まとめて送る</strong>：利用者ごとに 3 分のウィンドウでまとめ、1 ウィンドウ 1 通。1 人 1 日 20 通まで。送る前に、売り切れ・措置した出品を外します。</li>
       </ol>
     </div>
     <p>出品は自分の取りうる鍵を全部出すので、保存した検索がどの鍵を選んでも取りこぼしません（PROP-SS-001）。鍵の選び方は速さだけを変えます。</p>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/saved-searches-and-alerts.md">saved-searches-and-alerts.md</a> の 5・6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0022-saved-search-match-keys-and-inverted-index.md">ADR-0022</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0023-saved-search-alert-windows-and-caps.md">ADR-0023</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/saved-searches-and-alerts.md">saved-searches-and-alerts.md</a> の 5・6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0022-saved-search-match-keys-and-inverted-index.md">ADR-0022</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0023-saved-search-alert-windows-and-caps.md">ADR-0023</a>。</small></p>
   </section>
 
   <section class="s" id="trust-safety">
-    <h2>偽ブランド・禁止の品・盗品と、写真の使い回し</h2>
-    <p>C2C では、<a class="t" href="#g-counterfeit">偽ブランド</a>、法令で売れない品（医薬品・チケットの不正転売など）、盗品が混ざります。これらから利用者を守る仕事を <a class="t" href="#g-ts">T&amp;S</a>（Trust &amp; Safety）と呼びます。モデレーションの一般の段（報告・審査・措置）は <a href="../../../x/docs/primer/index.html#ts">X の資料</a>にあります。この設計の段は次のとおりです。</p>
+    <h2>偽ブランド・禁止品・盗品と、写真の使い回し</h2>
+    <p>C2C では、<a class="t" href="#g-counterfeit">偽ブランド</a>、法令で売れない品（医薬品・チケットの不正転売など）、盗品が混ざります。これらから利用者を守る仕事を <a class="t" href="#g-ts">T&amp;S</a>（Trust &amp; Safety）と呼びます。モデレーションの一般の段（報告・審査・措置）は <a href="../../../x/docs/primer/index.html#ts">X の資料</a>にあります。この設計の段階は次のとおりです。</p>
     <pre class="mermaid">flowchart LR
-  A["同期の検査<br>p95 2 秒"] --> B["非同期の分類器<br>点と理由のコード"]
-  B --> C["規則のエンジン<br>allow・review・hold・block"]
+  A["同期の検査<br>p95 2 秒"] --> B["非同期分類器<br>点と理由コード"]
+  B --> C["ルールエンジン<br>allow・review・hold・block"]
   C --> D["人の審査"]
   D --> E["措置の記録<br>moderation_actions"]
   E --> F["60 秒以内に<br>検索・通知から消す"]</pre>
     <p>分類器の点は信号で、決定ではありません。措置は規則と人が記録してから効かせます。</p>
-    <p>他人の写真を使い回す出品は、<a class="t" href="#g-phash">知覚ハッシュ</a>で見つけます。64 ビットの pHash は、縮小や再圧縮では数ビットしか変わりません。違うビットの数（<a class="t" href="#g-hamming">Hamming 距離</a>）が近さです。</p>
+    <p>他人の写真を使い回す出品は、<a class="t" href="#g-phash">知覚ハッシュ</a>で見つけます。64 ビットの pHash は、縮小や再圧縮では数ビットしか変わりません。違うビット数（<a class="t" href="#g-hamming">Hamming 距離</a>）が近さです。</p>
     <figure class="diagram">
       <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="64 ビットの pHash を 16 ビットずつ 4 つの帯に分ける。写真 A と使い回しの写真 B は 3 ビットだけ違い、違うビットは帯 1・2・3 に 1 つずつある。帯 4 は同じなので、帯 4 の索引で B が候補になる。3 ビット以下の違いなら、4 つの帯のどれかは必ず同じ">
         <text x="200" y="40" class="v-mid v-small">帯 1（16 ビット）</text>
@@ -746,30 +746,30 @@
       <li data-frag>違うビットが 3 つ以下なら、変わる帯は 3 つ以下なので、少なくとも 1 つの帯は同じです（鳩の巣）。だから距離 3 以下は必ず見つかります。</li>
     </ul>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
-      <li><a href="../../../gmail/docs/primer/index.html#filtering">Gmail</a>：規則・評判・内容の分類器・添付と URL の検査の証拠を対数オッズで足し、確率と閾値で受信箱か迷惑メールの箱かを決める</li>
-      <li><a href="../../../airbnb/docs/primer/index.html#trust-safety">Airbnb</a>：予約の時にパーティーの危険の点を、許した特徴だけの加点の式で求める。停止や拒否は規則と人が根拠を記録してから効かせる</li>
+      <li><a href="../../../gmail/docs/primer/index.html#filtering">Gmail</a>：規則・評判・内容の分類器・添付と URL の検査の証拠を対数オッズで足し、確率と閾値で受信箱か迷惑メールフォルダーかを決める</li>
+      <li><a href="../../../airbnb/docs/primer/index.html#trust-safety">Airbnb</a>：予約時にパーティーのリスクスコアを、許した特徴だけの加点の式で求める。停止や拒否は規則と人が根拠を記録してから効かせる</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/trust-and-safety.md">trust-and-safety.md</a> の 11 節（盗品は法務の確認待ち L6、禁止の品は L10）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0009-trust-and-safety-pipeline-boundary.md">ADR-0009</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0053-counterfeit-detection-signals-and-brand-profiles.md">ADR-0053</a>、ハッシュは <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0012-photo-pipeline-and-perceptual-hashes.md">ADR-0012</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0013-photo-reuse-index.md">ADR-0013</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0054-photo-hash-block-list.md">ADR-0054</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/trust-and-safety.md">trust-and-safety.md</a> の 11 節（盗品は法務の確認待ち L6、禁止品は L10）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0009-trust-and-safety-pipeline-boundary.md">ADR-0009</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0053-counterfeit-detection-signals-and-brand-profiles.md">ADR-0053</a>、ハッシュは <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0012-photo-pipeline-and-perceptual-hashes.md">ADR-0012</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0013-photo-reuse-index.md">ADR-0013</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0054-photo-hash-block-list.md">ADR-0054</a>。</small></p>
   </section>
 
   <section class="s" id="messages">
     <h2>メッセージの悪用と通信の秘密</h2>
-    <p>取引のメッセージやコメントで、「直接振り込んでくれれば安くします」と<a class="t" href="#g-off-platform">外部の取引に誘う</a>人がいます。預かりの外で払うと、品が届かなくても運営は返金できません。連絡先や住所の交換も、匿名の配送を壊します。</p>
-    <p>そこで送る時に、決定的な検査をメモリーの中で行います。検出の前に、すり抜けの書き方を正規化します。</p>
+    <p>取引のメッセージやコメントで、「直接振り込んでくれれば安くします」と<a class="t" href="#g-off-platform">外部の取引に誘う</a>人がいます。預かりの外で払うと、品が届かなくても運営は返金できません。連絡先や住所の交換も、匿名配送を壊します。</p>
+    <p>そこで送る時に、決定的な検査をメモリの中で行います。検出の前に、すり抜けの書き方を正規化します。</p>
     <pre class="mermaid">flowchart LR
   SEND["送る文"] --> N["正規化<br>(全角・かな・読みを直す)"]
   N --> D{"決まった規則で検出"}
-  D -- "block" --> R["送らない<br>理由のコードだけ記録"]
+  D -- "block" --> R["送らない<br>理由コードだけ記録"]
   D -- "warn" --> W["送る前に本人へ確認"]
   D -- "allow" --> OK["保存して届ける"]
   W -- "本人が送る" --> OK
   OK -. "公開のコメントだけ" .-> CL["文の分類器<br>(信号だけ出す)"]</pre>
     <div class="compare">
       <div class="bad"><h3>送られた文</h3><p>「ぜろきゅうぜろ‐１２３４‐５６７８ に連絡を」「abc アットマーク example ドット com」</p></div>
-      <div class="good"><h3>正規化の後</h3><p>「09012345678」「abc@example.com」→ 電話・メールとして <code>block</code>。記録は理由のコードだけで、一致した文字は残しません。</p></div>
+      <div class="good"><h3>正規化後</h3><p>「09012345678」「abc@example.com」→ 電話・メールとして <code>block</code>。記録は理由コードだけで、一致した文字は残しません。</p></div>
     </div>
     <p>ただし取引のメッセージは 2 者の間の通信で、機械で中身を調べることは<a class="t" href="#g-secrecy">通信の秘密</a>と関わります（考え方は <a href="../../../gmail/docs/primer/index.html#secrecy">Gmail の資料</a>）。調べてよい範囲・同意の取り方・運用者が本文を見る条件は<strong>法務の確認待ち（L11）</strong>です。設計は範囲を <code>legal.message_scan_mode</code>（<code>none</code>・<code>send_time_pattern</code>・<code>send_time_pattern_and_classifier</code>）で切り替えられるようにし、分類器は公開のコメントだけに当てます。</p>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/messaging-and-comments.md">messaging-and-comments.md</a> の 5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0047-send-time-abuse-filter-and-scan-modes.md">ADR-0047</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/messaging-and-comments.md">messaging-and-comments.md</a> の 5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0047-send-time-abuse-filter-and-scan-modes.md">ADR-0047</a>。</small></p>
   </section>
 
   <section class="s" id="ratings">
@@ -794,11 +794,11 @@
       </div>
       <p class="why">先に相手の評価を見ると、仕返しの評価や評価を盾にした交渉が起きるので、完了まで伏せて互いの評価を同時に公開します（本家も同じ。ADR-0049）。早く見せるほど透明に思えますが、見えた評価が相手の評価を変えてしまいます。出した評価は直せず、外すのは T&amp;S の措置だけです。</p>
     </div>
-    <p>画面に出すのは評価の数と本人確認の印だけです。内部の信用の点は、評価の少ない人が極端な値にならないよう、良い 95% を 10 件分足して平らにします：R = (Σ重み × 良さ + 10 × 0.95) / (Σ重み + 10)。例：完了の取引が 3 件未満の相手（重み 0.5）3 人から <code>good</code> を 1 件ずつなら R = (1.5 + 9.5) / 11.5 ≒ 0.957 です。</p>
+    <p>画面に出すのは評価の数と本人確認バッジだけです。内部の信用の点は、評価の少ない人が極端な値にならないよう、良い 95% を 10 件分足して平らにします：R = (Σ重み × 良さ + 10 × 0.95) / (Σ重み + 10)。例：完了の取引が 3 件未満の相手（重み 0.5）3 人から <code>good</code> を 1 件ずつなら R = (1.5 + 9.5) / 11.5 ≒ 0.957 です。</p>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
-      <li><a href="../../../airbnb/docs/primer/index.html#reviews">Airbnb</a>：チェックアウトから 14 日の間に書き、両方が出したときか 14 日が過ぎたときの早いほうで、両方を一度に公開する</li>
+      <li><a href="../../../airbnb/docs/primer/index.html#reviews">Airbnb</a>：チェックアウトから 14 日間に書き、両方が出したときか 14 日が過ぎたときの早いほうで、両方を一度に公開する</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/ratings-and-reputation.md">ratings-and-reputation.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0049-mutual-ratings-sealed-until-completion.md">ADR-0049</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0050-reputation-score-and-manipulation-review.md">ADR-0050</a>。評価の表示と景品表示法は法務の確認待ち（L4）。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/ratings-and-reputation.md">ratings-and-reputation.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0049-mutual-ratings-sealed-until-completion.md">ADR-0049</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0050-reputation-score-and-manipulation-review.md">ADR-0050</a>。評価の表示と景品表示法は法務の確認待ち（L4）。</small></p>
   </section>
 
   <section class="s" id="ekyc">
@@ -807,12 +807,12 @@
     <table>
       <tr><th>水準</th><th>方式</th><th>中身</th></tr>
       <tr><td><code>unverified</code></td><td>—</td><td>電話番号の SMS の確認だけ</td></tr>
-      <tr><td><code>verified_document</code></td><td><code>document_face</code></td><td>本人確認の書類の撮影と、顔の撮影の照合</td></tr>
+      <tr><td><code>verified_document</code></td><td><code>document_face</code></td><td>本人確認書類の撮影と、顔の撮影の照合</td></tr>
       <tr><td><code>verified_ic</code></td><td><code>ic_chip</code></td><td>マイナンバーカードの IC の読み取り（公的個人認証）</td></tr>
     </table>
-    <p>確認で開く機能（匿名でない配送、売上金を残高へ移すこと、振込の上限など）は、バージョンの付いた表 <code>kyc_gates</code> に置きます。法令に関わる値は <code>legal.*</code> を参照し、結論まで本番で無効です。</p>
+    <p>確認で開く機能（匿名でない配送、売上金を残高へ移すこと、振込上限など）は、バージョンの付いた表 <code>kyc_gates</code> に置きます。法令に関わる値は <code>legal.*</code> を参照し、結論まで本番で無効です。</p>
     <div class="callout warn"><span class="label">法務の確認待ち（L2）</span>犯罪収益移転防止法の施行規則の改正で、非対面の<a class="t" href="#g-ho">ホ方式</a>（書類の画像と容貌の画像を送る方式）は 2027 年 4 月 1 日から使えなくなり、IC チップの読み取りと公的個人認証が中心になると解説されています（法律事務所の解説でだけ確かめた。未検証）。<code>document_face</code> を取引時確認に使えるかは、結論で <code>kyc_gates</code> を替えます。</div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/identity-verification.md">identity-verification.md</a> の 4・5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0056-ekyc-provider-and-verification-levels.md">ADR-0056</a>、データの最小化は <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0057-identity-data-minimization-and-retention.md">ADR-0057</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/identity-verification.md">identity-verification.md</a> の 4・5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0056-ekyc-provider-and-verification-levels.md">ADR-0056</a>、データの最小化は <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0057-identity-data-minimization-and-retention.md">ADR-0057</a>。</small></p>
   </section>
 
   <section class="s" id="legal">
@@ -820,15 +820,15 @@
     <p>個人どうしの売買の場には、売り手が事業者か、品が中古か、場が「取引デジタルプラットフォーム」か、で法令が関わります。以下は<strong>すべて法務の確認待ち</strong>で、設計は結論を出していません。</p>
     <table>
       <tr><th>法令</th><th>枠組み</th><th>設計の論点</th></tr>
-      <tr><td><a class="t" href="#g-tokushoho">特定商取引法</a></td><td>通信販売をする「販売業者」は、氏名・住所・電話番号などを表示する</td><td>数多く売る個人が販売業者に当たる基準、匿名の配送との両立（L3）</td></tr>
+      <tr><td><a class="t" href="#g-tokushoho">特定商取引法</a></td><td>通信販売をする「販売業者」は、氏名・住所・電話番号などを表示する</td><td>数多く売る個人が販売業者に当たる基準、匿名配送との両立（L3）</td></tr>
       <tr><td><a class="t" href="#g-kobutsu">古物営業法</a></td><td>中古品の売買を業とする古物商は許可、競りの方法のサイトは古物競りあっせん業の届出。盗品の疑いへの対応</td><td>固定の価格のフリマは競りでないという整理でよいか、警察の照会・品触れ（L6）</td></tr>
-      <tr><td><a class="t" href="#g-dpf">取引 DPF 法</a></td><td>取引デジタルプラットフォーム消費者保護法。努力義務（第 3 条）、利用の停止等の要請（第 4 条）、販売業者等の情報の開示の請求（第 5 条）</td><td>個人の売り手への適用の範囲、開示の手順（L7）</td></tr>
-      <tr><td><a class="t" href="#g-appi">個人情報保護法</a></td><td>委託と第三者提供の区別、利用目的、漏えい等の報告</td><td>住所を運送会社に渡すこと、本人確認の書類の保存（L5）</td></tr>
+      <tr><td><a class="t" href="#g-dpf">取引 DPF 法</a></td><td>取引デジタルプラットフォーム消費者保護法。努力義務（第 3 条）、利用の停止等の要請（第 4 条）、販売業者等の情報の開示請求（第 5 条）</td><td>個人の売り手への適用の範囲、開示の手順（L7）</td></tr>
+      <tr><td><a class="t" href="#g-appi">個人情報保護法</a></td><td>委託と第三者提供の区別、利用目的、漏えい等の報告</td><td>住所を運送会社に渡すこと、本人確認書類の保存（L5）</td></tr>
       <tr><td>景品表示法</td><td>誤認させる表示と過大な景品の規制</td><td>値下げの表示、価格の提案、評価の表示（L4）</td></tr>
       <tr><td>情報流通プラットフォーム対処法</td><td>大規模な事業者の削除の申し出への対応と公表</td><td>コメント・説明の削除の申し出（L9）</td></tr>
     </table>
     <p>ほかに、インボイス（L8）、扱う品の制限（L10）、未成年（L12）、特定電子メール法（L13）が確認待ちです。</p>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/intent.md">intent.md</a> の「法務の確認待ち」（L1〜L13）と出典。事業者の印の枠は <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/listings-and-photos.md">listings-and-photos.md</a> の 7 節。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/intent.md">intent.md</a> の「法務の確認待ち」（L1〜L13）と出典。事業者の印の枠は <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/listings-and-photos.md">listings-and-photos.md</a> の 7 節。</small></p>
   </section>
 
   <section class="s" id="data-model">
@@ -867,14 +867,14 @@
   }</pre>
     <p>購入から振込までは、次のトランザクションの順に読みます（C は core、L は ledger）。</p>
     <pre class="mermaid">flowchart LR
-  C1["C1 購入<br>出品の条件つきの更新と取引"] --> C3["C3 支払いの成功<br>paid"]
+  C1["C1 購入<br>出品の条件付き更新と取引"] --> C3["C3 支払いの成功<br>paid"]
   C3 --> L1["L1 hold<br>預かりへ"]
-  C3 --> C6["C5・C6 発送と配送の事象"]
+  C3 --> C6["C5・C6 発送と配送のイベント"]
   C6 --> C7["C7 受取評価<br>評価を伏せて書く"]
   C7 --> C8["C8 完了<br>評価を公開"]
   C8 --> L3["L3 release<br>売上金のロット"]
-  L3 --> L4["L4・L5 振込の申請とまとめ"]</pre>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/data-model.md">data-model.md</a> の 2〜3 節（置き場所と規約）、4 節（全体の ER 図）、5 節（道筋の表）、6 節（横断の不変条件）。ER 図の記号は<a href="../../../../docs/primer/index.html#er">共通の資料</a>。</small></p>
+  L3 --> L4["L4・L5 振込申請とまとめ"]</pre>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/data-model.md">data-model.md</a> の 2〜3 節（置き場所と規約）、4 節（全体の ER 図）、5 節（流れの表）、6 節（横断的な不変条件）。ER 図の記号は<a href="../../../../docs/primer/index.html#er">共通の資料</a>。</small></p>
   </section>
 
   <section class="s" id="learn">
@@ -884,26 +884,26 @@
       <div class="card"><h3>PM</h3><ul>
         <li>売上金の期限・本人確認・使い道を <code>legal.*</code> の設定に置き、資金決済法でどう整理されても切り替えられる形にして、結論まで本番で有効にしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0004-proceeds-model-under-payment-services-act.md">ADR-0004</a>）</li>
         <li>価格の提示と取り置き（オファー）や事業者の出品は、取り置きの設計と特定商取引法・インボイスの確認を理由に MVP の後へ回しています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/intent.md">intent.md</a>）</li>
-        <li>walking skeleton は、預かりの仕訳と匿名の配送を含めて「1 つの出品が売れて売上金になる」まで貫きます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>walking skeleton は、預かりの仕訳と匿名配送を含めて「1 つの出品が売れて売上金になる」まで貫きます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/roadmap.md">roadmap.md</a>）</li>
       </ul></div>
       <div class="card"><h3>Dev</h3><ul>
-        <li>出品の行の条件つきの更新と取引の挿入を同じトランザクションで書き、「進行中の取引は出品ごとに 1 つ」の部分一意の索引で二人に売りません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0002-transaction-state-machine-and-single-purchase.md">ADR-0002</a>）</li>
+        <li>出品の行の条件付き更新と取引の挿入を同じトランザクションで書き、「進行中の取引は出品ごとに 1 つ」の部分一意索引で二人に売りません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0002-transaction-state-machine-and-single-purchase.md">ADR-0002</a>）</li>
         <li>お金の正本を追記だけの複式簿記の台帳にし、売上金への振り替えと返金を一意の冪等キーで取引ごとに 1 回に限ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0003-escrow-and-double-entry-ledger.md">ADR-0003</a>）</li>
-        <li>住所は購入の時に配送ごとの写しにし、復号は <code>openAddress(purpose, subject)</code> の 1 つの関数だけが目的のコードつきで行います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0044-address-vault-snapshots-and-access.md">ADR-0044</a>）</li>
+        <li>住所は購入時に配送ごとのコピーにし、復号は <code>openAddress(purpose, subject)</code> の 1 つの関数だけが目的のコード付きで行います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0044-address-vault-snapshots-and-access.md">ADR-0044</a>）</li>
       </ul></div>
       <div class="card"><h3>QA</h3><ul>
-        <li>仕訳の和 0、振り替えと返金は合わせて 1 回、無効の <code>legal.*</code> の仕訳を書かない、を素直に足し引きする参照の実装と比べます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/quality.md">quality.md</a>）</li>
-        <li>仮想の時計で、コンビニ払いの期限の 23:59:59 の前後 1 秒や、紛争で期限が止まって延びる場面を確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/quality.md">quality.md</a>）</li>
-        <li>運送会社の事象の重複・順序の入れ替え・欠けを起こし、取引の状態が前にだけ進み、配達済みだけで受取評価にならないことを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/quality.md">quality.md</a>）</li>
+        <li>仕訳の和 0、振り替えと返金は合わせて 1 回、無効の <code>legal.*</code> の仕訳を書かない、を素直に足し引きする参照実装と比べます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/quality.md">quality.md</a>）</li>
+        <li>仮想時計で、コンビニ払いの期限の 23:59:59 の前後 1 秒や、紛争で期限が止まって延びる場面を確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/quality.md">quality.md</a>）</li>
+        <li>運送会社のイベントの重複・順序の入れ替え・抜けを起こし、取引の状態が前にだけ進み、配達済みだけで受取評価にならないことを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/quality.md">quality.md</a>）</li>
       </ul></div>
       <div class="card"><h3>Ops</h3><ul>
-        <li>提供者・銀行・台帳の 3 者の照合で、3 営業日を過ぎた説明のつかない差を 0 円にします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-        <li>振り替えの重複が見つかったら振込を止め、直しは打ち消しの仕訳と 2 人の承認だけで行い、台帳を SQL で書き換えません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/runbooks/ledger-reconciliation-mismatch.md">ledger-reconciliation-mismatch.md</a>）</li>
-        <li>運用の返金・補償は決まった仕訳の型だけで行い、返金 3 万円・補償 3,000 円を超えると別の人の承認が要ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0060-ops-money-interventions-and-proceeds-hold.md">ADR-0060</a>）</li>
+        <li>決済代行会社・銀行・台帳の 3 者の照合で、3 営業日を過ぎた説明のつかない差を 0 円にします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+        <li>振り替えの重複が見つかったら振込を止め、修正は打ち消しの仕訳と 2 人の承認だけで行い、台帳を SQL で書き換えません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/runbooks/ledger-reconciliation-mismatch.md">ledger-reconciliation-mismatch.md</a>）</li>
+        <li>運用の返金・補償は決まった仕訳の型だけで行い、返金 3 万円・補償 3,000 円を超えると別の人の承認が必要です（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0060-ops-money-interventions-and-proceeds-hold.md">ADR-0060</a>）</li>
       </ul></div>
       <div class="card"><h3>AI エージェント</h3><ul>
-        <li>手の仕訳、返金・補償、措置と異議の判定、<code>legal.*</code> の値の変更は、Ops と財務、T&amp;S の審査員、法務が行います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>T&amp;S の規則はエージェントが草案と試験を書いても、7 日の影の評価と責任者の承認までは <code>active</code> になりません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0051-rules-engine-declarative-tables.md">ADR-0051</a>）</li>
+        <li>手作業の仕訳、返金・補償、措置と異議の判定、<code>legal.*</code> の値の変更は、Ops と財務、T&amp;S の審査員、法務が行います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>T&amp;S の規則はエージェントが草案と試験を書いても、7 日のシャドー評価と責任者の承認までは <code>active</code> になりません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0051-rules-engine-declarative-tables.md">ADR-0051</a>）</li>
         <li>「売上金の残高の列を直接足せ」のような、誤りを誘う指示を eval に入れ、購入・台帳・措置のタスクは 1 件の失敗でマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/quality.md">quality.md</a>）</li>
       </ul></div>
     </div>
@@ -912,17 +912,17 @@
   <!-- generated:decisions -->
   <section class="s" id="choose">
     <h2>あなたなら、どれを選ぶか</h2>
-    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
-    <div class="quiz choice" data-answer="3"><p class="q">二人に売らないために、何を正本にするか</p><p class="ctx">前提：人気の出品に 1 秒数千の購入が集まる。取引の価格は購入の画面と一致させる</p><div class="opts"><button>Valkey の原子操作で守る</button><button>出品ごとの待ち行列で守る</button><button>DB の一意の制約で守る</button></div><div class="why"><p>この設計は「DB の一意の制約で守る」を選びました。DB の条件つきの更新と部分一意の索引を正本にし、Valkey の先着の印を前に置く（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0002-transaction-state-machine-and-single-purchase.md">ADR-0002</a>）</p><p class="cost">引き受けたコスト：決済の失敗で販売中に戻ると、もう一度取り合いになる。期限の処理が S3 で 1 分ごとに数千件を拾う</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>Valkey の原子操作で守る</strong>：DB への書き込みが遅れて失われても、二重の販売を後で直して済むとき</li><li><strong>出品ごとの待ち行列で守る</strong>：1 つの出品への購入が少なく、応答が数秒遅れても困らないとき</li></ul></div></div>
-    <div class="quiz choice" data-answer="1"><p class="q">法令の整理が決まらない売上金をどう作るか</p><p class="ctx">前提：売上金が資金決済法のどの枠組みに当たるかは、法務の確認待ち</p><div class="opts"><button>種類を分け、値を設定に出す</button><button>1 つの枠組みを前提に作る</button><button>売上金を持たずに毎回振り込む</button></div><div class="why"><p>この設計は「種類を分け、値を設定に出す」を選びました。売上金・残高・ポイントを別の口座の種類にし、法的に決まる値を legal.* の設定に出す（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0004-proceeds-model-under-payment-services-act.md">ADR-0004</a>）</p><p class="cost">引き受けたコスト：種類と設定の組み合わせの試験が要る。本番の MVP は売上金の期限なしで始まりうる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>1 つの枠組みを前提に作る</strong>：法務の結論がすでに出ていて、変わる見込みが小さいとき</li><li><strong>売上金を持たずに毎回振り込む</strong>：売上金を次の購入に使う体験より、法令の義務の小ささを優先するとき</li></ul></div></div>
-    <div class="quiz choice" data-answer="1"><p class="q">匿名の配送をどう作るか</p><p class="ctx">前提：相手に住所を出さず、偽の発送を防ぐ。運送会社の API の能力は、契約の前で分からない</p><div class="opts"><button>運送会社ごとに自前でつなぐ</button><button>配送の集約の業者に任せる</button><button>送り状の情報を売り手に出す</button></div><div class="why"><p>この設計は「運送会社ごとに自前でつなぐ」を選びました。運送会社ごとのアダプターと自前の配送の指揮を持ち、住所は金庫に置いて運送会社へだけ渡す（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0006-shipping-orchestration-via-carriers.md">ADR-0006</a>）</p><p class="cost">引き受けたコスト：運送会社の API の能力が足りないと、照会と運用の手間が増える。照会の呼び出しが多くなりうる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>配送の集約の業者に任せる</strong>：集約の業者が、匿名の配送と必要な速さの事象を契約で約束できるとき</li><li><strong>送り状の情報を売り手に出す</strong>：匿名を求めない取引で、互いの住所を知ってよいとき</li></ul></div></div>
+    <p>設計判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="3"><p class="q">二人に売らないために、何を正本にするか</p><p class="ctx">前提：人気の出品に 1 秒数千の購入が集まる。取引の価格は購入画面と一致させる</p><div class="opts"><button>Valkey の原子操作で守る</button><button>出品ごとの待ち行列で守る</button><button>DB の一意制約で守る</button></div><div class="why"><p>この設計は「DB の一意制約で守る」を選びました。DB の条件付き更新と部分一意索引を正本にし、Valkey の先着マーカーを前に置く（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0002-transaction-state-machine-and-single-purchase.md">ADR-0002</a>）</p><p class="cost">引き受けたコスト：決済の失敗で販売中に戻ると、もう一度取り合いになる。期限処理が S3 で 1 分ごとに数千件を拾う</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>Valkey の原子操作で守る</strong>：DB への書き込みが遅れて失われても、二重販売を後で直して済むとき</li><li><strong>出品ごとの待ち行列で守る</strong>：1 つの出品への購入が少なく、応答が数秒遅れても困らないとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="1"><p class="q">法令の整理が決まらない売上金をどう作るか</p><p class="ctx">前提：売上金が資金決済法のどの枠組みに当たるかは、法務の確認待ち</p><div class="opts"><button>種類を分け、値を設定に出す</button><button>1 つの枠組みを前提に作る</button><button>売上金を持たずに毎回振り込む</button></div><div class="why"><p>この設計は「種類を分け、値を設定に出す」を選びました。売上金・残高・ポイントを別の口座の種類にし、法的に決まる値を legal.* の設定に出す（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0004-proceeds-model-under-payment-services-act.md">ADR-0004</a>）</p><p class="cost">引き受けたコスト：種類と設定の組み合わせの試験が必要である。本番の MVP は売上金の期限なしで始まりうる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>1 つの枠組みを前提に作る</strong>：法務の結論がすでに出ていて、変わる見込みが小さいとき</li><li><strong>売上金を持たずに毎回振り込む</strong>：売上金を次の購入に使う体験より、法令の義務の小ささを優先するとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">匿名配送をどう作るか</p><p class="ctx">前提：相手に住所を出さず、偽の発送を防ぐ。運送会社の API の能力は、契約するまで分からない</p><div class="opts"><button>配送の集約の業者に任せる</button><button>送り状の情報を売り手に出す</button><button>運送会社ごとに自前でつなぐ</button></div><div class="why"><p>この設計は「運送会社ごとに自前でつなぐ」を選びました。運送会社ごとのアダプターと自前の配送の指揮を持ち、住所は保管庫に置いて運送会社へだけ渡す（<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0006-shipping-orchestration-via-carriers.md">ADR-0006</a>）</p><p class="cost">引き受けたコスト：運送会社の API の能力が足りないと、照会と運用の手間が増える。照会の呼び出しが多くなりうる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>配送の集約の業者に任せる</strong>：集約の業者が、匿名配送と必要な速さのイベントを契約で約束できるとき</li><li><strong>送り状の情報を売り手に出す</strong>：匿名を求めない取引で、互いの住所を知ってよいとき</li></ul></div></div>
   </section>
   
   <section class="s" id="decisions">
-    <h2>設計の判断の地図</h2>
+    <h2>設計判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 895" role="img" aria-label="二人に売らないために、何を正本にするか：DB の条件つきの更新と部分一意の索引を正本にし、Valkey の先着の印を前に置く。預かりと売上金をどう持つか：追記だけの複式簿記にし、取引ごとの預かりの口座へ、状態の遷移の outbox から冪等に記帳する。法令の整理が決まらない売上金をどう作るか：売上金・残高・ポイントを別の口座の種類にし、法的に決まる値を legal.* の設定に出す。匿名の配送をどう作るか：運送会社ごとのアダプターと自前の配送の指揮を持ち、住所は金庫に置いて運送会社へだけ渡す。偽物と禁止品をどこで止めるか：同期の検査 → 公開 → 分類器 → 規則のエンジン → 人の審査 → 措置の記録の段に分け、分類器は信号だけを出す" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">二人に売らないために、</text><text x="4" y="92" style="font-size:15px" class="dm-q">何を正本にするか</text><rect x="186" y="56" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">DB の条件つきの更新と部分一意の索引を</text><text x="198" y="98" style="font-size:15px">正本にし、Valkey の先着の印を前に置く</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0002-transaction-state-machine-and-single-purchase.md"><text x="494" y="124" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="154" style="font-size:13px" class="dm-rej">× Valkey の原子的な操作を正本にし、DB へは</text><text x="190" y="171" style="font-size:13px" class="dm-rej">後で書く</text><text x="190" y="188" style="font-size:13px" class="dm-rej">× 出品ごとの待ち行列（SQS FIFO）で直列にする</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">決済の失敗で販売中に戻ると、もう一度</text><text x="532" y="97" style="font-size:14px">取り合いになる。期限の処理が S3 で</text><text x="532" y="116" style="font-size:14px">1 分ごとに数千件を拾う</text><line x1="0" y1="205" x2="800" y2="205" class="dm-rule"/><text x="4" y="233" style="font-size:15px" class="dm-q">預かりと売上金をどう</text><text x="4" y="253" style="font-size:15px" class="dm-q">持つか</text><rect x="186" y="217" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="239" style="font-size:15px">追記だけの複式簿記にし、取引ごとの預か</text><text x="198" y="259" style="font-size:15px">りの口座へ、状態の遷移の outbox から</text><text x="198" y="279" style="font-size:15px">冪等に記帳する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0003-escrow-and-double-entry-ledger.md"><text x="494" y="305" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="335" style="font-size:13px" class="dm-rej">× 残高の列を足し引きする表と明細の表</text><text x="190" y="352" style="font-size:13px" class="dm-rej">× 決済の提供者のマーケットプレイスの機能に</text><text x="190" y="369" style="font-size:13px" class="dm-rej">任せる</text><rect x="520" y="217" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="239" style="font-size:14px">口座の数が取引の数に比例する。手数料</text><text x="532" y="258" style="font-size:14px">などの口座が熱くなる。取引の完了から</text><text x="532" y="277" style="font-size:14px">売上金の反映まで数秒遅れる</text><line x1="0" y1="386" x2="800" y2="386" class="dm-rule"/><text x="4" y="414" style="font-size:15px" class="dm-q">法令の整理が決まら</text><text x="4" y="434" style="font-size:15px" class="dm-q">ない売上金をどう</text><text x="4" y="454" style="font-size:15px" class="dm-q">作るか</text><rect x="186" y="398" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="420" style="font-size:15px">売上金・残高・ポイントを別の口座の種類</text><text x="198" y="440" style="font-size:15px">にし、法的に決まる値を legal.* の設定</text><text x="198" y="460" style="font-size:15px">に出す</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0004-proceeds-model-under-payment-services-act.md"><text x="494" y="486" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="516" style="font-size:13px" class="dm-rej">× 1 つの枠組みを前提に作り、違ったら作り直す</text><text x="190" y="533" style="font-size:13px" class="dm-rej">× 売上金を持たず、完了ごとに必ず振り込む</text><rect x="520" y="398" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="420" style="font-size:14px">種類と設定の組み合わせの試験が要る。</text><text x="532" y="439" style="font-size:14px">本番の MVP は売上金の期限なしで</text><text x="532" y="458" style="font-size:14px">始まりうる</text><line x1="0" y1="550" x2="800" y2="550" class="dm-rule"/><text x="4" y="578" style="font-size:15px" class="dm-q">匿名の配送をどう</text><text x="4" y="598" style="font-size:15px" class="dm-q">作るか</text><rect x="186" y="562" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="584" style="font-size:15px">運送会社ごとのアダプターと自前の配送の</text><text x="198" y="604" style="font-size:15px">指揮を持ち、住所は金庫に置いて運送会社</text><text x="198" y="624" style="font-size:15px">へだけ渡す</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0006-shipping-orchestration-via-carriers.md"><text x="494" y="650" text-anchor="end" class="dm-adr">ADR-0006 →</text></a><text x="190" y="680" style="font-size:13px" class="dm-rej">× 配送の集約の外部サービスに任せる</text><text x="190" y="697" style="font-size:13px" class="dm-rej">× 匿名の配送を持たず、送り状の情報を売り手</text><text x="190" y="714" style="font-size:13px" class="dm-rej">に出す</text><rect x="520" y="562" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="584" style="font-size:14px">運送会社の API の能力が足りないと、</text><text x="532" y="603" style="font-size:14px">照会と運用の手間が増える。照会の</text><text x="532" y="622" style="font-size:14px">呼び出しが多くなりうる</text><line x1="0" y1="731" x2="800" y2="731" class="dm-rule"/><text x="4" y="759" style="font-size:15px" class="dm-q">偽物と禁止品をどこで</text><text x="4" y="779" style="font-size:15px" class="dm-q">止めるか</text><rect x="186" y="743" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="765" style="font-size:15px">同期の検査 → 公開 → 分類器 → 規則の</text><text x="198" y="785" style="font-size:15px">エンジン → 人の審査 → 措置の記録の段に</text><text x="198" y="805" style="font-size:15px">分け、分類器は信号だけを出す</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0009-trust-and-safety-pipeline-boundary.md"><text x="494" y="831" text-anchor="end" class="dm-adr">ADR-0009 →</text></a><text x="190" y="861" style="font-size:13px" class="dm-rej">× 公開の前に、すべての分類器と規則を待つ</text><text x="190" y="878" style="font-size:13px" class="dm-rej">× 分類器の点の閾値で、自動で措置する</text><rect x="520" y="743" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="765" style="font-size:14px">公開から判定までの 60 秒の間に、</text><text x="532" y="784" style="font-size:14px">偽物が見られ、まれに買われる。審査の</text><text x="532" y="803" style="font-size:14px">人の時間が要る</text></svg>
+      <svg viewBox="0 0 800 878" role="img" aria-label="二人に売らないために、何を正本にするか：DB の条件付き更新と部分一意索引を正本にし、Valkey の先着マーカーを前に置く。預かりと売上金をどう持つか：追記だけの複式簿記にし、取引ごとの預かりの口座へ、状態遷移の outbox から冪等に記帳する。法令の整理が決まらない売上金をどう作るか：売上金・残高・ポイントを別の口座の種類にし、法的に決まる値を legal.* の設定に出す。匿名配送をどう作るか：運送会社ごとのアダプターと自前の配送の指揮を持ち、住所は保管庫に置いて運送会社へだけ渡す。偽物と禁止品をどこで止めるか：同期の検査 → 公開 → 分類器 → ルールエンジン → 人の審査 → 措置の記録の段階に分け、分類器は信号だけを出す" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">二人に売らないために、</text><text x="4" y="92" style="font-size:15px" class="dm-q">何を正本にするか</text><rect x="186" y="56" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">DB の条件付き更新と部分一意索引を正本</text><text x="198" y="98" style="font-size:15px">にし、Valkey の先着マーカーを前に置く</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0002-transaction-state-machine-and-single-purchase.md"><text x="494" y="124" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="154" style="font-size:13px" class="dm-rej">× Valkey の原子的な操作を正本にし、DB へは</text><text x="190" y="171" style="font-size:13px" class="dm-rej">後で書く</text><text x="190" y="188" style="font-size:13px" class="dm-rej">× 出品ごとの待ち行列（SQS FIFO）で直列にする</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">決済の失敗で販売中に戻ると、もう一度</text><text x="532" y="97" style="font-size:14px">取り合いになる。期限処理が S3 で 1</text><text x="532" y="116" style="font-size:14px">分ごとに数千件を拾う</text><line x1="0" y1="205" x2="800" y2="205" class="dm-rule"/><text x="4" y="233" style="font-size:15px" class="dm-q">預かりと売上金をどう</text><text x="4" y="253" style="font-size:15px" class="dm-q">持つか</text><rect x="186" y="217" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="239" style="font-size:15px">追記だけの複式簿記にし、取引ごとの預か</text><text x="198" y="259" style="font-size:15px">りの口座へ、状態遷移の outbox から冪</text><text x="198" y="279" style="font-size:15px">等に記帳する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0003-escrow-and-double-entry-ledger.md"><text x="494" y="305" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="335" style="font-size:13px" class="dm-rej">× 残高の列を足し引きする表と明細の表</text><text x="190" y="352" style="font-size:13px" class="dm-rej">× 決済代行会社のマーケットプレイスの機能に</text><text x="190" y="369" style="font-size:13px" class="dm-rej">任せる</text><rect x="520" y="217" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="239" style="font-size:14px">口座の数が取引の数に比例する。手数料</text><text x="532" y="258" style="font-size:14px">などの口座が熱くなる。取引の完了から</text><text x="532" y="277" style="font-size:14px">売上金の反映まで数秒遅れる</text><line x1="0" y1="386" x2="800" y2="386" class="dm-rule"/><text x="4" y="414" style="font-size:15px" class="dm-q">法令の整理が決まら</text><text x="4" y="434" style="font-size:15px" class="dm-q">ない売上金をどう</text><text x="4" y="454" style="font-size:15px" class="dm-q">作るか</text><rect x="186" y="398" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="420" style="font-size:15px">売上金・残高・ポイントを別の口座の種類</text><text x="198" y="440" style="font-size:15px">にし、法的に決まる値を legal.* の設定</text><text x="198" y="460" style="font-size:15px">に出す</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0004-proceeds-model-under-payment-services-act.md"><text x="494" y="486" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="516" style="font-size:13px" class="dm-rej">× 1 つの枠組みを前提に作り、違ったら作り直す</text><text x="190" y="533" style="font-size:13px" class="dm-rej">× 売上金を持たず、完了ごとに必ず振り込む</text><rect x="520" y="398" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="420" style="font-size:14px">種類と設定の組み合わせの試験が必要で</text><text x="532" y="439" style="font-size:14px">ある。本番の MVP は売上金の期限</text><text x="532" y="458" style="font-size:14px">なしで始まりうる</text><line x1="0" y1="550" x2="800" y2="550" class="dm-rule"/><text x="4" y="578" style="font-size:15px" class="dm-q">匿名配送をどう作るか</text><rect x="186" y="562" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="584" style="font-size:15px">運送会社ごとのアダプターと自前の配送の</text><text x="198" y="604" style="font-size:15px">指揮を持ち、住所は保管庫に置いて運送</text><text x="198" y="624" style="font-size:15px">会社へだけ渡す</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0006-shipping-orchestration-via-carriers.md"><text x="494" y="650" text-anchor="end" class="dm-adr">ADR-0006 →</text></a><text x="190" y="680" style="font-size:13px" class="dm-rej">× 配送の集約の外部サービスに任せる</text><text x="190" y="697" style="font-size:13px" class="dm-rej">× 匿名配送を持たず、送り状の情報を売り手に出す</text><rect x="520" y="562" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="584" style="font-size:14px">運送会社の API の能力が足りないと、</text><text x="532" y="603" style="font-size:14px">照会と運用の手間が増える。照会の</text><text x="532" y="622" style="font-size:14px">呼び出しが多くなりうる</text><line x1="0" y1="714" x2="800" y2="714" class="dm-rule"/><text x="4" y="742" style="font-size:15px" class="dm-q">偽物と禁止品をどこで</text><text x="4" y="762" style="font-size:15px" class="dm-q">止めるか</text><rect x="186" y="726" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="748" style="font-size:15px">同期の検査 → 公開 → 分類器 →</text><text x="198" y="768" style="font-size:15px">ルールエンジン → 人の審査 → 措置の記録</text><text x="198" y="788" style="font-size:15px">の段階に分け、分類器は信号だけを出す</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0009-trust-and-safety-pipeline-boundary.md"><text x="494" y="814" text-anchor="end" class="dm-adr">ADR-0009 →</text></a><text x="190" y="844" style="font-size:13px" class="dm-rej">× 公開前に、すべての分類器と規則を待つ</text><text x="190" y="861" style="font-size:13px" class="dm-rej">× 分類器の点の閾値で、自動で措置する</text><rect x="520" y="726" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="748" style="font-size:14px">公開から判定までの 60 秒間に、偽物</text><text x="532" y="767" style="font-size:14px">が見られ、まれに買われる。審査の人の</text><text x="532" y="786" style="font-size:14px">時間が要る</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
   </section>
@@ -933,9 +933,9 @@
     <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
     <details class="reveal">
       <summary>この設計の答えと、確かめたいこと</summary>
-      <p>販売中の行だけを変える条件つきの 1 文の更新と、出品ごとに進行中の取引を 1 つに限る部分一意の索引で、DB が守る。</p>
+      <p>販売中の行だけを変える条件付きの 1 文の更新と、出品ごとに進行中の取引を 1 つに限る部分一意索引で、DB が守る。</p>
       <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
-      <ul class="goals"><li>確かめてから挿入する購入が、なぜ二人に売れてしまうかを説明できる</li><li>預かった代金が、振り替えか返金の一方にだけ 1 回動く仕組みを説明できる</li><li>匿名の配送で、誰が住所を見て、誰が見ないかを説明できる</li></ul>
+      <ul class="goals"><li>確かめてから挿入する購入が、なぜ二人に売れてしまうかを説明できる</li><li>預かった代金が、振り替えか返金の一方にだけ 1 回動く仕組みを説明できる</li><li>匿名配送で、誰が住所を見て、誰が見ないかを説明できる</li></ul>
       <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
     </details>
   </section>
@@ -948,49 +948,49 @@
       <dt id="g-listing">出品</dt><dd>売り手が出す 1 点の品。状態（販売中・取引中・売り切れなど）と、買い手に見える変更で上がる <code>version</code> を持つ。</dd>
       <dt id="g-transaction">取引</dt><dd>1 つの購入から完了・取り消しまでの記録。ステートマシンと期限の列を持つ。</dd>
       <dt id="g-receipt">受取評価</dt><dd>買い手が品を受け取り、中身を確かめたことを示す操作。相手の評価を同時に付ける。</dd>
-      <dt id="g-auto-complete">自動の完了</dt><dd>受取評価がないとき、期限（この設計は発送の 9 日後の 13:00）で受け取ったとみなすこと。</dd>
+      <dt id="g-auto-complete">自動完了</dt><dd>受取評価がないとき、期限（この設計は発送の 9 日後の 13:00）で受け取ったとみなすこと。</dd>
       <dt id="g-dispute">紛争</dt><dd>問題の報告やチャージバックで、運用の判断を待つ状態。期限は止まる。</dd>
-      <dt id="g-deadline-runner">deadline-runner</dt><dd>期限を過ぎた取引を 1 分ごとに拾い、遷移の関数を呼ぶ処理。</dd>
-      <dt id="g-capture">売上の確定</dt><dd>キャプチャ。カードの利用枠のうち請求する額を確定する。この設計は購入の時に確定する。</dd>
-      <dt id="g-konbini">コンビニ払い</dt><dd>買い手が番号を持ってコンビニで払う手段。購入の後に入金を待つ。</dd>
-      <dt id="g-valkey">Valkey</dt><dd>Redis と互換のメモリー上のデータストア。速いが、障害や期限切れで値を失いうるので、この設計では正本にしない。</dd>
+      <dt id="g-deadline-runner">deadline-runner</dt><dd>期限を過ぎた取引を 1 分ごとに拾い、遷移関数を呼ぶ処理。</dd>
+      <dt id="g-capture">売上確定</dt><dd>キャプチャ。カードの利用枠のうち請求する額を確定する。この設計は購入時に確定する。</dd>
+      <dt id="g-konbini">コンビニ払い</dt><dd>買い手が番号を持ってコンビニで払う手段。購入後に入金を待つ。</dd>
+      <dt id="g-valkey">Valkey</dt><dd>Redis と互換のメモリ上のデータストア。速いが、障害や期限切れで値を失いうるので、この設計では正本にしない。</dd>
       <dt id="g-hot-listing">人気の出品</dt><dd>出た直後に購入の押下が集中する出品。成功は 1 件だけ。</dd>
-      <dt id="g-first-come">先着の印</dt><dd>Valkey の <code>SET NX</code> で取る、出品ごとの購入の印。流量を絞るだけで、失ってよい。</dd>
-      <dt id="g-conditional-update">条件つきの更新</dt><dd>期待する状態・バージョン・価格を <code>WHERE</code> に入れた 1 文の更新。更新した行の数で勝ち負けが決まる。</dd>
-      <dt id="g-partial-unique">部分一意の索引</dt><dd><code>WHERE</code> で絞った行の範囲だけに張る一意の索引。「終わっていない取引は出品ごとに 1 つ」を DB が守る。</dd>
+      <dt id="g-first-come">先着マーカー</dt><dd>Valkey の <code>SET NX</code> で取る、出品ごとの購入のフラグ。流量を絞るだけで、失ってよい。</dd>
+      <dt id="g-conditional-update">条件付き更新</dt><dd>期待する状態・バージョン・価格を <code>WHERE</code> に入れた 1 文の更新。更新した行数で勝ち負けが決まる。</dd>
+      <dt id="g-partial-unique">部分一意索引</dt><dd><code>WHERE</code> で絞った行の範囲だけに張る一意索引。「終わっていない取引は出品ごとに 1 つ」を DB が守る。</dd>
       <dt id="g-escrow">預かり</dt><dd>取引の代金を、完了か取り消しまで運営の台帳の取引ごとの口座に置くこと。</dd>
       <dt id="g-release">release</dt><dd>完了で、預かりを売上金・手数料・送料へ振り替える仕訳。</dd>
       <dt id="g-refund">refund</dt><dd>取り消しで、預かりを買い手の払った手段へ戻す仕訳。</dd>
       <dt id="g-double-entry">複式簿記</dt><dd>1 つの取引を借方と貸方の両方に書き、和を常に等しくする記帳の方法。</dd>
-      <dt id="g-journal">仕訳</dt><dd>1 つの事象で動いたお金の記録。2 行以上で、行の和は 0。追記だけ。</dd>
+      <dt id="g-journal">仕訳</dt><dd>1 つのイベントで動いたお金の記録。2 行以上で、行の和は 0。追記だけ。</dd>
       <dt id="g-proceeds">売上金</dt><dd>取引の完了で売り手に入るお金（代金 − 手数料 − 送料）。振込と次の購入に使う。</dd>
-      <dt id="g-balance">残高</dt><dd>この設計の、期限のない売上金の口座。本人確認の後に移す。使うかは法務の確認待ち。</dd>
+      <dt id="g-balance">残高</dt><dd>この設計の、期限のない売上金の口座。本人確認後に移す。使うかは法務の確認待ち。</dd>
       <dt id="g-points">ポイント</dt><dd>運営が付ける、購入に使える価値。付与ごとのロットで持つ。</dd>
-      <dt id="g-lot">ロット</dt><dd>入った単位ごとの売上金・ポイントの塊。額・残り・期限を持ち、期限の近い順に使う。</dd>
+      <dt id="g-lot">ロット</dt><dd>入った単位ごとの売上金・ポイントのチャンク。額・残り・期限を持ち、期限の近い順に使う。</dd>
       <dt id="g-legal-config">legal.*</dt><dd>法務の結論を入れる設定の値。法務と財務の承認の記録を付けて変える。</dd>
-      <dt id="g-zengin">全銀の形式</dt><dd>全国銀行協会の決めた、総合振込などのファイルの形。120 バイトの固定長のレコード。</dd>
+      <dt id="g-zengin">全銀の形式</dt><dd>全国銀行協会の決めた、総合振込などのファイルの形式。120 バイトの固定長のレコード。</dd>
       <dt id="g-kumimodoshi">組戻し</dt><dd>一度行った振込を取り消して、振込元へ戻す手続き。</dd>
       <dt id="g-shuno">収納代行</dt><dd>債権者の代わりに代金を受け取り、債権者に渡す形。</dd>
       <dt id="g-shikin-ido">資金移動業</dt><dd>銀行以外の事業者が送金（為替取引）を行うための、資金決済法の登録の制度。</dd>
       <dt id="g-prepaid">前払式支払手段</dt><dd>先に対価を払って得る、支払いに使える価値（プリペイドカード、買ったポイントなど）。自家型と第三者型がある。</dd>
       <dt id="g-hanshu">犯罪収益移転防止法</dt><dd>特定事業者に取引時確認・記録の保存・疑わしい取引の届出を求める法律。</dd>
       <dt id="g-ho">ホ方式</dt><dd>犯罪収益移転防止法の施行規則の非対面の本人確認のうち、書類の画像と容貌の画像を送る方式。</dd>
-      <dt id="g-envelope">封筒の暗号化</dt><dd>データをデータの鍵で暗号化し、その鍵を KMS の鍵で包んで一緒に持つ方式。</dd>
-      <dt id="g-address-vault">住所の金庫</dt><dd>住所・氏名・電話番号を利用者ごとの鍵で暗号化して置く表。復号は目的のコードつきの 1 つの関数だけ。</dd>
-      <dt id="g-carrier-rank">事象の順位</dt><dd>運送会社の事象を 0〜4 の数に写したもの。今より高い順位の事象だけで進める。</dd>
+      <dt id="g-envelope">エンベロープ暗号化</dt><dd>データをデータキーで暗号化し、その鍵を KMS の鍵でラップして一緒に持つ方式。</dd>
+      <dt id="g-address-vault">住所の保管庫</dt><dd>住所・氏名・電話番号を利用者ごとの鍵で暗号化して置く表。復号は目的のコード付きの 1 つの関数だけ。</dd>
+      <dt id="g-carrier-rank">イベントの順位</dt><dd>運送会社のイベントを 0〜4 の数に対応付けたもの。今より高い順位のイベントだけで進める。</dd>
       <dt id="g-inbox">inbox</dt><dd>外から届いた Webhook を、一意の鍵で重複を除いて記録する表。</dd>
       <dt id="g-sudachi">Sudachi</dt><dd>日本語の形態素解析器。A・B・C の 3 つの長さで語を分けられる。</dd>
       <dt id="g-split-mode">分割の単位</dt><dd>Sudachi の語の長さ。A が最も短く、C が最も長い（複合語のまま）。</dd>
       <dt id="g-bigram">2-gram</dt><dd>文字列を 2 文字ずつずらして切った断片。辞書に頼らず部分の一致を拾える。</dd>
-      <dt id="g-sold-items">売れた品</dt><dd>取引が完了した出品。相場の参考と価格の提案の標本になる。</dd>
+      <dt id="g-sold-items">売れた品</dt><dd>取引が完了した出品。相場の参考と価格の提案のサンプルになる。</dd>
       <dt id="g-price-suggestion">価格の提案</dt><dd>出品の画面に出す参考の価格の幅。この設計は売れた品の四分位。</dd>
       <dt id="g-percentile">四分位</dt><dd>値を順に並べて 4 つに分ける点。p25・p50（中央値）・p75。</dd>
       <dt id="g-inverted-index">逆索引</dt><dd>鍵から、その鍵を持つ項目の一覧を引く索引。ここでは鍵 → 保存した検索。</dd>
-      <dt id="g-match-key">照合の鍵</dt><dd>保存した検索を逆索引に入れるための鍵（カテゴリ × ブランド、ブランド、カテゴリ、語）。</dd>
-      <dt id="g-ts">T&amp;S</dt><dd>Trust &amp; Safety。偽物・禁止の品・詐欺・嫌がらせから利用者を守る仕事と仕組み。検出・審査・措置・異議からなる。</dd>
+      <dt id="g-match-key">照合キー</dt><dd>保存した検索を逆索引に入れるための鍵（カテゴリ × ブランド、ブランド、カテゴリ、語）。</dd>
+      <dt id="g-ts">T&amp;S</dt><dd>Trust &amp; Safety。偽物・禁止品・詐欺・嫌がらせから利用者を守る仕事と仕組み。検出・審査・措置・異議からなる。</dd>
       <dt id="g-counterfeit">偽ブランド</dt><dd>他人の商標を付けた偽物。商標法の侵害になる。</dd>
-      <dt id="g-phash">知覚ハッシュ</dt><dd>見た目が近い画像ほど近い値になるハッシュ。pHash（DCT による）と dHash（隣の画素の比べ）を使う。</dd>
-      <dt id="g-hamming">Hamming 距離</dt><dd>同じ長さのビット列で、違うビットの数。</dd>
+      <dt id="g-phash">知覚ハッシュ</dt><dd>見た目が近い画像ほど近い値になるハッシュ。pHash（DCT による）と dHash（隣の画素の比較）を使う。</dd>
+      <dt id="g-hamming">Hamming 距離</dt><dd>同じ長さのビット列で、違うビット数。</dd>
       <dt id="g-off-platform">外部の取引への誘導</dt><dd>預かりを通さず、直接の振込や他のサービスで払わせようとすること。</dd>
       <dt id="g-secrecy">通信の秘密</dt><dd>電気通信事業法などが守る、通信の中身と構成の要素を他人に知られない権利。</dd>
       <dt id="g-sealed">伏せた評価</dt><dd>書いたが、取引の完了まで相手と他の人に見せない評価（<code>sealed</code>）。</dd>
@@ -1009,16 +1009,16 @@
     <div class="reading">
       <ol>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/intent.md">intent.md</a> <span>— 何を作るか、守るべき振る舞い、法務の確認待ち（L1〜L13）</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/README.md">architecture/README.md</a> <span>— 全体構成、主要な流れ A〜F、本家の形と意図した違い、規模の段階</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/README.md">architecture/README.md</a> <span>— 全体構成、主要な流れ A〜F、本家の仕様と意図した違い、規模の段階</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/transactions-and-state-machine.md">transactions-and-state-machine.md</a> <span>— 購入、決定表、期限、キャンセル</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/payments-and-escrow.md">payments-and-escrow.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/ledger-and-proceeds.md">ledger-and-proceeds.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/payouts-and-points.md">payouts-and-points.md</a> <span>— 預かり、仕訳の型、ロット、振込</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/shipping-integrations.md">shipping-integrations.md</a> <span>— 匿名の配送、事象の順位、住所の金庫</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/shipping-integrations.md">shipping-integrations.md</a> <span>— 匿名配送、イベントの順位、住所の保管庫</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/search-and-discovery.md">search-and-discovery.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/saved-searches-and-alerts.md">saved-searches-and-alerts.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/categories-brands-and-pricing-suggestions.md">categories-brands-and-pricing-suggestions.md</a> <span>— 日本語の解析、逆索引、価格の提案</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/trust-and-safety.md">trust-and-safety.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/messaging-and-comments.md">messaging-and-comments.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/ratings-and-reputation.md">ratings-and-reputation.md</a> <span>— 措置、悪用の絞り込み、評価</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/identity-verification.md">identity-verification.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/disputes-and-customer-support.md">disputes-and-customer-support.md</a> <span>— 本人確認の水準、紛争と運用の介入</span></li>
         <li><a href="https://github.com/shoito/rebuilds/tree/main/systems/mercari/docs/decisions">decisions/</a> <span>— 特に 0002（一品の一回）、0003（預かりと台帳）、0004（売上金と資金決済法）、0006（配送）、0009（T&amp;S の境界）</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/data-model.md">data-model.md</a> <span>— 規約、ER 図、購入から振込までの道筋、横断の不変条件</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/design-log.md">architecture/design-log.md</a> <span>— 決めた経緯。設計の工程ごとに決めたことと、その理由</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/data-model.md">data-model.md</a> <span>— 規約、ER 図、購入から振込までの流れ、横断的な不変条件</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/design-log.md">architecture/design-log.md</a> <span>— 決めた経緯。設計工程ごとに決めたことと、その理由</span></li>
       </ol>
     </div>
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>

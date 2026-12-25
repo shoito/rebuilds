@@ -31,16 +31,16 @@
   <p class="lead">0.5 BTC の送金を頼まれました。送ると、もう取り消せません。<strong>次に起こることを選んで、同じ送金を 2 回送ってください。</strong></p>
 
   <section id="play" aria-labelledby="name">
-    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#withdrawals">Coinbase の設計の資料</a>で読めます。</p></noscript>
+    <noscript><p>動かすには JavaScript が必要です。答えだけなら、<a href="../docs/primer/index.html#withdrawals">Coinbase の設計の資料</a>で読めます。</p></noscript>
   </section>
 
   <section>
-    <h2>起こりうる順番を、全部試す</h2>
-    <p>上では、あなたが順番を選びました。実際には、どの順番で起こるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <h2>起こりうる順番を全部試す</h2>
+    <p>上では自分で順番を選びましたが、実際にはどの順番で起こるか分かりません。そこで、同じ規則のまま、起こりうる順番をすべて試しました。</p>
     <div id="orders"></div>
     <div class="found">
-      <p><strong>工夫 2 までは、この題材の設計の文書に書いてあった手順です。</strong>送り直しも、手数料の上げ方も、細かく決めてありました。東京が止まったときに大阪が引き継ぐ手順もありました。抜けていたのは、「何に署名したか」を大阪にいつ伝えるかです。</p>
-      <p>引き継ぐ前には、残高とブロックチェーンを照らし合わせる決まりでした。それでも気づけません。送ったけれど、まだブロックに入っていない取引は、照らし合わせても見えないからです。文書は 2026 年 12 月 23 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0076-signature-on-record-in-both-regions-before-release.md">両方の記録に書けてから渡す決定</a>）。承認の期限切れや、手数料の上げ方にも穴がありました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+      <p><strong>工夫 2 までは、この題材の設計文書に書いてあった手順です。</strong>再送も、手数料の上げ方も、細かく決めてありました。東京が止まったときに大阪が引き継ぐ手順もありました。抜けていたのは、「何に署名したか」を大阪にいつ伝えるかです。</p>
+      <p>引き継ぐ前に残高とブロックチェーンを照合することは、決めてありました。それでも、この失敗には気づけません。送ったもののまだブロックに入っていない取引は、照合しても見つからないからです。文書は 2026 年 12 月 23 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0076-signature-on-record-in-both-regions-before-release.md">両方の記録に書けてから渡す決定</a>）。承認の期限切れや手数料の上げ方にも、問題がありました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/architecture/design-log.md">見直しの記録</a>）。</p>
     </div>
   </section>
 
@@ -48,8 +48,8 @@
     <h2>自分の設計で確かめる 3 つのこと</h2>
     <p>暗号資産に限りません。銀行への振り込み、荷物の発送、メールの送信も、送ったら取り消せません。</p>
     <ul class="plain">
-      <li><strong>「返事がない」を、「失敗した」と読んでいないか。</strong>送り直すなら、同じものだと相手に分かる形で送ります。</li>
-      <li><strong>やり直しが、前の 1 回と両立しないか。</strong>「どちらか一方しか通らない」形にしておけば、結果が分からなくても安全です。</li>
+      <li><strong>「返事がない」を、「失敗した」とみなしていないか。</strong>再送するなら、同じものだと相手に分かる形で送ります。</li>
+      <li><strong>やり直した分と前の 1 回が、両方とも通ってしまわないか。</strong>「どちらか一方しか通らない」形にしておけば、結果が分からなくても安全です。</li>
       <li><strong>引き継いだ側は、何を送ったかを知っているか。</strong>外へ出す前に、引き継ぐ側の記録にも書きます。</li>
     </ul>
   </section>
@@ -57,9 +57,9 @@
   <section id="limits">
     <h2>このプログラムで分からないこと</h2>
     <ul class="plain">
-      <li><strong>どのくらいの頻度で起きるか。</strong>東京が止まるのは、めったにありません。ここでは、いちばん悪い瞬間に止められます。</li>
-      <li><strong>待ち時間と費用。</strong>送るたびに大阪の返事を待つと、どのくらい遅くなるかは、実物で測るしかありません。</li>
-      <li><strong>ここに書いていない動き。</strong>一度入ったブロックが外れること、鍵が盗まれること、利用者の取り消し、承認の期限、ETH の番号の付け方は入れていません。</li>
+      <li><strong>どのくらいの頻度で起きるか。</strong>東京が止まることは、めったにありません。ここでは、いちばん悪い瞬間を選んで止められます。</li>
+      <li><strong>待ち時間と費用。</strong>送るたびに大阪の返事を待つと、どのくらい遅くなるかは、実際に動かして測るしかありません。</li>
+      <li><strong>ここに書いていない動き。</strong>一度入ったブロックが外れること、鍵が盗まれること、利用者の取り消し、承認期限、ETH の番号の付け方は入れていません。</li>
     </ul>
   </section>
 
@@ -69,13 +69,13 @@
       <li>似た問い：<a href="../../stripe/lab/index.html">なぜタイムアウトした決済を失敗と言わないのか</a>（Stripe）。こちらは、後から相手に聞けるときの話です。</li>
       <!-- generated:next -->
       <li>次の問い：<a href="../../datadog/lab/index.html">監視のサービス自身が止まったら、誰が気づくのか</a>（Datadog）</li>
-      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k4">送ったのに、返事が来ない</a>、<a href="../../../docs/breaking/index.html#k10">引き継いだ側に、最後の数秒がない</a></li>
+      <li>同じ壊れ方を、ほかの題材で見る：<a href="../../../docs/breaking/index.html#k4">送ったのに返事が来ない</a>、<a href="../../../docs/breaking/index.html#k10">引き継いだ側に最後の数秒がない</a></li>
       <!-- /generated:next -->
       <li><a href="../docs/primer/index.html">Coinbase の設計の資料</a>（約 25 分）。取引所の板、残高の台帳、鍵の守り方まで広げて読めます。</li>
       <li><a href="model.js">このページの規則</a>（約 80 行のプログラム）。</li>
-      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0008-withdrawal-pipeline-and-approvals.md">出金の状態と承認</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0044-stuck-transaction-replacement.md">詰まった取引の置き換え</a></li>
+      <li>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0008-withdrawal-pipeline-and-approvals.md">出金の状態と承認</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0044-stuck-transaction-replacement.md">詰まった取引の置き換え</a></li>
     </ul>
-    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Coinbase の運営会社とは関係がなく、実際の Coinbase の作りとも異なります。</p>
+    <p class="small">設計もこのページも、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Coinbase の運営会社とは関係がなく、実際の Coinbase の作りとも異なります。</p>
   </section>
 </main>
 <script type="module">

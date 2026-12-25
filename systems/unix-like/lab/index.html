@@ -31,26 +31,26 @@
   <p class="lead">ディスクを、1 冊のノートに縮めました。<strong>次に起こることを選んで、書いている途中で電源を切り、ノートを壊してください。</strong></p>
 
   <section id="play" aria-labelledby="name">
-    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#journal">UNIX 系 OS の設計の資料</a>で読めます。</p></noscript>
+    <noscript><p>動かすには JavaScript が必要です。答えだけなら、<a href="../docs/primer/index.html#journal">UNIX 系 OS の設計の資料</a>で読めます。</p></noscript>
   </section>
 
   <section>
-    <h2>起こりうる順番を、全部試す</h2>
-    <p>上では、あなたが順番を選びました。実際には、どこで電源が切れるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <h2>起こりうる順番を全部試す</h2>
+    <p>上では自分で順番を選びましたが、実際にはどこで電源が切れるか分かりません。そこで、同じ規則のまま、起こりうる順番をすべて試しました。</p>
     <div id="orders"></div>
     <div class="found">
-      <p><strong>工夫 3 は、この題材の設計の文書に書いてあった手順です。</strong>何を先に書き、どこで届くのを待つかは、細かく決めてありました。決めていなかったのは、電源を入れた後に、何から読むかです。表紙が読めなければ起動しない、とだけ書いてありました。</p>
-      <p>書く手順だけを確かめていると、この穴は見えません。「保存した」と答えた時には、控えも印も、ディスクにそろっているからです。文書は 2026 年 12 月 23 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/filesystem.md">ファイルシステムの設計</a>の 7.4 節）。穴はほかにもありました。たとえば、ほかの人の保存を待っている間に頼まれた保存には、ディスクに届く前に「保存した」と答えていました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+      <p><strong>工夫 3 は、この題材の設計文書に書いてあった手順です。</strong>何を先に書き、どこで届くのを待つかは、細かく決めてありました。決めていなかったのは、電源を入れた後に、何から読むかです。表紙が読めなければ起動しない、とだけ書いてありました。</p>
+      <p>書く手順だけを確かめていると、この問題には気づけません。「保存した」と答えた時には、控えも印も、ディスクにそろっているからです。文書は 2026 年 12 月 23 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/filesystem.md">ファイルシステムの設計</a>の 7.4 節）。ほかにも問題が見つかりました。たとえば、ほかの人の保存を待っている間に頼まれた保存には、ディスクに届く前に「保存した」と答えることになっていました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/design-log.md">見直しの記録</a>）。</p>
     </div>
   </section>
 
   <section>
     <h2>自分の設計で確かめる 3 つのこと</h2>
-    <p>ディスクに限りません。途中で止まるかもしれない所で、2 か所以上を書き換えるなら、どこでも同じです。</p>
+    <p>ディスクに限らず、途中で止まるかもしれない処理で 2 か所以上を書き換えるなら、同じことが起こります。</p>
     <ul class="plain">
       <li><strong>書いた順に届くと、思い込んでいないか。</strong>順番が大事な所では、前の分が届くのを待ってから、次を書きます。</li>
       <li><strong>「終わった」の印を、いつ付けて、いつ消すか。</strong>付けるのは、やり直せるようになってから。消すのは、やり直さなくてよくなってからです。</li>
-      <li><strong>直す手順が、壊れているかもしれない所から始まっていないか。</strong>最初に読む所が壊れていると、直し方が書いてある所まで、たどり着けません。</li>
+      <li><strong>直す手順が、壊れているかもしれない所から始まっていないか。</strong>最初に読む所が壊れていると、直し方が書いてある所までたどり着けません。</li>
     </ul>
   </section>
 
@@ -58,9 +58,9 @@
     <h2>このプログラムで分からないこと</h2>
     <ul class="plain">
       <li><strong>どのくらいの頻度で起きるか。</strong>最後の失敗は、表紙を書いている短い間に電源が切れたときだけ起きます。ここでは、好きな所で切れます。</li>
-      <li><strong>ディスクの答えが正しいかどうか。</strong>このプログラムは、ディスクが「届いた」と言えば、届いたと信じます。そうでないディスクでは、最後の設計でもファイルを失います。</li>
-      <li><strong>待つと、どのくらい遅くなるか。</strong>届くのを待つたびに、保存は遅くなります。どのくらいかは、実物で測るしかありません。</li>
-      <li><strong>ここに書いていない動き。</strong>2 人が同時に保存すること、ファイルを消すこと、書いた後に文字が化けることは入れていません。設計の文書では、控えと印に検査の値も付けて、控えのそろっていない印を見分けます。それでも、待たずに印を付けると、中身のないファイルができます。</li>
+      <li><strong>ディスクの答えが正しいかどうか。</strong>このプログラムは、ディスクが「届いた」と答えれば、本当に届いたとみなします。届いていないのに「届いた」と答えるディスクでは、最後の設計でもファイルを失います。</li>
+      <li><strong>待つと、どのくらい遅くなるか。</strong>届くのを待つたびに、保存は遅くなります。どのくらいかは、実際に動かして測るしかありません。</li>
+      <li><strong>ここに書いていない動き。</strong>2 人が同時に保存すること、ファイルを消すこと、書いた後に文字が化けることは入れていません。設計文書では、控えと印にチェックサムも付けて、控えのそろっていない印を見分けます。それでも、待たずに印を付けると、中身のないファイルができます。</li>
     </ul>
   </section>
 
@@ -70,13 +70,13 @@
       <li>似た問い：<a href="../../slack/lab/index.html">なぜ電車で切れてもメッセージが抜けないのか</a>（Slack）。通信が切れた後に、どこからやり直すかの話です。</li>
       <!-- generated:next -->
       <li>次の問い：<a href="../../github/lab/index.html">なぜ成功と返した push は消えないのか</a>（GitHub）</li>
-      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k9">「済み」の印だけが残る</a></li>
+      <li>同じ壊れ方を、ほかの題材で見る：<a href="../../../docs/breaking/index.html#k9">「済み」の記録だけが残る</a></li>
       <!-- /generated:next -->
       <li><a href="../docs/primer/index.html">UNIX 系 OS の設計の資料</a>（約 25 分）。起動、メモリ、プロセス、システムコールまで広げて読めます。</li>
       <li><a href="model.js">このページの規則</a>（約 90 行のプログラム）。</li>
-      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0071-journal-format-and-commit-protocol.md">控えと印を書く順の決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0073-mount-time-replay-and-read-only-fallback.md">起動のときに何から見るかの決定</a>。文書では、控えをジャーナル、印を確定のブロック、表紙をスーパーブロックと呼んでいます。</li>
+      <li>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0071-journal-format-and-commit-protocol.md">控えと印を書く順の決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0073-mount-time-replay-and-read-only-fallback.md">起動のときに何から見るかの決定</a>。文書では、控えをジャーナル、印をコミットブロック、表紙をスーパーブロックと呼んでいます。</li>
     </ul>
-    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Linux などの実在の OS の作りとは異なります。</p>
+    <p class="small">設計もこのページも、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Linux などの実在の OS の作りとは異なります。</p>
   </section>
 </main>
 <script type="module">

@@ -1,9 +1,9 @@
 # Data model: 利用者・認証・通知の端末
 
-乗客のアカウントと制限、乗客・ドライバー・事業者の利用者のセッション、パスキー、ドライバーの招待、プッシュの端末のトークン、ワンタイムコード、SMS の記録。振る舞いの正本は [security.md](../security.md) の 4 節・[notifications-and-realtime-push.md](../notifications-and-realtime-push.md) の 7・8 節、決定は [ADR-0037](../../decisions/0037-authentication-device-integrity-and-fraud-response.md)・[ADR-0031](../../decisions/0031-per-stream-sequence-redelivery-push-and-sms.md)。認証の部品は Better Auth を土台にし、電話番号のワンタイムコードとドライバーの出庫のセッションを自前で足す（security の 4 節）。下の表は、この基盤が持つ形で書く（Better Auth の表の名前との対応は E1 の `auth-rider-otp` で決める）。規約は [data-model.md](../data-model.md) の 3 節。
+乗客のアカウントと制限、乗客・ドライバー・事業者の利用者のセッション、パスキー、ドライバーの招待、プッシュのデバイストークン、ワンタイムコード、SMS の記録。振る舞いの正本は [security.md](../security.md) の 4 節・[notifications-and-realtime-push.md](../notifications-and-realtime-push.md) の 7・8 節、決定は [ADR-0037](../../decisions/0037-authentication-device-integrity-and-fraud-response.md)・[ADR-0031](../../decisions/0031-per-stream-sequence-redelivery-push-and-sms.md)。認証ライブラリは Better Auth を土台にし、電話番号のワンタイムコードとドライバーの出庫のセッションを自前で追加する（security の 4 節）。下の表は、この基盤が持つ形で書く（Better Auth の表名との対応は E1 の `auth-rider-otp` で決める）。規約は [data-model.md](../data-model.md) の 3 節。
 
 - 置き場所はすべて Aurora `core`。
-- 利用者の種類（乗客・ドライバー・事業者・運用）ごとに、発行者・鍵・セッションの表を分ける。運用の担当は IAM Identity Center で、この表に持たない（`staff_users` だけ）。
+- 利用者の種類（乗客・ドライバー・事業者・運用）ごとに、発行者・鍵・セッションの表を分ける。運用担当は IAM Identity Center で、この表に持たない（`staff_users` だけ）。
 - 電話番号は列の暗号化（`pii`）と HMAC の組で持つ。検索は HMAC で完全一致だけ。
 
 ## 1. ER 図
@@ -116,19 +116,19 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `phone_e164_enc` | `bytea` | NULL | — | 電話番号。列の暗号化（`pii`）。削除の後は NULL |
-| `phone_hash` | `bytea` | NULL | — | 電話番号の HMAC（ログイン・乗車の調べの検索）。削除の後は NULL |
+| `phone_e164_enc` | `bytea` | NULL | — | 電話番号。列の暗号化（`pii`）。削除後は NULL |
+| `phone_hash` | `bytea` | NULL | — | 電話番号の HMAC（ログイン・乗車の調査の検索）。削除後は NULL |
 | `display_name` | `text` | NULL | — | 乗客が決めた表示名（ドライバーと共有のページに出す） |
 | `status` | `text` | NOT NULL | `'active'` | 削除の進み：`active`・`deletion_pending`・`deleted`。制限は `rider_restrictions` に別に持つので、削除の依頼を取り消しても残る |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 | `deletion_requested_at` | `timestamptz` | NULL | — | 30 日の猶予の始まり |
-| `deletion_reminded_at` | `timestamptz` | NULL | — | 消す 3 日前の知らせを、SMS の事業者へ渡せた時刻。取り消した時と、大阪へ切り替えた時は空に戻す |
-| `deleted_at` | `timestamptz` | NULL | — | 個人の情報を消した時刻（行は残し、乗車・支払いの記録が指す） |
+| `deletion_reminded_at` | `timestamptz` | NULL | — | 消す 3 日前の通知を、SMS の事業者へ渡せた時刻。取り消した時と、大阪へ切り替えた時は空に戻す |
+| `deleted_at` | `timestamptz` | NULL | — | 個人情報を消した時刻（行は残し、乗車・支払いの記録が指す） |
 
 - キー：PK `(id)`。部分一意：`UNIQUE (phone_hash) WHERE status <> 'deleted'`。
 - CHECK：`status <> 'deleted' OR (phone_e164_enc IS NULL AND phone_hash IS NULL AND display_name IS NULL AND deleted_at IS NOT NULL AND deletion_reminded_at IS NOT NULL)`、`status = 'deleted' OR phone_hash IS NOT NULL`。
-- 削除：猶予の後、ログインの情報・電話番号・保存した場所・端末のトークンを消す（security の 7.2 節）。消す前に行をロックし、`rider_restrictions` に解いていない `login` の行がないことと、`deletion_reminded_at` から 3 日たったことを見る。東京と大阪の両方で行う。
-- 保持：個人の情報は削除まで。行（ID）は乗車の記録の期間（7 年）まで残し、その後の乗車の行の ID の切り離しと合わせて消す。S1 の量：約 200 万行。
+- 削除：猶予の後、ログインの情報・電話番号・保存した場所・デバイストークンを消す（security の 7.2 節）。消す前に行をロックし、`rider_restrictions` に解いていない `login` の行がないことと、`deletion_reminded_at` から 3 日たったことを見る。東京と大阪の両方で行う。
+- 保持：個人情報は削除まで。行（ID）は乗車の記録の期間（7 年）まで残し、その後の乗車の行の ID の切り離しと合わせて消す。S1 の量：約 200 万行。
 
 ### 2.2 `rider_sessions`
 
@@ -139,19 +139,19 @@ erDiagram
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `rider_id` | `uuid` | NOT NULL | — | |
 | `device_id_hash` | `bytea` | NOT NULL | — | 端末の識別子の HMAC |
-| `refresh_token_sha256` | `bytea` | NOT NULL | — | 今の更新トークンのハッシュ |
-| `previous_token_sha256` | `bytea` | NULL | — | 1 つ前のトークンのハッシュ。`rotated_at` から 60 秒以内に届いたら、今のトークンを返す。その後なら、使い回しとみなして全セッションを取り消す（security の 4 節）。次に入れ替える時に、2.11 節の表に移す |
-| `rotated_at` | `timestamptz` | NULL | — | 1 つ前のトークンを、最初に使った時刻（2026-12-25 に足した） |
-| `refresh_token_enc` | `bytea` | NULL | — | 今のトークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。入れ替えるたびに書き換える（同上） |
+| `refresh_token_sha256` | `bytea` | NOT NULL | — | 現在のリフレッシュトークンのハッシュ |
+| `previous_token_sha256` | `bytea` | NULL | — | 1 つ前のトークンのハッシュ。`rotated_at` から 60 秒以内に届いたら、現在のトークンを返す。その後なら、使い回しとみなして全セッションを取り消す（security の 4 節）。次に入れ替える時に、2.11 節の表に移す |
+| `rotated_at` | `timestamptz` | NULL | — | 1 つ前のトークンを、最初に使った時刻 |
+| `refresh_token_enc` | `bytea` | NULL | — | 現在のトークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。入れ替えるたびに書き換える（同上） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `last_used_at` | `timestamptz` | NOT NULL | `now()` | |
 | `expires_at` | `timestamptz` | NOT NULL | — | 最後の更新 ＋ 30 日 |
 | `revoked_at` | `timestamptz` | NULL | — | |
-| `ended_by_stop` | `boolean` | NOT NULL | `false` | ログインを止めたことで終わった。続いている乗車だけのトークンを出すかを決める（security の 4 節。2026-12-25 に足した） |
+| `ended_by_stop` | `boolean` | NOT NULL | `false` | ログインを止めたことで終わった。続いている乗車だけのトークンを出すかを決める（security の 4 節） |
 
 - キー：PK `(id)`。UK `(refresh_token_sha256)`。索引：`(rider_id) WHERE revoked_at IS NULL`、`(expires_at)`。
 - 作る時は、書く前と書いた後に、`rider_accounts` の行を `FOR SHARE` で取り、`login` の制限がないことと、使った手段がまだあることを見る（security の 4 節）。2.5・2.6 節のセッションも、`drivers`・`operator_users` の行で同じにする。
-- 保持：期限か取り消しの後 30 日で消す。S1 の量：約 300 万行。
+- 保持：期限か取り消し後 30 日で消す。S1 の量：約 300 万行。
 
 ### 2.3 `passkeys`
 
@@ -174,7 +174,7 @@ erDiagram
 
 ### 2.4 `driver_invitations`
 
-事業者が出すドライバーの招待のコード（ドライバーのアプリの有効化）。**ドライバーが自分で登録する経路はない。**
+事業者が出すドライバーの招待コード（ドライバーアプリの有効化）。**ドライバーが自分で登録する経路はない。**
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -192,7 +192,7 @@ erDiagram
 
 ### 2.5 `driver_app_sessions`
 
-ドライバーのアプリのセッション（更新 30 日）。出庫ごとのアクセス（10 分、`driver_session_id` に結びつける）はトークンの中に持ち、表に持たない。
+ドライバーアプリのセッション（更新 30 日）。出庫ごとのアクセス（10 分、`driver_session_id` に結びつける）はトークンの中に持ち、表に持たない。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -202,14 +202,14 @@ erDiagram
 | `device_id_hash` | `bytea` | NOT NULL | — | |
 | `refresh_token_sha256` | `bytea` | NOT NULL | — | |
 | `previous_token_sha256` | `bytea` | NULL | — | 2.2 節と同じ |
-| `rotated_at`・`refresh_token_enc` | `timestamptz`・`bytea` | NULL | — | 2.2 節と同じ（2026-12-25 に足した） |
+| `rotated_at`・`refresh_token_enc` | `timestamptz`・`bytea` | NULL | — | 2.2 節と同じ |
 | `created_at`・`last_used_at` | `timestamptz` | NOT NULL | `now()` | |
 | `expires_at` | `timestamptz` | NOT NULL | — | |
 | `revoked_at` | `timestamptz` | NULL | — | ドライバーの停止で取り消す |
-| `ended_by_stop` | `boolean` | NOT NULL | `false` | 2.2 節と同じ（2026-12-25 に足した） |
+| `ended_by_stop` | `boolean` | NOT NULL | `false` | 2.2 節と同じ |
 
 - キー：PK `(id)`。UK `(refresh_token_sha256)`。FK `(driver_id, operator_id)` → `drivers`。部分一意：`UNIQUE (driver_id) WHERE revoked_at IS NULL`（1 台の端末。新しいログインで古い方を取り消す）。
-- 保持：期限か取り消しの後 30 日。S1 の量：約 2 万行。
+- 保持：期限か取り消し後 30 日。S1 の量：約 2 万行。
 
 ### 2.6 `operator_user_sessions`
 
@@ -232,20 +232,20 @@ erDiagram
 
 ### 2.7 `device_push_tokens`
 
-APNs・FCM の端末のトークン。定義元：notifications の 7.3・15 節。
+APNs・FCM のデバイストークン。定義元：notifications の 7.3・15 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `user_kind` | `text` | NOT NULL | — | `rider`・`driver` |
 | `user_id` | `uuid` | NOT NULL | — | |
 | `device_id` | `text` | NOT NULL | — | 端末ごとに固定（アプリが作る乱数） |
-| `session_id` | `uuid` | NOT NULL | — | 登録した時のセッション（乗客は `rider_sessions.id`、ドライバーは `driver_app_sessions.id`）。表が 2 つあるので、外部キーは張らない。送る直前の確かめに使う（notifications の 7.4 節。2026-12-24 に足した） |
+| `session_id` | `uuid` | NOT NULL | — | 登録した時のセッション（乗客は `rider_sessions.id`、ドライバーは `driver_app_sessions.id`）。表が 2 つあるので、外部キーは張らない。送る直前の確認に使う（notifications の 7.4 節） |
 | `platform` | `text` | NOT NULL | — | `apns`・`fcm` |
 | `token` | `text` | NOT NULL | — | |
 | `app_version` | `text` | NOT NULL | — | |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(user_kind, user_id, device_id)`。UK `(platform, token)` — 登録の時に、ほかの人の行から先に消す。索引：`(session_id)` — セッションの行と一緒に消す時。
+- キー：PK `(user_kind, user_id, device_id)`。UK `(platform, token)` — 登録時に、ほかの人の行から先に消す。索引：`(session_id)` — セッションの行と一緒に消す時。
 - 削除：ログアウト、APNs の 410、FCM の `UNREGISTERED`、アカウントの削除、結んだセッションの行を消す時に消す。S1 の量：約 250 万行。
 
 ### 2.8 `otp_challenges`
@@ -276,7 +276,7 @@ SMS の送信の記録（**本文を持たない**）。定義元：notification
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `purpose` | `text` | NOT NULL | — | `otp`・`arrival_fallback`・`safety_followup` |
 | `recipient_hash` | `bytea` | NOT NULL | — | 宛先の番号の HMAC |
-| `trip_id` | `uuid` | NULL | — | 到着の代わりの知らせ |
+| `trip_id` | `uuid` | NULL | — | 到着の代わりの通知 |
 | `otp_challenge_id` | `uuid` | NULL | — | |
 | `provider` | `text` | NOT NULL | — | 主・副の提供者のコード |
 | `provider_message_ref` | `text` | NULL | — | |
@@ -284,7 +284,7 @@ SMS の送信の記録（**本文を持たない**）。定義元：notification
 | `sent_at`・`delivered_at` | `timestamptz` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(id)`。部分一意：`UNIQUE (trip_id) WHERE purpose = 'arrival_fallback'`（1 乗車 1 回）。索引：`(created_at)`、`(provider, created_at)` — 5 分の失敗の率（切り替えの判定）。
+- キー：PK `(id)`。部分一意：`UNIQUE (trip_id) WHERE purpose = 'arrival_fallback'`（1 乗車 1 回）。索引：`(created_at)`、`(provider, created_at)` — 5 分の失敗率（切り替えの判定）。
 - 保持：90 日。S1 の量：1 日 数万行。
 
 ### 2.10 `rider_restrictions`
@@ -302,24 +302,24 @@ SMS の送信の記録（**本文を持たない**）。定義元：notification
 | `placed_at` | `timestamptz` | NOT NULL | `now()` | |
 | `lifted_by`・`lifted_at` | `text`・`timestamptz` | NULL | — | |
 
-- キー：PK `(id)`。FK `rider_id` → `rider_accounts`。索引：`(rider_id) WHERE lifted_at IS NULL` — 依頼とログインの時の判定。
+- キー：PK `(id)`。FK `rider_id` → `rider_accounts`。索引：`(rider_id) WHERE lifted_at IS NULL` — 依頼とログイン時の判定。
 - CHECK：`kind IN (...)`、`placed_by <> approved_by`、`(lifted_at IS NULL) = (lifted_by IS NULL)`。解く操作は、行の `id` を指定する。
 - 置く時は、`rider_accounts` の行を `FOR UPDATE` で取る。`login` なら、その後の文で、その人のセッションを取り消し、`ended_by_stop` を真にする（security の 4 節）。
-- 保持：解いた後は、`fraud_actions` と同じ。S1 の量：少ない（制限した回数）。
+- 保持：解いた後は `fraud_actions` と同じ。S1 の量：少ない（制限した回数）。
 
 ### 2.11 `used_refresh_tokens`
 
-使用済みの更新のトークンのハッシュ。2 つ以上前のトークンの使い回しを見つけるために持つ（security の 4 節。2026-12-25 に追加）。今のトークンと 1 つ前のトークンは、セッションの行（2.2・2.5 節）に持つ。
+使用済みのリフレッシュトークンのハッシュ。2 つ以上前のトークンの使い回しを見つけるために持つ（security の 4 節）。現在のトークンと 1 つ前のトークンは、セッションの行（2.2・2.5 節）に持つ。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `token_sha256` | `bytea` | NOT NULL | — | 使用済みのトークンのハッシュ |
 | `session_kind` | `text` | NOT NULL | — | `rider`・`driver` |
 | `session_id` | `uuid` | NOT NULL | — | `rider_sessions.id` か `driver_app_sessions.id`。2 つの表を指すので、外部キーは張らない |
-| `forget_after` | `timestamptz` | NOT NULL | — | この表に移した時刻 ＋ 30 日。分割の鍵 |
+| `forget_after` | `timestamptz` | NOT NULL | — | この表に移した時刻 ＋ 30 日。パーティションキー |
 
-- キー：PK `(token_sha256, forget_after)`（分割の鍵を含む）。CHECK：`session_kind IN ('rider', 'driver')`。
+- キー：PK `(token_sha256, forget_after)`（パーティションキーを含む）。CHECK：`session_kind IN ('rider', 'driver')`。
 - 分割と保持：`forget_after` の日で分け、過ぎた日の区切りを落とす。
-- 引くのは、今のトークンにも 1 つ前のトークンにも一致しなかった時だけである。すべての区切り（31 個）の索引を引くが、正常な更新では引かない。
+- 引くのは、現在のトークンにも 1 つ前のトークンにも一致しなかった時だけである。すべての区切り（31 個）の索引を引くが、正常な更新では引かない。
 - RLS の外（[data-model.md](../data-model.md) の 3.3 節の「認証と通知」）。読み書きするのは `auth_svc` だけ。
 - S1 の量：多くて 1 日 約 300 万行、30 日で約 9,000 万行（初期見積もり。乗車 1 件に 4 回、オンラインの車両 1 万台が 10 分ごとに更新するとした）。

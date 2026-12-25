@@ -2,7 +2,7 @@
 
 [data-model.md](../data-model.md) の一部。規約は、そちらの 2 節に従う。振る舞いは [export-and-assets.md](../export-and-assets.md)、[ADR-0034](../../decisions/0034-export-rendering-split.md)〜[ADR-0036](../../decisions/0036-font-sources-and-licensing.md) を正とする。
 
-すべて `app` スキーマのテナントの表（`org_id`、複合キー、FORCE RLS）。バイト列は S3 の assets バケットにあり、キーの形は [stores.md](stores.md) の 3 節。ファイルの中身は、画像を `image_hash`（SHA-256）で、フォントを名前で参照する（[document.md](document.md) の 5.4 節）。
+すべて `app` スキーマのテナントの表（`org_id`、複合キー、FORCE RLS）。バイト列は S3 の assets バケットにあり、キーの形式は [stores.md](stores.md) の 3 節。ファイルの中身は、画像を `image_hash`（SHA-256）で、フォントを名前で参照する（[document.md](document.md) の 5.4 節）。
 
 ## 1. ER 図
 
@@ -91,7 +91,7 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `org_id` | `uuid` | NO | | |
-| `sha256` | `bytea` | NO | | 正規化の後のバイト列の SHA-256（32 バイト） |
+| `sha256` | `bytea` | NO | | 正規化後のバイト列の SHA-256（32 バイト） |
 | `byte_size` | `integer` | NO | | 20 MiB まで |
 | `mime` | `text` | NO | | `image/png`・`image/jpeg`・`image/gif`・`image/webp` |
 | `width`・`height` | `integer` | NO | | 長辺 4,096 px まで |
@@ -100,7 +100,7 @@ erDiagram
 | `uploaded_by` | `uuid` | NO | | 最初に上げた人 |
 | `created_at` | `timestamptz` | NO | `now()` | |
 | `ready_at` | `timestamptz` | YES | | |
-| `taken_down_at` | `timestamptz` | YES | | 権利の侵害の申し立ての取り下げ（L2） |
+| `taken_down_at` | `timestamptz` | YES | | 権利侵害の申し立ての取り下げ（L2） |
 
 - 主キー：`(org_id, sha256)`。
 - CHECK：`octet_length(sha256) = 32`、`status IN (...)`、`(status = 'rejected') = (reject_reason IS NOT NULL)`、`(status = 'taken_down') = (taken_down_at IS NOT NULL)`、`width BETWEEN 1 AND 4096`、`height BETWEEN 1 AND 4096`、`byte_size BETWEEN 1 AND 20971520`。
@@ -145,7 +145,7 @@ erDiagram
 
 ### export_jobs
 
-サーバーでの書き出し（一括の書き出し、公開 API の `/v1/images`）。画面からの書き出しはクライアントで描くので行を作らない。
+サーバーでの書き出し（一括書き出し、公開 API の `/v1/images`）。画面からの書き出しはクライアントで描くので行を作らない。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -160,7 +160,7 @@ erDiagram
 | `status` | `text` | NO | `'queued'` | `queued`・`running`・`succeeded`・`partial`・`failed`・`expired` |
 | `result_keys` | `jsonb` | YES | | ノードの ID → S3 のキー（描けなかったノードは `null`）。一括は ZIP のキー |
 | `substituted_fonts` | `text[]` | NO | `'{}'` | 代わりのフォントで描いたファミリーの名前 |
-| `pixels` | `bigint` | NO | `0` | 描いた画素の合計（API の画素の予算の記録） |
+| `pixels` | `bigint` | NO | `0` | 描いたピクセルの合計（API のピクセルの予算の記録） |
 | `error_code` | `text` | YES | | |
 | `created_at` | `timestamptz` | NO | `now()` | |
 | `started_at`・`finished_at` | `timestamptz` | YES | | |
@@ -169,7 +169,7 @@ erDiagram
 - 主キー：`(org_id, id)`。外部キー：`(org_id, file_id)` → `files`。
 - CHECK：`source IN (...)`、`status IN (...)`、`(source = 'api') = (api_token_id IS NOT NULL)`。
 - 索引：`(org_id, file_id, created_at DESC)`、`(expires_at) WHERE status <> 'expired'`（期限の掃除）。
-- 判定：作るときと、実行の直前に判定関数で確かめる（[permissions-and-sharing.md](../permissions-and-sharing.md) の 11 節）。
+- 判定：作るときと、実行の直前に判定関数で確認する（[permissions-and-sharing.md](../permissions-and-sharing.md) の 11 節）。
 - 保持：14 日で `expired` にし、30 日で行を消す。結果の S3 のオブジェクトはライフサイクルで 14 日。
 - S1 の規模：1 日数万行（仮定）。
 

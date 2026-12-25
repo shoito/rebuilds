@@ -20,7 +20,7 @@ rebuilds の他の題材（Slack・Stripe・GitHub）で、AWS・TypeScript・Te
 
 - 実行基盤・言語・IaC・可観測性は、Slack の ADR-0007・0011・0020・0021 と同じにする。
 - リアルタイムの配信（Gateway、購読、再接続時の差分）は、Slack の ADR-0001〜0003・0013 の考え方を先例にする。
-- テナントの分離は、Slack の ADR-0009（共有スキーマと RLS）に倣う。
+- テナント分離は、Slack の ADR-0009（共有スキーマと RLS）に倣う。
 - 2 は、題材の比較という rebuilds の目的に反する。
 
 ## Consequences
@@ -28,7 +28,7 @@ rebuilds の他の題材（Slack・Stripe・GitHub）で、AWS・TypeScript・Te
 - 良くなること：
   - 運用・CI・セキュリティの仕組みを使い回せる。
 - 引き受けるコスト：
-  - Notion に固有の規模（数千億のブロック）には、Slack にない分割（論理シャード）が要る（[ADR-0003](0003-workspace-sharding.md)）。
+  - Notion に固有の規模（数千億のブロック）には、Slack にない分割（論理シャード）が必要である（[ADR-0003](0003-workspace-sharding.md)）。
 
 ## Confirmation
 

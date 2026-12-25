@@ -50,13 +50,13 @@ date: 2026-09-26
   - 必須のチェックは和集合
 - **評価の関数は 1 つにする。** `evaluate(repo, ref, operation, actor, context)` が、許否・違反の一覧・使ったバイパスを返す。
   - Git のフロントエンドは、push の ref の更新の合意の前に呼ぶ（[git-protocols.md](../architecture/git-protocols.md)）。
-  - API は、マージ・merge queue の取り込み・提案の適用・Web での編集の前に呼ぶ。ストレージの RPC の直前に、Git の現在の SHA で再評価する。
+  - API は、マージ・merge queue の取り込み・提案の適用・Web での編集前に呼ぶ。ストレージの RPC の直前に、Git の現在の SHA で再評価する。
 - **バイパスは ruleset ごとに判定する。** ある ruleset のバイパスで、別の ruleset の違反を許さない。バイパスで通した操作は監査ログに残す。モードは「常に」と「PR 経由のときだけ」（[Creating rulesets for a repository](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository)）。
 - **`evaluate` の状態を持つ。** 強制せず、違反を記録するだけにする。本家では Enterprise の機能だが（[Enterprise Cloud のドキュメント](https://docs.github.com/en/enterprise-cloud@latest/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository)）、ここでは新しい規則を安全に入れるために全体で使えるようにする。プランでの制限は PM が決める。
 - **判定の材料が読めないときは拒否する（fail closed）。** ruleset やチェックの結果を読めなければ、push もマージも拒否する。
-- 2 は、2 つのモデルの重なりの規則（どちらも効く場合の集約）を実装し、検証する負担が大きい。新しく作るので、移行の互換のために旧来のモデルを持つ理由がない。
+- 2 は、2 つのモデルの重なりの規則（どちらも効く場合の集約）を実装し、検証する負担が大きい。新しく作るので、移行の互換性のために旧来のモデルを持つ理由がない。
 - 3 は、Organization の単位の保護と、複数の規則の重ね合わせを表せない。
-- 旧来のブランチの保護の規則の REST API を互換のために提供するかは、[api-and-webhooks.md](../architecture/api-and-webhooks.md) で決める。提供する場合も、ruleset への写像として実装し、別の保存と評価を持たない。
+- 旧来のブランチの保護の規則の REST API を互換性のために提供するかは、[api-and-webhooks.md](../architecture/api-and-webhooks.md) で決める。提供する場合も、ruleset への写像として実装し、別の保存と評価を持たない。
 
 ## Consequences
 
@@ -69,7 +69,7 @@ date: 2026-09-26
 
 ## Confirmation
 
-- 決定表のテスト：ruleset の組み合わせ（複数・Organization とリポジトリ・`active` と `evaluate`）× 主体（バイパスの有無・モード）× 操作（作成・更新・force push・削除・3 つの方式のマージ・キューへの追加）の許否を、push と API の両方の経路で同じ結果になることを確かめる。
-- 性質ベーステスト：任意の ruleset の集合と操作の列で、`active` の規則を満たさない ref の更新が、バイパスの記録なしに Git に反映されない。
+- 決定表のテスト：ruleset の組み合わせ（複数・Organization とリポジトリ・`active` と `evaluate`）× 主体（バイパスの有無・モード）× 操作（作成・更新・force push・削除・3 つの方式のマージ・キューへの追加）の許否を、push と API の両方の経路で同じ結果になることを確認する。
+- プロパティベーステスト：任意の ruleset の集合と操作の列で、`active` の規則を満たさない ref の更新が、バイパスの記録なしに Git に反映されない。
 - lint：ストレージの ref の更新の RPC を呼ぶコードが、評価の関数の結果を引数に持たない場合に失敗させる。
 - 障害注入：ruleset の読み取りを失敗させると、push とマージが拒否される。

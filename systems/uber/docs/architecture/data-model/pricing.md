@@ -1,10 +1,10 @@
 # Data model: 運賃
 
-運賃ブロック、バージョンつきの運賃の規則、事業者の割り当てと価格の群、料金の規則、事前確定運賃の停止、見積もりと推計走行距離、変動運賃の水準、メーターの額、影の計算の差。振る舞いの正本は [pricing-and-fares.md](../pricing-and-fares.md)、決定は [ADR-0018](../../decisions/0018-versioned-fare-rules-and-integer-yen.md)・[ADR-0019](../../decisions/0019-meter-fare-sources.md)・[ADR-0020](../../decisions/0020-dynamic-fares-within-authorized-bands.md)・[ADR-0017](../../decisions/0017-fare-distance-for-pre-fixed-fares.md)。規約は [data-model.md](../data-model.md) の 3 節。
+運賃ブロック、バージョン付きの運賃の規則、事業者の割り当てと価格グループ、料金の規則、事前確定運賃の停止、見積もりと推計走行距離、変動運賃の水準、メーターの額、シャドー計算の差。振る舞いの正本は [pricing-and-fares.md](../pricing-and-fares.md)、決定は [ADR-0018](../../decisions/0018-versioned-fare-rules-and-integer-yen.md)・[ADR-0019](../../decisions/0019-meter-fare-sources.md)・[ADR-0020](../../decisions/0020-dynamic-fares-within-authorized-bands.md)・[ADR-0017](../../decisions/0017-fare-distance-for-pre-fixed-fares.md)。規約は [data-model.md](../data-model.md) の 3 節。
 
 - 置き場所はすべて Aurora `core`。
 - 区域の多角形は持たない。`fare_area_id` は `service_areas.area_id`（`kind` が `kotsuken` か `fare_zone`）を指す（[maps-and-areas.md](maps-and-areas.md)）。
-- **規則は承認の後に書き換えない。** 誤りは次のバージョンで直す（PROP-FARE-006）。額・率・距離はすべて整数。係数は百分の一の整数（`_centi`）、倍率は百分率の整数（`_pct`）、手数料は基準点（`_bps`）。
+- **規則は承認後に書き換えない。** 誤りは次のバージョンで直す（PROP-FARE-006）。額・率・距離はすべて整数。係数は百分の一の整数（`_centi`）、倍率は百分率の整数（`_pct`）、手数料は基準点（`_bps`）。
 
 ## 1. ER 図
 
@@ -122,7 +122,7 @@ erDiagram
 
 `platform_fee_rules`・`upfront_suspensions` は他の表を外部キーで指さないので図から外した。
 
-## 2. 規則の表の共通の列
+## 2. 規則表の共通の列
 
 `fare_rule_sets`・`pickup_fee_rules`・`dynamic_fare_policies`・`cancellation_fee_rules`・`platform_fee_rules` は、次の列と制約を共通に持つ（下の各節では省く）。
 
@@ -134,7 +134,7 @@ erDiagram
 | `status` | `text` | NOT NULL | `'draft'` | `draft`・`approved`・`active`・`retired` |
 | `legal_basis` | `text` | NOT NULL | — | 公示・認可の番号と日付、約款の条項 |
 | `evidence_doc_id` | `uuid` | NULL | — | → `documents`（事業者の個別の認可は必須） |
-| `release_flag` | `text` | NULL | — | 法務の確認待ちの規則の legal のフラグの名前（`legal.l2.dynamic_fare` など） |
+| `release_flag` | `text` | NULL | — | 法務の確認待ちの規則の legal のフラグ名（`legal.l2.dynamic_fare` など） |
 | `created_by` | `uuid` | NOT NULL | — | → `staff_users` |
 | `approved_by_1`・`approved_by_2` | `uuid` | NULL | — | 2 人の承認（1 人は運用、1 人は Dev か法務の窓口） |
 | `approved_at` | `timestamptz` | NULL | — | |
@@ -161,7 +161,7 @@ erDiagram
 
 ### 3.2 `fare_rule_sets`
 
-バージョンつきの運賃の規則。定義元：pricing の 4.1・4.2 節。
+バージョン付きの運賃の規則。定義元：pricing の 4.1・4.2 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -185,7 +185,7 @@ erDiagram
 
 ### 3.3 `operator_fare_assignments`
 
-事業者が選んだ運賃と料金の規則の組。組が同じ事業者は同じ価格の群に入る。定義元：pricing の 4.1・5.3 節。
+事業者が選んだ運賃と料金の規則の組。組が同じ事業者は同じ価格グループに入る。定義元：pricing の 4.1・5.3 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -195,7 +195,7 @@ erDiagram
 | `fare_vehicle_class` | `text` | NOT NULL | — | |
 | `version` | `int` | NOT NULL | — | |
 | `fare_rule_set_id` | `uuid` | NOT NULL | — | → `fare_rule_sets`（A 運賃など） |
-| `upfront_enabled` | `boolean` | NOT NULL | `false` | 事前確定運賃を出すか（認可が要る） |
+| `upfront_enabled` | `boolean` | NOT NULL | `false` | 事前確定運賃を出すか（認可が必要） |
 | `dynamic_policy_id` | `uuid` | NULL | — | → `dynamic_fare_policies`（変動運賃の認可がある間は必須） |
 | `pickup_fee_rule_id` | `uuid` | NOT NULL | — | → `pickup_fee_rules` |
 | `cancellation_rule_id` | `uuid` | NOT NULL | — | → `cancellation_fee_rules` |
@@ -215,7 +215,7 @@ erDiagram
 
 ### 3.4 `pricing_groups`
 
-価格の群（同じ額を出す事業者の集まり）。pricing の 5.3 節の `pricing_group_id` の実体として、統合で最小の形を足した（[data-model.md](../data-model.md) の 10 節）。
+価格グループ（同じ額を出す事業者の集合）。pricing の 5.3 節の `pricing_group_id` の実体として、統合で最小構成を追加した（[data-model.md](../data-model.md) の 10 節）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -224,7 +224,7 @@ erDiagram
 | `service_kind` | `text` | NOT NULL | — | |
 | `fare_vehicle_class` | `text` | NOT NULL | — | |
 | `signature_sha256` | `bytea` | NOT NULL | — | 割り当ての組（規則のバージョンの ID、事前確定の有無、変動の方針、迎車料金・キャンセル料の規則）の SHA-256 |
-| `label_ja` | `text` | NOT NULL | — | 乗客のアプリの選択肢の名前（例：「タクシー」「タクシー（変動運賃の事業者）」） |
+| `label_ja` | `text` | NOT NULL | — | 乗客アプリの選択肢の名前（例：「タクシー」「タクシー（変動運賃の事業者）」） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(id)`。UK `(fare_area_id, service_kind, fare_vehicle_class, signature_sha256)`。
@@ -249,7 +249,7 @@ erDiagram
 | `averaging_period` | `text` | NULL | — | `dynamic`：平均を合わせる期間（`week`・`month`・`quarter`） |
 
 - キー：PK `(id)`。UK `(operator_id, fare_area_id, version)`。
-- CHECK：`(mode = 'fixed') = (fixed_yen IS NOT NULL)`、`(mode = 'distance_tiered') = (tiers IS NOT NULL)`、`mode <> 'dynamic' OR (base_yen IS NOT NULL AND cap_yen IS NOT NULL AND schedule IS NOT NULL AND cap_yen >= base_yen)`、`fixed_yen >= 0`。`schedule` の額が `cap_yen` を超えないことは承認の関数で確かめる。
+- CHECK：`(mode = 'fixed') = (fixed_yen IS NOT NULL)`、`(mode = 'distance_tiered') = (tiers IS NOT NULL)`、`mode <> 'dynamic' OR (base_yen IS NOT NULL AND cap_yen IS NOT NULL AND schedule IS NOT NULL AND cap_yen >= base_yen)`、`fixed_yen >= 0`。`schedule` の額が `cap_yen` を超えないことは承認の関数で確認する。
 - S1 の量：数百行。
 
 ### 3.6 `dynamic_fare_policies`
@@ -266,10 +266,10 @@ erDiagram
 | `schedule` | `jsonb` | NOT NULL | — | 曜日・時間帯 → 倍率（百分率の整数 50〜150） |
 | `upper_bound_rule_set_id` | `uuid` | NOT NULL | — | 運賃ブロックの上限運賃（C の計算） |
 | `lower_bound_rule_set_id` | `uuid` | NOT NULL | — | 下限運賃（D の計算） |
-| `level_margin_pct` | `smallint` | NOT NULL | `3` | 水準の守りの余裕 |
+| `level_margin_pct` | `smallint` | NOT NULL | `3` | 水準の保護の余裕 |
 
 - キー：PK `(id)`。UK `(operator_id, fare_area_id, version)`。FK 2 つ → `fare_rule_sets`。
-- CHECK：`method IN ('schedule','realtime')`、`level_margin_pct BETWEEN 0 AND 50`。倍率の範囲（50〜150 の整数）は Zod と DT-FARE-005 で確かめる。
+- CHECK：`method IN ('schedule','realtime')`、`level_margin_pct BETWEEN 0 AND 50`。倍率の範囲（50〜150 の整数）は Zod と DT-FARE-005 で確認する。
 - S1 の量：数十行。
 
 ### 3.7 `cancellation_fee_rules`
@@ -304,7 +304,7 @@ erDiagram
 | `operator_fee_bps` | `int` | NOT NULL | — | 事業者から受ける手数料。乗車ごとに `floor(運賃 × bps / 10000)` |
 
 - キー：PK `(id)`。UK `(fare_area_id, service_kind, version)`。
-- CHECK：`rider_fee_yen = 0 OR release_flag IS NOT NULL`（L1 の関門）、`operator_fee_bps BETWEEN 0 AND 10000`。
+- CHECK：`rider_fee_yen = 0 OR release_flag IS NOT NULL`（L1 のゲート）、`operator_fee_bps BETWEEN 0 AND 10000`。
 - アクセス：事業者は自分の区域の行を読める（事業者に固有の行はない）。S1 の量：数十行。
 
 ### 3.9 `upfront_suspensions`
@@ -317,7 +317,7 @@ erDiagram
 | `fare_area_id` | `text` | NOT NULL | — | |
 | `starts_at`・`ends_at` | `timestamptz` | NOT NULL | — | |
 | `reason` | `text` | NOT NULL | — | |
-| `created_by` | `uuid` | NOT NULL | — | 運用の担当 |
+| `created_by` | `uuid` | NOT NULL | — | 運用担当 |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `revoked_at` | `timestamptz` | NULL | — | |
 
@@ -330,7 +330,7 @@ erDiagram
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `id` | `uuid` | NOT NULL | `uuidv7()` | 乗客の ID と組で確かめる（他人の見積もりで依頼できない） |
+| `id` | `uuid` | NOT NULL | `uuidv7()` | 乗客の ID と組で確認する（他人の見積もりで依頼できない） |
 | `rider_id` | `uuid` | NOT NULL | — | |
 | `city_id` | `text` | NOT NULL | — | |
 | `pricing_group_id` | `uuid` | NOT NULL | — | |
@@ -344,13 +344,13 @@ erDiagram
 | `distance_provider` | `text` | NULL | — | |
 | `map_version` | `text` | NULL | — | |
 | `route_waypoints` | `jsonb` | NULL | — | 主要な経由地点の名前（旅客とドライバーに同じものを示す） |
-| `pickup_spot_cell`・`dropoff_spot_cell` | `bigint` | NOT NULL / NULL | — | 入力の `spot` のセル（○。キャッシュの鍵と調べ） |
+| `pickup_spot_cell`・`dropoff_spot_cell` | `bigint` | NOT NULL / NULL | — | 入力の `spot` のセル（○。キャッシュのキーと調査） |
 | `fare_rule_set_id` | `uuid` | NOT NULL | — | |
 | `fare_rule_version` | `int` | NOT NULL | — | FK `(fare_rule_set_id, fare_rule_version)` → `fare_rule_sets (id, version)` |
 | `pickup_fee_rule_id` | `uuid` | NOT NULL | — | |
 | `dynamic_policy_id` | `uuid` | NULL | — | |
 | `dynamic_multiplier_pct` | `smallint` | NULL | — | 50〜150 |
-| `crosses_surcharge_boundary` | `boolean` | NOT NULL | `false` | 深夜の境をまたぐ |
+| `crosses_surcharge_boundary` | `boolean` | NOT NULL | `false` | 深夜の境目をまたぐ |
 | `lines` | `jsonb` | NOT NULL | — | 内訳（運賃・割増・割引・迎車料金・手配料・有料道路の目安）。行ごとに整数の円 |
 | `total_yen` | `bigint` | NULL | — | 事前確定の総額（メーターは NULL） |
 | `range_low_yen`・`range_high_yen` | `bigint` | NULL | — | メーターの目安（100 円単位） |
@@ -361,7 +361,7 @@ erDiagram
 
 - キー：PK `(id)`。FK `rider_id` → `rider_accounts`、`distance_quote_id` → `fare_distance_quotes`、`pricing_group_id` → `pricing_groups`。
 - CHECK：`(fare_type = 'meter') = (total_yen IS NULL)`、`fare_type <> 'meter' OR (range_low_yen IS NOT NULL AND range_high_yen >= range_low_yen)`、`total_yen IS NULL OR total_yen % 10 = 0`（事前確定・変動は 10 円単位）、`(fare_type = 'dynamic_upfront') = (dynamic_multiplier_pct IS NOT NULL)`、`dynamic_multiplier_pct BETWEEN 50 AND 150`、`expires_at > created_at`、`((pickup_spot_cell >> 60) = 4)`。
-- 索引：`(rider_id, created_at DESC)` — 乗客ごとの流量の制限の照合と調べ。`(created_at)` — 保持。
+- 索引：`(rider_id, created_at DESC)` — 乗客ごとの流量制限の照合と調査。`(created_at)` — 保持。
 - 更新：なし（追記のみ）。
 - 保持：乗車の記録と同じ 7 年（依頼に使われなかった見積もりは 90 日で消す）。S1 の量：1 日 約 200 万行（見積もり 90 件/秒のピーク）。
 
@@ -383,7 +383,7 @@ erDiagram
 
 - キー：PK `(quote_id)`。
 - CHECK：`jsonb_array_length(options) >= 2`（候補が 1 つなら事前確定運賃を出さないので行を作らない）、`(polylines IS NULL) OR (polyline_expires_at IS NOT NULL)`。
-- 索引：`(polyline_expires_at) WHERE polylines IS NOT NULL` — 線の削除のジョブ。
+- 索引：`(polyline_expires_at) WHERE polylines IS NOT NULL` — 線の削除ジョブ。
 - 保持：乗車の記録と同じ 7 年。線は `polyline_expires_at` で消す（法務の確認待ち（L3））。S1 の量：1 日 約 100 万行。
 
 ### 3.12 `fare_level_records`
@@ -396,8 +396,8 @@ erDiagram
 | `operator_id` | `uuid` | NOT NULL | — | |
 | `fare_area_id` | `text` | NOT NULL | — | |
 | `week_start_on` | `date` | NOT NULL | — | 週の始まり（月曜、Asia/Tokyo） |
-| `a_yen` | `bigint` | NOT NULL | — | 収受した運賃（割増・割引の後。訂正の後の値） |
-| `b_yen` | `bigint` | NOT NULL | — | 割増・割引の前 |
+| `a_yen` | `bigint` | NOT NULL | — | 収受した運賃（割増・割引後。訂正後の値） |
+| `b_yen` | `bigint` | NOT NULL | — | 割増・割引前 |
 | `c_yen` | `bigint` | NOT NULL | — | 上限運賃で求めた事前確定運賃 |
 | `d_yen` | `bigint` | NOT NULL | — | 下限運賃で求めた事前確定運賃 |
 | `multiplier_pct` | `smallint` | NOT NULL | — | |
@@ -406,7 +406,7 @@ erDiagram
 
 - キー：PK `(trip_id)`。索引：`(operator_id, fare_area_id, week_start_on)` — 週次の集計と 3 か月の報告。
 - CHECK：`d_yen <= c_yen`、`multiplier_pct BETWEEN 50 AND 150`、額は 0 以上。
-- アクセス：事業者は自社の行だけ（RLS）。他の事業者の倍率・額を見せない（L9）。
+- アクセス：事業者は自社の行だけ（RLS）。他の事業者の倍率・額を表示しない（L9）。
 - 保持：乗車の記録と同じ 7 年。S1 の量：変動運賃の事業者の乗車の数（1 日 最大 約 15 万行）。
 
 ### 3.13 `meter_readings`
@@ -425,7 +425,7 @@ erDiagram
 | `duration_s` | `int` | NULL | — | |
 | `device_id` | `text` | NULL | — | 機器の ID |
 | `raw_seq` | `bigint` | NULL | — | 機器の連番（重複と抜けの検知） |
-| `shadow_amount_yen` | `bigint` | NULL | — | 影の計算の額（**請求に使わない**） |
+| `shadow_amount_yen` | `bigint` | NULL | — | シャドー計算の額（**請求に使わない**） |
 | `review_status` | `text` | NOT NULL | — | `auto_accepted`・`pending_review`・`accepted`・`rejected` |
 | `review_reason` | `text` | NULL | — | DT-FARE-004 の行 |
 | `photo_doc_id` | `uuid` | NULL | — | メーターの表示の写真（→ `documents`、`doc_type = meter_photo`） |
@@ -439,7 +439,7 @@ erDiagram
 
 ### 3.14 `fare_shadow_diffs`
 
-運賃の計算の影の実行の差（`fare-replay`）。定義元：[delivery.md](../delivery.md) の 3.2 節。
+運賃の計算のシャドー実行の差（`fare-replay`）。定義元：[delivery.md](../delivery.md) の 3.2 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -449,4 +449,4 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(quote_id, code_version)`。索引：`(created_at)`。
-- 保持：30 日。S1 の量：影の実行の間だけ、1 日 最大 約 200 万行。
+- 保持：30 日。S1 の量：シャドー実行の間だけ、1 日 最大 約 200 万行。

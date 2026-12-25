@@ -3,7 +3,7 @@
 [data-model.md](../data-model.md) の一部。規約は、そちらの 2 節に従う。振る舞いは [api-and-webhooks.md](../api-and-webhooks.md)、[ADR-0043](../../decisions/0043-public-api-oauth-apps-and-rate-limits.md)、[ADR-0044](../../decisions/0044-signed-webhooks-standard-webhooks.md) を正とする。
 
 - `oauth_apps`・`oauth_authorization_codes`・`oauth_tokens` は `global` スキーマ。`oauth_app_org_approvals`・`oauth_grants`・`webhook_endpoints`・`webhook_deliveries` はテナントの表。
-- 認可サーバーは `identity` のモジュールの中にある（Better Auth の OAuth 2.1 の提供者のプラグインを使うかは E11 で確かめる。表はプラグインの形に合わせて見直す。[data-model.md](../data-model.md) の 10 節）。
+- 認可サーバーは `identity` のモジュールの中にある（Better Auth の OAuth 2.1 の提供者のプラグインを使うかは E11 で確認する。表はプラグインの形に合わせて見直す。[data-model.md](../data-model.md) の 10 節）。
 - **Webhook の受け口と配送の記録は、アプリの持ち主の組織に属する**（[data-model.md](../data-model.md) の 11.2 節の 4）。許可した組織のイベントは、Worker が outbox から読んで配る。
 
 ## 1. ER 図
@@ -96,8 +96,8 @@ OAuth のアプリ（開発者が作る）とサーバー間のアプリ（組�
 | `owner_org_id` | `uuid` | NO | | 持ち主の組織。Webhook の受け口と配送の記録はこの組織に属する |
 | `owner_user_id` | `uuid` | NO | | 作った人 |
 | `kind` | `text` | NO | | `oauth` / `server` |
-| `name` | `text` | NO | | 同意の画面に出す |
-| `status` | `text` | NO | `'draft'` | `draft`（持ち主の組織だけ）/ `private`（許した組織だけ）/ `public`（審査の後、誰でも）。使わせる範囲だけを表す。運営の停止は [safety.md](safety.md) の `operator_stops` |
+| `name` | `text` | NO | | 同意画面に出す |
+| `status` | `text` | NO | `'draft'` | `draft`（持ち主の組織だけ）/ `private`（許した組織だけ）/ `public`（審査後、誰でも）。使わせる範囲だけを表す。運営の停止は [safety.md](safety.md) の `operator_stops` |
 | `allowed_org_ids` | `uuid[]` | NO | `'{}'` | `private` のとき使える組織 |
 | `client_id` | `text` | NO | | 公開の ID |
 | `client_secret_hash` | `bytea` | YES | | `<brand>_cs_...` の SHA-256。入れ替えの間は `previous_client_secret_hash` にも持つ |
@@ -106,16 +106,16 @@ OAuth のアプリ（開発者が作る）とサーバー間のアプリ（組�
 | `jwks_uri` | `text` | YES | | `private_key_jwt` のとき |
 | `token_endpoint_auth_method` | `text` | NO | | `none`（PKCE の公開のクライアント）/ `client_secret_basic` / `private_key_jwt` |
 | `redirect_uris` | `text[]` | NO | `'{}'` | 完全一致で比べる |
-| `scopes` | `text[]` | NO | | 要求できるスコープ（[api-and-webhooks.md](../api-and-webhooks.md) の 4.3 節） |
+| `scopes` | `text[]` | NO | | リクエストできるスコープ（[api-and-webhooks.md](../api-and-webhooks.md) の 4.3 節） |
 | `created_at`、`updated_at` | `timestamptz` | NO | `now()` | |
 | `deleted_at` | `timestamptz` | YES | | |
 
 - 一意：`UNIQUE (client_id)`。
 - 外部キー：`owner_org_id` → `organizations`。`owner_user_id` は列だけ（`global` からテナントの表へ張らない）。
 - CHECK：`kind = 'server'` なら `redirect_uris = '{}'` かつ `token_endpoint_auth_method IN ('client_secret_basic', 'private_key_jwt')`。`kind = 'oauth'` なら `cardinality(redirect_uris) >= 1`。`token_endpoint_auth_method = 'private_key_jwt'` と `jwks_uri IS NOT NULL` は同値。
-- 索引：`(owner_org_id)`（持ち主の画面）、`(status) WHERE status = 'public'`（公開のアプリの一覧）。
-- 書く主体：`identity` のモジュールと開発者の画面。作成・秘密の入れ替え・削除は `admin_audit_events`（持ち主の組織）。
-- 保持：論理削除の後 30 日で物理削除。関係するトークンはすぐに失効させる。
+- 索引：`(owner_org_id)`（持ち主の画面）、`(status) WHERE status = 'public'`（公開のアプリ一覧）。
+- 書く主体：`identity` のモジュールと開発者の画面。作成・シークレットの入れ替え・削除は `admin_audit_events`（持ち主の組織）。
+- 保持：論理削除後 30 日で物理削除。関係するトークンはすぐに失効させる。
 - S1 の規模：約 1,000 行。
 
 ### oauth_authorization_codes（global）
@@ -140,7 +140,7 @@ OAuth のアプリ（開発者が作る）とサーバー間のアプリ（組�
 
 ### oauth_app_org_approvals
 
-組織の `admin` によるアプリの承認。組織の全体に効くスコープ（`:admin`）は、承認まで発行しない。
+組織の `admin` によるアプリの承認。組織全体に効くスコープ（`:admin`）は、承認まで発行しない。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -170,7 +170,7 @@ OAuth のアプリ（開発者が作る）とサーバー間のアプリ（組�
 - 一意：`UNIQUE NULLS NOT DISTINCT (org_id, app_id, user_id) WHERE revoked_at IS NULL`。
 - 外部キー：`app_id` → `global.oauth_apps`、`(org_id, user_id)` → `users`。
 - 索引：`(org_id, app_id) WHERE revoked_at IS NULL`（Webhook の配り先の組織を決める。組織がアプリを許しているか）。
-- Webhook の配り先：イベントの組織に、そのアプリの有効な許可があり、許可のスコープがイベントの資源を読めるときだけ配る（[api-and-webhooks.md](../api-and-webhooks.md) の 7.4 節）。
+- Webhook の配り先：イベントの組織に、そのアプリの有効な許可があり、許可のスコープがイベントのリソースを読めるときだけ配る（[api-and-webhooks.md](../api-and-webhooks.md) の 7.4 節）。
 - 保持：取り消しから 30 日で物理削除（既定案）。
 - S1 の規模：約 10 万行。
 
@@ -186,16 +186,16 @@ OAuth のアプリ（開発者が作る）とサーバー間のアプリ（組�
 | `grant_id` | `uuid` | NO | | 列だけ（テナントの表を指す） |
 | `org_id` | `uuid` | NO | | 引いた後に設定する文脈 |
 | `user_id` | `uuid` | YES | | |
-| `family_id` | `uuid` | NO | | リフレッシュトークンの系列。古いものの再使用で系列ごと失効（60 秒の中の送り直しを除く） |
+| `family_id` | `uuid` | NO | | リフレッシュトークンの系列。古いものの再使用で系列ごと失効（60 秒以内の再送を除く） |
 | `last4` | `text` | NO | | ログと画面に出すのは接頭辞と末尾 4 文字だけ |
 | `expires_at` | `timestamptz` | NO | | |
 | `used_at` | `timestamptz` | YES | | リフレッシュトークンを最初に使って、入れ替えた時刻 |
-| `token_ciphertext` | `bytea` | YES | | `refresh` の行だけ。このトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[api-and-webhooks.md](../api-and-webhooks.md) の 4.1 節。2026-12-25 に足した） |
+| `token_ciphertext` | `bytea` | YES | | `refresh` の行だけ。このトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[api-and-webhooks.md](../api-and-webhooks.md) の 4.1 節） |
 | `revoked_at` | `timestamptz` | YES | | |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 外部キー：`app_id` → `oauth_apps`、`org_id` → `organizations`。
-- 検査：`CHECK (used_at IS NULL OR token_ciphertext IS NULL)`（2026-12-25 に足した）。
+- 検査：`CHECK (used_at IS NULL OR token_ciphertext IS NULL)`。
 - 索引：`(family_id)`（系列ごとの失効）、`(grant_id)`（許可の取り消し）、`(expires_at)`（削除）。
 - 検証：public-api は `token_hash` で引き、期限と失効を見て、`org_id` で文脈を設定し、`oauth_grants` を読み直す（取り消しがすぐ効く）。
 - 保持：期限か失効から 30 日で物理削除（既定案）。
@@ -216,7 +216,7 @@ Webhook の受け口。行はアプリの持ち主の組織に属する。1 つ�
 | `secret_ciphertext` | `bytea` | NO | | `whsec_...` の暗号文 |
 | `previous_secret_ciphertext` | `bytea` | YES | | 入れ替えの 24 時間だけ。2 つの署名を付ける |
 | `previous_secret_expires_at` | `timestamptz` | YES | | |
-| `status` | `text` | NO | `'pending'` | `pending`（URL の確認の前）/ `active` / `disabled`。`disabled` から開く時は `pending` に戻す |
+| `status` | `text` | NO | `'pending'` | `pending`（URL の確認前）/ `active` / `disabled`。`disabled` から開く時は `pending` に戻す |
 | `validated_at` | `timestamptz` | YES | | |
 | `next_validation_at` | `timestamptz` | YES | | 72 時間ごとの再確認 |
 | `failing_since` | `timestamptz` | YES | | 最初の失敗から続く失敗の始まり。3 日で `disabled` |
@@ -242,7 +242,7 @@ Webhook の受け口。行はアプリの持ち主の組織に属する。1 つ�
 | `delivery_id` | `uuid` | NO | | `webhook-id`（`msg_`） |
 | `event_org_id` | `uuid` | NO | | イベントが起きた組織 |
 | `event_type` | `text` | NO | | |
-| `payload` | `jsonb` | NO | | 送った封筒（ID とメタデータだけ。[stores.md](stores.md) の 6.3 節）。送り直しに使う |
+| `payload` | `jsonb` | NO | | 送ったエンベロープ（ID とメタデータだけ。[stores.md](stores.md) の 6.3 節）。再送に使う |
 | `attempt` | `smallint` | NO | `0` | 最大 8（初回＋再送 7 回） |
 | `status` | `text` | NO | `'pending'` | `pending` / `succeeded` / `failed`（再送を待つ）/ `gave_up`（再送を使い切った、か `4xx`） |
 | `response_code` | `smallint` | YES | | |
@@ -253,7 +253,7 @@ Webhook の受け口。行はアプリの持ち主の組織に属する。1 つ�
 
 - 主キー：`(org_id, event_id, endpoint_id)`（I-19）。
 - 外部キー：`(org_id, endpoint_id)` → `webhook_endpoints`。
-- 索引：`(org_id, delivery_id)`（送り直しの API `POST /v1/webhooks/deliveries/{id}/redeliver`）、`(next_attempt_at) WHERE status = 'failed'`（再送のジョブ）、`(org_id, endpoint_id, created_at DESC)`（配送の一覧の画面）。
+- 索引：`(org_id, delivery_id)`（再送の API `POST /v1/webhooks/deliveries/{id}/redeliver`）、`(next_attempt_at) WHERE status = 'failed'`（再送のジョブ）、`(org_id, endpoint_id, created_at DESC)`（配送一覧の画面）。
 - 分割：`RANGE (event_id)`、1 日。
 - 保持：7 日（[security.md](../security.md) の 9 節）。
 - S1 の規模：1 日数十万行（`participant.*` を受けるアプリの数による）。

@@ -16,11 +16,11 @@
 <meta property="og:site_name" content="rebuilds">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Uber の前提知識 | rebuilds">
-<meta property="og:description" content="Uber の再構築の設計の文書を読む前に知っておくとよい、配車の分野の概念・用語と、日本のタクシー・日本版ライドシェアの制度の枠組み。">
+<meta property="og:description" content="Uber の再構築の設計文書を読む前に知っておくとよい、配車の分野の概念・用語と、日本のタクシー・日本版ライドシェアの制度の枠組み。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/uber/docs/primer/">
 <meta property="og:image" content="https://shoito.github.io/rebuilds/systems/uber/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="Uber の再構築の設計の文書を読む前に知っておくとよい、配車の分野の概念・用語と、日本のタクシー・日本版ライドシェアの制度の枠組み。">
+<meta name="description" content="Uber の再構築の設計文書を読む前に知っておくとよい、配車の分野の概念・用語と、日本のタクシー・日本版ライドシェアの制度の枠組み。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261223f">
@@ -32,21 +32,21 @@
     <h1>Uber の設計を読む前に</h1>
     <!-- generated:intro -->
     <p class="hook-q">近い車から順に呼ぶと、なぜ全体の待ちが延びるのか</p>
-    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 20 分<span class="sep"> · </span>前提：SQL とトランザクションの基本。一意の制約の意味</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 20 分<span class="sep"> · </span>前提：SQL とトランザクションの基本。一意制約の意味</p>
     <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
-    <p class="lead">配車のアプリは「近くの車を呼ぶ」だけに見えますが、中には位置の流れ、地理の索引、配車の最適化、到着の予測、運賃の制度、決済と精算があります。そして日本では、誰が客を運んでよいか・運賃をどう決めるかが法令で細かく決まっています。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
+    <p class="lead">配車のアプリは「近くの車を呼ぶ」だけに見えますが、中には位置情報のストリーム、地理の索引、配車の最適化、到着の予測、運賃制度、決済と精算があります。そして日本では、誰が客を運んでよいか・運賃をどう決めるかが法令で細かく決まっています。設計文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7 など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
-    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>近い順に割り当てると、全体の待ちが延びる理由を説明できる</li><li>fencing token と DB の制約で、二重の割り当てを止める流れを説明できる</li><li>変動運賃の額が、認可の幅の中に収まっているかを判断できる</li></ul></div>
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>近い順に割り当てると、全体の待ちが延びる理由を説明できる</li><li>fencing token と DB の制約で、二重割り当てを止める流れを説明できる</li><li>変動運賃の額が、認可の幅の中に収まっているかを判断できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#product"><strong>20 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計判断の地図へ</span></a>
     </nav>
     <details class="before">
       <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
       <ul>
-        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>ADR-0001</strong> などは、設計判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
         <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
         <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
         <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
@@ -76,8 +76,8 @@
     <details class="reveal">
       <summary>何が壊れるか、考えてから開く</summary>
       <div class="compare scene">
-        <div class="bad"><span class="label">壊れる場面</span><p>駅前で依頼が 2 件続くと、1 件目が近くの車を取り、2 件目には遠い車しか残りません。2 人目の乗客は長く待たされ、全体の待ちも延びます。</p></div>
-        <div class="good"><span class="label">この設計では</span><p>区域ごとに 2 秒ずつ依頼と空車を集め、迎車の ETA の合計が最小になる組を、割り当て問題として解きます。</p><p><a href="#dispatch">仕組みを読む →</a></p></div>
+        <div class="bad"><span class="label">壊れる場面</span><p>駅前で依頼が 2 件続くと、1 件目が近くの車を取り、2 件目には遠い車しか残らない。2 人目の乗客は長く待たされ、全体の待ち時間も延びる。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>区域ごとに 2 秒ずつ依頼と空車を集め、迎車の ETA の合計が最小になる組を、割り当て問題として解く。</p><p><a href="#dispatch">仕組みを読む →</a></p></div>
       </div>
     </details>
   </section>
@@ -86,16 +86,16 @@
     <h2>5 分で読む要点</h2>
     <p>Uber は、乗客がアプリで車を呼び、ドライバーが受けて運び、支払いと精算まで終わる配車の基盤です。この設計は、日本の制度の中で、価値を「すぐに確実に来る・制度に合った納得できる運賃・安全で位置を守る」の 3 つに絞ります。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 268" role="img" aria-label="乗客、ドライバー、タクシー事業者が、配車の基盤を使う。配車の基盤は PSP（決済代行）、地図・住所の提供者、通知・SMS とつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="75" style="font-size:15px" text-anchor="middle">乗客</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">依頼・乗車・支払い</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">ドライバー</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">位置とオファーの応答</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">タクシー事業者</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">車両の登録と精算</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="75" style="font-size:15px" text-anchor="middle">PSP（決済代行）</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">与信と売上の確定</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">地図・住所の提供者</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">経路と距離を得る</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">通知・SMS</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">知らせを届ける</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">配車の基盤</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">位置と地理の索引</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">配車と ETA</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">Trips（乗車の正本）</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">運賃・決済・精算</text></svg>
+      <svg viewBox="0 0 800 268" role="img" aria-label="乗客、ドライバー、タクシー事業者が、配車の基盤を使う。配車の基盤は PSP（決済代行）、地図・住所の提供者、通知・SMS とつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="75" style="font-size:15px" text-anchor="middle">乗客</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">依頼・乗車・支払い</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">ドライバー</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">位置とオファーの応答</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">タクシー事業者</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">車両の登録と精算</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="75" style="font-size:15px" text-anchor="middle">PSP（決済代行）</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">与信と売上確定</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">地図・住所の提供者</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">経路と距離を得る</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">通知・SMS</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">通知を届ける</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">配車の基盤</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">位置と地理の索引</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">配車と ETA</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">Trips（乗車の正本）</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">運賃・決済・精算</text></svg>
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
       <div class="card"><p class="point-n">1</p><h3>配車は近い順ではなく、まとめて組む</h3><p>区域ごとに 2 秒ずつ依頼と空車を集め（バッチ）、迎えに着くまでの時間（ETA）の合計が小さくなる組を解きます。ドライバーへの依頼（オファー）は 1 人ずつ、時間切れつきで送ります。</p><p><a href="#dispatch">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>1 台 1 乗車を DB で守る</h3><p>乗車の状態は DB（Aurora）の表が正本です。割り当てには、ドライバーごとに増えていく番号（fencing token）を付けます。配車に不具合があっても、DB の一意の制約（部分一意索引）が二重の割り当てを止めます。</p><p><a href="#fencing">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>1 台 1 乗車を DB で守る</h3><p>乗車の状態は DB（Aurora）の表が正本です。割り当てには、ドライバーごとに増えていく番号（fencing token）を付けます。配車に不具合があっても、DB の一意制約（部分一意索引）が二重割り当てを止めます。</p><p><a href="#fencing">詳しく →</a></p></div>
       <div class="card"><p class="point-n">3</p><h3>運賃は認可の幅の中で、事業者が決める</h3><p>変動運賃は、事業者が決めた時間帯の表で、乗る前に確定する運賃（事前確定運賃）の上下 5 割の中だけで変えます。法務の確認待ちの経路は、法務の記録がないと有効にできない切り替え（legal のフラグ）の裏に置きます。</p><p><a href="#upfront">詳しく →</a></p></div>
     </div>
-    <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：乗車の状態は Aurora のステートマシンを正本にし、割り当ては fencing token つきのトランザクションで 1 つに限る。状態とタイマーと割り当ての一意性を 1 つの DB の 1 つのトランザクションで扱え、配車の不具合があっても二重の割り当てが DB の制約で止まるためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0003-trip-state-and-single-assignment.md">ADR-0003</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
+    <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：乗車の状態は Aurora のステートマシンを正本にし、割り当ては fencing token 付きのトランザクションで 1 つに限る。状態とタイマーと割り当ての一意性を 1 つの DB の 1 つのトランザクションで扱え、配車の不具合があっても二重割り当てが DB の制約で止まるためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0003-trip-state-and-single-assignment.md">ADR-0003</a>）</p></div>
+    <p class="hint">続きは、次の節から順に読みます。設計判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
 
@@ -118,14 +118,14 @@
   D -- "4 秒ごとの位置<br>受諾・辞退" --> P
   P -- "車の位置・ETA" --> R
   O["タクシー事業者"] -- "ドライバー・車両<br>運賃の規則" --> P
-  P -- "与信・売上の確定" --> K["PSP<br>(カード決済)"]
+  P -- "与信・売上確定" --> K["PSP<br>(カード決済)"]
   P -- "手数料を引いて精算" --> O</pre>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/intent.md">intent.md</a> の「Proposed outcome」、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/README.md">architecture/README.md</a> の 2 節（規模の段階）。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/intent.md">intent.md</a> の「Proposed outcome」、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/README.md">architecture/README.md</a> の 2 節（規模の段階）。</div>
   </section>
 
   <section class="s" id="forms">
     <h2>日本で「誰が客を運んでよいか」</h2>
-    <p>海外の Uber は、個人が自分の車で客を運ぶライドシェアが中心です。日本では、<strong>自家用車で客を有償で運ぶことは、道路運送法第 78 条で原則として禁じられています</strong>。そのため、この設計は運送の主体にならず、許可を持つ事業者の配車の道具として動きます。</p>
+    <p>海外の Uber は、個人が自分の車で客を運ぶライドシェアが中心です。日本では、<strong>自家用車で客を有償で運ぶことは、道路運送法第 78 条で原則として禁じられています</strong>。そのため、この設計は運送の主体にならず、許可を持つ事業者の配車のツールとして動きます。</p>
     <div class="tabs">
       <div data-tab="タクシー"><p>道路運送法第 4 条の許可を持つタクシー事業者が運ぶ。ドライバーは<a class="t" href="#g-license2">第二種免許</a>を持つ乗務員。この設計の MVP の中心です。</p></div>
       <div data-tab="日本版ライドシェア"><p><a class="t" href="#g-rideshare">日本版ライドシェア</a>（自家用車活用事業、第 78 条第 3 号、2024 年 3 月から）。一般のドライバーが自分の車で運びますが、<strong>運送の主体はタクシー事業者</strong>です。地域・時間帯・台数に制約があります。MVP で、認められた地域・時間帯だけ含めます。</p></div>
@@ -162,17 +162,17 @@
         <text x="692" y="154" class="v-mid v-ng">なし（違法）</text>
         <text x="692" y="200" class="v-mid v-ng v-strong">設計しない</text>
       </svg>
-      <figcaption>日本版ライドシェアでも、運送の主体はタクシー事業者。この基盤は運送の主体にならず、事業者の配車の道具になる</figcaption>
+      <figcaption>日本版ライドシェアでも、運送の主体はタクシー事業者。この基盤は運送の主体にならず、事業者の配車のツールになる</figcaption>
     </figure>
     <p>運賃を決めるのも事業者で、その運賃は運輸局の認可や公示の範囲に入ります。この基盤は、事業者が選んだ運賃の規則で計算し、表示し、代わりに受け取るだけです。</p>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/intent.md">intent.md</a> の「日本での運営の形」「日本の制度」、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/data-model.md">data-model.md</a> の 5 節の不変条件「白タクの経路がない」。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/intent.md">intent.md</a> の「日本での運営の形」「日本の制度」、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/data-model.md">data-model.md</a> の 5 節の不変条件「白タクの経路がない」。</div>
   </section>
 
   <section class="s" id="where-when">
     <h2>どこで・いつ走れるか：営業区域と運行枠</h2>
-    <p>タクシー事業者は、許可された<a class="t" href="#g-area">営業区域</a>の中で営業します。道路運送法第 20 条により、<strong>発地と着地のどちらもが営業区域の外</strong>の運送はできません。運賃は<a class="t" href="#g-fare-block">運賃ブロック</a>ごと、需給の管理は<a class="t" href="#g-kotsuken">交通圏</a>ごとに決まります（東京なら「特別区・武三交通圏」）。</p>
+    <p>タクシー事業者は、許可された<a class="t" href="#g-area">営業区域</a>の中で営業します。道路運送法第 20 条により、<strong>発地と着地のどちらもが営業区域外</strong>の運送はできません。運賃は<a class="t" href="#g-fare-block">運賃ブロック</a>ごと、需給の管理は<a class="t" href="#g-kotsuken">交通圏</a>ごとに決まります（東京なら「特別区・武三交通圏」）。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="事業者の営業区域の四角と、3 つの運送。区域の中から外へ行く運送と、外から中へ来る運送はできる。発地も着地も区域の外の運送はできない">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="事業者の営業区域の四角と、3 つの運送。区域内から外へ行く運送と、外から中へ来る運送はできる。発地も着地も区域外の運送はできない">
         <rect x="200" y="30" width="300" height="190" rx="12" class="v-box v-accent"/>
         <text x="350" y="56" class="v-strong v-mid">事業者の営業区域</text>
         <circle cx="290" cy="110" r="7" class="v-dot v-ok"/>
@@ -186,7 +186,7 @@
         <path d="M592,254 L608,270 M608,254 L592,270" class="v-cross"/>
         <text x="350" y="286" class="v-label v-mid v-ng">発地も着地も区域外 → 不可（道路運送法第 20 条）</text>
       </svg>
-      <figcaption>区域に触れていれば運べる。発地と着地の両方が区域の外の運送だけができない</figcaption>
+      <figcaption>区域に触れていれば運べる。発地と着地の両方が区域外の運送だけができない</figcaption>
     </figure>
     <p>日本版ライドシェアには、さらに次の条件が重なります。</p>
     <pre class="mermaid">flowchart LR
@@ -195,7 +195,7 @@
   B -- "はい" --> W{"運行枠の時間帯で<br>台数に空きがあるか"}
   W -- "はい" --> C
   W -- "いいえ" --> X["出庫を断る"]
-  C --> E{"乗車地か降車地が<br>営業区域の中か"}
+  C --> E{"乗車地か降車地が<br>営業区域内か"}
   E -- "はい" --> F["その依頼の<br>候補になる"]
   E -- "いいえ" --> G["候補にしない"]</pre>
     <ul>
@@ -211,14 +211,14 @@
         <button>乗せられない。発着地を事前に決める必要がある</button>
         <button>運行枠の時間帯の中であれば、乗せてよい</button>
       </div>
-      <p class="why">日本版ライドシェアは発着地が引受けの時点で決まっていることが条件なので、流しでは乗せられず、ドライバーのアプリに流しの切り替えも置きません（dispatch-and-matching.md の 7 節）。流しで乗せられるのはタクシーだけで、運行枠の時間帯の中でも変わりません。</p>
+      <p class="why">日本版ライドシェアは発着地が引受けの時点で決まっていることが条件なので、流しでは乗せられず、ドライバーアプリに流しの切り替えも置きません（dispatch-and-matching.md の 7 節）。流しで乗せられるのはタクシーだけで、運行枠の時間帯の中でも変わりません。</p>
     </div>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/supply-and-operators.md">supply-and-operators.md</a> の 2 節と 6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0027-rideshare-operating-windows.md">ADR-0027</a>、候補の条件 E4・E5（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/dispatch-and-matching.md">dispatch-and-matching.md</a> の 5 節）。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/supply-and-operators.md">supply-and-operators.md</a> の 2 節と 6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0027-rideshare-operating-windows.md">ADR-0027</a>、候補の条件 E4・E5（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/dispatch-and-matching.md">dispatch-and-matching.md</a> の 5 節）。</div>
   </section>
 
   <section class="s" id="states">
     <h2>乗車のステートマシン</h2>
-    <p>1 回の乗車は、決まった状態を順に進みます。状態を変えられるのは、乗車の正本を持つサービス <strong>Trips</strong> の遷移関数だけです。設計の文書は、状態の名前をそのまま使って振る舞いを書くので、図を頭に入れておくと読みやすくなります。</p>
+    <p>1 回の乗車は、決まった状態を順に進みます。状態を変えられるのは、乗車の正本を持つサービス <strong>Trips</strong> の遷移関数だけです。設計文書は、状態の名前をそのまま使って振る舞いを書くので、図を頭に入れておくと読みやすくなります。</p>
     <pre class="mermaid">stateDiagram-v2
   direction LR
   [*] --> payment_pending : 依頼（アプリ決済）
@@ -242,32 +242,32 @@
   note right of cancelled : 乗客・ドライバー・運用の取り消しで、途中の状態から入る終端</pre>
     <ul>
       <li><code>awaiting_fare</code>：メーターの額が届かないとき。<strong>ドライバーはここで解放され</strong>、次のオファーを受けられます。</li>
-      <li>乗客の取り消しは、受諾の前は無料、受諾から 120 秒の猶予を過ぎると<a class="t" href="#g-cancel-fee">キャンセル料</a>（ドライバーが約束より遅れていれば無料）。到着から 300 秒待ち、乗車地の 200 m 以内なら<a class="t" href="#g-noshow">無断キャンセル</a>にできます。</li>
-      <li>ドライバーの取り消し（受諾から乗車の開始の前まで）は、乗車を <code>requested</code> に戻して優先して再配車します。3 分の期限は、そこから数え直します。ただし、理由が「安全」「乗客の迷惑行為」なら <code>cancelled_by_driver</code>（乗客への料金なし）で終わります。</li>
+      <li>乗客の取り消しは、受諾前は無料、受諾から 120 秒の猶予を過ぎると<a class="t" href="#g-cancel-fee">キャンセル料</a>（ドライバーが約束より遅れていれば無料）。到着から 300 秒待ち、乗車地の 200 m 以内なら<a class="t" href="#g-noshow">無断キャンセル</a>にできます。</li>
+      <li>ドライバーの取り消し（受諾から乗車の開始前まで）は、乗車を <code>requested</code> に戻して優先して再配車します。3 分の期限は、そこから数え直します。ただし、理由が「安全」「乗客の迷惑行為」なら <code>cancelled_by_driver</code>（乗客への料金なし）で終わります。</li>
     </ul>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
-      <li><a href="../../../mercari/docs/primer/index.html#states">メルカリ</a>：取引の状態に順位を持たせ、遅れて届いた運送会社の事象で状態を後ろに戻しません</li>
+      <li><a href="../../../mercari/docs/primer/index.html#states">メルカリ</a>：取引の状態に順位を持たせ、遅れて届いた運送会社のイベントで状態を後ろに戻しません</li>
       <li><a href="../../../stripe/docs/primer/index.html#payment-intent">Stripe</a>：1 回の支払いを 7 つの状態で表し、どこで succeeded を返し、キャプチャを誰がいつ行うかを方式で選びます</li>
     </ul></aside>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/trips-lifecycle.md">trips-lifecycle.md</a> の 3 節（遷移の表 DT-TRIP-001）と 7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0003-trip-state-and-single-assignment.md">ADR-0003</a>。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/trips-lifecycle.md">trips-lifecycle.md</a> の 3 節（遷移表 DT-TRIP-001）と 7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0003-trip-state-and-single-assignment.md">ADR-0003</a>。</div>
   </section>
 
   <section class="s" id="location">
-    <h2>位置の流れ：4 秒ごとの GPS</h2>
-    <p>オンラインのドライバーのアプリは、<strong>約 4 秒ごと</strong>に位置を送ります。1 万台なら 2,500 件/秒です。スマートフォンの位置は <a class="t" href="#g-gnss">GNSS</a>（GPS など）で測りますが、都市ではビルの反射で数十〜数百 m ずれ、トンネルでは途切れます。</p>
+    <h2>位置情報のストリーム：4 秒ごとの GPS</h2>
+    <p>オンラインのドライバーアプリは、<strong>約 4 秒ごと</strong>に位置を送ります。1 万台なら 2,500 件/秒です。スマートフォンの位置は <a class="t" href="#g-gnss">GNSS</a>（GPS など）で測りますが、都市ではビルの反射で数十〜数百 m ずれ、トンネルでは途切れます。</p>
     <pre class="mermaid">flowchart LR
   A["ドライバーの<br>アプリ"] -- "4 秒ごとに送る" --> I["取り込み<br>(点ごとに検証)"]
-  I --> S["位置の流れ"]
+  I --> S["位置情報のストリーム"]
   S --> G["地理の索引<br>(配車の候補)"]
   S --> T["乗車の軌跡<br>(道路に当てはめる)"]
   S --> F["乗客の画面へ<br>車の位置"]
   S --> R["生の記録<br>(保存)"]</pre>
     <div class="compare doc-only">
-      <div class="bad" data-frag><h3>1 点ずつそのまま信じる</h3><p>1 点の跳びで車の位置が数百 m 動き、遠い車にオファーが届く。古い点が後から届くと、位置が過去に戻る。</p></div>
-      <div class="good" data-frag><h3>検証してから使う</h3><p>範囲・時刻・精度・順序・跳びを点ごとに判定する。跳んだ点は保留し、次の点が整合したときだけ動かす。15 秒より古い位置のドライバーは候補から外す。</p></div>
+      <div class="bad" data-frag><h3>1 点ずつそのまま信じる</h3><p>1 点の飛びで車の位置が数百 m 動き、遠い車にオファーが届く。古い点が後から届くと、位置が過去に戻る。</p></div>
+      <div class="good" data-frag><h3>検証してから使う</h3><p>範囲・時刻・精度・順序・飛びを点ごとに判定する。飛んだ点は保留し、次の点が整合したときだけ動かす。15 秒より古い位置のドライバーは候補から外す。</p></div>
     </div>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="道路に沿って 4 秒ごとの点 p1 と p2 が届き、索引に使われる。p3 は 300 m を超えて跳び、時速 200 km を超える速さになるので保留される。p4 と p5 は p2 からの道路の上に整合して届く。p3 は次の 2 点と整合しないので、軌跡にだけ残し、索引の位置は動かさない">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="道路に沿って 4 秒ごとの点 p1 と p2 が届き、索引に使われる。p3 は 300 m を超えて飛び、時速 200 km を超える速さになるので保留される。p4 と p5 は p2 からの道路の上に整合して届く。p3 は次の 2 点と整合しないので、軌跡にだけ残し、索引の位置は動かさない">
         <g data-step="1">
           <path d="M40,150 H760" class="v-line v-thick"/>
           <text x="760" y="140" class="v-small v-end">道路</text>
@@ -280,7 +280,7 @@
         <g data-step="2">
           <path d="M248,144 L324,60" class="v-line v-ng v-dash"/>
           <circle cx="330" cy="52" r="9" class="v-dot v-warn"/>
-          <text x="348" y="48" class="v-small v-warn v-strong">p3：350 m 跳んだ</text>
+          <text x="348" y="48" class="v-small v-warn v-strong">p3：350 m 飛んだ</text>
           <text x="348" y="66" class="v-small">時速 200 km 超 → 保留</text>
         </g>
         <g data-step="3">
@@ -297,39 +297,39 @@
       </svg>
       <ol class="viz-cap">
         <li>約 4 秒ごとに点が届く。範囲・時刻・精度・順序を確かめた点だけを、索引に使う。</li>
-        <li>p3 は直前の点から 350 m 跳んでいる。見かけの速さが時速 200 km を超え、距離も 300 m を超えるので、すぐには使わず保留する。</li>
+        <li>p3 は直前の点から 350 m 飛んでいる。見かけの速さが時速 200 km を超え、距離も 300 m を超えるので、すぐには使わず保留する。</li>
         <li>p4 は道路の上で p2 から素直に続く。保留の p3 とは整合しない。</li>
-        <li>p5 も整合しない。次の 2 点がそろわなかったので、p3 はビルの反射による跳びとみなし、軌跡にだけ残す。本当の移動なら、2 点がそろったところで受け入れる（反映は最大 4 秒遅れる）。</li>
+        <li>p5 も整合しない。次の 2 点がそろわなかったので、p3 はビルの反射による飛びとみなし、軌跡にだけ残す。本当の移動なら、2 点がそろったところで受け入れる（反映は最大 4 秒遅れる）。</li>
       </ol>
-      <figcaption>1 点の跳びでは車を動かさない。3 点のうち 2 点がそろってから動かすので、遠い車にオファーが届かない</figcaption>
+      <figcaption>1 点の飛びでは車を動かさない。3 点のうち 2 点がそろってから動かすので、遠い車にオファーが届かない</figcaption>
     </figure>
     <p>位置は<strong>失ってよい流れ</strong>です。次の 4 秒で上書きされるからです。一方、乗車の状態は失ってはいけない正本です。この区別が設計全体の原則になっています。乗車の軌跡は、遅れて<a class="t" href="#g-mapmatch">マップマッチング</a>（道路への当てはめ）をし、距離の確認や地図の誤りの発見に使います。</p>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/location-ingestion.md">location-ingestion.md</a> の 5 節（検証 V1〜V8）と 8 節、NFR-002、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0009-location-upload-and-validation.md">ADR-0009</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0010-location-trails-map-matching-and-retention.md">ADR-0010</a>。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/location-ingestion.md">location-ingestion.md</a> の 5 節（検証 V1〜V8）と 8 節、NFR-002、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0009-location-upload-and-validation.md">ADR-0009</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0010-location-trails-map-matching-and-retention.md">ADR-0010</a>。</div>
   </section>
 
   <section class="s" id="geogrid">
-    <h2>地理の索引と六角形の格子</h2>
-    <p>「依頼の地点の近くの空車」を毎秒何十回も探すには、地図を小さな区画に分け、区画ごとにドライバーを入れておく索引が要ります。この設計は、日本を 1 つの平面に写し、<a class="t" href="#g-hexgrid">六角形の格子</a>（自前の <code>geogrid</code>）を敷きます。六角形は、隣のセルの中心までの距離が 1 種類で、「輪を広げて探す」ときに半径の近似が素直になります。</p>
+    <h2>地理の索引と六角形グリッド</h2>
+    <p>「依頼の地点の近くの空車」を毎秒何十回も探すには、地図を小さな区画に分け、区画ごとにドライバーを入れておく索引が必要です。この設計は、日本を 1 つの平面に投影し、<a class="t" href="#g-hexgrid">六角形グリッド</a>（自前の <code>geogrid</code>）を敷きます。六角形は、隣のセルの中心までの距離が 1 種類で、「リングを広げて探す」ときに半径の近似が素直になります。</p>
     <table>
       <tr><th>レベル</th><th>辺の長さ</th><th>主な使い道</th></tr>
       <tr><td><code>metro</code></td><td>約 3.70 km</td><td>索引の分割（S2）、都市の判定</td></tr>
       <tr><td><code>district</code></td><td>1.40 km</td><td>需給の集計、ETA の偏りの表</td></tr>
       <tr><td><code>block</code></td><td>約 529 m</td><td>ログ・メトリクスの丸め</td></tr>
       <tr><td><code>street</code></td><td>200 m</td><td>ドライバーの索引のキー、候補の検索</td></tr>
-      <tr><td><code>spot</code></td><td>約 75.6 m</td><td>配車の判断の記録、乗降の地点</td></tr>
+      <tr><td><code>spot</code></td><td>約 75.6 m</td><td>配車の判断の記録、乗降地点</td></tr>
     </table>
-    <p>1 つ細かいレベルは、面積が約 7 分の 1 です。索引はメモリの上にあり、<strong>正本ではありません</strong>。失っても位置の流れの直近の分から作り直せます。営業区域などの判定の最終の結果は、セルではなく行政の境界の多角形で確かめます。</p>
+    <p>1 つ細かいレベルは、面積が約 7 分の 1 です。索引はメモリの上にあり、<strong>正本ではありません</strong>。失っても位置情報のストリームの直近の分から作り直せます。営業区域などの判定の最終の結果は、セルではなく行政の境界の多角形で確かめます。</p>
     <div class="quiz" data-answer="3">
-      <p class="q">乗車地のセルから輪を 1 つずつ広げて探し、輪 k までに 3 人見つかりました。この 3 人が「近い順の上位 3 人」だと言えるのは、どんなときですか？</p>
+      <p class="q">乗車地のセルからリングを 1 つずつ広げて探し、リング k までに 3 人見つかりました。この 3 人が「近い順の上位 3 人」だと言えるのは、どんなときですか？</p>
       <div class="opts">
-        <button data-why="輪 k の角にいる人より、輪 k + 1 の辺の中ほどにいる人のほうが近いことがあります。">輪 k までに 3 人見つかった時点で、いつでも言える</button>
+        <button data-why="リング k の角にいる人より、リング k + 1 の辺の中ほどにいる人のほうが近いことがあります。">リング k までに 3 人見つかった時点で、いつでも言える</button>
         <button>3 人が乗車地と同じセルにいるときだけ</button>
-        <button>3 人とも輪 k の外周までの距離より内側のとき</button>
+        <button>3 人ともリング k の外周までの距離より内側のとき</button>
       </div>
-      <p class="why">乗車地から輪 k の外周までの距離より内側にいる人だけを数えて、探索を打ち切ります（geospatial-index.md の 6.2 節）。輪 k の角の人より、輪 k + 1 の辺の中ほどの人のほうが近いことがあるので、見つかった時点では言えません。</p>
+      <p class="why">乗車地からリング k の外周までの距離より内側にいる人だけを数えて、探索を打ち切ります（geospatial-index.md の 6.2 節）。リング k の角の人より、リング k + 1 の辺の中ほどの人のほうが近いことがあるので、見つかった時点では言えません。</p>
     </div>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 316" role="img" aria-label="乗車地のセル（輪 0）を、輪 1 の 6 セルと輪 2 の 12 セルが囲む六角形の格子。点線の円は、乗車地から輪 1 の外周までの最短の距離 r1。円の内側の A は確実に近い。輪 1 の角にいる B より、輪 2 にいる C のほうが乗車地に近い">
+      <svg class="viz" viewBox="0 0 800 316" role="img" aria-label="乗車地のセル（リング 0）を、リング 1 の 6 セルとリング 2 の 12 セルが囲む六角形グリッド。点線の円は、乗車地からリング 1 の外周までの最短距離 r1。円の内側の A は確実に近い。リング 1 の角にいる B より、リング 2 にいる C のほうが乗車地に近い">
         <path d="M121.7,143.0 L121.7,177.0 L92.2,194.0 L62.8,177.0 L62.8,143.0 L92.2,126.0 Z M151.1,194.0 L151.1,228.0 L121.7,245.0 L92.2,228.0 L92.2,194.0 L121.7,177.0 Z M180.6,245.0 L180.6,279.0 L151.1,296.0 L121.7,279.0 L121.7,245.0 L151.1,228.0 Z M151.1,92.0 L151.1,126.0 L121.7,143.0 L92.2,126.0 L92.2,92.0 L121.7,75.0 Z M239.4,245.0 L239.4,279.0 L210.0,296.0 L180.6,279.0 L180.6,245.0 L210.0,228.0 Z M180.6,41.0 L180.6,75.0 L151.1,92.0 L121.7,75.0 L121.7,41.0 L151.1,24.0 Z M298.3,245.0 L298.3,279.0 L268.9,296.0 L239.4,279.0 L239.4,245.0 L268.9,228.0 Z M239.4,41.0 L239.4,75.0 L210.0,92.0 L180.6,75.0 L180.6,41.0 L210.0,24.0 Z M327.8,194.0 L327.8,228.0 L298.3,245.0 L268.9,228.0 L268.9,194.0 L298.3,177.0 Z M298.3,41.0 L298.3,75.0 L268.9,92.0 L239.4,75.0 L239.4,41.0 L268.9,24.0 Z M327.8,92.0 L327.8,126.0 L298.3,143.0 L268.9,126.0 L268.9,92.0 L298.3,75.0 Z M357.2,143.0 L357.2,177.0 L327.8,194.0 L298.3,177.0 L298.3,143.0 L327.8,126.0 Z" class="v-box v-muted"/>
         <path d="M180.6,143.0 L180.6,177.0 L151.1,194.0 L121.7,177.0 L121.7,143.0 L151.1,126.0 Z M210.0,194.0 L210.0,228.0 L180.6,245.0 L151.1,228.0 L151.1,194.0 L180.6,177.0 Z M210.0,92.0 L210.0,126.0 L180.6,143.0 L151.1,126.0 L151.1,92.0 L180.6,75.0 Z M268.9,194.0 L268.9,228.0 L239.4,245.0 L210.0,228.0 L210.0,194.0 L239.4,177.0 Z M268.9,92.0 L268.9,126.0 L239.4,143.0 L210.0,126.0 L210.0,92.0 L239.4,75.0 Z M298.3,143.0 L298.3,177.0 L268.9,194.0 L239.4,177.0 L239.4,143.0 L268.9,126.0 Z" class="v-box"/>
         <path d="M239.4,143.0 L239.4,177.0 L210.0,194.0 L180.6,177.0 L180.6,143.0 L210.0,126.0 Z" class="v-box v-accent v-strong"/>
@@ -342,20 +342,20 @@
         <circle cx="214" cy="84" r="7" class="v-dot v-warn"/>
         <text x="214" y="68" class="v-small v-mid v-strong">C</text>
         <rect x="420" y="40" width="22" height="22" rx="4" class="v-box v-accent v-strong"/>
-        <text x="454" y="56">輪 0：乗車地のセル</text>
+        <text x="454" y="56">リング 0：乗車地のセル</text>
         <rect x="420" y="76" width="22" height="22" rx="4" class="v-box"/>
-        <text x="454" y="92">輪 1：隣の 6 セル</text>
+        <text x="454" y="92">リング 1：隣の 6 セル</text>
         <rect x="420" y="112" width="22" height="22" rx="4" class="v-box v-muted"/>
-        <text x="454" y="128">輪 2：その外の 12 セル</text>
+        <text x="454" y="128">リング 2：その外の 12 セル</text>
         <circle cx="431" cy="159" r="10" class="v-line v-accent v-dash"/>
-        <text x="454" y="164">r₁：輪 1 の外周までの最短の距離</text>
+        <text x="454" y="164">r₁：リング 1 の外周までの最短距離</text>
         <text x="420" y="214" class="v-ok v-strong">A は r₁ の内側 → 確実に近い</text>
-        <text x="420" y="242">C（輪 2）は B（輪 1 の角）より近い</text>
-        <text x="420" y="270" class="v-small">だから「輪 k まで」ではなく「r_k の内側」で数える</text>
+        <text x="420" y="242">C（リング 2）は B（リング 1 の角）より近い</text>
+        <text x="420" y="270" class="v-small">だから「リング k まで」ではなく「r_k の内側」で数える</text>
       </svg>
-      <figcaption>輪を 1 つずつ広げて探し、外周までの距離 r_k の内側に必要な人数がそろったら打ち切る</figcaption>
+      <figcaption>リングを 1 つずつ広げて探し、外周までの距離 r_k の内側に必要な人数がそろったら打ち切る</figcaption>
     </figure>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0002-hex-grid-geospatial-model.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/geospatial-index.md">geospatial-index.md</a> の 2.1 節と 6 節。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0002-hex-grid-geospatial-model.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/geospatial-index.md">geospatial-index.md</a> の 2.1 節と 6 節。</div>
   </section>
 
   <section class="s" id="dispatch">
@@ -406,8 +406,8 @@
     </figure>
     <p data-frag>この設計の<a class="t" href="#g-batch">バッチのマッチング</a>は、区域ごとに 2 秒ごとに締め、索引から候補を取り、道路の上の迎車の ETA でコストの行列を作って最小にします。条件（車両の種類、営業区域、運行枠、位置の鮮度など E1〜E9）に合わない組は解けない組にします。計算が 300 ms を超えたら、<a class="t" href="#g-greedy">貪欲法</a>に切り替えます。最適ではなくても、配車を止めないためです。</p>
     <p data-frag>待っている依頼が 1 件だけでも、2 秒の締めまで待ちます。先に決めると、すぐ後に届いた依頼に、遠い車しか残らないからです（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
-    <p data-frag>配車は同じ入力と乱数の種から同じ結果を出すように書き、判断の入力を記録します。アルゴリズムを変えるときは、記録を再生して変更前と比べます。</p>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/dispatch-and-matching.md">dispatch-and-matching.md</a> の 3・5・6・9 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0004-batched-dispatch-and-offers.md">ADR-0004</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0013-batch-assignment-solver.md">ADR-0013</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0042-replay-and-shadow-gates-for-dispatch-and-pricing.md">ADR-0042</a>。</div>
+    <p data-frag>配車は同じ入力と乱数のシードから同じ結果を出すように書き、判断の入力を記録します。アルゴリズムを変えるときは、記録を再生して変更前と比べます。</p>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/dispatch-and-matching.md">dispatch-and-matching.md</a> の 3・5・6・9 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0004-batched-dispatch-and-offers.md">ADR-0004</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0013-batch-assignment-solver.md">ADR-0013</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0042-replay-and-shadow-gates-for-dispatch-and-pricing.md">ADR-0042</a>。</div>
   </section>
 
   <section class="s" id="offers">
@@ -439,21 +439,21 @@
         <text x="600" y="200" class="v-small v-mid">15 秒</text>
         <text x="652" y="200" class="v-small">16.5 秒</text>
       </svg>
-      <figcaption>画面の 15 秒とサーバーの 16.5 秒の差は、配信の遅れの分。残り時間の最後に押した受諾が、遅れて届いても拒まれないようにする</figcaption>
+      <figcaption>画面の 15 秒とサーバーの 16.5 秒の差は、配信の遅れの分。残り時間の最後に押した受諾が、遅れて届いても拒否されないようにする</figcaption>
     </figure>
     <p>タクシーは、アプリの配車の合間に<a class="t" href="#g-nagashi">流し</a>や乗り場でも客を乗せます。<a class="t" href="#g-meter">タクシーメーター</a>の状態（空車・迎車・実車・支払）とアプリの状態がずれると、客を乗せている車にオファーが届きます。そこで、流しの実車はアプリの「実車」かメーターの信号で索引から外し、時間切れが 2 回続いたら自動で休憩にします。</p>
-    <p>タクシーには<a class="t" href="#g-hikiuke">運送引受義務</a>（道路運送法第 13 条）があります。降車地を見て断れると乗車の拒否に当たりうるので、<strong>降車地は受諾の後に見せる</strong>のが既定です。この扱いは法務の確認待ち（L1）です。</p>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/dispatch-and-matching.md">dispatch-and-matching.md</a> の 7・8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0014-dispatch-eligibility-and-street-hails.md">ADR-0014</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0015-offer-protocol-decision-log-and-replay.md">ADR-0015</a>。</div>
+    <p>タクシーには<a class="t" href="#g-hikiuke">運送引受義務</a>（道路運送法第 13 条）があります。降車地を見て断れると乗車の拒否に当たりうるので、<strong>降車地は受諾後に見せる</strong>のが既定です。この扱いは法務の確認待ち（L1）です。</p>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/dispatch-and-matching.md">dispatch-and-matching.md</a> の 7・8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0014-dispatch-eligibility-and-street-hails.md">ADR-0014</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0015-offer-protocol-decision-log-and-replay.md">ADR-0015</a>。</div>
   </section>
 
   <section class="s" id="fencing">
     <h2>1 台 1 乗車を守る：fencing token</h2>
-    <p>配車は Trips に「この組で割り当てたい」と提案するだけで、確定は Trips が行います。ところが索引は数百 ms 遅れた写しで、配車のタスクが一時的に 2 つ動くこともあります。古い情報で割り当てると、1 台の車が 2 つの乗車に付きます。これを防ぐのが <a class="t" href="#g-fencing">fencing token</a> です。</p>
+    <p>配車は Trips に「この組で割り当てたい」と提案するだけで、確定は Trips が行います。ところが索引は数百 ms 遅れたコピーで、配車のタスクが一時的に 2 つ動くこともあります。古い情報で割り当てると、1 台の車が 2 つの乗車に付きます。これを防ぐのが <a class="t" href="#g-fencing">fencing token</a> です。</p>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 350" role="img" aria-label="地理の索引は、ドライバー X を空車、epoch 41 と写している。配車はそれを読む。その直前に X は乗車 A のオファーを受けていて、Trips は割り当ての作成で DB の epoch を 42 に増やしていた。配車が epoch 41 を付けて X を乗車 B に割り当てる提案をすると、Trips は DB の 42 と食い違うので EPOCH_MISMATCH で拒否する。最後の砦として、ドライバーごと・乗車ごとに有効な割り当ては 1 つという部分一意索引がある">
+      <svg class="viz" viewBox="0 0 800 350" role="img" aria-label="地理の索引は、ドライバー X を空車、epoch 41 と記録している。配車はそれを読む。その直前に X は乗車 A のオファーを受けていて、Trips は割り当ての作成で DB の epoch を 42 に増やしていた。配車が epoch 41 を付けて X を乗車 B に割り当てる提案をすると、Trips は DB の 42 と食い違うので EPOCH_MISMATCH で拒否する。最後の砦として、ドライバーごと・乗車ごとに有効な割り当ては 1 つという部分一意索引がある">
         <g data-step="1">
           <rect x="20" y="30" width="180" height="56" rx="6" class="v-box v-muted"/>
-          <text x="110" y="54" class="v-mid">地理の索引（写し）</text>
+          <text x="110" y="54" class="v-mid">地理の索引（コピー）</text>
           <text x="110" y="74" class="v-small v-mid">X：空車 · epoch 41</text>
           <rect x="20" y="200" width="180" height="56" rx="6" class="v-box"/>
           <text x="110" y="224" class="v-mid">配車</text>
@@ -473,7 +473,7 @@
         </g>
         <g data-step="3">
           <path d="M110,86 V196" class="v-line" marker-end="url(#v-arrow)"/>
-          <text x="122" y="146" class="v-label">古い写しを読む（41）</text>
+          <text x="122" y="146" class="v-label">古いコピーを読む（41）</text>
         </g>
         <g data-step="4">
           <path d="M200,228 H450 V190" class="v-line v-warn" marker-end="url(#v-arrow-warn)"/>
@@ -489,35 +489,35 @@
         </g>
       </svg>
       <ol class="viz-cap">
-        <li>ドライバーごとに、単調に増える数 <a class="t" href="#g-epoch"><code>assignment_epoch</code></a> を Trips の DB に持つ。索引はその写しを数百 ms 遅れて持つ。</li>
+        <li>ドライバーごとに、単調に増える数 <a class="t" href="#g-epoch"><code>assignment_epoch</code></a> を Trips の DB に持つ。索引はそのコピーを数百 ms 遅れて持つ。</li>
         <li>X が乗車 A のオファーを受けた。割り当ての作成で、Trips は epoch を 41 から 42 に増やす（解放のときも 1 増やす）。</li>
-        <li>配車は、まだ更新されていない索引の写し（空車・41）を読む。</li>
+        <li>配車は、まだ更新されていない索引のコピー（空車・41）を読む。</li>
         <li>配車は、読んだ epoch 41 を付けて「X を乗車 B に割り当てたい」と提案する。</li>
         <li>Trips は 1 つのトランザクションで DB の epoch（42）と提案の epoch（41）を比べ、違うので拒否する。</li>
         <li>遷移関数に不具合があっても、「ドライバーごと・乗車ごとに有効な割り当ては 1 つ」の<a class="t" href="#g-partial-unique">部分一意索引</a>が、2 つ目のコミットを失敗させる。</li>
       </ol>
       <figcaption>索引は古くてもよい。確定の瞬間に正本の epoch と突き合わせるので、1 台が 2 つの乗車に付くことはない</figcaption>
     </figure>
-    <p>東京のリージョンが落ちて大阪の控えに切り替えると、DB の非同期の複製で直前の epoch の増分が失われることがあります。それでも取り違えないよう、比較は世代を前に付けた <code>(<a class="t" href="#g-region-gen">region_gen</a>, assignment_epoch)</code> の組で行います。</p>
+    <p>東京リージョンが落ちて大阪の控えに切り替えると、DB の非同期レプリケーションで直前の epoch の増分が失われることがあります。それでも取り違えないよう、比較は世代を前に付けた <code>(<a class="t" href="#g-region-gen">region_gen</a>, assignment_epoch)</code> の組で行います。</p>
     <div class="quiz" data-answer="2">
       <p class="q">索引の上では、ドライバー X は空車です。配車がこの情報で X を乗車 B に割り当てる提案をしました。でも実は、X は直前に乗車 A を受諾していました。どうなりますか？</p>
       <div class="opts">
         <button data-why="索引は正本ではなく、少し遅れることがあります。確定は Trips が DB の epoch を確かめて行います。">索引の上では空車なので、B への割り当てが確定する</button>
-        <button>epoch が合わず、Trips が提案を拒む</button>
+        <button>epoch が合わず、Trips が提案を拒否する</button>
         <button>A と B の両方に割り当て、後でサポートが直す</button>
       </div>
       <p class="why">A の割り当てで DB の epoch が増えているので、提案の epoch と合わず、確定を受け持つ Trips の遷移関数が拒否します（ADR-0003・0021）。索引は正本ではないので、索引が空車と言っていても、それだけで割り当てを確定しません。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
-      <li><a href="../../../zoom/docs/primer/index.html#fencing">Zoom</a>：会議の持ち主をリースで決めて epoch を上げ、Media Node が見た最大より古い epoch の指示を拒みます</li>
+      <li><a href="../../../zoom/docs/primer/index.html#fencing">Zoom</a>：会議の持ち主をリースで決めて epoch を上げ、Media Node が見た最大より古い epoch の指示を拒否します</li>
       <li><a href="../../../figma/docs/primer/index.html#fence">Figma</a>：ジャーナルへの書き込みを「フェンスの epoch が自分と同じ」を条件にした 1 つのトランザクションにし、目を覚ました古い持ち主の書き込みを失敗させます</li>
     </ul></aside>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/trips-lifecycle.md">trips-lifecycle.md</a> の 4 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0021-trip-transition-function-and-assignment-fencing.md">ADR-0021</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0039-city-cells-and-osaka-warm-standby.md">ADR-0039</a>。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/trips-lifecycle.md">trips-lifecycle.md</a> の 4 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0021-trip-transition-function-and-assignment-fencing.md">ADR-0021</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0039-city-cells-and-osaka-warm-standby.md">ADR-0039</a>。</div>
   </section>
 
   <section class="s" id="eta">
     <h2>ETA と地図</h2>
-    <p>ETA（到着の見込みの時間）は、道路を辺と節のグラフにした<a class="t" href="#g-routing">経路のエンジン</a>で求めます。直線の距離では、川や一方通行や右折の禁止を考えられないからです。配車は候補を直線の距離で絞り、順位は道路の上の ETA で決めます。</p>
+    <p>ETA（到着の見込みの時間）は、道路を辺と節のグラフにした<a class="t" href="#g-routing">ルーティングエンジン</a>で求めます。直線の距離では、川や一方通行や右折の禁止を考えられないからです。配車は候補を直線の距離で絞り、順位は道路の上の ETA で決めます。</p>
     <figure class="diagram">
       <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="空車と乗車地の間に川がある。直線の距離では近いが、道路では北の橋まで回るので遠い。候補は直線の距離で絞り、順位は道路の上の ETA で決める">
         <rect x="370" y="20" width="60" height="196" rx="4" class="v-box v-accent"/>
@@ -534,14 +534,14 @@
         <text x="600" y="186" class="v-small v-mid">乗車地</text>
         <text x="400" y="240" class="v-small v-mid">候補は直線の距離で絞り、順位は道路の上の ETA で決める</text>
       </svg>
-      <figcaption>直線の距離は川・一方通行・右折の禁止を知らない。だから順位は経路のエンジンの ETA で付ける</figcaption>
+      <figcaption>直線の距離は川・一方通行・右折の禁止を知らない。だから順位はルーティングエンジンの ETA で付ける</figcaption>
     </figure>
     <div class="tabs">
       <div data-tab="経路と ETA"><p>地図は <a class="t" href="#g-osm">OpenStreetMap</a>（OSM）、エンジンは自前で動かす <a class="t" href="#g-valhalla">Valhalla</a>。過去の走行の実績から時間帯ごとの速度を入れ、さらに区画 × 時間帯の偏りの表で補正します。OSM の派生データには <a class="t" href="#g-odbl">ODbL</a> の義務が関わり、法務の確認待ち（L3）です。</p></div>
       <div data-tab="住所と運賃の距離"><p>住所の検索と、事前確定運賃の推計走行距離は、商用の地図の提供者を使います。運賃の距離には「一般に流通し、定期的に更新される電子地図」という要件があるためです。OSM がこれに当たるかは法務の確認待ち（L3）です。</p></div>
-      <div data-tab="精度の測り方"><p>NFR-003 は、<strong>受諾の時点で乗客に表示した迎車の ETA</strong> と実際の到着の差で測ります（中央値 60 秒以内、p90 180 秒以内）。依頼の前の「約 5 分」は目安で、約束ではありません。</p></div>
+      <div data-tab="精度の測り方"><p>NFR-003 は、<strong>受諾の時点で乗客に表示した迎車の ETA</strong> と実際の到着の差で測ります（中央値 60 秒以内、p90 180 秒以内）。依頼前の「約 5 分」は目安で、約束ではありません。</p></div>
     </div>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/eta-and-routing.md">eta-and-routing.md</a> の 4・6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/maps-and-geodata.md">maps-and-geodata.md</a> の 5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0005-maps-and-routing.md">ADR-0005</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0017-fare-distance-for-pre-fixed-fares.md">ADR-0017</a>。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/eta-and-routing.md">eta-and-routing.md</a> の 4・6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/maps-and-geodata.md">maps-and-geodata.md</a> の 5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0005-maps-and-routing.md">ADR-0005</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0017-fare-distance-for-pre-fixed-fares.md">ADR-0017</a>。</div>
   </section>
 
   <section class="s" id="fares">
@@ -551,7 +551,7 @@
   M1["車載のメーター"] -- "額" --> P["この基盤<br>(額を受け取る)"]
   M2["認定の<br>ソフトメーター"] -- "額" --> P
   M3["ドライバーの入力"] -- "額" --> P
-  T["乗車の軌跡"] --> S["影の計算<br>(請求しない)"]
+  T["乗車の軌跡"] --> S["シャドー計算<br>(請求しない)"]
   S -. "照合" .-> M3</pre>
     <figure class="diagram">
       <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="特別区・武三地区の普通車の A 運賃の階段のグラフ。1.0 km までは 500 円で、その後 232 m 進むごとに 100 円ずつ上がり、3 km で 1,400 円になる">
@@ -569,7 +569,7 @@
         <text x="220" y="214" class="v-label v-mid">初乗 1.0 km まで 500 円</text>
         <text x="476" y="204" class="v-label">以後 232 m ごとに +100 円</text>
       </svg>
-      <figcaption>距離制運賃は階段の形。額は円の整数で、規則はバージョンつきのデータで持つ（改定で階段が変わるため）</figcaption>
+      <figcaption>距離制運賃は階段の形。額は円の整数で、規則はバージョン付きのデータで持つ（改定で階段が変わるため）</figcaption>
     </figure>
     <ul>
       <li data-frag><strong>初乗運賃と加算</strong>：特別区・武三地区の普通車の A 運賃は、2026-04-20 の改定から、初乗 1.0 km 500 円、以後 232 m ごとに 100 円。</li>
@@ -577,8 +577,8 @@
       <li data-frag><strong>割増と割引</strong>：深夜早朝割増は原則 22 時〜5 時で 2 割。身体障害者割引は 1 割。</li>
       <li data-frag><strong>料金</strong>：運賃とは別に、<a class="t" href="#g-pickup-fee">迎車料金</a>、待料金など。迎車料金は事業者ごとに違い、採らない事業者もある。</li>
     </ul>
-    <p>メーターの運賃は、この基盤が計算しません。車載のメーターか、国が認定した<a class="t" href="#g-softmeter">ソフトメーター</a>から額を受け取ります。連携がなければドライバーが入力し、軌跡から求めた「影の計算」で照合します（影の額では請求しません）。運賃は改定されるので、規則はバージョンつきのデータで持ち、金額は円の整数だけで計算します。</p>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/pricing-and-fares.md">pricing-and-fares.md</a> の 2.1・2.4・5.4・8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0018-versioned-fare-rules-and-integer-yen.md">ADR-0018</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0019-meter-fare-sources.md">ADR-0019</a>。</div>
+    <p>メーターの運賃は、この基盤が計算しません。車載のメーターか、国が認定した<a class="t" href="#g-softmeter">ソフトメーター</a>から額を受け取ります。連携がなければドライバーが入力し、軌跡から求めた「シャドー計算」で照合します（シャドー計算の額では請求しません）。運賃は改定されるので、規則はバージョン付きのデータで持ち、金額は円の整数だけで計算します。</p>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/pricing-and-fares.md">pricing-and-fares.md</a> の 2.1・2.4・5.4・8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0018-versioned-fare-rules-and-integer-yen.md">ADR-0018</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0019-meter-fare-sources.md">ADR-0019</a>。</div>
   </section>
 
   <section class="s" id="upfront">
@@ -610,7 +610,7 @@
     <div class="tabs">
       <div data-tab="事前確定運賃"><p>乗客が 2 つ以上の経路から選び、同意してから乗る。<strong>渋滞しても額は変わらない</strong>。乗客の都合で経路を変えたら、その地点で精算し、そこから新しい運送を始める（区間の分割）。</p></div>
       <div data-tab="事前確定型変動運賃"><p><a class="t" href="#g-dynamic">事前確定型変動運賃</a>。需給に応じて、事前確定運賃の<strong>上下 5 割の範囲で、10 円単位</strong>で変える。平均が運賃ブロックの上限と下限の間に収まることを、3 か月ごとに運輸局へ報告する。導入した事業者は、事前確定運賃をすべて変動運賃にする。</p></div>
-      <div data-tab="価格の群"><p>額は事業者の運賃・係数・迎車料金・変動の方針で変わります。同じ額を出す事業者を<a class="t" href="#g-pricing-group">価格の群</a>にまとめ、乗客が選んだ群の事業者の車だけに配車します。</p></div>
+      <div data-tab="価格グループ"><p>額は事業者の運賃・係数・迎車料金・変動の方針で変わります。同じ額を出す事業者を<a class="t" href="#g-pricing-group">価格グループ</a>にまとめ、乗客が選んだグループの事業者の車だけに配車します。</p></div>
     </div>
     <div class="quiz" data-answer="3">
       <p class="q">雨で需要が普段の 3 倍になりました。変動運賃の事業者の、事前確定運賃 2,000 円の乗車は、最大いくらにできますか？</p>
@@ -638,12 +638,12 @@
       </svg>
       <figcaption>日本の変動運賃は「需要に比例」ではなく「認可の幅の中」。海外のサージ料金との一番の違い</figcaption>
     </figure>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/pricing-and-fares.md">pricing-and-fares.md</a> の 2.2・2.3・5.2・5.3・6・7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0020-dynamic-fares-within-authorized-bands.md">ADR-0020</a>。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/pricing-and-fares.md">pricing-and-fares.md</a> の 2.2・2.3・5.2・5.3・6・7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0020-dynamic-fares-within-authorized-bands.md">ADR-0020</a>。</div>
   </section>
 
   <section class="s" id="payments">
-    <h2>決済：与信、売上の確定、精算</h2>
-    <p>カードの決済は、外部の <a class="t" href="#g-psp">PSP</a> が行います。この基盤はカード番号を持たず、PSP のトークンだけを持ちます。乗車では、決済を 2 段に分けます。</p>
+    <h2>決済：与信、売上確定、精算</h2>
+    <p>カード決済は、外部の <a class="t" href="#g-psp">PSP</a> が行います。この基盤はカード番号を持たず、PSP のトークンだけを持ちます。乗車では、決済を 2 段に分けます。</p>
     <figure class="diagram viz-steps">
       <svg class="viz" viewBox="0 0 800 380" role="img" aria-label="事前確定運賃 2,780 円の乗車の決済。乗客が依頼すると、この基盤は PSP に 3,780 円の与信をとる。降車のときに 2,780 円で売上を確定し、台帳に事業者への預り金 2,780 円を書く。PSP の応答が切れたら照会で確かめる。月 2 回の締めで、手数料を引いて事業者に振り込む">
         <g data-step="1">
@@ -674,7 +674,7 @@
         </g>
         <g data-step="4">
           <path d="M430,170 V90" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
-          <text x="440" y="128" class="v-label v-ok">売上の確定 2,780 円</text>
+          <text x="440" y="128" class="v-label v-ok">売上確定 2,780 円</text>
           <text x="440" y="146" class="v-small">降車のとき</text>
         </g>
         <g data-step="5">
@@ -708,23 +708,23 @@
       <p class="q">依頼のときに与信が通りました。この時点で、乗客のカードはどうなっていますか？</p>
       <div class="opts">
         <button>枠を押さえただけで、請求は降車の後に行う</button>
-        <button data-why="与信は利用枠を一時的に押さえるだけで、お金は動きません。請求は降車の後の売上の確定で行います。">見積もりの額が、この時点で請求されている</button>
+        <button data-why="与信は利用枠を一時的に押さえるだけで、お金は動きません。請求は降車の後の売上確定で行います。">見積もりの額が、この時点で請求されている</button>
         <button>何も起きていない。与信は PSP の記録だけ</button>
       </div>
-      <p class="why">与信は利用枠を一時的に押さえる操作で、請求は降車の後の売上の確定で行うので、台帳の仕訳もそのときに初めて書きます（payments-and-payouts.md の 3 節）。お金はまだ動いていないので、見積もりの額が請求されていることはありません。</p>
+      <p class="why">与信は利用枠を一時的に押さえる操作で、請求は降車の後の売上確定で行うので、台帳の仕訳もそのときに初めて書きます（payments-and-payouts.md の 3 節）。お金はまだ動いていないので、見積もりの額が請求されていることはありません。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../stripe/docs/primer/index.html#card-flow">Stripe</a>：オーソリで枠を押さえ、キャプチャで売上を確定し、精算と入金で加盟店の口座まで届けます。仕訳を書くのはキャプチャのときです</li>
-      <li><a href="../../../airbnb/docs/primer/index.html#money">Airbnb</a>：代金を数か月、予約ごとの預かりの口座に置き、チェックインの予定の時刻の 24 時間後にホストへの支払いへ振り替えます</li>
+      <li><a href="../../../airbnb/docs/primer/index.html#money">Airbnb</a>：代金を数か月、予約ごとの預かりの口座に置き、チェックインの予定時刻の 24 時間後にホストへの支払いへ振り替えます</li>
     </ul></aside>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/payments-and-payouts.md">payments-and-payouts.md</a> の 4・5・8・10・11 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0023-psp-authorize-at-request-capture-at-end.md">ADR-0023</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0024-fare-collection-model.md">ADR-0024</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0025-ledger-settlement-and-reconciliation.md">ADR-0025</a>。台帳の考え方は<a href="../../../../docs/primer/index.html#ledger">共通の資料</a>へ。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/payments-and-payouts.md">payments-and-payouts.md</a> の 4・5・8・10・11 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0023-psp-authorize-at-request-capture-at-end.md">ADR-0023</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0024-fare-collection-model.md">ADR-0024</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0025-ledger-settlement-and-reconciliation.md">ADR-0025</a>。台帳の考え方は<a href="../../../../docs/primer/index.html#ledger">共通の資料</a>へ。</div>
   </section>
 
   <section class="s" id="privacy-safety">
     <h2>位置のプライバシーと安全の機能</h2>
     <p>位置の履歴は、住まいや行動を明かす情報です。この設計の規則は 1 つです：<strong>正確な位置は、乗車の相手にだけ、その乗車の間だけ見せる</strong>（NFR-009）。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 318" role="img" aria-label="ドライバーの位置を、誰にどの精度で見せるかの表。その乗車の乗客には乗車の間だけ正確な位置。依頼の前の地図には約 200 m のセルに丸め、ID を出さず、10 秒キャッシュする。ログには緯度経度を書かない。人の調査には理由の入力と監査ログが要る。乗車の共有と事業者の稼働の地図は、L4 の結論の記録がある範囲だけの例外">
+      <svg class="viz" viewBox="0 0 800 318" role="img" aria-label="ドライバーの位置を、誰にどの精度で見せるかの表。その乗車の乗客には乗車の間だけ正確な位置。依頼前の地図には約 200 m のセルに丸め、ID を出さず、10 秒キャッシュする。ログには緯度経度を書かない。人の調査には理由の入力と監査ログが必要である。乗車の共有と事業者の稼働の地図は、L4 の結論の記録がある範囲だけの例外">
         <text x="20" y="30" class="v-small">見せる相手</text>
         <text x="320" y="30" class="v-small v-mid">精度</text>
         <text x="380" y="30" class="v-small">規則</text>
@@ -733,7 +733,7 @@
         <circle cx="320" cy="68" r="5" class="v-dot v-ok"/>
         <text x="380" y="73">乗車の間だけ、正確な位置</text>
         <rect x="20" y="98" width="220" height="44" rx="6" class="v-box v-accent"/>
-        <text x="130" y="125" class="v-mid">依頼の前の地図</text>
+        <text x="130" y="125" class="v-mid">依頼前の地図</text>
         <path d="M335.6,111.0 L335.6,129.0 L320.0,138.0 L304.4,129.0 L304.4,111.0 L320.0,102.0 Z" class="v-line v-accent"/>
         <circle cx="320" cy="120" r="4" class="v-dot"/>
         <text x="380" y="125">約 200 m のセルに丸める · ID なし · 10 秒キャッシュ</text>
@@ -754,20 +754,20 @@
       <figcaption>正確な位置は、乗車の相手に、その乗車の間だけ。それ以外は丸めるか、出さないか、監査を付ける</figcaption>
     </figure>
     <div class="cards">
-      <div class="card" data-frag><h3>依頼の前の地図の車</h3><p>約 200 m のセルの中心に丸め、ID を出さない。10 秒キャッシュして、同じ車を追えないようにする。</p></div>
+      <div class="card" data-frag><h3>依頼前の地図の車</h3><p>約 200 m のセルの中心に丸め、ID を出さない。10 秒キャッシュして、同じ車を追えないようにする。</p></div>
       <div class="card" data-frag><h3>ログと調査</h3><p>ログに緯度経度を書かない。人が軌跡を見るときは、理由の入力と監査ログを必須にする。</p></div>
       <div class="card" data-frag><h3>例外は 2 つだけ</h3><p><a class="t" href="#g-share">乗車の共有</a>と、事業者の稼働の地図。どちらも L4 の結論の記録がある範囲でだけ有効。</p></div>
     </div>
-    <p>安全の機能も、日本の仕組みに合わせます。110・119 への通報では、電話網が発信の位置を受理機関に伝えます。そこでアプリは、<strong>端末の側だけで</strong>通報の画面を開き、サーバーの障害でも止まらないようにします。電話は <a class="t" href="#g-masked">番号の中継</a>（050 の番号）で互いの番号を隠します。ドライバーの顔の照合は生体の情報なので、法務の確認待ち（L4）です。</p>
+    <p>安全の機能も、日本の仕組みに合わせます。110・119 への通報では、電話網が発信の位置を受理機関に伝えます。そこでアプリは、<strong>端末側だけで</strong>通報の画面を開き、サーバーの障害でも止まらないようにします。電話は <a class="t" href="#g-masked">番号の中継</a>（050 の番号）で互いの番号を隠します。ドライバーの顔の照合は生体の情報なので、法務の確認待ち（L4）です。</p>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
-      <li><a href="../../../airbnb/docs/primer/index.html#location">Airbnb</a>：物件の位置を、秘密の鍵の HMAC で決めた輪の中の点にずらして出します。毎回同じ点にして、多くの点の平均から割り出されないようにします</li>
+      <li><a href="../../../airbnb/docs/primer/index.html#location">Airbnb</a>：物件の位置を、秘密の鍵の HMAC で決めたリングの中の点にずらして出します。毎回同じ点にして、多くの点の平均から割り出されないようにします</li>
     </ul></aside>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/safety-and-trust.md">safety-and-trust.md</a> の 2〜7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/data-model.md">data-model.md</a> の 6 節（位置を持つ置き場所）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0036-location-privacy-keys-retention-and-audited-access.md">ADR-0036</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0028-emergency-share-trip-and-incident-flow.md">ADR-0028</a>。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/safety-and-trust.md">safety-and-trust.md</a> の 2〜7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/data-model.md">data-model.md</a> の 6 節（位置を持つ置き場所）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0036-location-privacy-keys-retention-and-audited-access.md">ADR-0036</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0028-emergency-share-trip-and-incident-flow.md">ADR-0028</a>。</div>
   </section>
 
   <section class="s" id="legal">
     <h2>法務の確認待ちと legal のフラグ</h2>
-    <p>この設計は、法令の解釈が要る点に結論を出していません。intent.md に L1〜L9 として並べ、<strong>結論が出るまで、該当の経路を本番で動かさない仕組み</strong>を持ちます。</p>
+    <p>この設計は、法令の解釈が必要な点に結論を出していません。intent.md に L1〜L9 として並べ、<strong>結論が出るまで、該当の経路を本番で動かさない仕組み</strong>を持ちます。</p>
     <table>
       <tr><th>#</th><th>問い（要約）</th></tr>
       <tr><td>L1</td><td>この基盤が運送事業者に当たらないか。オファーで降車地を見せることと運送引受義務</td></tr>
@@ -777,11 +777,11 @@
       <tr><td>L5・L6</td><td>ドライバーの労働の位置づけ／代金の受け取り（収納代行か資金移動業か）</td></tr>
       <tr><td>L7〜L9</td><td>事故と記録／運賃の表示（景品表示法など）／共通の計算での変動（独占禁止法）</td></tr>
     </table>
-    <p>該当の経路は <a class="t" href="#g-legal-flag">legal のフラグ</a>（<code>legal.&lt;L番号&gt;.&lt;feature&gt;</code>）の裏に置きます。本番で有効にするには、法務の担当が書いた <code>legal_gate_records</code> が要ります。release フラグで代えてはいけません。逆に、<strong>緊急の入口にはどのフラグも置きません</strong>。</p>
+    <p>該当の経路は <a class="t" href="#g-legal-flag">legal のフラグ</a>（<code>legal.&lt;L番号&gt;.&lt;feature&gt;</code>）の裏に置きます。本番で有効にするには、法務担当が書いた <code>legal_gate_records</code> が必要です。release フラグで代えてはいけません。逆に、<strong>緊急の入口にはどのフラグも置きません</strong>。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 324" role="img" aria-label="legal のフラグを本番で有効にする流れ。法務の担当が legal_gate_records に結論を書き、AppConfig の検証の関数が記録の範囲を確かめ、範囲の中だけ有効になる。記録の範囲の外の配備は検証が拒む。緊急の入口にはどのフラグも置かない">
+      <svg class="viz" viewBox="0 0 800 324" role="img" aria-label="legal のフラグを本番で有効にする流れ。法務担当が legal_gate_records に結論を書き、AppConfig の検証の関数が記録の範囲を確かめ、範囲内だけ有効になる。記録の範囲外の配備は検証が拒否する。緊急の入口にはどのフラグも置かない">
         <rect x="20" y="40" width="170" height="56" rx="6" class="v-box"/>
-        <text x="105" y="64" class="v-mid">法務の担当</text>
+        <text x="105" y="64" class="v-mid">法務担当</text>
         <text x="105" y="84" class="v-small v-mid">結論を出す</text>
         <rect x="216" y="40" width="170" height="56" rx="6" class="v-box v-accent"/>
         <text x="301" y="64" class="v-mid">記録</text>
@@ -796,17 +796,17 @@
         <path d="M386,68 H408" class="v-line" marker-end="url(#v-arrow)"/>
         <path d="M582,68 H604" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
         <rect x="216" y="160" width="170" height="56" rx="6" class="v-box v-ng"/>
-        <text x="301" y="184" class="v-mid">範囲の外の配備</text>
+        <text x="301" y="184" class="v-mid">範囲外の配備</text>
         <text x="301" y="204" class="v-small v-mid">L 番号・事業者・期間など</text>
         <path d="M386,188 H497 V100" class="v-line v-ng" marker-end="url(#v-arrow-ng)"/>
         <path d="M489,132 L505,148 M505,132 L489,148" class="v-cross"/>
-        <text x="515" y="145" class="v-label v-ng">検証が拒む</text>
+        <text x="515" y="145" class="v-label v-ng">検証が拒否する</text>
         <rect x="20" y="256" width="760" height="48" rx="6" class="v-box v-ok v-strong"/>
-        <text x="400" y="285" class="v-mid">緊急の入口（盾の印、110・119 の案内）には、どのフラグも置かない</text>
+        <text x="400" y="285" class="v-mid">緊急の入口（盾のアイコン、110・119 の案内）には、どのフラグも置かない</text>
       </svg>
       <figcaption>法務の結論の記録が、法務の確認待ちの経路の鍵。release フラグでは開けられない</figcaption>
     </figure>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/intent.md">intent.md</a> の「法務の確認待ち」、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0043-flag-taxonomy-legal-gates-and-safety-defaults.md">ADR-0043</a>。フラグの一般論は<a href="../../../../docs/primer/index.html#flags">共通の資料</a>へ。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/intent.md">intent.md</a> の「法務の確認待ち」、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0043-flag-taxonomy-legal-gates-and-safety-defaults.md">ADR-0043</a>。フラグの一般論は<a href="../../../../docs/primer/index.html#flags">共通の資料</a>へ。</div>
   </section>
 
   <section class="s" id="datamodel">
@@ -852,11 +852,11 @@
   }</pre>
     <ul>
       <li>1 つの乗車に、オファーの数だけ <code>driver_assignments</code> の行ができます。有効な行は、乗車ごと・ドライバーごとに 1 つだけです。</li>
-      <li><code>driver_dispatch_state</code> が fencing token の正本です。地理の索引（メモリ）は写しです。</li>
+      <li><code>driver_dispatch_state</code> が fencing token の正本です。地理の索引（メモリ）はコピーです。</li>
       <li>お金の表は別の DB（<code>money</code>）にあり、<code>trip_id</code> を値で持ちます。2 つの DB をまたぐトランザクションは書きません。</li>
       <li>格子のセルの列は <code>&lt;レベル&gt;_cell</code>（例：<code>street_cell</code>）の名前で <code>bigint</code> です。</li>
     </ul>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/data-model.md">data-model.md</a> の 2〜5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/data-model/trips.md">data-model/trips.md</a>。ER 図の記号は<a href="../../../../docs/primer/index.html#er">共通の資料</a>へ。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/data-model.md">data-model.md</a> の 2〜5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/data-model/trips.md">data-model/trips.md</a>。ER 図の記号は<a href="../../../../docs/primer/index.html#er">共通の資料</a>へ。</div>
   </section>
 
   <section class="s" id="learn">
@@ -866,20 +866,20 @@
       <div class="card"><h3>PM</h3><ul>
         <li>白タクを設計せず、運送の主体をタクシー事業者に置く、という制度の線引きから範囲を決めています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/intent.md">intent.md</a>）</li>
         <li>法務の確認待ち L1〜L9 ごとに承認を止める spec を決め、該当の経路は法務の結論の記録の範囲でだけ本番で有効にします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/intent.md">intent.md</a>）</li>
-        <li>配車の計算を広げる判断は、再生・シミュレーション・影の実行の結果を見て PM が行い、エージェントに任せません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>配車の計算を広げる判断は、再生・シミュレーション・シャドー実行結果を見て PM が行い、エージェントに任せません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/roadmap.md">roadmap.md</a>）</li>
       </ul></div>
       <div class="card"><h3>Dev</h3><ul>
         <li>乗車の状態と割り当てを変えるのは Trips の遷移関数だけにし、<code>assignment_epoch</code> と部分一意索引で割り当てを 1 つに限ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0021-trip-transition-function-and-assignment-fencing.md">ADR-0021</a>）</li>
         <li>変動運賃は 10 円単位に丸めた後に認可の幅へ切り詰め、幅の外は計算を失敗させます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0020-dynamic-fares-within-authorized-bands.md">ADR-0020</a>）</li>
-        <li>legal のフラグは法務の記録の範囲の外では本番で有効にできず、緊急の入口にはフラグを置きません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0043-flag-taxonomy-legal-gates-and-safety-defaults.md">ADR-0043</a>）</li>
+        <li>legal のフラグは法務の記録の範囲外では本番で有効にできず、緊急の入口にはフラグを置きません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0043-flag-taxonomy-legal-gates-and-safety-defaults.md">ADR-0043</a>）</li>
       </ul></div>
       <div class="card"><h3>QA</h3><ul>
-        <li>二重の割り当て・二重の請求・位置の漏洩を、並行・遅延・リージョンの切り替えの下で成り立つ性質で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/quality.md">quality.md</a>）</li>
+        <li>二重割り当て・二重請求・位置の漏洩を、並行・遅延・リージョンの切り替えの下で成り立つ性質で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/quality.md">quality.md</a>）</li>
         <li>運賃のコードは直近 30 日の <code>fare-replay</code> で差 0、配車の計算は直近 7 日の再生と市場のシミュレーションを経て出します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/quality.md">quality.md</a>）</li>
       </ul></div>
       <div class="card"><h3>Ops</h3><ul>
-        <li>SLO を都市ごとに持ち、二重の割り当てや台帳の釣り合いの失敗は SLO にせず、1 件で呼び出します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/runbooks/README.md">runbooks/README.md</a>）</li>
-        <li>緊急の通報を 30 秒以内に担当が受けることを SLO にし、受けていない通報が 1 件あれば呼び出します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+        <li>SLO を都市ごとに持ち、二重割り当てや台帳の貸借の一致の失敗は SLO にせず、1 件で呼び出します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/runbooks/README.md">runbooks/README.md</a>）</li>
+        <li>緊急通報を 30 秒以内に担当が受けることを SLO にし、受けていない通報が 1 件あれば呼び出します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/runbooks/README.md">runbooks/README.md</a>）</li>
         <li>運賃の規則と legal のフラグの有効化を、デプロイと別の手順にしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/runbooks/deploy-and-rollback.md">deploy-and-rollback.md</a>）</li>
       </ul></div>
       <div class="card"><h3>AI エージェント</h3><ul>
@@ -893,17 +893,17 @@
   <!-- generated:decisions -->
   <section class="s" id="choose">
     <h2>あなたなら、どれを選ぶか</h2>
-    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
-    <div class="quiz choice" data-answer="2"><p class="q">配車の組み合わせ方とオファー</p><p class="ctx">前提：駅前などで依頼が重なる。運送の主体は事業者で、ドライバーはオファーを断れる</p><div class="opts"><button>依頼ごとに最短の車を選ぶ</button><button>区域ごとにバッチで組む</button><button>需要の予測を入れて組む</button></div><div class="why"><p>この設計は「区域ごとにバッチで組む」を選びました。区域ごとの短いバッチで最適化し、オファーは 1 人ずつ時間切れつきで送る（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0004-batched-dispatch-and-offers.md">ADR-0004</a>）</p><p class="cost">引き受けたコスト：バッチの待ちの分、最初のオファーまでが長くなる。辞退が続くと成立までが長くなる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>依頼ごとに最短の車を選ぶ</strong>：依頼がまばらで、すぐ後に次の依頼が来ることが、ほとんどないとき（計算が間に合わないときの代わりにも使う）</li><li><strong>需要の予測を入れて組む</strong>：需要の予測と学習の基盤が整い、先の依頼まで見越して組みたいとき</li></ul></div></div>
-    <div class="quiz choice" data-answer="3"><p class="q">地理の単位とドライバーの位置の持ち方</p><p class="ctx">前提：オンラインのドライバーが 4 秒ごとに位置を送り、配車は数秒ごとに近くの候補をまとめて読む</p><div class="opts"><button>位置を PostGIS に書く</button><button>位置を Valkey の地理に置く</button><button>位置をメモリの索引に置く</button></div><div class="why"><p>この設計は「位置をメモリの索引に置く」を選びました。自前の六角形の階層の格子（geogrid）。位置はメモリの上の索引に置き、正本にしない（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0002-hex-grid-geospatial-model.md">ADR-0002</a>）</p><p class="cost">引き受けたコスト：格子と索引を自前で作り、索引の持ち主のリースと作り直しを自分で持つ</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>位置を PostGIS に書く</strong>：台数と更新が少なく、最新の位置をほかの表と SQL で結んで問いたいとき</li><li><strong>位置を Valkey の地理に置く</strong>：S1 の規模で、候補を読むたびの往復を受け入れられるとき</li></ul></div></div>
-    <div class="quiz choice" data-answer="2"><p class="q">変動運賃をどう決めるか</p><p class="ctx">前提：運賃の変動には事業者ごとの認可が要り、幅は上下 5 割。複数の事業者が同じ基盤に乗る</p><div class="opts"><button>基盤が共通の倍率を計算する</button><button>事業者の時間帯の表で変える</button><button>事業者ごとの需給で計算する</button><button>変動運賃をまったく扱わない</button></div><div class="why"><p>この設計は「事業者の時間帯の表で変える」を選びました。事業者が決めた時間帯の表で、認可の幅（上下 5 割）の中だけで変える（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0020-dynamic-fares-within-authorized-bands.md">ADR-0020</a>）</p><p class="cost">引き受けたコスト：需給に即した細かい変動は、S1 ではできない。事業者ごとに価格の群が分かれ、候補が狭まりうる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>基盤が共通の倍率を計算する</strong>：事業者の運賃をそろえて動かしても、競争法の上で問題がないと確かめられたとき</li><li><strong>事業者ごとの需給で計算する</strong>：需給の信号の作り方が、法務の確認（L9）で問題ないと分かったとき</li><li><strong>変動運賃をまったく扱わない</strong>：事業者が変動運賃の認可を受けておらず、固定の運賃だけで足りるとき</li></ul></div></div>
+    <p>設計判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="2"><p class="q">配車の組み合わせ方とオファー</p><p class="ctx">前提：駅前などで依頼が重なる。運送の主体は事業者で、ドライバーはオファーを断れる</p><div class="opts"><button>依頼ごとに最短の車を選ぶ</button><button>区域ごとにバッチで組む</button><button>需要予測を入れて組む</button></div><div class="why"><p>この設計は「区域ごとにバッチで組む」を選びました。区域ごとの短いバッチで最適化し、オファーは 1 人ずつ時間切れつきで送る（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0004-batched-dispatch-and-offers.md">ADR-0004</a>）</p><p class="cost">引き受けたコスト：バッチの待ちの分、最初のオファーまでが長くなる。辞退が続くと成立までが長くなる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>依頼ごとに最短の車を選ぶ</strong>：依頼がまばらで、すぐ後に次の依頼が来ることが、ほとんどないとき（計算が間に合わないときの代わりにも使う）</li><li><strong>需要予測を入れて組む</strong>：需要予測と学習の基盤が整い、先の依頼まで見越して組みたいとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">地理の単位とドライバーの位置の持ち方</p><p class="ctx">前提：オンラインのドライバーが 4 秒ごとに位置を送り、配車は数秒ごとに近くの候補をまとめて読む</p><div class="opts"><button>位置を PostGIS に書く</button><button>位置を Valkey の地理に置く</button><button>位置をメモリの索引に置く</button></div><div class="why"><p>この設計は「位置をメモリの索引に置く」を選びました。自前の六角形の階層グリッド（geogrid）。位置はメモリの上の索引に置き、正本にしない（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0002-hex-grid-geospatial-model.md">ADR-0002</a>）</p><p class="cost">引き受けたコスト：格子と索引を自前で作り、索引の持ち主のリースと作り直しを自分で持つ</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>位置を PostGIS に書く</strong>：台数と更新が少なく、最新の位置をほかの表と SQL で結んで問いたいとき</li><li><strong>位置を Valkey の地理に置く</strong>：S1 の規模で、候補を読むたびの往復を受け入れられるとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="2"><p class="q">変動運賃をどう決めるか</p><p class="ctx">前提：運賃の変動には事業者ごとの認可が要り、幅は上下 5 割。複数の事業者が同じ基盤に乗る</p><div class="opts"><button>基盤が共通の倍率を計算する</button><button>事業者の時間帯の表で変える</button><button>事業者ごとの需給で計算する</button><button>変動運賃をまったく扱わない</button></div><div class="why"><p>この設計は「事業者の時間帯の表で変える」を選びました。事業者が決めた時間帯の表で、認可の幅（上下 5 割）の中だけで変える（<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0020-dynamic-fares-within-authorized-bands.md">ADR-0020</a>）</p><p class="cost">引き受けたコスト：需給に即した細かい変動は、S1 ではできない。事業者ごとに価格グループが分かれ、候補が狭まりうる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>基盤が共通の倍率を計算する</strong>：事業者の運賃をそろえて動かしても、競争法の上で問題がないと確かめられたとき</li><li><strong>事業者ごとの需給で計算する</strong>：需給の信号の作り方が、法務の確認（L9）で問題ないと分かったとき</li><li><strong>変動運賃をまったく扱わない</strong>：事業者が変動運賃の認可を受けておらず、固定の運賃だけで足りるとき</li></ul></div></div>
   </section>
   
   <section class="s" id="decisions">
-    <h2>設計の判断の地図</h2>
+    <h2>設計判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 841" role="img" aria-label="乗車の状態と割り当ての一意性：Aurora のステートマシンを正本にし、ドライバーごとの fencing token と部分一意索引で割り当てを 1 つに限る。配車の組み合わせ方とオファー：区域ごとの短いバッチで最適化し、オファーは 1 人ずつ時間切れつきで送る。地理の単位とドライバーの位置の持ち方：自前の六角形の階層の格子（geogrid）。位置はメモリの上の索引に置き、正本にしない。変動運賃をどう決めるか：事業者が決めた時間帯の表で、認可の幅（上下 5 割）の中だけで変える。法務の確認待ちの機能をどう出すか：フラグを release・ops・legal に分け、legal は法務の記録がないと本番で有効にできない" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">乗車の状態と割り当て</text><text x="4" y="92" style="font-size:15px" class="dm-q">の一意性</text><rect x="186" y="56" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">Aurora のステートマシンを正本にし、</text><text x="198" y="98" style="font-size:15px">ドライバーごとの fencing token と</text><text x="198" y="118" style="font-size:15px">部分一意索引で割り当てを 1 つに限る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0003-trip-state-and-single-assignment.md"><text x="494" y="144" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="174" style="font-size:13px" class="dm-rej">× Temporal のワークフローに乗車を載せる</text><text x="190" y="191" style="font-size:13px" class="dm-rej">× Valkey の分散ロック</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">Trips の DB の書き込みが、依頼と</text><text x="532" y="97" style="font-size:14px">遷移の数に比例して増える。S3 では</text><text x="532" y="116" style="font-size:14px">都市ごとに DB を分ける</text><line x1="0" y1="208" x2="800" y2="208" class="dm-rule"/><text x="4" y="236" style="font-size:15px" class="dm-q">配車の組み合わせ方と</text><text x="4" y="256" style="font-size:15px" class="dm-q">オファー</text><rect x="186" y="220" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="242" style="font-size:15px">区域ごとの短いバッチで最適化し、</text><text x="198" y="262" style="font-size:15px">オファーは 1 人ずつ時間切れつきで送る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0004-batched-dispatch-and-offers.md"><text x="494" y="288" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="318" style="font-size:13px" class="dm-rej">× 依頼ごとの即時の貪欲法</text><text x="190" y="335" style="font-size:13px" class="dm-rej">× 複数に同時に送り、最初に受けた人</text><rect x="520" y="220" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="242" style="font-size:14px">バッチの待ちの分、最初のオファーまで</text><text x="532" y="261" style="font-size:14px">が長くなる。辞退が続くと成立までが長</text><text x="532" y="280" style="font-size:14px">くなる</text><line x1="0" y1="352" x2="800" y2="352" class="dm-rule"/><text x="4" y="380" style="font-size:15px" class="dm-q">地理の単位と</text><text x="4" y="400" style="font-size:15px" class="dm-q">ドライバーの位置の</text><text x="4" y="420" style="font-size:15px" class="dm-q">持ち方</text><rect x="186" y="364" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="386" style="font-size:15px">自前の六角形の階層の格子（geogrid）。</text><text x="198" y="406" style="font-size:15px">位置はメモリの上の索引に置き、正本に</text><text x="198" y="426" style="font-size:15px">しない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0002-hex-grid-geospatial-model.md"><text x="494" y="452" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="482" style="font-size:13px" class="dm-rej">× H3（本家の実装）</text><text x="190" y="499" style="font-size:13px" class="dm-rej">× PostGIS に最新の位置を書き、問い合わせる</text><rect x="520" y="364" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="386" style="font-size:14px">格子と索引を自前で作り、索引の持ち主</text><text x="532" y="405" style="font-size:14px">のリースと作り直しを自分で持つ</text><line x1="0" y1="516" x2="800" y2="516" class="dm-rule"/><text x="4" y="544" style="font-size:15px" class="dm-q">変動運賃をどう</text><text x="4" y="564" style="font-size:15px" class="dm-q">決めるか</text><rect x="186" y="528" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="550" style="font-size:15px">事業者が決めた時間帯の表で、認可の幅（</text><text x="198" y="570" style="font-size:15px">上下 5 割）の中だけで変える</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0020-dynamic-fares-within-authorized-bands.md"><text x="494" y="596" text-anchor="end" class="dm-adr">ADR-0020 →</text></a><text x="190" y="626" style="font-size:13px" class="dm-rej">× この基盤が市場の需給から全事業者に共通の倍率</text><text x="190" y="643" style="font-size:13px" class="dm-rej">を計算する</text><text x="190" y="660" style="font-size:13px" class="dm-rej">× 変動運賃を扱わない</text><rect x="520" y="528" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="550" style="font-size:14px">需給に即した細かい変動は、S1 では</text><text x="532" y="569" style="font-size:14px">できない。事業者ごとに価格の群が</text><text x="532" y="588" style="font-size:14px">分かれ、候補が狭まりうる</text><line x1="0" y1="677" x2="800" y2="677" class="dm-rule"/><text x="4" y="705" style="font-size:15px" class="dm-q">法務の確認待ちの機能</text><text x="4" y="725" style="font-size:15px" class="dm-q">をどう出すか</text><rect x="186" y="689" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="711" style="font-size:15px">フラグを release・ops・legal に分け、</text><text x="198" y="731" style="font-size:15px">legal は法務の記録がないと本番で有効に</text><text x="198" y="751" style="font-size:15px">できない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0043-flag-taxonomy-legal-gates-and-safety-defaults.md"><text x="494" y="777" text-anchor="end" class="dm-adr">ADR-0043 →</text></a><text x="190" y="807" style="font-size:13px" class="dm-rej">× すべて release フラグにし、手順書で守る</text><text x="190" y="824" style="font-size:13px" class="dm-rej">× 確認待ちの経路はマージしない</text><rect x="520" y="689" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="711" style="font-size:14px">検証の関数と記録の画面を作る。legal</text><text x="532" y="730" style="font-size:14px">のフラグは消えずに残り、分岐がコード</text><text x="532" y="749" style="font-size:14px">に残る</text></svg>
+      <svg viewBox="0 0 800 841" role="img" aria-label="乗車の状態と割り当ての一意性：Aurora のステートマシンを正本にし、ドライバーごとの fencing token と部分一意索引で割り当てを 1 つに限る。配車の組み合わせ方とオファー：区域ごとの短いバッチで最適化し、オファーは 1 人ずつ時間切れつきで送る。地理の単位とドライバーの位置の持ち方：自前の六角形の階層グリッド（geogrid）。位置はメモリの上の索引に置き、正本にしない。変動運賃をどう決めるか：事業者が決めた時間帯の表で、認可の幅（上下 5 割）の中だけで変える。法務の確認待ちの機能をどう出すか：フラグを release・ops・legal に分け、legal は法務の記録がないと本番で有効にできない" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">乗車の状態と割り当て</text><text x="4" y="92" style="font-size:15px" class="dm-q">の一意性</text><rect x="186" y="56" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">Aurora のステートマシンを正本にし、</text><text x="198" y="98" style="font-size:15px">ドライバーごとの fencing token と</text><text x="198" y="118" style="font-size:15px">部分一意索引で割り当てを 1 つに限る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0003-trip-state-and-single-assignment.md"><text x="494" y="144" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="174" style="font-size:13px" class="dm-rej">× Temporal のワークフローに乗車を載せる</text><text x="190" y="191" style="font-size:13px" class="dm-rej">× Valkey の分散ロック</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">Trips の DB の書き込みが、依頼と</text><text x="532" y="97" style="font-size:14px">遷移の数に比例して増える。S3 では</text><text x="532" y="116" style="font-size:14px">都市ごとに DB を分ける</text><line x1="0" y1="208" x2="800" y2="208" class="dm-rule"/><text x="4" y="236" style="font-size:15px" class="dm-q">配車の組み合わせ方と</text><text x="4" y="256" style="font-size:15px" class="dm-q">オファー</text><rect x="186" y="220" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="242" style="font-size:15px">区域ごとの短いバッチで最適化し、</text><text x="198" y="262" style="font-size:15px">オファーは 1 人ずつ時間切れつきで送る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0004-batched-dispatch-and-offers.md"><text x="494" y="288" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="318" style="font-size:13px" class="dm-rej">× 依頼ごとの即時の貪欲法</text><text x="190" y="335" style="font-size:13px" class="dm-rej">× 複数に同時に送り、最初に受けた人</text><rect x="520" y="220" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="242" style="font-size:14px">バッチの待ちの分、最初のオファーまで</text><text x="532" y="261" style="font-size:14px">が長くなる。辞退が続くと成立までが長</text><text x="532" y="280" style="font-size:14px">くなる</text><line x1="0" y1="352" x2="800" y2="352" class="dm-rule"/><text x="4" y="380" style="font-size:15px" class="dm-q">地理の単位と</text><text x="4" y="400" style="font-size:15px" class="dm-q">ドライバーの位置の</text><text x="4" y="420" style="font-size:15px" class="dm-q">持ち方</text><rect x="186" y="364" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="386" style="font-size:15px">自前の六角形の階層グリッド（geogrid）。</text><text x="198" y="406" style="font-size:15px">位置はメモリの上の索引に置き、正本に</text><text x="198" y="426" style="font-size:15px">しない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0002-hex-grid-geospatial-model.md"><text x="494" y="452" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="482" style="font-size:13px" class="dm-rej">× H3（本家の実装）</text><text x="190" y="499" style="font-size:13px" class="dm-rej">× PostGIS に最新の位置を書き、問い合わせる</text><rect x="520" y="364" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="386" style="font-size:14px">格子と索引を自前で作り、索引の持ち主</text><text x="532" y="405" style="font-size:14px">のリースと作り直しを自分で持つ</text><line x1="0" y1="516" x2="800" y2="516" class="dm-rule"/><text x="4" y="544" style="font-size:15px" class="dm-q">変動運賃をどう</text><text x="4" y="564" style="font-size:15px" class="dm-q">決めるか</text><rect x="186" y="528" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="550" style="font-size:15px">事業者が決めた時間帯の表で、認可の幅（</text><text x="198" y="570" style="font-size:15px">上下 5 割）の中だけで変える</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0020-dynamic-fares-within-authorized-bands.md"><text x="494" y="596" text-anchor="end" class="dm-adr">ADR-0020 →</text></a><text x="190" y="626" style="font-size:13px" class="dm-rej">× この基盤が市場の需給から全事業者に共通の倍率</text><text x="190" y="643" style="font-size:13px" class="dm-rej">を計算する</text><text x="190" y="660" style="font-size:13px" class="dm-rej">× 変動運賃を扱わない</text><rect x="520" y="528" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="550" style="font-size:14px">需給に即した細かい変動は、S1 では</text><text x="532" y="569" style="font-size:14px">できない。事業者ごとに価格グループが</text><text x="532" y="588" style="font-size:14px">分かれ、候補が狭まりうる</text><line x1="0" y1="677" x2="800" y2="677" class="dm-rule"/><text x="4" y="705" style="font-size:15px" class="dm-q">法務の確認待ちの機能</text><text x="4" y="725" style="font-size:15px" class="dm-q">をどう出すか</text><rect x="186" y="689" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="711" style="font-size:15px">フラグを release・ops・legal に分け、</text><text x="198" y="731" style="font-size:15px">legal は法務の記録がないと本番で有効に</text><text x="198" y="751" style="font-size:15px">できない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0043-flag-taxonomy-legal-gates-and-safety-defaults.md"><text x="494" y="777" text-anchor="end" class="dm-adr">ADR-0043 →</text></a><text x="190" y="807" style="font-size:13px" class="dm-rej">× すべて release フラグにし、手順書で守る</text><text x="190" y="824" style="font-size:13px" class="dm-rej">× 確認待ちの経路はマージしない</text><rect x="520" y="689" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="711" style="font-size:14px">検証の関数と記録の画面を作る。legal</text><text x="532" y="730" style="font-size:14px">のフラグは消えずに残り、分岐がコード</text><text x="532" y="749" style="font-size:14px">に残る</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
   </section>
@@ -914,9 +914,9 @@
     <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
     <details class="reveal">
       <summary>この設計の答えと、確かめたいこと</summary>
-      <p>区域ごとに 2 秒ずつ依頼と空車を集め、迎車の ETA の合計が最小になる組を、割り当て問題として解きます。</p>
+      <p>区域ごとに 2 秒ずつ依頼と空車を集め、迎車の ETA の合計が最小になる組を、割り当て問題として解く。</p>
       <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
-      <ul class="goals"><li>近い順に割り当てると、全体の待ちが延びる理由を説明できる</li><li>fencing token と DB の制約で、二重の割り当てを止める流れを説明できる</li><li>変動運賃の額が、認可の幅の中に収まっているかを判断できる</li></ul>
+      <ul class="goals"><li>近い順に割り当てると、全体の待ちが延びる理由を説明できる</li><li>fencing token と DB の制約で、二重割り当てを止める流れを説明できる</li><li>変動運賃の額が、認可の幅の中に収まっているかを判断できる</li></ul>
       <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
     </details>
   </section>
@@ -934,14 +934,14 @@
       <tr><td>アプリ内のナビ、予約、相乗り、配送</td><td>作らない（外部のナビへ引き継ぐ。ほかは後の Epic）</td></tr>
     </table>
     <p>ドメイン・ヘッダー・ID の接頭辞には本家の名前を使わず、<code>&lt;brand&gt;</code> や <code>&lt;domain&gt;</code> と書きます（例：<code>api.&lt;domain&gt;</code>、<code>operator.&lt;domain&gt;</code>）。</p>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/intent.md">intent.md</a> の Non-goals、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/README.md">architecture/README.md</a> の「決定（2026-09-28）」、<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0006-brand-neutral-identifiers.md">ADR-0006</a>（リポジトリ共通）。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/intent.md">intent.md</a> の Non-goals、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/README.md">architecture/README.md</a> の「決定（2026-09-28）」、<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0006-brand-neutral-identifiers.md">ADR-0006</a>（リポジトリ共通）。</div>
   </section>
 
   <section class="s" id="glossary">
     <h2>用語集</h2>
     <dl class="glossary">
       <dt id="g-operator">タクシー事業者</dt><dd>道路運送法第 4 条の許可を持ち、運送の主体になる会社。この設計のテナント。営業所・車両・ドライバーを持つ。</dd>
-      <dt id="g-license2">第二種免許</dt><dd>旅客を有償で運ぶ自動車を運転するための運転免許。タクシーの乗務に要る。</dd>
+      <dt id="g-license2">第二種免許</dt><dd>旅客を有償で運ぶ自動車を運転するための運転免許。タクシーの乗務に必要である。</dd>
       <dt id="g-rideshare">日本版ライドシェア</dt><dd>自家用車活用事業（道路運送法第 78 条第 3 号）。タクシー事業者が、一般のドライバーと自家用車で、不足する地域・時間帯に運ぶ。</dd>
       <dt id="g-public-rs">公共ライドシェア</dt><dd>自家用有償旅客運送（第 78 条第 2 号）。市町村・NPO 法人などが登録を受けて行う。</dd>
       <dt id="g-shirotaku">白タク</dt><dd>許可のない自家用車で客を有償で運ぶこと。違法。</dd>
@@ -952,7 +952,7 @@
       <dt id="g-window">運行枠</dt><dd>この設計の呼び名。日本版ライドシェアが走れる区域・曜日・時間帯と台数の上限を、承認済みのデータにしたもの。</dd>
       <dt id="g-unkokanri">運行管理者</dt><dd>営業所で、点呼・乗務の管理・指導を行う責任者。</dd>
       <dt id="g-tenko">点呼</dt><dd>乗務の前後に、運行管理者がドライバーの健康・酒気・車両の状態を確かめる手続き。</dd>
-      <dt id="g-nagashi">流し</dt><dd>空車で走りながら、道で手を挙げた客を乗せること。タクシーだけができる。</dd>
+      <dt id="g-nagashi">流し</dt><dd>空車で走りながら、経路で手を挙げた客を乗せること。タクシーだけができる。</dd>
       <dt id="g-meter">タクシーメーター</dt><dd>距離と時間から運賃を計る車載の機器。空車・迎車・実車・支払の状態を持つ。</dd>
       <dt id="g-softmeter">ソフトメーター</dt><dd>GPS などで距離を測るソフトウェアのメーター。国土交通省が「特定運賃収受ソフトウェア」として認定する。</dd>
       <dt id="g-hikiuke">運送引受義務</dt><dd>法令の定める場合を除き、タクシーが運送の申込みを断ってはならない決まり（道路運送法第 13 条）。</dd>
@@ -963,28 +963,28 @@
       <dt id="g-est-distance">推計走行距離</dt><dd>電子地図で求めた、乗車地から降車地までの走行距離の見込み。事前確定運賃の元。</dd>
       <dt id="g-coefficient">係数</dt><dd>事前確定運賃で距離制運賃に掛ける値（平準化係数）。運輸局が地域ごとに定める。特別区・武三は 1.21。</dd>
       <dt id="g-dynamic">事前確定型変動運賃</dt><dd>需給に応じて、事前確定運賃を上下 5 割の範囲・10 円単位で変える運賃。</dd>
-      <dt id="g-pricing-group">価格の群</dt><dd>この設計の呼び名。同じ見積もりの額を出す事業者の集まり。配車の候補を絞るのに使う。</dd>
-      <dt id="g-cancel-fee">キャンセル料</dt><dd>受諾の後、猶予を過ぎて乗客が取り消したときの料金。額は事業者の規則のデータで持つ。</dd>
+      <dt id="g-pricing-group">価格グループ</dt><dd>この設計の呼び名。同じ見積もりの額を出す事業者の集まり。配車の候補を絞るのに使う。</dd>
+      <dt id="g-cancel-fee">キャンセル料</dt><dd>受諾後、猶予を過ぎて乗客が取り消したときの料金。額は事業者の規則のデータで持つ。</dd>
       <dt id="g-noshow">無断キャンセル</dt><dd>no-show。ドライバーが到着して待っても、乗客が現れないこと。</dd>
       <dt id="g-offer">オファー</dt><dd>ドライバーに乗車を提示し、受諾か辞退を求めること。この設計では割り当ての 1 行。</dd>
       <dt id="g-eta">ETA</dt><dd>Estimated Time of Arrival。到着までの見込みの時間。迎車の ETA と乗車の ETA がある。</dd>
       <dt id="g-batch">バッチのマッチング</dt><dd>依頼を短い時間ためて、依頼とドライバーの組をまとめて最適化する配車の方式。</dd>
       <dt id="g-assignment">割り当て問題</dt><dd>行と列の組ごとのコストの表から、合計が最小になる 1 対 1 の組み合わせを求める問題。</dd>
       <dt id="g-greedy">貪欲法</dt><dd>その時点でいちばん良い組（いちばん近い車）から順に決めていく解き方。速いが、全体の合計が最小になるとは限らない。</dd>
-      <dt id="g-partial-unique">部分一意索引</dt><dd>条件に合う行だけに一意の制約をかける DB の索引（PostgreSQL の <code>CREATE UNIQUE INDEX … WHERE …</code>）。この設計では、有効な割り当ての行だけを対象にする。</dd>
+      <dt id="g-partial-unique">部分一意索引</dt><dd>条件に合う行だけに一意制約をかける DB の索引（PostgreSQL の <code>CREATE UNIQUE INDEX … WHERE …</code>）。この設計では、有効な割り当ての行だけを対象にする。</dd>
       <dt id="g-fencing">fencing token</dt><dd>単調に増える番号を操作に付け、古い番号の操作を拒否して、古い持ち主や古い情報による書き込みを防ぐ方法。</dd>
       <dt id="g-epoch">assignment_epoch</dt><dd>ドライバーごとの fencing token。割り当ての作成と解放で 1 増える。</dd>
-      <dt id="g-region-gen">region_gen</dt><dd>リージョンの切り替えのたびに 1 上がる世代の番号。epoch の前に付けて比べる。</dd>
+      <dt id="g-region-gen">region_gen</dt><dd>リージョンの切り替えのたびに 1 上がる世代番号。epoch の前に付けて比べる。</dd>
       <dt id="g-gnss">GNSS</dt><dd>Global Navigation Satellite System。GPS・みちびきなど、衛星で位置を測る仕組みの総称。</dd>
       <dt id="g-mapmatch">マップマッチング</dt><dd>誤差のある位置の点の列を、道路の上の最もありそうな経路に当てはめる処理。隠れマルコフモデル（HMM）を使うことが多い。</dd>
-      <dt id="g-hexgrid">六角形の格子</dt><dd>平面を正六角形のセルで覆い、レベルごとに大きさを変えた階層。この設計では自前の <code>geogrid</code>。</dd>
-      <dt id="g-routing">経路のエンジン</dt><dd>道路のグラフの上で最短の経路と所要時間を求めるソフトウェア。</dd>
+      <dt id="g-hexgrid">六角形グリッド</dt><dd>平面を正六角形のセルで覆い、レベルごとに大きさを変えた階層。この設計では自前の <code>geogrid</code>。</dd>
+      <dt id="g-routing">ルーティングエンジン</dt><dd>道路のグラフの上で最短経路と所要時間を求めるソフトウェア。</dd>
       <dt id="g-osm">OpenStreetMap</dt><dd>OSM。誰でも編集できる、オープンなデータの世界の地図。</dd>
-      <dt id="g-valhalla">Valhalla</dt><dd>OSM の上で動く、オープンソースの経路のエンジン。経路・時間の行列・マップマッチングを持つ。</dd>
+      <dt id="g-valhalla">Valhalla</dt><dd>OSM の上で動く、オープンソースのルーティングエンジン。経路・時間の行列・マップマッチングを持つ。</dd>
       <dt id="g-odbl">ODbL</dt><dd>Open Database License。OSM のデータの利用条件。派生したデータベースの扱いに条件がある。</dd>
       <dt id="g-psp">PSP</dt><dd>Payment Service Provider。カードなどの決済を代わりに処理する事業者。決済代行。</dd>
       <dt id="g-auth">与信</dt><dd>オーソリ。カードの利用枠を一時的に押さえる操作。お金はまだ動かない。</dd>
-      <dt id="g-capture">売上の確定</dt><dd>キャプチャ。与信した枠から、実際に請求する額を確定する操作。</dd>
+      <dt id="g-capture">売上確定</dt><dd>キャプチャ。与信した枠から、実際に請求する額を確定する操作。</dd>
       <dt id="g-agent-collection">収納代行</dt><dd>事業者の代わりに代金を受け取り、後で事業者に渡す形。乗客が払った時点で乗客の債務が消えることを契約で定める。</dd>
       <dt id="g-fund-transfer">資金移動業</dt><dd>銀行以外が為替取引（送金）を業として行うための、資金決済法の登録の制度。</dd>
       <dt id="g-ledger">複式簿記の台帳</dt><dd>お金の動きを、借方と貸方の合計が 0 になる仕訳で記録する方式。追記のみで、誤りは逆の仕訳で直す。</dd>
@@ -997,21 +997,21 @@
   <section class="s" id="reading">
     <h2>読む順</h2>
     <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/intent.md">intent.md</a>（約 19 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/README.md">architecture/README.md</a> の 1 節（約 10 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0003-trip-state-and-single-assignment.md">ADR-0003</a>（約 8 分）。残りは、気になった節から読みます。</p></div>
-    <p>この資料の順に、設計の文書を読むとつながります。</p>
+    <p>この資料の順に、設計文書を読むとつながります。</p>
     <div class="reading">
       <ol>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/intent.md">intent.md</a> <span>— 何を、なぜ作るか。日本での運営の形、日本の制度、法務の確認待ち（L1〜L9）</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/README.md">architecture/README.md</a> <span>— 全体構成、5 つの原則、規模の段階、NFR、主な決定</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0002-hex-grid-geospatial-model.md">ADR-0002</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0003-trip-state-and-single-assignment.md">0003</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0004-batched-dispatch-and-offers.md">0004</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0043-flag-taxonomy-legal-gates-and-safety-defaults.md">0043</a> <span>— 格子、乗車と割り当て、配車、法務のゲートの 4 本柱</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/trips-lifecycle.md">trips-lifecycle.md</a> <span>— ステートマシン、epoch、取り消し、通信が切れたときの継続</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/location-ingestion.md">location-ingestion.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/geospatial-index.md">geospatial-index.md</a> <span>— 位置の流れと索引</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/location-ingestion.md">location-ingestion.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/geospatial-index.md">geospatial-index.md</a> <span>— 位置情報のストリームと索引</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/dispatch-and-matching.md">dispatch-and-matching.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/eta-and-routing.md">eta-and-routing.md</a> <span>— バッチ、候補の条件、オファー、ETA</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/pricing-and-fares.md">pricing-and-fares.md</a> <span>— 運賃の制度と計算、変動運賃</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/pricing-and-fares.md">pricing-and-fares.md</a> <span>— 運賃制度と計算、変動運賃</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/payments-and-payouts.md">payments-and-payouts.md</a> <span>— 与信と確定、収納代行、台帳、精算</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/supply-and-operators.md">supply-and-operators.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/safety-and-trust.md">safety-and-trust.md</a> <span>— 事業者と運行枠、安全の機能</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/data-model.md">data-model.md</a> <span>— 表の正本、横断の不変条件、位置を持つ置き場所</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/data-model.md">data-model.md</a> <span>— 表の正本、横断的な不変条件、位置を持つ置き場所</span></li>
         <li><a href="https://github.com/shoito/rebuilds/tree/main/systems/uber/docs/decisions">decisions/</a> <span>— 残りの ADR（アプリ、配信、基盤、DR、運用）</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/design-log.md">architecture/design-log.md</a> <span>— 決めた経緯。設計の工程ごとに決めたことと、その理由</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/design-log.md">architecture/design-log.md</a> <span>— 決めた経緯。設計工程ごとに決めたことと、その理由</span></li>
       </ol>
     </div>
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>

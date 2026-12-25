@@ -143,7 +143,7 @@ erDiagram
 | `team_id` | `uuid` | YES | | `server_only`、`ref:Team`、`on_delete: cascade` | `scope = team` のとき必須 |
 | `model` | `text` | NO | `'Issue'` | `server_only`、`enum<Issue,Project>` | |
 | `name` | `text` | NO | | `lww`、`max: 80`、`pii: content` | |
-| `filter` | `jsonb` | NO | | `lww`、`schema: Filter` | 参照の範囲の規則（DT-VIEW-003） |
+| `filter` | `jsonb` | NO | | `lww`、`schema: Filter` | 参照範囲の規則（DT-VIEW-003） |
 | `display` | `jsonb` | NO | | `lww`、`schema: ViewDisplay` | |
 
 - 主キー：`(workspace_id, id)`。
@@ -153,7 +153,7 @@ erDiagram
 
 ### view_preferences（`ViewPreference`）
 
-個人の表示の設定とお気に入り。
+個人の表示設定とお気に入り。
 
 - モデル：グループ `user`（`from: user_id`）、`instant`、`delete: hard`。
 
@@ -165,7 +165,7 @@ erDiagram
 | `favorite` | `boolean` | NO | `false` | `lww` | |
 
 - 主キー：`(workspace_id, id)`。一意：`(workspace_id, user_id, view_key)`。
-- 行の作り方：同じ `(user_id, view_key)` の行は 1 つ。2 台の端末が同時に初めての行を作ると、後の `create` は一意の制約で `already_exists` になる。クライアントは拒否を示さず、差分で届いた行に `set` を当て直す（[issues-and-workflow.md](../issues-and-workflow.md) の 7 節の関連と同じ扱い）。
+- 行の作り方：同じ `(user_id, view_key)` の行は 1 つ。2 台の端末が同時に初めての行を作ると、後の `create` は一意制約で `already_exists` になる。クライアントは拒否を示さず、差分で届いた行に `set` を適用し直す（[issues-and-workflow.md](../issues-and-workflow.md) の 7 節の関連と同じ扱い）。
 - S1 の規模：約 100 万行。
 
 ## 3. 通知
@@ -179,14 +179,14 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 競合 | 説明 |
 | --- | --- | --- | --- | --- | --- |
 | `user_id` | `uuid` | NO | | `server_only`、`ref:User`、`on_delete: cascade`、`index` | 受け手 |
-| `kind` | `text` | NO | | `server_only`、`enum<assigned,…,view_references_private_team>` | DT-NOTIF-001 の 17 種 |
+| `kind` | `text` | NO | | `server_only`、`enum<assigned,…,view_references_private_team>` | DT-NOTIF-001 の 17 種類 |
 | `category` | `text` | NO | | `server_only`、`enum<assignments,mentions,comments,status_changes,triage,projects,reactions,reminders,system>` | |
 | `subject_kind` | `text` | NO | | `server_only`、`enum<issue,project,project_update,team,view>` | |
 | `subject_id` | `uuid` | NO | | `server_only`、`index` | |
 | `ref_id` | `uuid` | YES | | `server_only` | コメントなど |
 | `actor_id` | `uuid` | YES | | `server_only`、`ref:User`、`on_delete: nullify` | |
 | `urgent` | `boolean` | NO | `false` | `server_only` | |
-| `source_sync_id` | `bigint` | NO | | `server_only` | 元の変更の `sync_id`。定期の事象は予定の時刻から作った値 |
+| `source_sync_id` | `bigint` | NO | | `server_only` | 元の変更の `sync_id`。定期のイベントは予定時刻から作った値 |
 | `read_at` | `timestamptz` | YES | | `lww` | |
 | `snoozed_until` | `timestamptz` | YES | | `lww` | |
 
@@ -198,7 +198,7 @@ erDiagram
 
 ### inbox_states（`InboxState`）
 
-「全部を既読」の水位。1 人 1 行。
+「すべてを既読」のウォーターマーク。1 人 1 行。
 
 - モデル：グループ `user`（`from: user_id`）、`instant`、`delete: hard`。
 
@@ -247,7 +247,7 @@ erDiagram
 
 ### issue_reminders（`IssueReminder`）
 
-イシューの「後で知らせる」（[notifications-and-inbox.md](../notifications-and-inbox.md) の 6.3 節）。
+イシューの「後で通知する」（[notifications-and-inbox.md](../notifications-and-inbox.md) の 6.3 節）。
 
 - モデル：グループ `user`（`from: user_id`）、`instant`、`delete: hard`。
 
@@ -259,30 +259,30 @@ erDiagram
 
 - 主キー：`(workspace_id, id)`。一意：`(workspace_id, user_id, issue_id)`（1 人 1 イシューに 1 つ。時刻を変えるのは `set remind_at`）。
 - 索引：`(remind_at)`（関数 `scheduler_due_items('issue_reminder', …)` が期限の来た行の `workspace_id` と `id` を返す）。
-- 知らせた後：通知係が `reminder` の通知を作る同じトランザクションで、この行を `delete` する。
+- 通知した後：通知係が `reminder` の通知を作る同じトランザクションで、この行を `delete` する。
 - S1 の規模：数万行。
 
 ### notification_keys
 
-通知の冪等の鍵（[notifications-and-inbox.md](../notifications-and-inbox.md) の 5.2 節）。
+通知の冪等キー（[notifications-and-inbox.md](../notifications-and-inbox.md) の 5.2 節）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `workspace_id` | `uuid` | NO | | |
 | `key_hash` | `bytea` | NO | | `SHA-256(user_id ‖ kind ‖ subject_id ‖ ref_id ‖ source_sync_id)` |
-| `event_on` | `date` | NO | | パーティションの鍵。**事象の日**（元の変更の `sync_actions.committed_at` の日、定期の事象は予定の日） |
+| `event_on` | `date` | NO | | パーティションキー。**イベントの日**（元の変更の `sync_actions.committed_at` の日、定期のイベントは予定の日） |
 | `notification_id` | `uuid` | YES | | 作った通知の ID（受け手の設定で作らなかった時は NULL） |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
-- 主キー：`(workspace_id, key_hash, event_on)`。同じ事象の再配送は同じ `event_on` を持つので、主キーで重複を捨てられる（`INSERT … ON CONFLICT DO NOTHING`。I-15）。
+- 主キー：`(workspace_id, key_hash, event_on)`。同じイベントの再配送は同じ `event_on` を持つので、主キーで重複を捨てられる（`INSERT … ON CONFLICT DO NOTHING`。I-15）。
 - パーティション：`RANGE (event_on)`、1 日。保持 30 日（`DROP`）。
 - S1 の規模：1 日 数百万行。
 
-> パーティションの鍵を「書いた日」ではなく「事象の日」にするのは、この文書で決めた（[data-model.md](../data-model.md) の 7 節）。書いた日で切ると、日をまたいだ再配送の重複を主キーで捨てられない。
+> パーティションキーを「書いた日」ではなく「イベントの日」にするのは、この文書で決めた（[data-model.md](../data-model.md) の 7 節）。書いた日で切ると、日をまたいだ再配送の重複を主キーで捨てられない。
 
 ### notification_deliveries
 
-メールと Slack の送りの予定と結果（[notifications-and-inbox.md](../notifications-and-inbox.md) の 8.2・8.3 節）。
+メールと Slack の送信の予定と結果（[notifications-and-inbox.md](../notifications-and-inbox.md) の 8.2・8.3 節）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -294,15 +294,15 @@ erDiagram
 | `deliver_after` | `timestamptz` | NO | | DT-NOTIF-002 |
 | `state` | `text` | NO | `'scheduled'` | `scheduled`・`sent`・`dropped`・`failed` |
 | `drop_reason` | `text` | YES | | `read`・`snoozed`・`deleted`・`forbidden`・`inactive`・`unlinked`・`bounced` |
-| `batch_id` | `uuid` | YES | | 1 通にまとめた送りの ID |
+| `batch_id` | `uuid` | YES | | 1 通にまとめたメールの ID |
 | `provider_message_id` | `text` | YES | | SES・Slack の ID |
 | `sent_at` | `timestamptz` | YES | | |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, id)`。一意：`(workspace_id, notification_id, channel)`。
-- 外部キー：`(workspace_id, notification_id)` → `notifications`（`ON DELETE CASCADE`。通知の削除で予定も消える。送る前の確かめの「行が消された」に当たる）。
+- 外部キー：`(workspace_id, notification_id)` → `notifications`（`ON DELETE CASCADE`。通知の削除で予定も消える。送る前の確認の「行が消された」に当たる）。
 - 索引：`(deliver_after) WHERE state = 'scheduled'`（関数 `scheduler_due_items('notification_delivery', …)`）、`(workspace_id, user_id, sent_at)`（10 分の間隔の判定）。
 - CHECK：`channel IN ('email','slack')`、`state` の値、`state = 'dropped'` と `drop_reason IS NOT NULL` は同値。
 - 保持：`sent`・`dropped`・`failed` の行は 30 日で消す（1 日 1 回のジョブ。本システムの値）。
-- 書く主体：通知係（予定）、送り係（結果）。
+- 書く主体：通知係（予定）、送信ワーカー（結果）。
 - S1 の規模：1 日 数十万行。

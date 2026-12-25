@@ -25,12 +25,12 @@
     ]
   },
   {
-    "title": "悪い人がいる",
+    "title": "悪意のある人がいる",
     "subjects": [
       { "id": "bitwarden", "name": "Bitwarden", "genre": "パスワードの保管" },
       { "id": "auth0", "name": "Auth0", "genre": "認証基盤" },
       { "id": "app-store", "name": "App Store", "genre": "アプリの配布と審査" },
-      { "id": "browser-run", "name": "Browser Run", "genre": "AI に貸すブラウザ" },
+      { "id": "browser-run", "name": "Browser Run", "genre": "AI 向けのブラウザ" },
       { "id": "gmail", "name": "Gmail", "genre": "メール" }
     ]
   },
@@ -41,7 +41,7 @@
       { "id": "uber", "name": "Uber", "genre": "配車" },
       { "id": "zoom", "name": "Zoom", "genre": "ビデオ会議" },
       { "id": "youtube", "name": "YouTube", "genre": "動画配信" },
-      { "id": "vscode", "name": "VS Code", "genre": "開発者の道具" }
+      { "id": "vscode", "name": "VS Code", "genre": "コードエディタ" }
     ]
   },
   {

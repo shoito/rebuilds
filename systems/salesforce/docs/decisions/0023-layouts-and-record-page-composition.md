@@ -3,7 +3,7 @@ status: accepted
 date: 2026-09-28
 ---
 
-# ADR-0023: レイアウトを部品にコンパイルし、レコードのページを 1 回の要求で組み立てる。レイアウトは狭めるだけで、画面の保存にだけ効く
+# ADR-0023: レイアウトを部品にコンパイルし、レコードのページを 1 回のリクエストで組み立てる。レイアウトは狭めるだけで、画面の保存にだけ効く
 
 詳細は [ui-layouts-and-list-views.md](../architecture/ui-layouts-and-list-views.md) の 3 節と 4 節。
 
@@ -15,7 +15,7 @@ date: 2026-09-28
 - レイアウトは組織・プロファイル・レコードタイプごとに違い、メタデータのバージョンで変わる（[ADR-0003](0003-metadata-driven-runtime.md)、[ADR-0007](0007-segmented-metadata-snapshots.md) の `layouts:<object_id>` の部品）。
 - レイアウトの「読むだけ」「必須」を、アクセス制御と取り違えると、API から書き換えられる穴になる。
 
-本家（2026-09-28 に確認）：画面の API は、レイアウトの種類（`Full`・`Compact`）とモード（作成・編集・表示）でレイアウトと値を返し、FLS・共有・権限を確かめる（[User Interface API Developer Guide](https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/api_ui.pdf)、Winter '27 版）。250 項目を超えるレイアウトは、自動で作る問い合わせが大きくなりすぎて失敗しうる（[Developer Limits and Allocations Quick Reference](https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/salesforce_app_limits_cheatsheet.pdf)）。レイアウトの必須が API の保存に効くかは、公開の資料に書かれていない（未検証。E4 の `layout-access-dt-ui` で試用の組織で確かめる）。
+本家（2026-09-28 に確認）：画面の API は、レイアウトの種類（`Full`・`Compact`）とモード（作成・編集・表示）でレイアウトと値を返し、FLS・共有・権限を確認する（[User Interface API Developer Guide](https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/api_ui.pdf)、Winter '27 版）。250 項目を超えるレイアウトは、自動で作る問い合わせが大きくなりすぎて失敗しうる（[Developer Limits and Allocations Quick Reference](https://resources.docs.salesforce.com/latest/latest/en-us/sfdc/pdf/salesforce_app_limits_cheatsheet.pdf)）。レイアウトの必須が API の保存に効くかは、公開資料に書かれていない（未検証。E4 の `layout-access-dt-ui` で試用の組織で確認する）。
 
 ## Options
 
@@ -27,38 +27,38 @@ date: 2026-09-28
 
 レイアウトの効き方：
 
-- a. **レイアウトは狭めるだけ。`readonly`・`required` は、要求に `layout_id` を付けた画面の保存にだけ効く**
-- b. レイアウトの `readonly`・`required` を、全ての保存に効かせる
-- c. レイアウトは表示だけに使い、保存では何も確かめない
+- a. **レイアウトは狭めるだけ。`readonly`・`required` は、リクエストに `layout_id` を付けた画面の保存にだけ効く**
+- b. レイアウトの `readonly`・`required` をすべての保存に適用する
+- c. レイアウトは表示だけに使い、保存では何も確認しない
 
 ## Decision
 
 1 と a を採用する。
 
 - レイアウトは `md_layouts` に持ち、プロファイル × レコードタイプで割り当て、`layouts:<object_id>` の部品にコンパイルする。
-- `GET /api/v1/ui/records/{id}` は、バージョンを固定し、レイアウトを決め、読める項目だけを読み（FLS で落として返す画面用の要求）、関連リストの最初のページを並行で読み、操作を決めて返す。
-- 予算：最初に読む関連リスト 6、1 回の要求の問い合わせ 10、1 レイアウトの項目 200・関連リスト 20。予算を超えた関連リストは `deferred` で返す。
+- `GET /api/v1/ui/records/{id}` は、バージョンを固定し、レイアウトを決め、読める項目だけを読み（FLS で落として返す画面用リクエスト）、関連リストの最初のページを並行で読み、操作を決めて返す。
+- 予算：最初に読む関連リスト 6、1 回のリクエストの問い合わせ 10、1 レイアウトの項目 200・関連リスト 20。予算を超えた関連リストは `deferred` で返す。
 - 項目の見え方・書け方は `DT-UI-001` で決める。FLS で読めない項目はレイアウトにあっても出さない。
-- 画面の保存は `layout_id` を付け、保存の手順 2 で `readonly` の変更と `required` の空を断る。`layout_id` のない保存には効かない。
-  > 2026-12-24 の注記：レコードのページは値を `field_id` で返し、画面の保存も `field_id` で送る。前は API の名前で送っていたので、画面を開いた後に名前が別の項目に移ると、値がその項目に入った（使い捨てのモデルで確かめた。[ui-layouts-and-list-views.md](../architecture/ui-layouts-and-list-views.md) の 6 節）。
-- レコードタイプで使えない選択リストの値は、画面・API とも断る。
+- 画面の保存は `layout_id` を付け、保存の手順 2 で `readonly` の変更と `required` の空を拒否する。`layout_id` のない保存には効かない。
+  > 2026-12-24 の注記：レコードのページは値を `field_id` で返し、画面の保存も `field_id` で送る。前は API の名前で送っていたので、画面を開いた後に名前が別の項目に移ると、値がその項目に入った（使い捨てのモデルで確認した。[ui-layouts-and-list-views.md](../architecture/ui-layouts-and-list-views.md) の 6 節）。
+- レコードタイプで使えない選択リストの値は、画面・API とも拒否する。
 - 2 は往復が増える。記述と値のバージョンがずれると、消えた項目を画面が描きうる。3 は、インライン編集と部分の更新が重く、API と画面で判定が 2 つになる。
-- b は、同じオブジェクトをレイアウトの違うプロファイルの連携の利用者が書く時に、どのレイアウトで確かめるかが決まらない。c は、画面で読むだけにした項目を、同じ画面の保存の要求で書き換えられる。
+- b は、同じオブジェクトをレイアウトの違うプロファイルの連携の利用者が書く時に、どのレイアウトで確認するかが決まらない。c は、画面で読むだけにした項目を、同じ画面の保存リクエストで書き換えられる。
 
 ## Consequences
 
 - 良くなること：
   - レコードの画面が 1 往復で描ける。
-  - 1 つの要求が 1 つのバージョンで組み立てられ、記述と値がずれない。
+  - 1 つのリクエストが 1 つのバージョンで組み立てられ、記述と値がずれない。
   - レイアウトがアクセス制御を広げない。
 - 引き受けるコスト：
-  - どの経路でも守る規則は、レイアウトではなく項目の `required` や入力規則で書く必要がある。管理者への案内が要る。
+  - どの経路でも守る規則は、レイアウトではなく項目の `required` や入力規則で書く必要がある。管理者への案内が必要である。
   - レコードのページの API は、画面の都合の形を持つ。バージョンは `/api/v1` の中で足す変更だけにする。
   - 関連リストの件数を出さない。
 
 ## Confirmation
 
 - 決定表：`DT-UI-001` を表駆動テストにする。
-- 性質ベーステスト：任意の権限の形とレイアウトで、応答に FLS で読めない項目の値が出ない。
+- プロパティベーステスト：任意の権限の形とレイアウトで、応答に FLS で読めない項目の値が出ない。
 - 上限の試験：レイアウトの項目 200・関連リスト 20、問い合わせ 10。
 - 性能テスト：関連リスト 6、項目 100 のレイアウトで p95 300ms。

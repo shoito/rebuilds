@@ -26,15 +26,15 @@ S1 の検索は、PostgreSQL と pg_bigm で行う（[ADR-0004](0004-postgres-fu
 2 を採用する。
 
 - 1 は、5,000 人規模のワークスペースで、検索の目標（p95 1 秒）を守れない。
-- 3 は、テナントの分離を OpenSearch 側の条件で行うことになり、運用する部品も増える。S2 の移行計画（search.md の 5 節）で扱う。
+- 3 は、テナント分離を OpenSearch 側の条件で行うことになり、運用する部品も増える。S2 の移行計画（search.md の 5 節）で扱う。
 
-### 例外の範囲と、代わりの守り
+### 例外の範囲と、代わりの保護
 
 | 項目 | 規則 |
 | --- | --- |
 | 対象 | `search` スキーマのテーブル（`search.message_docs`）だけ。他のテーブルには広げない |
 | 直接のアクセス | `app` ロールに `search` スキーマのテーブルへの権限を与えない |
-| 読み出し | `search.find_messages(...)`（`SECURITY DEFINER`、所有者は `search_owner`）だけ。クエリの形は固定で、引数は値だけ受け取る |
+| 読み出し | `search.find_messages(...)`（`SECURITY DEFINER`、所有者は `search_owner`）だけ。クエリの形式は固定で、引数は値だけ受け取る |
 | テナントの条件 | 関数の中で、`workspace_id = current_setting('app.workspace_id')::uuid` と、読めるチャンネルの条件を必ず付ける |
 | 書き込み | `search.upsert_docs(...)` だけ。indexer が使う |
 | 返す値 | `message_id` の一覧だけ。本文は API が RLS の下で読み直す |
@@ -46,14 +46,14 @@ S1 の検索は、PostgreSQL と pg_bigm で行う（[ADR-0004](0004-postgres-fu
 
 - 良くなること：S1 で、pg_bigm のインデックスを使った検索ができる。
 - 引き受けるコスト：
-  - テナントの分離が、DB の RLS ではなく、関数の実装に依存する部分ができる。関数の変更は、Dev（テックリード）と QA のレビューを必須にする。
-  - マイグレーションの lint に、例外の規則を足す必要がある。
+  - テナント分離が、DB の RLS ではなく、関数の実装に依存する部分ができる。関数の変更は、Dev（テックリード）と QA のレビューを必須にする。
+  - マイグレーションの lint に、例外の規則を追加する必要がある。
 
 ## Confirmation
 
 - マイグレーションの lint：
   - `search` スキーマだけを RLS の検査の例外にする。
   - `app` ロールへの `search` スキーマの権限の付与を禁止する。
-- 性質ベーステスト（PROP-WS-001 の検索版）：任意の 2 テナントと任意の検索語で、`search.find_messages` が他方のテナントの `message_id` を返さない。
+- プロパティベーステスト（PROP-WS-001 の検索版）：任意の 2 テナントと任意の検索語で、`search.find_messages` が他方のテナントの `message_id` を返さない。
 - 結合テスト：`app` ロールで `search.message_docs` を直接 SELECT すると、権限のエラーになる。
-- Aurora の実行計画で、GIN インデックスが使われることを確かめる（E6）。
+- Aurora の実行計画で、GIN インデックスが使われることを確認する（E6）。

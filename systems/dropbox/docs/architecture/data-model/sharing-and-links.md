@@ -1,13 +1,13 @@
 # Data model: 共有リンク
 
-[data-model.md](../data-model.md) の一部。規約はそちらの 3 節に従う。振る舞いは [shared-links.md](../shared-links.md)（4〜10 節）を正とする。チームの方針の列は [tenants-accounts-and-teams.md](tenants-accounts-and-teams.md) の 2.15 節。決定は [ADR-0004](../../decisions/0004-tenancy-namespaces-and-rls.md)（X2）、[ADR-0027](../../decisions/0027-shared-link-model-and-resolution.md)、[ADR-0028](../../decisions/0028-shared-link-abuse-controls.md)、[ADR-0046](../../decisions/0046-content-scanning-framework.md)。トークンの形は [stores.md](stores.md) の 5 節。
+[data-model.md](../data-model.md) の一部。規約はそちらの 3 節に従う。振る舞いは [shared-links.md](../shared-links.md)（4〜10 節）を正とする。チームの方針の列は [tenants-accounts-and-teams.md](tenants-accounts-and-teams.md) の 2.15 節。決定は [ADR-0004](../../decisions/0004-tenancy-namespaces-and-rls.md)（X2）、[ADR-0027](../../decisions/0027-shared-link-model-and-resolution.md)、[ADR-0028](../../decisions/0028-shared-link-abuse-controls.md)、[ADR-0046](../../decisions/0046-content-scanning-framework.md)。トークンの形式は [stores.md](stores.md) の 5 節。
 
 | 表 | 置き場所 | 書く |
 | --- | --- | --- |
-| `shared_links` | 名前空間の表 | `api`（リンクの作成の関数。`link_tokens` と同じトランザクション）、方針の変更の Worker、`abuse_ops`（`suspended`・`removed`） |
+| `shared_links` | 名前空間の表 | `api`（リンク作成の関数。`link_tokens` と同じトランザクション）、方針変更の Worker、`abuse_ops`（`suspended`・`removed`） |
 | `link_tokens` | `public`、RLS の外 | 同上 |
-| `link_access_events` | 名前空間の表、日の分割 | `activity` の Worker（outbox の `link_access` から） |
-| `link_bandwidth_daily` | テナントの表 | `link`（Valkey の数を日次で写す） |
+| `link_access_events` | 名前空間の表、日単位のパーティション | `activity` の Worker（outbox の `link_access` から） |
+| `link_bandwidth_daily` | テナントの表 | `link`（Valkey の数を日次でコピーする） |
 | `abuse_reports` | `public`、RLS の外 | `abuse_ops` |
 
 ## 1. ER 図
@@ -88,7 +88,7 @@ erDiagram
     }
 ```
 
-- `link_tokens`・`abuse_reports` から `shared_links` への関係は論理の参照（RLS の外の表から名前空間の表へ外部キーを張らない）。両者の食い違いは毎日突き合わせる（[shared-links.md](../shared-links.md) の 12 節）。
+- `link_tokens`・`abuse_reports` から `shared_links` への関係は論理参照（RLS の外の表から名前空間の表へ外部キーを張らない）。両者の食い違いは毎日突き合わせる（[shared-links.md](../shared-links.md) の 12 節）。
 
 ## 2. 表
 
@@ -104,26 +104,26 @@ erDiagram
 | `node_id` | `uuid` | NOT NULL | — | ファイルかフォルダー（ID で指すので移動・名前の変更で切れない） |
 | `created_by` | `uuid` | NOT NULL | — | `account_id` |
 | `audience` | `text` | NOT NULL | — | `anyone`・`team`・`members` |
-| `password_hash` | `text` | NULL | — | Argon2id（メモリー 64 MiB、3 回、並列 1）の文字列 |
+| `password_hash` | `text` | NULL | — | Argon2id（メモリ 64 MiB、3 回、並列 1）の文字列 |
 | `password_version` | `integer` | NOT NULL | `0` | パスワードを変えるたびに上げる（`lk_<link_id>` の Cookie） |
 | `expires_at` | `timestamptz` | NULL | — | 1 時間〜方針の上限 |
 | `download_allowed` | `boolean` | NOT NULL | `true` | |
 | `state` | `text` | NOT NULL | `'active'` | `active`・`expired`・`revoked`・`disabled_by_policy`。通報で止めることは、ここに書かず、`abuse_reports`（2.5 節）から読む |
-| `state_reason` | `text` | NULL | — | 理由のコード |
-| `token_ciphertext` | `bytea` | NOT NULL | — | トークンの平文（`kms-secrets` の封筒の暗号化。持ち主の画面で写すため。D-24） |
+| `state_reason` | `text` | NULL | — | 理由コード |
+| `token_ciphertext` | `bytea` | NOT NULL | — | トークンの平文（`kms-secrets` のエンベロープ暗号化。持ち主の画面でコピーするため。D-24） |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, ns_id, link_id)`。UK `link_id`。FK `(tenant_id, ns_id, node_id)` → `nodes`。
 - 一意：`UNIQUE (ns_id, node_id, created_by) WHERE state = 'active'`（作った人ごとに有効なリンクは 1 つ）。
-- 索引：`(ns_id, node_id)` — ノードのリンクの一覧（ノードあたり有効 50 まで）。`(tenant_id, state, expires_at) WHERE state = 'active' AND expires_at IS NOT NULL` — 期限の書き換えの Worker。
+- 索引：`(ns_id, node_id)` — ノードのリンク一覧（ノードあたり有効 50 まで）。`(tenant_id, state, expires_at) WHERE state = 'active' AND expires_at IS NOT NULL` — 期限の書き換えの Worker。
 - CHECK：
   - `audience IN (…)`、`state IN (…)`
   - `password_hash IS NULL OR password_hash LIKE '$argon2id$%'`
   - `expires_at IS NULL OR expires_at >= created_at + interval '1 hour'`
-- トリガー：`revoked`・`disabled_by_policy` から他の状態へ戻る更新を拒む。
-- 解決：`link` が `link_resolve(token_hash)`（X2）で `(tenant_id, ns_id, link_id)` を引き、その名前空間の文脈で読む。`can()` に状態・期限・止めている通報の有無（`node_link_stopped(node_id)`）・今の方針・見せる相手・パスワード・`scan_state` を渡す。
+- トリガー：`revoked`・`disabled_by_policy` から他の状態へ戻る更新を拒否する。
+- 解決：`link` が `link_resolve(token_hash)`（X2）で `(tenant_id, ns_id, link_id)` を引き、その名前空間の文脈で読む。`can()` に状態・期限・止めている通報の有無（`node_link_stopped(node_id)`）・現在の方針・表示する相手・パスワード・`scan_state` を渡す。
 - RLS：名前空間の表。
-- 保持：ノードの完全な消去で消す（リンクは削除の後の復元で戻るため、ノードの墓石の間は残す）。`revoked` は 1 年で消す（この文書で決めた。監査ログに残る）。
+- 保持：ノードの完全な消去で消す（リンクは削除後の復元で戻るため、ノードのトゥームストーンの間は残す）。`revoked` は 1 年で消す（この文書で決めた。監査ログに残る）。
 - S1 の量：約 2,000 万行。
 
 ### 2.2 `link_tokens`
@@ -139,7 +139,7 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `token_hash`。UK `link_id`。
-- 解決の前に、接頭辞と CRC32 を DB を引かずに確かめる（打ち間違いと走査の誤検知を弾く）。
+- 解決の前に、接頭辞と CRC32 を DB を引かずに確認する（打ち間違いと走査の誤検知を弾く）。
 - 保持：`shared_links` の行と一緒に消す。S1 の量：約 2,000 万行。
 
 ### 2.3 `link_access_events`
@@ -151,14 +151,14 @@ erDiagram
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `ns_id` | `uuid` | NOT NULL | — | |
 | `link_id` | `uuid` | NOT NULL | — | |
-| `at` | `timestamptz` | NOT NULL | — | 分割の鍵 |
+| `at` | `timestamptz` | NOT NULL | — | パーティションキー |
 | `id` | `uuid` | NOT NULL | — | outbox の `id`（冪等） |
 | `kind` | `text` | NOT NULL | — | `view`・`preview`・`download`・`password_fail`・`denied` |
 | `result` | `text` | NOT NULL | — | `ok`・`denied`・`rate_limited` |
 | `actor_id` | `uuid` | NULL | — | ログインした訪問者（`team`・`members`） |
-| `client_ip` | `inet` | NULL | — | 持ち主に見せない（`anyone`）。**L3 の確認待ち** |
+| `client_ip` | `inet` | NULL | — | 持ち主に表示しない（`anyone`）。**L3 の確認待ち** |
 | `ua_class` | `text` | NULL | — | ブラウザの種類（User-Agent の全体を持たない） |
-| `reason_code` | `text` | NULL | — | 拒否の理由（訪れた人には区別して見せない） |
+| `reason_code` | `text` | NULL | — | 拒否理由（訪れた人には区別して表示しない） |
 
 - キー：PK `(tenant_id, ns_id, link_id, at, id)`。
 - 索引：PK の前の部分 — 持ち主と管理者の日ごとの回数の画面。
@@ -189,8 +189,8 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `report_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `link_id` | `uuid` | NOT NULL | — | |
-| `tenant_id`・`ns_id` | `uuid` | NOT NULL | — | 受付の時の写し（リンクの名前空間の文脈で確かめるため） |
-| `node_id` | `uuid` | NOT NULL | — | 受付の時の写し。止めるのはこの単位。名前空間をまたいで移しても変わらない |
+| `tenant_id`・`ns_id` | `uuid` | NOT NULL | — | 受付の時のコピー（リンクの名前空間の文脈で確認するため） |
+| `node_id` | `uuid` | NOT NULL | — | 受付の時のコピー。止めるのはこの単位。名前空間をまたいで移しても変わらない |
 | `kind` | `text` | NOT NULL | — | `illegal`・`copyright`・`malware`・`phishing`・`other` |
 | `reporter_contact` | `text` | NULL | — | 通報者の連絡先（Aurora の暗号化だけ。保持と暗号化は L2・L3 の持ち越し） |
 | `channel` | `text` | NOT NULL | — | `link_page`・`form`・`email` |

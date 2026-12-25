@@ -85,7 +85,7 @@ erDiagram
 | `is_charge_refundable` | `boolean` | NOT NULL | — | 進行中のチャージバックでは `false` |
 | `connector` | `text` | NOT NULL | — | |
 | `connector_case_id` | `text` | NOT NULL | — | アクワイアラのケースの番号 |
-| `withdrawal_entry_id`・`reinstatement_entry_id` | `uuid` | NULL | — | 引き落とし・戻しの仕訳 |
+| `withdrawal_entry_id`・`reinstatement_entry_id` | `uuid` | NULL | — | 引き落とし・戻し入れの仕訳 |
 | `closed_at` | `timestamptz` | NULL | — | |
 | `metadata` | `jsonb` | NOT NULL | `'{}'` | |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | — | |
@@ -94,7 +94,7 @@ erDiagram
 - キー：PK `(account_id, id)`。UK `(connector, connector_case_id)` — 通知の特定と重複の防止。FK `(account_id, charge_id)` → `charges`、`(account_id, payment_intent_id)` → `payment_intents`、`(account_id, submission_package_file_id)` → `files`。
 - 索引：`(account_id, id DESC)` — 一覧。`(account_id, charge_id)` — 支払いの Dispute（返金の可否の判定）。`(evidence_due_by) WHERE status IN ('needs_response','warning_needs_response')` — 期限の通知と期限切れ（`sweeper`）。
 - CHECK：`amount > 0`、`status IN (...)`、`submission_count <= 1`、`status NOT IN ('won','lost','warning_closed','prevented') OR closed_at IS NOT NULL`。
-- お金：引き落としは `needs_response` の作成と同じトランザクションで、Dispute の額と手数料の仕訳（`dispute_withdrawal`）と BT（`adjustment`、`reporting_category = dispute`）を書く。戻しは `won` で書く（[stores.md](stores.md) の 5 節）。
+- お金：引き落としは `needs_response` の作成と同じトランザクションで、Dispute の額と手数料の仕訳（`dispute_withdrawal`）と BT（`adjustment`、`reporting_category = dispute`）を書く。戻し入れは `won` で書く（[stores.md](stores.md) の 5 節）。
 - 保持：7 年。S1 の量：1 日 数千行（決済の 0.05% 程度）。
 
 ### 2.2 `dispute_files`
@@ -105,13 +105,13 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `account_id` | `uuid` | NOT NULL | — | |
 | `dispute_id` | `uuid` | NOT NULL | — | |
-| `evidence_field` | `text` | NOT NULL | — | 本家の `evidence` のファイルの項目の名前 |
+| `evidence_field` | `text` | NOT NULL | — | 本家の `evidence` のファイルの項目名 |
 | `file_id` | `uuid` | NOT NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | — | |
 
 - キー：PK `(account_id, dispute_id, evidence_field)`（1 種類の証拠に 1 ファイル）。FK `(account_id, dispute_id)` → `disputes`、`(account_id, file_id)` → `files`。
-- 提出の後（`submission_count = 1`）の変更はトリガーで拒否する。
-- 合計 4.5 MB・Mastercard は 19 ページの上限は、提出の検証で確かめる（DB では守らない）。S1 の量：1 日 数千行。
+- 提出後（`submission_count = 1`）の変更はトリガーで拒否する。
+- 合計 4.5 MB・Mastercard は 19 ページの上限は、提出の検証で確認する（DB では守らない）。S1 の量：1 日 数千行。
 
 ### 2.3 `files`
 

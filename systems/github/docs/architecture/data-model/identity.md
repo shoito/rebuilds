@@ -2,9 +2,9 @@
 
 [data-model.md](../data-model.md) の一部。振る舞いは [identity-and-permissions.md](../identity-and-permissions.md)、決定は [ADR-0018](../../decisions/0018-repository-roles-and-permission-composition.md)・[ADR-0019](../../decisions/0019-authentication-and-token-model.md)。規則（ID、型、権限の区分）は [data-model.md](../data-model.md) の 2 節。
 
-- Better Auth は「だれか」だけを持つ（`users`・`accounts`・`sessions`・`passkeys`・`two_factors`・`verifications`）。Organization・チーム・ロールは自前のテーブルで持ち、`can()` が読む。
+- Better Auth は「誰か」だけを持つ（`users`・`accounts`・`sessions`・`passkeys`・`two_factors`・`verifications`）。Organization・チーム・ロールは自前のテーブルで持ち、`can()` が読む。
 - 権限の材料のテーブル（区分 A）は `packages/authz` の中からだけ読む。
-- S1 の行数は初期の見積もり（登録 300 万人、Organization 30 万）。E9 の負荷試験と実績で直す。
+- S1 の行数は初期見積もり（登録 300 万人、Organization 30 万）。E9 の負荷試験と実績で直す。
 
 ## ER 図
 
@@ -208,7 +208,7 @@ erDiagram
 
 ユーザーと Organization の共通の名前空間。`/{owner}/{repo}` の `owner` を引く。App の bot と ghost も、`users` と ID をそろえるためにここに行を持つ（リポジトリは持てない）。出典：[identity-and-permissions.md](../identity-and-permissions.md) の 2.1 節。
 
-- 区分：公開（login は誰でも引ける。状態が `hidden`・`suspended` のものは判定で隠す）／分割：なし／保持：削除の後も行は残し、`login` を `deleted-<id>` に置き換えて名前を解放する／S1：330 万行
+- 区分：公開（login は誰でも引ける。状態が `hidden`・`suspended` のものは判定で隠す）／分割：なし／保持：削除後も行は残し、`login` を `deleted-<id>` に置き換えて名前を解放する／S1：330 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -220,13 +220,13 @@ erDiagram
 
 - PK：`id`。UK：`login`。
 - CHECK：`kind IN ('user','organization','bot','ghost')`、`kind IN ('bot','ghost') OR login ~ '^[A-Za-z0-9][A-Za-z0-9-]{0,38}$' AND login !~ '(--|-$)'`。bot の名前は `[` を含むので、利用者の名前と衝突しない。
-- 索引：UK が名前の解決（`WHERE login = $1`）に使われる。
+- 索引：UK が名前解決（`WHERE login = $1`）に使われる。
 
 ### `users`
 
 Better Auth の `user`。人間、App の bot、ghost（削除した利用者の付け替え先）を持つ。出典：同 2.1・3.1・11 節。
 
-- 区分：U（プロフィールの公開の項目は誰でも読める）／分割：なし／保持：削除で `state = 'deleted'` にし、個人情報の列を消す（[ADR-0030](../../decisions/0030-data-retention-and-deletion.md)）／S1：300 万行
+- 区分：U（プロフィール公開の項目は誰でも読める）／分割：なし／保持：削除で `state = 'deleted'` にし、個人情報の列を消す（[ADR-0030](../../decisions/0030-data-retention-and-deletion.md)）／S1：300 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -239,7 +239,7 @@ Better Auth の `user`。人間、App の bot、ghost（削除した利用者の
 | `locale` | text | YES | | 画面の言語（`en`・`ja`） |
 | `two_factor_enabled` | boolean | NO | false | |
 | `two_factor_required_at` | timestamptz | YES | | 2FA が必須になった時刻。45 日＋7 日の起点 |
-| `credential_generation` | integer | NO | 0 | パスワードの再設定で増やす。メールの返信のトークンを無効にする（[notifications.md](../notifications.md) の 7.3 節） |
+| `credential_generation` | integer | NO | 0 | パスワード再設定で増やす。メールの返信のトークンを無効にする（[notifications.md](../notifications.md) の 7.3 節） |
 | `app_id` | bigint | YES | | bot の元の App |
 | `state` | text | NO | `'active'` | `active`・`hidden`・`suspended`・`deleted`。`deleted` は終わり。ほかは、`enforcement_actions` に残っている行から求める（理由とケースの ID もその行が持つ） |
 | `created_at` | timestamptz | NO | now() | |
@@ -254,7 +254,7 @@ Better Auth の `user`。人間、App の bot、ghost（削除した利用者の
 
 Better Auth の `account`。パスワードのログインの資格情報を持つ（ソーシャルログインは MVP の外）。出典：同 3.1 節。
 
-- 区分：U（認証のサービスだけが読む）／分割：なし／保持：アカウントの削除で消す／S1：300 万行
+- 区分：U（認証サービスだけが読む）／分割：なし／保持：アカウントの削除で消す／S1：300 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -310,15 +310,15 @@ Better Auth の `passkey`。パスキーとセキュリティキー。出典：�
 
 ### `two_factors`
 
-Better Auth の `twoFactor`。TOTP の種とリカバリーコード。出典：同 3.1 節。
+Better Auth の `twoFactor`。TOTP のシードとリカバリーコード。出典：同 3.1 節。
 
-- 区分：U（認証のサービスだけが復号できる）／分割：なし／保持：2FA の無効化で消す／S1：150 万行
+- 区分：U（認証サービスだけが復号できる）／分割：なし／保持：2FA の無効化で消す／S1：150 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | text | NO | | |
 | `user_id` | bigint | NO | | |
-| `secret_ciphertext` | bytea | NO | | TOTP の種。`app-secrets` のエンベロープ暗号化 |
+| `secret_ciphertext` | bytea | NO | | TOTP のシード。`app-secrets` のエンベロープ暗号化 |
 | `secret_dek` | bytea | NO | | 包んだデータキー |
 | `backup_codes_ciphertext` | bytea | NO | | 16 個、1 回限り |
 | `key_version` | integer | NO | 1 | |
@@ -327,7 +327,7 @@ Better Auth の `twoFactor`。TOTP の種とリカバリーコード。出典：
 
 ### `verifications`
 
-Better Auth の `verification`。メールの確認、パスワードの再設定の一時的な値。
+Better Auth の `verification`。メールの確認、パスワード再設定の一時的な値。
 
 - 区分：S／分割：なし／保持：期限の後に消す／S1：10 万行
 
@@ -353,7 +353,7 @@ Better Auth の `verification`。メールの確認、パスワードの再設�
 | `user_id` | bigint | NO | | |
 | `email` | citext | NO | | |
 | `verified_at` | timestamptz | YES | | |
-| `removed_at` | timestamptz | YES | | 本人が外した時刻。主のアドレスを替えた時は、前のアドレスをここに残す。30 日の間、アカウントの削除の知らせを送るためだけに使う（2026-12-24 に足した） |
+| `removed_at` | timestamptz | YES | | 本人が外した時刻。主のアドレスを替えた時は、前のアドレスをここに残す。30 日間、アカウントの削除通知を送るためだけに使う |
 | `created_at` | timestamptz | NO | now() | |
 
 - PK：`id`。FK：`user_id` → `users.id`。UK：`email`（`WHERE verified_at IS NOT NULL AND removed_at IS NULL`。確認済みのアドレスは 1 人にだけ属す）。
@@ -405,7 +405,7 @@ Organization の設定と方針。出典：同 2.2・4.3 節、[api-and-webhooks
 
 - PK：`(org_id, user_id)`。FK：`org_id` → `organizations.id`、`user_id` → `users.id`。
 - 索引：`(user_id)` — 利用者の所属の一覧と `accessPredicate`。`(org_id) WHERE role = 'owner'` — 最後の owner の検査。
-- CHECK：`role IN ('owner','member')`。最後の owner は抜けられない（アプリで確かめる）。
+- CHECK：`role IN ('owner','member')`。最後の owner は抜けられない（アプリで確認する）。
 
 ### `org_invitations`
 
@@ -422,13 +422,13 @@ Organization への招待。受諾で `org_memberships` を作る。出典：同
 | `role` | text | NO | `'member'` | |
 | `team_ids` | bigint[] | NO | `'{}'` | 受諾で入るチーム |
 | `inviter_id` | bigint | NO | | |
-| `expires_at` | timestamptz | NO | | 7 日。その人を外した時は、今の時刻にする |
+| `expires_at` | timestamptz | NO | | 7 日。その人を外した時は、現在の時刻にする |
 | `accepted_at` | timestamptz | YES | | |
 | `created_at` | timestamptz | NO | now() | |
 
 - PK：`id`。FK：`org_id` → `organizations.id`、`invitee_user_id`・`inviter_id` → `users.id`。
 - CHECK：`num_nonnulls(invitee_user_id, invitee_email) = 1`。
-- 索引：`(invitee_user_id) WHERE accepted_at IS NULL` — 本人の招待の一覧。`(org_id, created_at)`。
+- 索引：`(invitee_user_id) WHERE accepted_at IS NULL` — 本人の招待一覧。`(org_id, created_at)`。
 
 ### `teams`
 
@@ -449,7 +449,7 @@ Organization への招待。受諾で `org_memberships` を作る。出典：同
 | `updated_at` | timestamptz | NO | now() | |
 
 - PK：`id`。FK：`org_id` → `organizations.id`、`parent_team_id` → `teams.id`。UK：`(org_id, slug)`。
-- CHECK：`privacy = 'visible' OR parent_team_id IS NULL`（secret は入れ子にできない）、`parent_team_id <> id`。循環と深さ（10 段）はアプリで確かめる。
+- CHECK：`privacy = 'visible' OR parent_team_id IS NULL`（secret は入れ子にできない）、`parent_team_id <> id`。循環と深さ（10 段）はアプリで確認する。
 - 索引：`(parent_team_id)`。
 
 ### `team_memberships`
@@ -553,7 +553,7 @@ SSH の認証に使う指紋の登録簿。利用者の認証の鍵とデプロ�
 
 コミットの署名の検証に使う GPG の鍵（S1 の後半）。出典：同 3.3 節。
 
-- 区分：U（公開鍵は誰でも読める）／分割：なし／保持：本人が消すまで。消しても過去の検証の結果は変わらない（`commit_verifications`）／S1：30 万行
+- 区分：U（公開鍵は誰でも読める）／分割：なし／保持：本人が消すまで。消しても過去の検証結果は変わらない（`commit_verifications`）／S1：30 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -572,7 +572,7 @@ SSH の認証に使う指紋の登録簿。利用者の認証の鍵とデプロ�
 
 細粒度とクラシックの PAT。平文は持たない。出典：同 3.4・5.4 節、[api-and-webhooks.md](../api-and-webhooks.md) の 6 節。
 
-- 区分：U（Organization の owner は、自分の資源に向く細粒度の PAT の承認のために一部を読む）／分割：なし／保持：期限・取り消しの 30 日後に消す（監査ログには ID が残る）／S1：500 万行
+- 区分：U（Organization の owner は、自分のリソースに向く細粒度の PAT の承認のために一部を読む）／分割：なし／保持：期限・取り消しの 30 日後に消す（監査ログには ID が残る）／S1：500 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -596,7 +596,7 @@ SSH の認証に使う指紋の登録簿。利用者の認証の鍵とデプロ�
 
 - PK：`id`。FK：`user_id` → `users.id`、`resource_owner_id` → `owners.id`。UK：`token_hash`。
 - CHECK：`(kind = 'classic') = (scopes IS NOT NULL)`、`(kind = 'fine_grained') = (permissions IS NOT NULL AND resource_owner_id IS NOT NULL)`、`expires_at <= created_at + interval '366 days'`。
-- 索引：UK が認証の検証。`(user_id, created_at)` — 本人の一覧。`(resource_owner_id, approval_state) WHERE approval_state = 'pending'` — 承認の待ち。`(last_used_at) WHERE revoked_at IS NULL` — 1 年使われないものの自動の失効。
+- 索引：UK が認証の検証。`(user_id, created_at)` — 本人の一覧。`(resource_owner_id, approval_state) WHERE approval_state = 'pending'` — 承認待ち。`(last_used_at) WHERE revoked_at IS NULL` — 1 年使われないものの自動の失効。
 
 ### `pat_repositories`
 
@@ -631,7 +631,7 @@ SSH の認証に使う指紋の登録簿。利用者の認証の鍵とデプロ�
 
 ### `permission_epochs`
 
-権限のキャッシュの世代。権限の変更と同じトランザクションで上げる。出典：同 9 節。
+権限のキャッシュの世代。権限変更と同じトランザクションで上げる。出典：同 9 節。
 
 - 区分：S／分割：なし／保持：無期限（行は主体・リポジトリ・Organization ごとに 1 つ）／S1：450 万行
 

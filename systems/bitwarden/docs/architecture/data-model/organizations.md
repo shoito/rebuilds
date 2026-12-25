@@ -1,10 +1,10 @@
 # Data model: 組織と名簿
 
-組織、署名つきの名簿の鎖、メンバー、招待、方針。振る舞いは [organizations-and-sharing.md](../organizations-and-sharing.md) と [admin-and-audit.md](../admin-and-audit.md) の 4.1 節。コレクションは [collections.md](collections.md)。
+組織、署名付きの名簿のチェーン、メンバー、招待、方針。振る舞いは [organizations-and-sharing.md](../organizations-and-sharing.md) と [admin-and-audit.md](../admin-and-audit.md) の 4.1 節。コレクションは [collections.md](collections.md)。
 
-書く者は `org-api` だけ。
+書き込み元は `org-api` だけ。
 
-この領域には、2 種類の表がある。**署名つきの文書**（守りの正本。サーバーは読めるが作れない）と、**サーバーが配布を決めるための写し**（速く引くための表）である。2 つが食い違ったら、端末は文書に従う。
+この領域には、2 種類の表がある。**署名付きの文書**（保護の正本。サーバーは読めるが作れない）と、**サーバーが配布を決めるためのコピー**（速く引くための表）である。2 つが食い違ったら、端末は文書に従う。
 
 ## 1. ER 図
 
@@ -64,7 +64,7 @@ erDiagram
 
 ## 3. `org_rosters`
 
-全員の ID・指紋・役割・照合の有無に、所有者か管理者が署名した文書の鎖（[ADR-0029](../../decisions/0029-signed-roster-chain.md)）。
+全員の ID・指紋・役割・照合の有無に、所有者か管理者が署名した文書のチェーン（[ADR-0029](../../decisions/0029-signed-roster-chain.md)）。
 
 | 列 | 型 | 区分 | 意味と制約 |
 | --- | --- | --- | --- |
@@ -74,8 +74,8 @@ erDiagram
 | `signer_fingerprint` | `bytea`（32） | 読める | `public_identities` への参照 |
 | `accepted_at` | `timestamptz` | 読める | サーバーが受けた時刻。署名の時刻ではない |
 
-- 追記だけ。`UPDATE`・`DELETE` の権限を、`org-api` にも与えない。消すのは、組織の最後の監査が切れた後の `worker` だけ。
-- **サーバーができること**：新しい名簿を隠す、返さない。**できないこと**：人を足す、役割を変える、指紋を替える（署名が合わなくなる）。
+- 追記だけ。`UPDATE`・`DELETE` の権限を `org-api` にも与えない。消すのは、組織の最後の監査が切れた後の `worker` だけ。
+- **サーバーができること**：新しい名簿を隠す、返さない。**できないこと**：人を追加する、役割を変える、指紋を替える（署名が合わなくなる）。
 - 照合していない人の指紋は、最初の 1 回だけサーバーを信じている。文書に「未照合」と書いてある。
 
 ## 4. `org_members`
@@ -85,14 +85,14 @@ erDiagram
 | `org_id`、`account_id` | `uuid` | 読める | 主キー |
 | `status` | `text` | 読める | DT-SHARE-003：`invited` は招待の表にあるので、ここは `accepted`・`blocked`・`active`・`suspended`・`removed` |
 | `role`、`is_recovery_admin` | `text`、`boolean` | 読める | `owner`・`admin`・`member`。`is_recovery_admin` は所有者か管理者だけ。CHECK |
-| `verified` | `boolean` | 読める | 名簿の写し |
-| `fingerprint` | `bytea`（32） | 読める | 名簿の写し |
-| `roster_rev` | `bigint` | 読める | どの名簿から写したか |
+| `verified` | `boolean` | 読める | 名簿のコピー |
+| `fingerprint` | `bytea`（32） | 読める | 名簿のコピー |
+| `roster_rev` | `bigint` | 読める | どの名簿からコピーしたか |
 | `delivery_stopped_at` | `timestamptz` | 読める | **配布を止めた時刻。名簿より先に書ける**（[ADR-0032](../../decisions/0032-member-removal-and-staged-rekey.md) の順 1） |
 | `fingerprint_failures` | `smallint` | 読める | 3 回で `blocked` |
 | `joined_at`、`removed_at` | `timestamptz` | 読める | |
 
-- 名簿を受けたトランザクションの中で書き直す。`status` を強める（`active` にする）には、受けた名簿が要る。弱める（止める）のは、名簿がなくてもできる。
+- 名簿を受けたトランザクションの中で書き直す。`status` を強める（`active` にする）には、受けた名簿が必要である。弱める（止める）のは、名簿がなくてもできる。
 - 席を数えるのは `accepted` と `active`（DT-BILL-003）。
 - 索引：`(account_id) WHERE status = 'active'`。S1 で 50,000 行。
 
@@ -108,7 +108,7 @@ erDiagram
 | 列 | 型 | 区分 | 意味と制約 |
 | --- | --- | --- | --- |
 | `org_id`、`document_hash` | | 読める | 主キー。ハッシュは名簿の中にもある |
-| `document` | `bytea` | **読める・作れない** | DT-POLICY-001 の行 1〜6。守りの正しさは、名簿の署名とハッシュで決まる |
+| `document` | `bytea` | **読める・作れない** | DT-POLICY-001 の行 1〜6。保護の正しさは、名簿の署名とハッシュで決まる |
 | `effective_at`、`created_at` | `timestamptz` | 読める | 強める変更は 7 日後 |
 
 - 行 7（同等のドメインの組）は、サイトの名前を示すので、ここに置かない。`settings` のコレクションの項目にする（[ADR-0063](../../decisions/0063-signed-policies-that-only-tighten.md)）。

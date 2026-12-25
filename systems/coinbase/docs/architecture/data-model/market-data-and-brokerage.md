@@ -1,8 +1,8 @@
 # Data model: 板の配信と販売所
 
-ローソク足、日々の売買高の公表、配信の持ち主の記録（取引所の配信）。販売所の提示、価格の設定、在庫の目標、在庫の補充と処分、参照の価格（販売所）。振る舞いは [market-data.md](../market-data.md)・[brokerage-quotes.md](../brokerage-quotes.md)、方針は [ADR-0021](../../decisions/0021-market-data-feed-and-book-seq.md)〜[ADR-0023](../../decisions/0023-daily-volume-publication.md)・[ADR-0010](../../decisions/0010-brokerage-quotes-and-inventory.md)・[ADR-0024](../../decisions/0024-brokerage-mid-price-and-spread.md)〜[ADR-0026](../../decisions/0026-brokerage-price-display.md)。
+ローソク足、日々の売買高の公表、配信の持ち主の記録（取引所の配信）。販売所の提示、価格の設定、在庫の目標、在庫の補充と処分、参照価格（販売所）。振る舞いは [market-data.md](../market-data.md)・[brokerage-quotes.md](../brokerage-quotes.md)、方針は [ADR-0021](../../decisions/0021-market-data-feed-and-book-seq.md)〜[ADR-0023](../../decisions/0023-daily-volume-publication.md)・[ADR-0010](../../decisions/0010-brokerage-quotes-and-inventory.md)・[ADR-0024](../../decisions/0024-brokerage-mid-price-and-spread.md)〜[ADR-0026](../../decisions/0026-brokerage-price-display.md)。
 
-- 配信の表は core のクラスタにあり、`md-publisher` が書く。足の時刻は sequencer の `ts` だけで決める。夜間に S3 の出力の記録から前日の足を作り直し、書いた値と一致することを確かめる。
+- 配信の表は core のクラスタにあり、`md-publisher` が書く。足の時刻は sequencer の `ts` だけで決める。夜間に S3 の出力の記録から前日の足を作り直し、書いた値と一致することを確認する。
 - 販売所の表は core のクラスタにあり、`brokerage` が書く。受け入れは ledger の 1 つのトランザクションで `brokerage` の仕訳（冪等キー `quote:<quote_id>`）を書き、拘束を作らない。手数料は取らない（収益はスプレッド）。
 - 価格はどれも円の整数、率は bp の整数（`*_bps`）、重みは 1/100 の整数（[data-model.md](../data-model.md) の 3.5 節）。
 
@@ -82,11 +82,11 @@ erDiagram
 | `granularity` | `text` | NOT NULL | `1m`・`5m`・`15m`・`1h`・`6h`・`1d` |
 | `bucket_start` | `timestamptz` | NOT NULL | sequencer の `ts` の足の始まり |
 | `open`・`high`・`low`・`close` | `numeric(38,0)` | NOT NULL | 円 |
-| `volume_base` | `numeric(38,0)` | NOT NULL | 基準の資産の最小の単位 |
+| `volume_base` | `numeric(38,0)` | NOT NULL | 基準の資産の最小単位 |
 | `volume_quote` | `numeric(38,0)` | NOT NULL | 代金の円の和 |
 | `trade_count` | `integer` | NOT NULL | |
 | `final` | `boolean` | NOT NULL | `ts` が足の終わり以上の入力を見て確定した |
-| `first_trade_seq`・`last_trade_seq` | `bigint` | NOT NULL | 作り直しの照らし |
+| `first_trade_seq`・`last_trade_seq` | `bigint` | NOT NULL | 作り直しの照合し |
 
 - キー：PK `(pair, granularity, bucket_start)`。CHECK：`low <= open AND low <= close AND high >= open AND high >= close`。`trade_count > 0`。
 - 書き込みは `INSERT … ON CONFLICT DO UPDATE WHERE NOT candles.final`（確定した足は変えない）。
@@ -128,11 +128,11 @@ erDiagram
 | `asset` | `text` | NOT NULL | `BTC`・`ETH` |
 | `side` | `text` | NOT NULL | 利用者から見た `buy`・`sell` |
 | `spec_kind` | `text` | NOT NULL | `amount`（金額の指定）・`quantity`（数量の指定） |
-| `mid` | `numeric(38,0)` | NOT NULL | 提示の時の中の価格（受け入れの時の 1% の比べに使う） |
+| `mid` | `numeric(38,0)` | NOT NULL | 提示の時の仲値（受け入れの時の 1% の比較に使う） |
 | `price` | `numeric(38,0)` | NOT NULL | スプレッドを含む価格 |
 | `spread_bps` | `integer` | NOT NULL | その向きの `s_side` |
 | `quantity` | `numeric(38,0)` | NOT NULL | 1 satoshi・10^10 wei の細かさ |
-| `jpy_amount` | `numeric(38,0)` | NOT NULL | 払う額は切り上げ、受け取る額は切り捨て。500 円〜1,000 万円 |
+| `jpy_amount` | `numeric(38,0)` | NOT NULL | 支払う額は切り上げ、受け取る額は切り捨て。500 円〜1,000 万円 |
 | `pricing_config_version` | `integer` | NOT NULL | |
 | `expires_at` | `timestamptz` | NOT NULL | `brokerage` の時計で 10 秒 |
 | `status` | `text` | NOT NULL | `offered`・`filled`・`rejected`・`expired` |
@@ -142,7 +142,7 @@ erDiagram
 | `decided_at` | `timestamptz` | NULL | |
 
 - キー：PK `(quote_id)`。CHECK：`(status = 'filled') = (journal_id IS NOT NULL)`。`rejected` は `reject_reason` を持つ。`reject_reason = 'expired'` は `status = 'expired'` だけ（受け入れなしで期限を過ぎた `expired` は理由を持たない）。`jpy_amount BETWEEN 500 AND 10000000`。
-- 受け入れ：1 つの ledger のトランザクションで、`balances` の条件つきの更新、`ledger_balances`（`house_inventory:<asset>`）の条件つきの更新、`brokerage` の仕訳を書き、その後 core の行を `filled` にする。同じ `quote_id` の 2 度目は最初の結果を返す（I15）。
+- 受け入れ：1 つの ledger のトランザクションで、`balances` の条件付きの更新、`ledger_balances`（`house_inventory:<asset>`）の条件付きの更新、`brokerage` の仕訳を書き、その後 core の行を `filled` にする。同じ `quote_id` の 2 度目は最初の結果を返す（I15）。
 - 掃除の部品が 1 分ごとに期限を過ぎた `offered` を `expired` にする。索引：`(status, expires_at) WHERE status = 'offered'`。`(account_id, created_at DESC)`。
 - 分割：月ごと（`created_at`）。RLS：本人。区分：F。保持：`filled` は `legal.transaction_record_retention_days`、ほかは 13 か月（本システムの値）。S1 の量：**未見積もり**（[capacity.md](../capacity.md) の 4 節。brokerage-quotes の領域が見積もる）。
 
@@ -197,8 +197,8 @@ erDiagram
 
 ### 3.5 `reference_prices`
 
-参照の価格の提供者の値。直近 5 分の輪で、古いものは消す。10 秒の中に更新された値だけを `mid_ref` に使う。定義元：同 4.2・11 節。列：`provider`、`asset`、`price`、`provider_ts`、`received_at`。キー：PK `(provider, asset, provider_ts)`。分割しない（5 分より古い行を 1 分ごとに消す）。区分：M。S1 の量：常に数千行。
+参照価格の提供者の値。直近 5 分のリングバッファで、古いものは消す。10 秒以内に更新された値だけを `mid_ref` に使う。定義元：同 4.2・11 節。列：`provider`、`asset`、`price`、`provider_ts`、`received_at`。キー：PK `(provider, asset, provider_ts)`。パーティション分割しない（5 分より古い行を 1 分ごとに消す）。区分：M。S1 の量：常に数千行。
 
 ## 4. 段階ごとの変化
 
-- S2：板が 10 になると `candles` と `daily_volume_publications` が板の数で増える。銘柄を販売所に足すと、`brokerage_pricing_configs` と `brokerage_inventory_targets` に資産の行を足す。
+- S2：板が 10 になると `candles` と `daily_volume_publications` が板の数で増える。銘柄を販売所に追加すると、`brokerage_pricing_configs` と `brokerage_inventory_targets` に資産の行を追加する。

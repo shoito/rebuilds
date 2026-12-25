@@ -147,7 +147,7 @@ erDiagram
 
 ### comment_threads
 
-キャンバスの位置・領域に固定したスレッド。ノードの ID と相対の位置で固定する（ADR-0027）。
+キャンバスの位置・領域に固定したスレッド。ノードの ID と相対位置で固定する（ADR-0027）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -155,7 +155,7 @@ erDiagram
 | `file_id` | `uuid` | NO | | |
 | `page_id` | `text` | NO | | 作ったページの `NodeId`（`"{session_id}:{local_id}"`） |
 | `anchor_kind` | `text` | NO | | `point`・`region` |
-| `anchor_node_id` | `text` | YES | | 最上位のフレーム・コンポーネント・グループ（インスタンスの根を含む）。導出したノードには固定しない |
+| `anchor_node_id` | `text` | YES | | 最上位のフレーム・コンポーネント・グループ（インスタンスのルートを含む）。導出したノードには固定しない |
 | `offset_x`・`offset_y` | `real` | YES | | 固定先のノードの座標系での位置 |
 | `region_w`・`region_h` | `real` | YES | | `region` のときの大きさ |
 | `abs_x`・`abs_y` | `real` | NO | | 作ったときのキャンバスの絶対座標 |
@@ -182,12 +182,12 @@ erDiagram
 | `author_id` | `uuid` | NO | | 書いた人（`accounts.id`） |
 | `body` | `jsonb` | NO | | リッチテキストの JSON（太字・斜体・取り消し線・リスト・URL・絵文字・メンション `{type: "mention", account_id}`）。10,000 文字まで。Zod で検証してから書く |
 | `edited_at` | `timestamptz` | YES | | |
-| `deleted_at` | `timestamptz` | YES | | 本人の削除。墓標にする |
+| `deleted_at` | `timestamptz` | YES | | 本人の削除。トゥームストーンにする |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(org_id, id)`。外部キー：`(org_id, thread_id)` → `comment_threads`、`(org_id, file_id)` → `files`。
 - 索引：`(org_id, file_id, thread_id, id)`（Q2）、`(org_id, file_id, author_id)`（2 件目のコメントでの自動の購読の判定）、`(org_id, author_id, created_at DESC)`（1 人 1 時間 100 件の上限。組織をまたぐ合計は Valkey のレート制限で数える）。
-- 削除：墓標。同じトランザクションで `deleted_at` を設定し、`body` を `{"v":1,"blocks":[]}` にし、`comment_attachments`・`comment_reactions`・`comment_mentions` の行を消し、消えたメンションの未読の通知に `revoked_at` を付ける。戻せない（本家と同じ）。墓標の行はファイルの完全な削除で消す。スレッドの最初のコメントの削除は、スレッドの `deleted_at` と全コメントの墓標を同じトランザクションで書く。
+- 削除：トゥームストーン。同じトランザクションで `deleted_at` を設定し、`body` を `{"v":1,"blocks":[]}` にし、`comment_attachments`・`comment_reactions`・`comment_mentions` の行を消し、消えたメンションの未読の通知に `revoked_at` を付ける。戻せない（本家と同じ）。トゥームストーンの行はファイルの完全な削除で消す。スレッドの最初のコメントの削除は、スレッドの `deleted_at` と全コメントのトゥームストーンを同じトランザクションで書く。
 - 編集：本文を書き換え、`edited_at` を設定する。前の本文は持たない。
 - S1 の規模：1 日約 10 万行、1 年で約 3,600 万行（仮定）。
 
@@ -256,7 +256,7 @@ erDiagram
 
 ### file_comment_subscriptions
 
-ファイルごとのメールの通知の設定と、自動の購読。
+ファイルごとのメールの通知設定と、自動の購読。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -283,7 +283,7 @@ erDiagram
 | `kind` | `text` | NO | | `comment_mention`・`comment_reply`・`comment_on_file`・`invite`・`access_request`・`seat_request`・`library_update` |
 | `file_id` | `uuid` | YES | | `seat_request` などファイルのないものは NULL |
 | `subject_id` | `uuid` | NO | | コメント・招待・申請・ライブラリのバージョンなどの ID |
-| `actor_account_id` | `uuid` | YES | | きっかけの人（コメントを書いた人、招待した人）。表示の名前は読み直す |
+| `actor_account_id` | `uuid` | YES | | きっかけの人（コメントを書いた人、招待した人）。表示名は読み直す |
 | `created_at` | `timestamptz` | NO | `now()` | |
 | `read_at` | `timestamptz` | YES | | |
 | `revoked_at` | `timestamptz` | YES | | 消えたメンション・取り消した招待 |
@@ -291,8 +291,8 @@ erDiagram
 - 主キー：`(org_id, id)`。
 - 一意：`UNIQUE (org_id, account_id, kind, subject_id)`（Worker の再試行で二重に作らない。`ON CONFLICT DO NOTHING`）。
 - CHECK：`kind IN (...)`、`kind IN ('seat_request') OR file_id IS NOT NULL`。
-- 索引：`(org_id, account_id, id DESC)`（`myNotifications(org_id)`）、`(org_id, account_id) WHERE read_at IS NULL AND revoked_at IS NULL`（未読の数）。組織をまたぐ未読の数は `count_unread_notifications(account_id)` の関数で出す。
-- 保持：90 日。1 日ごとのジョブが `id` の範囲（UUIDv7 の時刻）で古い行を消す。パーティションにしない（一意の制約に分割キーを含められないため。data-model.md の 9.1 節の D-19）。
+- 索引：`(org_id, account_id, id DESC)`（`myNotifications(org_id)`）、`(org_id, account_id) WHERE read_at IS NULL AND revoked_at IS NULL`（未読数）。組織をまたぐ未読数は `count_unread_notifications(account_id)` の関数で出す。
+- 保持：90 日。1 日ごとのジョブが `id` の範囲（UUIDv7 の時刻）で古い行を消す。パーティションにしない（一意制約に分割キーを含められないため。data-model.md の 9.1 節の D-19）。
 - S1 の規模：1 日約 30 万行、90 日で約 2,700 万行（仮定）。
 
 ### email_digest_queue
@@ -304,13 +304,13 @@ erDiagram
 | `org_id`・`account_id`・`comment_id` | `uuid` | NO | | 主キー |
 | `file_id` | `uuid` | NO | | まとめの単位 |
 | `reason` | `text` | NO | | `mention`・`reply`・`all` |
-| `due_at` | `timestamptz` | NO | | 送る予定の時刻 |
+| `due_at` | `timestamptz` | NO | | 送る予定時刻 |
 | `sent_at` | `timestamptz` | YES | | 送った時刻 |
 | `skipped_reason` | `text` | YES | | `read`（アプリで読んだ）・`forbidden`（送る直前の判定で読めない）・`suppressed`（バウンス） |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(org_id, account_id, comment_id)`（同じ受け手に同じコメントのメールは 1 回まで。PROP の「1 回だけ」）。
 - CHECK：`reason IN (...)`、`sent_at IS NULL OR skipped_reason IS NULL`。
-- 索引：`(due_at) WHERE sent_at IS NULL AND skipped_reason IS NULL`（1 分ごとのスケジューラー。`scheduler_due_items('email_digest', …)`）、`(org_id, account_id, file_id) WHERE sent_at IS NULL AND skipped_reason IS NULL`（まとめ）。
+- 索引：`(due_at) WHERE sent_at IS NULL AND skipped_reason IS NULL`（1 分ごとのスケジューラ。`scheduler_due_items('email_digest', …)`）、`(org_id, account_id, file_id) WHERE sent_at IS NULL AND skipped_reason IS NULL`（まとめ）。
 - 保持：送った・飛ばしたから 7 日で消す。
 - S1 の規模：常に数十万行。

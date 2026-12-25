@@ -1,6 +1,6 @@
 # Data model: 通知
 
-通知の行、まとめの開いている行の索引、行為者、既読の位置、設定、プッシュの端末と送信の記録。全部が本人だけの表。振る舞いは [notifications.md](../notifications.md)、決定は [ADR-0029](../../decisions/0029-notification-rows-and-grouping.md)（行とまとめ）、[ADR-0030](../../decisions/0030-push-and-email-delivery.md)（プッシュとメール）、[ADR-0031](../../decisions/0031-read-state-and-visibility-rechecks.md)（既読と見える範囲）にある。未読の数・殺到の状態の Valkey の鍵は [stores.md](stores.md) の 1.4 節、プッシュの中身は 7 節。規約は [data-model.md](../data-model.md) の 3 節。
+通知の行、まとめの開いている行の索引、行為者、既読の位置、設定、プッシュの端末と送信の記録。すべてが本人だけの表。振る舞いは [notifications.md](../notifications.md)、決定は [ADR-0029](../../decisions/0029-notification-rows-and-grouping.md)（行とまとめ）、[ADR-0030](../../decisions/0030-push-and-email-delivery.md)（プッシュとメール）、[ADR-0031](../../decisions/0031-read-state-and-visibility-rechecks.md)（既読と見える範囲）にある。未読数・殺到の状態の Valkey のキーは [stores.md](stores.md) の 1.4 節、プッシュの中身は 7 節。規約は [data-model.md](../data-model.md) の 3 節。
 
 ## 1. ER 図
 
@@ -74,9 +74,9 @@ erDiagram
 
 ## 2. 共通
 
-- 全部の表に `owner_id` と FORCE RLS（本人）。`notification-builder` と `push-sender` は受け手ごとに `SET LOCAL app.actor_id` してから読み書きする（[ADR-0004](../../decisions/0004-single-tenant-and-visibility.md)）。
-- 1 秒ぶんの出来事を受け手ごとにまとめ、受け手ごとに 1 つのトランザクションで書く（[notifications.md](../notifications.md) の 5.1 節）。
-- **まとめの開いている行は `notification_open_groups` で 1 つにする。** 領域の文書の「部分の一意の索引 `(owner_id, group_key) WHERE is_open`」は、日ごとに分けた表では張れない（PostgreSQL の分けた表の一意の索引は、分ける鍵を含む必要がある。まとめの窓は日をまたぐ）。そこで開いている行の索引を分けない小さな表に持ち、その主キーで 1 つにする。統合の後の決定（[README.md](../README.md) の 6 節）。
+- すべての表に `owner_id` と FORCE RLS（本人）。`notification-builder` と `push-sender` は受け手ごとに `SET LOCAL app.actor_id` してから読み書きする（[ADR-0004](../../decisions/0004-single-tenant-and-visibility.md)）。
+- 1 秒ぶんのイベントを受け手ごとにまとめ、受け手ごとに 1 つのトランザクションで書く（[notifications.md](../notifications.md) の 5.1 節）。
+- **まとめの開いている行は `notification_open_groups` で 1 つにする。** 領域の文書の「部分一意索引 `(owner_id, group_key) WHERE is_open`」は、日ごとに分けた表では張れない（PostgreSQL の分けた表の一意索引は、分ける鍵を含む必要がある。まとめのウィンドウは日をまたぐ）。そこで開いている行の索引を分けない小さな表に持ち、その主キーで 1 つにする。統合後の決定（[README.md](../README.md) の 6 節）。
 
 ## 3. 表
 
@@ -94,15 +94,15 @@ erDiagram
 | `notice_ref` | `uuid` | NULL | — | `account_notice` の元（`moderation_actions.action_id`・`appeals.appeal_id`） |
 | `recent_actor_ids` | `bigint[]` | NOT NULL | `'{}'` | 最近の行為者 50 人まで（新しい順） |
 | `actor_count` | `integer` | NOT NULL | `0` | 行為者の数（殺到の状態では概算） |
-| `latest_at` | `timestamptz` | NOT NULL | `now()` | 一覧の並びの時刻。行為者を足すと新しくする |
+| `latest_at` | `timestamptz` | NOT NULL | `now()` | 一覧の並びの時刻。行為者を追加すると新しくする |
 | `state` | `text` | NOT NULL | `'active'` | `active`・`hidden`（読む時の判定で恒久に出さないと分かった行） |
 | `is_open` | `boolean` | NOT NULL | `false` | まとめの行が行為者を受け付けるか |
 | `open_until` | `timestamptz` | NULL | — | 開いてから 24 時間 |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(owner_id, id, bucket_on)`。
-- 一意：`UNIQUE (owner_id, type, source_post_id, bucket_on) WHERE source_post_id IS NOT NULL`（まとめない種類の冪等。`bucket_on` は `source_post_id` から決まるので、同じ出来事は同じ日の区画に入る）。
-- 索引：`(owner_id, latest_at DESC, id DESC) WHERE state = 'active'` — 一覧（20 件）と未読の数え直し。`(owner_id, target_post_id)` — 投稿の削除の後始末。
+- 一意：`UNIQUE (owner_id, type, source_post_id, bucket_on) WHERE source_post_id IS NOT NULL`（まとめない種類の冪等。`bucket_on` は `source_post_id` から決まるので、同じイベントは同じ日の区画に入る）。
+- 索引：`(owner_id, latest_at DESC, id DESC) WHERE state = 'active'` — 一覧（20 件）と未読数え直し。`(owner_id, target_post_id)` — 投稿の削除の後始末。
 - CHECK：
   - `type IN (...)`、`state IN ('active','hidden')`
   - `(group_key IS NOT NULL) = (type IN ('like','repost','follow','follow_request'))`
@@ -115,7 +115,7 @@ erDiagram
 
 ### 3.2 `notification_open_groups`
 
-まとめの開いている行の索引（2 節）。この文書で足した表。
+まとめの開いている行の索引（2 節）。この文書で追加した表。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -128,7 +128,7 @@ erDiagram
 - キー：PK `(owner_id, group_key)` — 開いている行は受け手とまとめの鍵ごとに 1 つ。
 - 書き込み：行為者が来たら `INSERT ... ON CONFLICT DO NOTHING RETURNING` で開くか、既存の行を取る。既読の位置を越えたか `open_until` を過ぎたら、`notifications.is_open = false` と、この行の削除を同じトランザクションで行う。
 - 索引：`(open_until)` — 閉じるジョブ（`SECURITY DEFINER` の関数で候補だけを引く）。
-- RLS：本人。S1 の量：開いている行の数（数百万行）。
+- RLS：本人。S1 の量：開いている行数（数百万行）。
 
 ### 3.3 `notification_actors`
 
@@ -164,11 +164,11 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `owner_id` | `bigint` | NOT NULL | — | |
-| `types` | `jsonb` | NOT NULL | `'{}'` | 種類ごとの `{list, push, email}` の可否。空は既定（一覧・プッシュは全部、メールは要約だけ） |
+| `types` | `jsonb` | NOT NULL | `'{}'` | 種類ごとの `{list, push, email}` の可否。空は既定（一覧・プッシュはすべて、メールは要約だけ） |
 | `quality_filter` | `boolean` | NOT NULL | `true` | |
-| `filters` | `jsonb` | NOT NULL | `'{}'` | `not_following`・`not_followed_by`・`new_account`・`no_verified_phone`・`no_avatar`（既定は全部 `false`） |
+| `filters` | `jsonb` | NOT NULL | `'{}'` | `not_following`・`not_followed_by`・`new_account`・`no_verified_phone`・`no_avatar`（既定はすべて `false`） |
 | `quiet_hours` | `jsonb` | NULL | — | `{"start":"23:00","end":"07:00"}`（JST） |
-| `email_digest` | `boolean` | NULL | — | 要約のメール。NULL は既定（既定の値は法務の L11 の後） |
+| `email_digest` | `boolean` | NULL | — | 要約のメール。NULL は既定（既定値は法務の L11 の後） |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `owner_id`。行がない利用者は既定。
@@ -181,10 +181,10 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `owner_id` | `bigint` | NOT NULL | — | |
 | `device_id` | `uuid` | NOT NULL | — | アプリの導入ごとに端末が作る UUIDv7 |
-| `session_id` | `text` | NOT NULL | — | 登録した時の `auth.session.id`。`auth` スキーマは他のサービスが読まないので、外部キーは張らない。送る直前の確かめに使う（[notifications.md](../notifications.md) の 6.1 節。2026-12-24 に足した） |
-| `session_ended_at` | `timestamptz` | NULL | — | 結んだセッションが終わっているのを、初めて見つけた時刻。送る直前の確かめと、1 日 1 回の掃除が書く。登録し直した時と、今もあると分かった時は NULL に戻す |
+| `session_id` | `text` | NOT NULL | — | 登録した時の `auth.session.id`。`auth` スキーマは他のサービスが読まないので、外部キーは張らない。送る直前の確認に使う（[notifications.md](../notifications.md) の 6.1 節） |
+| `session_ended_at` | `timestamptz` | NULL | — | 結んだセッションが終わっているのを、初めて見つけた時刻。送る直前の確認と、1 日 1 回の掃除が書く。登録し直した時と、今もあると分かった時は NULL に戻す |
 | `platform` | `text` | NOT NULL | — | `ios`・`android` |
-| `token_ct` | `bytea` | NOT NULL | — | APNs・FCM のトークンの封筒の暗号文（`pii` の鍵）。ログに出さない |
+| `token_ct` | `bytea` | NOT NULL | — | APNs・FCM のトークンのエンベロープの暗号文（`pii` の鍵）。ログに出さない |
 | `token_hmac` | `bytea` | NOT NULL | — | トークンの HMAC（同じトークンの付け替え） |
 | `app_version` | `text` | NOT NULL | — | |
 | `locale` | `text` | NOT NULL | `'ja'` | |
@@ -193,7 +193,7 @@ erDiagram
 | `disabled_at` | `timestamptz` | NULL | — | 事業者の「登録されていない」の応答 |
 
 - キー：PK `(owner_id, device_id)`。UK `token_hmac` — 1 つのトークンは 1 人に結ぶ（別のアカウントでログインしたら前の行を消す。`SECURITY DEFINER` の関数 `push_token_claim(hmac)`）。
-- 索引：`(owner_id) WHERE disabled_at IS NULL` — 送り先の一覧。
+- 索引：`(owner_id) WHERE disabled_at IS NULL` — 送信先の一覧。
 - CHECK：`platform IN ('ios','android')`。
 - 保持：ログアウト・アカウントの削除で消す。無効にして 30 日、`session_ended_at` から 30 日で消す。S1 の量：150 万行。
 
@@ -212,6 +212,6 @@ erDiagram
 | `reason` | `text` | NULL | — | `DT-NOTIF-002` の行（`hidden`・`not_visible`・`blocked`・`setting_off`・`quiet_hours`・`already_seen`・`signed_out`・`rate_capped`） |
 | `sent_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(owner_id, id, sent_at)`。`notification_id`・`device_id` は論理の参照。
-- 索引：`(owner_id, sent_at DESC)` — 受け手ごとの 1 時間 30 件の上限の数え（写しは Valkey）。
+- キー：PK `(owner_id, id, sent_at)`。`notification_id`・`device_id` は論理参照。
+- 索引：`(owner_id, sent_at DESC)` — 受け手ごとの 1 時間 30 件の上限のカウント（キャッシュは Valkey）。
 - 分割・保持：`sent_at` の日、7 日。S1 の量：1 日 約 2,000 万行。

@@ -16,11 +16,11 @@
 <meta property="og:site_name" content="rebuilds">
 <meta property="og:type" content="website">
 <meta property="og:title" content="YouTube の前提知識 | rebuilds">
-<meta property="og:description" content="YouTube の再構築の設計の文書を読む前に知っておくとよい、動画の符号化の基礎、コーデックと費用、ラダーと VMAF、CMAF と HLS・DASH、DRM、ABR、CDN とロングテール、ライブと LL-HLS、チャットの配り、視聴回数の検証、音声と映像の指紋、申し立てと収益の分け方、日本の法令の枠組み。">
+<meta property="og:description" content="YouTube の再構築の設計文書を読む前に知っておくとよい、動画のエンコードの基礎、コーデックと費用、ラダーと VMAF、CMAF と HLS・DASH、DRM、ABR、CDN とロングテール、ライブと LL-HLS、チャットの配布、視聴回数の検証、音声と映像の指紋、申し立てと収益の分け方、日本の法令の枠組み。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/youtube/docs/primer/">
 <meta property="og:image" content="https://shoito.github.io/rebuilds/systems/youtube/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="YouTube の再構築の設計の文書を読む前に知っておくとよい、動画の符号化の基礎、コーデックと費用、ラダーと VMAF、CMAF と HLS・DASH、DRM、ABR、CDN とロングテール、ライブと LL-HLS、チャットの配り、視聴回数の検証、音声と映像の指紋、申し立てと収益の分け方、日本の法令の枠組み。">
+<meta name="description" content="YouTube の再構築の設計文書を読む前に知っておくとよい、動画のエンコードの基礎、コーデックと費用、ラダーと VMAF、CMAF と HLS・DASH、DRM、ABR、CDN とロングテール、ライブと LL-HLS、チャットの配布、視聴回数の検証、音声と映像の指紋、申し立てと収益の分け方、日本の法令の枠組み。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261223f">
@@ -35,23 +35,23 @@
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP と SQL の基本。動画の解像度とビットレートの意味</p>
     <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
-    <p class="lead">フレームと GOP、コーデックの費用、ラダーと VMAF、CMAF と HLS・DASH、DRM、ABR と再生の品質、CDN とロングテール、ライブの取り込みと LL-HLS、ライブチャットの配り、視聴回数の検証、音声と映像の指紋、申し立てと収益の分け方、日本の法令の枠組みを、設計の文書の読み方とつなげて説明します。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>に、リアルタイムの映像と符号器の層は <a href="../../../zoom/docs/primer/index.html">Zoom の資料</a>に、おすすめと fan-out は <a href="../../../x/docs/primer/index.html">X の資料</a>にあります。</p>
+    <p class="lead">アップロードした 1 本の動画は、何種類もの画質に変換され、細かく切られて、視聴者の近くから配られます。変換、再生、配信、ライブの順に用語と考え方を説明し、視聴回数の数え方、他人の作品との照合、収益の分け方へ進みます。日本の法令の枠組みにも触れます。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>に、リアルタイムの映像とエンコーダーの層は <a href="../../../zoom/docs/primer/index.html">Zoom の資料</a>に、おすすめと fan-out は <a href="../../../x/docs/primer/index.html">X の資料</a>にあります。</p>
     <!-- generated:audience -->
-    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>全動画を AV1 で符号化しない理由を、費用で説明できる</li><li>視聴回数を、仮の数と確定の数の 2 段で持つ理由を説明できる</li><li>収益の端数を、いつ円に丸めるべきか判断できる</li></ul></div>
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>全動画を AV1 でエンコードしない理由を、費用で説明できる</li><li>視聴回数を、暫定の数と確定数の 2 段で持つ理由を説明できる</li><li>収益の端数を、いつ円に丸めるべきか判断できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#what"><strong>25 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計判断の地図へ</span></a>
     </nav>
     <details class="before">
       <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
       <ul>
-        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>ADR-0001</strong> などは、設計判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
         <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
         <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
         <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
       </ul>
-      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#ledger">台帳：残高を書き換えない</a>・<a href="../../../../docs/primer/index.html#idempotency">冪等：同じ要求を 2 回送っても 1 回分</a>・<a href="../../../../docs/primer/index.html#states">ステートマシンと決定表</a></p>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#ledger">台帳：残高を書き換えない</a>・<a href="../../../../docs/primer/index.html#idempotency">冪等：同じリクエストを 2 回送っても 1 回分</a>・<a href="../../../../docs/primer/index.html#states">ステートマシンと決定表</a></p>
     </details>
     <!-- /generated:audience -->
   </header>
@@ -76,26 +76,26 @@
     <details class="reveal">
       <summary>何が壊れるか、考えてから開く</summary>
       <div class="compare scene">
-        <div class="bad"><span class="label">壊れる場面</span><p>ボットや視聴の工場が短い再生を大量に送ると、数が水増しされ、創作者への支払いまで狂う。集団の不正は 1 件ずつ見ても分からない。</p></div>
-        <div class="good"><span class="label">この設計では</span><p>すぐ出す仮の数と、1 時間・1 日ぶんを集めて検証した確定の数の 2 段で持つ。お金には 1 日の確定の数だけを使う。</p><p><a href="#views">仕組みを読む →</a></p></div>
+        <div class="bad"><span class="label">壊れる場面</span><p>ボットやクリックファームが短い再生を大量に送ると、数が水増しされ、創作者への支払いまで狂う。集団の不正は 1 件ずつ見ても分からない。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>すぐ出す暫定の数と、1 時間・1 日ぶんを集めて検証した確定数の 2 段で持つ。お金には 1 日の確定数だけを使う。</p><p><a href="#views">仕組みを読む →</a></p></div>
       </div>
     </details>
   </section>
   
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
-    <p>YouTube は、創作者が動画を上げて公開し、視聴者がどの端末・回線でも見られる動画のプラットフォームです。この設計は、6 つの価値のうち、とくに「預かった動画を失わない」「止まらない」「数を信用できる」を満たすように、変換・配信・視聴の計測・指紋の核を自前で作ります。</p>
+    <p>YouTube は、創作者が動画を上げて公開し、視聴者がどの端末・回線でも見られる動画のプラットフォームです。この設計は、6 つの価値のうち、とくに「預かった動画を失わない」「止まらない」「数を信用できる」を満たすように、変換・配信・視聴の計測・指紋のコアを自前で作ります。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 268" role="img" aria-label="創作者、視聴者、権利者が、動画の基盤を使う。動画の基盤は CDN（CloudFront）、外部の広告サーバー、決済の事業者とつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="75" style="font-size:15px" text-anchor="middle">創作者</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">アップロード・ライブ</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">視聴者</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">再生・チャット</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">権利者</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">参照と方針の登録</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="75" style="font-size:15px" text-anchor="middle">CDN（CloudFront）</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">動画の断片を配る</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">外部の広告サーバー</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">広告の枠と計測</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">決済の事業者</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">代金と支払い</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">動画の基盤</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">管理の面（TS）</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">メディアの面（Rust）</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">視聴の計測（Rust）</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">Aurora と S3</text></svg>
+      <svg viewBox="0 0 800 268" role="img" aria-label="創作者、視聴者、権利者が、動画の基盤を使う。動画の基盤は CDN（CloudFront）、外部の広告サーバー、決済事業者とつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="75" style="font-size:15px" text-anchor="middle">創作者</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">アップロード・ライブ</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">視聴者</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">再生・チャット</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">権利者</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">参照と方針の登録</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="75" style="font-size:15px" text-anchor="middle">CDN（CloudFront）</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">動画の断片を配る</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">外部の広告サーバー</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">広告の枠と計測</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">決済事業者</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">代金と支払い</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">動画の基盤</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">管理プレーン（TS）</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">メディアプレーン（Rust）</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">視聴の計測（Rust）</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">Aurora と S3</text></svg>
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>新しい圧縮方式（AV1）は人気の動画にだけ作る</h3><p>どの端末でも再生できる圧縮方式（コーデック）の H.264 を全動画に作り、同じ画質で少ないビットになる AV1 は、配信の節約が見込める人気の動画にだけ作ります。VP9 は作りません。画質ごとの段の組（ラダー）は、試しの符号化と画質の点数（VMAF）で動画ごとに決めます。</p><p><a href="#codecs">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>視聴回数は仮の数と確定の数の 2 段</h3><p>流れの中で明らかな水増しだけを除いた仮の数をすぐ見せ、後でまとめて処理する時（バッチ）に確かめた確定の数に直します。検証の規則は、1 つの部品（Rust のクレート）を両方で使います。</p><p><a href="#views">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>照合の結果が出るまで公開しない</h3><p>音声と映像の特徴を短い値にしたもの（指紋）を自前で作り、権利者が登録した作品（参照）と照合します。一致したら、公開の前にブロック・収益化・追跡の方針が当たります。</p><p><a href="#claims">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>新しい圧縮方式（AV1）は人気の動画にだけ作る</h3><p>どの端末でも再生できる圧縮方式（コーデック）の H.264 を全動画に作り、同じ画質で少ないビットになる AV1 は、配信の節約が見込める人気の動画にだけ作ります。VP9 は作りません。画質ごとの段の組（ラダー）は、試行エンコードと画質の点数（VMAF）で動画ごとに決めます。</p><p><a href="#codecs">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>視聴回数は暫定の数と確定数の 2 段</h3><p>流れの中で明らかな水増しだけを除いた暫定の数をすぐ見せ、後でまとめて処理する時（バッチ）に確かめた確定数に直します。検証の規則は、1 つの部品（Rust のクレート）を両方で使います。</p><p><a href="#views">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>照合結果が出るまで公開しない</h3><p>音声と映像の特徴を短い値にしたもの（指紋）を自前で作り、権利者が登録した作品（参照）と照合します。一致したら、公開前にブロック・収益化・追跡の方針が当たります。</p><p><a href="#claims">詳しく →</a></p></div>
     </div>
-    <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：H.264 を全動画に、AV1 を人気の動画にだけ作り、ラダーを動画ごとに決める。配信の転送量と変換の費用が収益を左右し、AV1 の符号化の費用は、多く見られる動画でしか配信の節約で取り戻せないためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0003-codecs-and-per-title-ladder.md">ADR-0003</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
+    <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：H.264 を全動画に、AV1 を人気の動画にだけ作り、ラダーを動画ごとに決める。配信の転送量と変換の費用が収益を左右し、AV1 のエンコードの費用は、多く見られる動画でしか配信の節約で取り戻せないためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0003-codecs-and-per-title-ladder.md">ADR-0003</a>）</p></div>
+    <p class="hint">続きは、次の節から順に読みます。設計判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
 
@@ -104,7 +104,7 @@
     <p>YouTube は、誰でも動画を上げ、誰でも見られる <a class="t" href="#g-ugc">UGC</a> の動画の基盤です。登場人物は大きく 3 者で、それぞれ欲しいものが違います。</p>
     <pre class="mermaid">flowchart LR
   C["創作者"] -- "アップロード・ライブ" --> S["動画の基盤"]
-  R["権利者"] -- "参照のファイル・方針" --> S
+  R["権利者"] -- "参照ファイル・方針" --> S
   S -- "変換した動画" --> CDN["CDN"]
   CDN -- "再生" --> V["視聴者"]
   V -- "視聴・コメント・チャット" --> S
@@ -116,7 +116,7 @@
       <div class="card" data-frag><h3>権利者</h3><p>レコード会社・放送局など。自分の作品が無断で使われたら、止めるか、収益を受け取るか、追跡するかを決めたい。</p></div>
     </div>
     <p>規模の感覚は「書くより配るが桁違いに多い」です。設計の S1 は、視聴者 月 1,000 万、アップロード 1 時間/分、視聴 100 万時間/日、配信のピーク 0.3 Tbps（月 27 PB）です。原価の最大は配信の転送で、S1 の月の原価 約 103 万 USD のうち約 54 万 USD を占めると見込んでいます。</p>
-    <p class="doc-only"><small>設計で効くところ：6 つの価値と成功の基準 K1〜K10 は <a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/intent.md">intent.md</a>、規模の段階と費用のモデルは <a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/README.md">architecture/README.md</a> の 2 節。</small></p>
+    <p class="doc-only"><small>設計文書：6 つの価値と成功基準 K1〜K10 は <a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/intent.md">intent.md</a>、規模の段階と費用モデルは <a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/README.md">architecture/README.md</a> の 2 節。</small></p>
   </section>
 
   <section class="s" id="video">
@@ -128,10 +128,10 @@
       <tr><td>P</td><td>前のフレームとの差</td><td>小さい</td></tr>
       <tr><td>B</td><td>前と後ろの両方との差</td><td>最も小さいが、後ろを待つので遅れが増える</td></tr>
     </table>
-    <p>キーフレームから次のキーフレームの前までを <a class="t" href="#g-gop">GOP</a> と呼びます。設計は全段で 2 秒の<a class="t" href="#g-closed-gop">閉じた GOP</a> にし、キーフレームの時刻を全段で揃えます。これで、どの段のセグメントの境でも段を切り替えられます。</p>
+    <p>キーフレームから次のキーフレームの前までを <a class="t" href="#g-gop">GOP</a> と呼びます。設計は全段で 2 秒の<a class="t" href="#g-closed-gop">クローズド GOP</a> にし、キーフレームの時刻を全段で揃えます。これで、どの段のセグメントの境界でも段を切り替えられます。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="1080p と 720p の 2 つの段のフレームの列。どちらも 2 秒ごとにキーフレーム I から始まる閉じた GOP で、I の時刻が揃っている。だから 2 秒の境で 1080p から 720p へ切り替えられる">
-        <text x="260" y="30" class="v-mid v-small">GOP（2 秒・閉じた GOP）</text>
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="1080p と 720p の 2 つの段のフレームの列。どちらも 2 秒ごとにキーフレーム I から始まるクローズド GOP で、I の時刻が揃っている。だから 2 秒の境界で 1080p から 720p へ切り替えられる">
+        <text x="260" y="30" class="v-mid v-small">GOP（2 秒・クローズド GOP）</text>
         <text x="580" y="30" class="v-mid v-small">GOP（2 秒）</text>
         <path d="M100,38 V196" class="v-line v-dash"/>
         <path d="M420,38 V196" class="v-line v-accent v-dash"/>
@@ -155,7 +155,7 @@
         <text x="100" y="214" class="v-mid v-small">0 秒</text>
         <text x="420" y="214" class="v-mid v-small">2 秒</text>
         <text x="740" y="214" class="v-mid v-small">4 秒</text>
-        <text x="400" y="250" class="v-mid v-strong">キーフレーム I の時刻が全段で揃うので、どの境でも段を替えられる</text>
+        <text x="400" y="250" class="v-mid v-strong">キーフレーム I の時刻が全段で揃うので、どの境界でも段を替えられる</text>
       </svg>
       <figcaption>途中から描けるのは I だけ。I を全段で同じ時刻に置くのが、段の切り替えの前提</figcaption>
     </figure>
@@ -169,21 +169,21 @@
       </div>
       <p class="why">画素あたりのビットが足りないとブロックのノイズやぼけが出るので、設計の例では 1.1 Mbps のゲームの実況は 480p より 720p のほうが VMAF が高く、1080p の低いビットレートの点は使いません（ラダーの節）。画素が多いほど細かく見えるのは、ビットが十分にあるときだけです。</p>
     </div>
-    <p class="doc-only"><small>設計で効くところ：GOP 2 秒と段の上限は <a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0003-codecs-and-per-title-ladder.md">ADR-0003</a>、ライブで B フレームを使わない理由は <a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/live-streaming.md">live-streaming.md</a> の 6.4 節。</small></p>
+    <p class="doc-only"><small>設計文書：GOP 2 秒と段の上限は <a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0003-codecs-and-per-title-ladder.md">ADR-0003</a>、ライブで B フレームを使わない理由は <a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/live-streaming.md">live-streaming.md</a> の 6.4 節。</small></p>
   </section>
 
   <section class="s" id="codecs">
     <h2>コーデック：H.264・VP9・AV1 と費用</h2>
-    <p><a class="t" href="#g-codec">コーデック</a>は圧縮の方式です。新しいものほど同じ画質を少ないビットで出せますが、符号化に多くの計算を使います。</p>
+    <p><a class="t" href="#g-codec">コーデック</a>は圧縮の方式です。新しいものほど同じ画質を少ないビットで出せますが、エンコードに多くの計算を使います。</p>
     <table>
       <tr><th>コーデック</th><th>出た年・ライセンス</th><th>強み</th><th>弱み</th></tr>
-      <tr><td>H.264（AVC）</td><td>2003 年。特許のプールあり</td><td>ほぼすべての端末が復号できる。符号化が軽い</td><td>同じ画質に要るビットが多い</td></tr>
-      <tr><td>VP9</td><td>2013 年。使用料なし</td><td>同じ解像度で H.264 より画質が良い</td><td>本家の公式のブログで、符号化に H.264 の 5 倍の計算</td></tr>
-      <tr><td>AV1</td><td>2018 年。使用料なし（AOMedia）</td><td>設計の見込みで、同じ VMAF で H.264 より約 35% 少ないビット（PoC で確かめる）</td><td>符号化が重い。古い端末は復号できない</td></tr>
+      <tr><td>H.264（AVC）</td><td>2003 年。特許のプールあり</td><td>ほぼすべての端末が復号できる。エンコードが軽い</td><td>同じ画質に必要なビットが多い</td></tr>
+      <tr><td>VP9</td><td>2013 年。使用料なし</td><td>同じ解像度で H.264 より画質が良い</td><td>本家の公式のブログで、エンコードに H.264 の 5 倍の計算</td></tr>
+      <tr><td>AV1</td><td>2018 年。使用料なし（AOMedia）</td><td>設計の見込みで、同じ VMAF で H.264 より約 35% 少ないビット（PoC で確かめる）</td><td>エンコードが重い。古い端末は復号できない</td></tr>
     </table>
     <p>設計は H.264 を全動画に、AV1 を人気の動画にだけ作り、VP9 は作りません。理由は損益の分かれ目です。</p>
     <ul>
-      <li data-frag>AV1 の費用は動画 1 時間あたり約 1.05 USD（符号化 0.80、試し 0.05、1 年の保存 0.20）。</li>
+      <li data-frag>AV1 の費用は動画 1 時間あたり約 1.05 USD（エンコード 0.80、試し 0.05、1 年の保存 0.20）。</li>
       <li data-frag>節約は視聴 1 時間あたり約 0.0044 USD（0.9 GB × 35% × AV1 を復号できる割合 0.7 × 0.02 USD/GB）。</li>
       <li data-frag>割ると、動画 1 時間あたり約 240 視聴時間で元が取れる。10 分の動画なら約 40 視聴時間、平均 5 分の視聴で約 480 回。</li>
     </ul>
@@ -192,7 +192,7 @@
         <path d="M80,250 H740" class="v-line"/>
         <path d="M80,250 V40" class="v-line"/>
         <path d="M80,134 H730" class="v-line v-warn v-thick"/>
-        <text x="90" y="124" class="v-label v-warn">AV1 の費用 1.05 USD（符号化・試し・1 年の保存）</text>
+        <text x="90" y="124" class="v-label v-warn">AV1 の費用 1.05 USD（エンコード・試し・1 年の保存）</text>
         <path d="M80,250 L720,56" class="v-line v-ok v-thick"/>
         <text x="540" y="78" class="v-label v-ok v-end">節約 0.0044 USD × 視聴時間</text>
         <path d="M462,134 V250" class="v-line v-dash"/>
@@ -210,20 +210,20 @@
       <figcaption>AV1 は「作る費用」を「配る節約」で取り返す投資。見られる動画にだけ作る</figcaption>
     </figure>
     <div class="quiz" data-answer="2">
-      <p class="q">AV1 は同じ画質で少ないビットになる。では、全動画を AV1 でも符号化すべき？</p>
+      <p class="q">AV1 は同じ画質で少ないビットになる。では、全動画を AV1 でもエンコードすべき？</p>
       <div class="opts">
-        <button data-why="配信の節約は、見られた回数に比例します。ほとんど見られない動画では、符号化の費用のほうが大きくなります。">はい。配信の費用が、どの動画でも必ず下がる</button>
+        <button data-why="配信の節約は、見られた回数に比例します。ほとんど見られない動画では、エンコードの費用のほうが大きくなります。">はい。配信の費用が、どの動画でも必ず下がる</button>
         <button>いいえ。見られない動画では元が取れない</button>
         <button>いいえ。AV1 は 4K にしか使えない</button>
       </div>
-      <p class="why">動画の多くはロングテールで元が取れる視聴の数に届かないので、設計は「7 日で確定の視聴 1,000 回」などの条件で AV1 に上げます（ADR-0016）。少ないビットで配れても、ほとんど見られない動画では、符号化の費用を配信の節約で回収できません。</p>
+      <p class="why">動画の多くはロングテールで元が取れる視聴の数に届かないので、設計は「7 日で確定の視聴 1,000 回」などの条件で AV1 に上げます（ADR-0016）。少ないビットで配れても、ほとんど見られない動画では、エンコードの費用を配信の節約で回収できません。</p>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0003-codecs-and-per-title-ladder.md">ADR-0003</a>（コーデックの組）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0016-av1-promotion-rule-and-cost.md">ADR-0016</a>（上げる条件と損益）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/transcoding-pipeline.md">transcoding-pipeline.md</a> の 6 節。リアルタイムの会議での符号器の使い方は <a href="../../../zoom/docs/primer/index.html#video">Zoom の資料</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0003-codecs-and-per-title-ladder.md">ADR-0003</a>（コーデックの組）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0016-av1-promotion-rule-and-cost.md">ADR-0016</a>（上げる条件と損益）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/transcoding-pipeline.md">transcoding-pipeline.md</a> の 6 節。リアルタイムの会議でのエンコーダーの使い方は <a href="../../../zoom/docs/primer/index.html#video">Zoom の資料</a>。</small></p>
   </section>
 
   <section class="s" id="upload">
     <h2>再開できるアップロード</h2>
-    <p>数十 GB のファイルは途中で切れます。そこで<a class="t" href="#g-resumable">再開できるアップロード</a>にします。部分（既定 16 MiB）を順に送り、切れたら受け取り済みの位置を問い合わせて続きから送ります。全部の部分が揃い、全体のチェックサムが合ってから完了を返します。</p>
+    <p>数十 GB のファイルは途中で切れます。そこで<a class="t" href="#g-resumable">再開できるアップロード</a>にします。部分（既定 16 MiB）を順に送り、切れたら受け取り済みの位置を問い合わせて続きから送ります。すべての部分が揃い、全体のチェックサムが合ってから完了を返します。</p>
     <figure class="diagram viz-steps">
       <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="ファイルを 16 MiB の部分 1〜8 に分けて送る。1〜4 を受け取った後、5 の途中で切れる。位置を問い合わせると、受け取り済みは 1〜4、次は 5 と返る。5 から続きを送り、全部が揃って全体のチェックサムが合ってから完了を返す">
         <g data-step="1">
@@ -257,23 +257,23 @@
         <li>ファイルを部分（既定 16 MiB）に分け、番号の順に送る。</li>
         <li>部分 1〜4 は S3 に届き、記録されている。</li>
         <li>5 の途中で回線が切れる。</li>
-        <li>再開の時に受け取り済みの位置を問い合わせる。届いた部分は送り直さない。</li>
+        <li>再開時に受け取り済みの位置を問い合わせる。届いた部分は再送しない。</li>
         <li>5 から続きを送る。</li>
-        <li>全部の部分が揃い、全体のチェックサムが合ってから完了を返す。合わなければ完了にしない。</li>
+        <li>すべての部分が揃い、全体のチェックサムが合ってから完了を返す。合わなければ完了にしない。</li>
       </ol>
       <figcaption>切れても失うのは途中の 1 部分だけ。完了はチェックサムで確かめてから</figcaption>
     </figure>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../dropbox/docs/primer/index.html#chunking">Dropbox</a>：ファイルを中身で区切ったブロックに分け、先頭に挿入しても境界のずれが後ろへ広がらないようにする</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/upload-and-ingest.md">upload-and-ingest.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0011-upload-session-protocol-and-checksums.md">ADR-0011</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/upload-and-ingest.md">upload-and-ingest.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0011-upload-session-protocol-and-checksums.md">ADR-0011</a>。</small></p>
   </section>
 
   <section class="s" id="pipeline">
-    <h2>アップロードから公開までの段</h2>
+    <h2>アップロードから公開までの段階</h2>
     <p>完了したファイルは、次の段を通って公開されます。</p>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="アップロードの完了の後、検査 probe から 3 つの段が並んで始まる：fast_encode（H.264 の 360p と 720p）、指紋と照合、試しの符号化。fast_encode と照合の結果が publish_gate に揃うと公開する。試しの符号化で決めたラダーで full_encode が公開を待たずに全段を作り、人気なら AV1 を足す。照合が止まると publish_gate は公開に倒さず待つ">
+      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="アップロードの完了後、検査 probe から 3 つの段が並んで始まる：fast_encode（H.264 の 360p と 720p）、指紋と照合、試行エンコード。fast_encode と照合結果が publish_gate に揃うと公開する。試行エンコードで決めたラダーで full_encode が公開を待たずに全段を作り、人気なら AV1 を足す。照合が止まると publish_gate は公開に倒さず待つ">
         <g data-step="1">
           <rect x="20" y="140" width="120" height="56" rx="6" class="v-box"/>
           <text x="80" y="164" class="v-mid">アップロード</text>
@@ -288,7 +288,7 @@
           <text x="415" y="164" class="v-mid">指紋と照合</text>
           <text x="415" y="184" class="v-mid v-small v-mono">fingerprint・match</text>
           <rect x="330" y="240" width="170" height="56" rx="6" class="v-box"/>
-          <text x="415" y="264" class="v-mid">試しの符号化</text>
+          <text x="415" y="264" class="v-mid">試行エンコード</text>
           <text x="415" y="284" class="v-mid v-small">ラダーを決める</text>
           <rect x="550" y="90" width="120" height="56" rx="6" class="v-box v-accent v-strong"/>
           <text x="610" y="123" class="v-mid v-mono">publish_gate</text>
@@ -326,28 +326,28 @@
       </svg>
       <ol class="viz-cap">
         <li>アップロードが完了すると、run が始まる。</li>
-        <li>検査の後、速い公開の段・照合・試しの符号化が並んで始まる。符号化は 20 秒の区切りごとに並べる。</li>
-        <li><code>fast_encode</code> の 2 段と、照合の結果（一致なし、または方針の適用）が <code>publish_gate</code> に揃う。</li>
+        <li>検査後、速い公開の段・照合・試行エンコードが並んで始まる。エンコードは 20 秒の区切りごとに並べる。</li>
+        <li><code>fast_encode</code> の 2 段と、照合結果（一致なし、または方針の適用）が <code>publish_gate</code> に揃う。</li>
         <li>揃ったら公開する。10 分の 1080p は、完了から p95 3 分で再生できる目標。</li>
-        <li><code>full_encode</code> は試しの符号化で決めたラダーで、公開を待たずに全段を作る。人気になったら AV1 を足す。</li>
+        <li><code>full_encode</code> は試しのエンコードで決めたラダーで、公開を待たずに全段を作る。人気になったら AV1 を足す。</li>
         <li>照合が止まると、<code>publish_gate</code> は時間で公開に倒さず「照合待ち」で止める。30 分で Ops を呼ぶ。</li>
       </ol>
-      <figcaption>公開の条件は「速い 2 段」と「照合の結果」の 2 つだけ。照合なしでは公開しない</figcaption>
+      <figcaption>公開の条件は「速い 2 段」と「照合結果」の 2 つだけ。照合なしでは公開しない</figcaption>
     </figure>
     <ul>
-      <li>符号化は 20 秒の<strong>区切り</strong>（GOP の境）ごとに並べて行います。安い <a class="t" href="#g-spot">Spot</a> のサーバーが途中で回収されても、失うのは区切り 1 つです。</li>
-      <li>各段の出力のキーは入力と設定から決まるので、やり直しても同じ中身になります（冪等）。</li>
+      <li>エンコードは 20 秒の<strong>区切り</strong>（GOP の境界）ごとに並べて行います。安い <a class="t" href="#g-spot">Spot</a> のサーバーが途中で回収されても、失うのは区切り 1 つです。</li>
+      <li>各段階の出力のキーは入力と設定から決まるので、やり直しても同じ中身になります（冪等）。</li>
       <li>まず速い 2 段で公開し、残りの段は後から足します。10 分の 1080p は、完了から p95 3 分で再生できる目標です。</li>
     </ul>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/upload-and-ingest.md">upload-and-ingest.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/transcoding-pipeline.md">transcoding-pipeline.md</a> の 3・4 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0011-upload-session-protocol-and-checksums.md">ADR-0011</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0014-pipeline-task-leases-and-idempotent-outputs.md">0014</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0018-encode-worker-pools-and-spot-interruption.md">0018</a>。冪等の考え方は<a href="../../../../docs/primer/index.html#idempotency">共通の資料</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/upload-and-ingest.md">upload-and-ingest.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/transcoding-pipeline.md">transcoding-pipeline.md</a> の 3・4 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0011-upload-session-protocol-and-checksums.md">ADR-0011</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0014-pipeline-task-leases-and-idempotent-outputs.md">0014</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0018-encode-worker-pools-and-spot-interruption.md">0018</a>。冪等の考え方は<a href="../../../../docs/primer/index.html#idempotency">共通の資料</a>。</small></p>
   </section>
 
   <section class="s" id="ladder">
     <h2>ラダー・VMAF・動画ごとのラダー</h2>
-    <p>1 本の動画を、解像度とビットレートの違う複数の段（<a class="t" href="#g-rendition">レンディション</a>）に符号化します。この段の組を<a class="t" href="#g-ladder">ラダー</a>と呼びます。画質は <a class="t" href="#g-vmaf">VMAF</a>（0〜100、人の評価に近づけた指標）で測ります。</p>
-    <p>静かなスライドの講座と激しいゲームの実況では、同じ画質に要るビットが何倍も違います。そこで動画ごとに試しに符号化し、（ビットレート、VMAF）の点の<a class="t" href="#g-convex-hull">凸包</a>から段を選びます（<a class="t" href="#g-per-title">per-title</a>）。下の図は設計の例 1（10 分のゲームの実況）です。</p>
+    <p>1 本の動画を、解像度とビットレートの違う複数の段（<a class="t" href="#g-rendition">レンディション</a>）にエンコードします。この段の組を<a class="t" href="#g-ladder">ラダー</a>と呼びます。画質は <a class="t" href="#g-vmaf">VMAF</a>（0〜100、人の評価に近づけた指標）で測ります。</p>
+    <p>静かなスライドの講座と激しいゲームの実況では、同じ画質に必要なビットが何倍も違います。そこで動画ごとに試しにエンコードし、（ビットレート、VMAF）の点の<a class="t" href="#g-convex-hull">凸包</a>から段を選びます（<a class="t" href="#g-per-title">per-title</a>）。下の図は設計の例 1（10 分のゲームの実況）です。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 640 290" role="img" aria-label="試しの符号化の点と凸包。横はビットレート（対数）、縦は VMAF。選んだ段は 4.3 Mbps、2.3、1.1、0.56、0.33、0.17 Mbps">
+      <svg viewBox="0 0 640 290" role="img" aria-label="試行エンコードの点と凸包。横はビットレート（対数）、縦は VMAF。選んだ段は 4.3 Mbps、2.3、1.1、0.56、0.33、0.17 Mbps">
         <g style="stroke:var(--border);stroke-width:1">
           <line x1="60" y1="250" x2="600" y2="250"/>
           <line x1="60" y1="20" x2="60" y2="250"/>
@@ -389,7 +389,7 @@
     </figure>
     <div class="stepper">
       <ol>
-        <li>6 つの区間をつないだ 60 秒を、{1080, 720, 480, 360, 240}p × <a class="t" href="#g-crf">CRF</a> 6 通りで速く符号化し、各点の VMAF を測る。</li>
+        <li>6 つの区間をつないだ 60 秒を、{1080, 720, 480, 360, 240}p × <a class="t" href="#g-crf">CRF</a> 6 通りで速くエンコードし、各点の VMAF を測る。</li>
         <li>全点の上側の凸包を作る。凸包に載らない点は「同じくらいのビットで、別の解像度のほうが画質が高い」ので使わない。</li>
         <li>上の段：VMAF 95 の最小は 6.4 Mbps で、1080p の上限 4.5 Mbps を超える。上限以下で VMAF 最大の 4.3 Mbps（93.8）を選ぶ。</li>
         <li>次の段：直前の 1/1.5 以下のビット、かつ VMAF が 4 以上低い点のうち最高。2.3 Mbps（720p、89.4）→ 1.1 Mbps（720p、80.9）→ 560 kbps → 330 kbps → 170 kbps。</li>
@@ -397,12 +397,12 @@
         <li>結果を <code>ladder_version</code> と一緒に記録する。同じ入力と同じ番号からは、同じラダーが出る。</li>
       </ol>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/transcoding-pipeline.md">transcoding-pipeline.md</a> の 5 節（例 1・例 2）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0015-per-title-ladder-convex-hull.md">ADR-0015</a>。K5（固定のラダーより 20% 低い）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/intent.md">intent.md</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/transcoding-pipeline.md">transcoding-pipeline.md</a> の 5 節（例 1・例 2）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0015-per-title-ladder-convex-hull.md">ADR-0015</a>。K5（固定のラダーより 20% 低い）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/intent.md">intent.md</a>。</small></p>
   </section>
 
   <section class="s" id="packaging">
     <h2>パッケージ：CMAF、HLS と DASH、DRM</h2>
-    <p>符号化した映像は、配れる形の小さな<a class="t" href="#g-segment">セグメント</a>に切って並べます。プレイヤーは「どの段に、どのセグメントがあるか」を書いた<a class="t" href="#g-manifest">マニフェスト</a>を読み、セグメントを順に取ります。</p>
+    <p>エンコードした映像は、配れる形の小さな<a class="t" href="#g-segment">セグメント</a>に切って並べます。プレイヤーは「どの段に、どのセグメントがあるか」を書いた<a class="t" href="#g-manifest">マニフェスト</a>を読み、セグメントを順に取ります。</p>
     <div class="tabs">
       <div data-tab="CMAF">
         <p><a class="t" href="#g-cmaf">CMAF</a> は、fMP4（断片に分けた MP4）でセグメントを作る標準です。最初に 1 回だけ取る <code>init</code>（復号の設定）と、<code>moof</code>（索引）＋ <code>mdat</code>（中身）のセグメントからなります。</p>
@@ -454,8 +454,8 @@ h720-c24/index.m3u8</code></pre>
       </svg>
       <figcaption>HLS と DASH の違いは「目次」の書き方だけ。セグメントは同じファイルを使う</figcaption>
     </figure>
-    <p>マニフェストは要求の時に作ります。端末が AV1 を復号できるか、画面が小さいかで、載せる段を変えるためです。</p>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/packaging-and-drm.md">packaging-and-drm.md</a> の 4・5・8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0004-cmaf-packaging-and-drm-scope.md">ADR-0004</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0019-cmaf-files-segment-index-and-url-layout.md">0019</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0020-manifest-generation-and-capability-classes.md">0020</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0021-drm-key-hierarchy-and-license-proxy.md">0021</a>。<code>cbcs</code> の 1:9 のパターンの細部は設計の文書でも<strong>未検証</strong>です。</small></p>
+    <p>マニフェストはリクエストの時に作ります。端末が AV1 を復号できるか、画面が小さいかで、載せる段を変えるためです。</p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/packaging-and-drm.md">packaging-and-drm.md</a> の 4・5・8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0004-cmaf-packaging-and-drm-scope.md">ADR-0004</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0019-cmaf-files-segment-index-and-url-layout.md">0019</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0020-manifest-generation-and-capability-classes.md">0020</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0021-drm-key-hierarchy-and-license-proxy.md">0021</a>。<code>cbcs</code> の 1:9 のパターンの細部は設計文書でも<strong>未検証</strong>です。</small></p>
   </section>
 
   <section class="s" id="abr">
@@ -488,20 +488,20 @@ h720-c24/index.m3u8</code></pre>
         <text x="680" y="258" class="v-mid v-small">50</text>
         <text x="410" y="284" class="v-mid v-small">手元のバッファ（秒）</text>
       </svg>
-      <figcaption>帯域の推定ではなく、手元に貯まった秒数で段を決める。貯まるほど高い段を選ぶ</figcaption>
+      <figcaption>帯域推定ではなく、手元に貯まった秒数で段を決める。貯まるほど高い段を選ぶ</figcaption>
     </figure>
     <div class="stepper">
       <ol>
         <li>0 秒：前回の推定がないので 1.5 Mbps とみなし、× 0.6 以下の 560 kbps で 1 セグメントだけ取って再生を始める。</li>
         <li>推定が 6 Mbps になる。開始の間は × 0.7 ＝ 4.2 Mbps 以下で最も高い段（2.3 Mbps）を取り、1 セグメントごとにバッファが 2.4 秒ずつ増える。</li>
         <li>15 秒：バッファ 25.5 秒で写像が約 2.5 Mbps になり、今の段以上なので定常へ移る。</li>
-        <li>26 秒：バッファ 42 秒で写像が最上段に届き、4.5 Mbps に上がる。急いで上げず、先にバッファを貯める。</li>
+        <li>26 秒：バッファ 42 秒で写像が最上段に届き、4.5 Mbps に上がる。急いで上げず、先にバッファをためる。</li>
         <li>29 秒：トンネルに入る。4.5 Mbps のセグメントに 24.7 秒かかるが、バッファが 43 秒あるので捨てずに待つ。</li>
         <li>56 秒：次の 2.3 Mbps の取得が間に合わないと予測し、2.1 秒で捨てて 330 kbps で取り直す（捨てる規則）。</li>
         <li>80 秒：トンネルを出る。1.1 → 2.3 → 4.5 Mbps と戻る。50 秒のトンネルの間に再バッファは 0 回。</li>
       </ol>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/playback-and-abr.md">playback-and-abr.md</a> の 5 節（値・規則・模擬の表）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0022-buffer-based-abr.md">ADR-0022</a>。iOS は OS の ABR を使うので、自前の ABR は Web と Android だけです。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/playback-and-abr.md">playback-and-abr.md</a> の 5 節（値・規則・模擬の表）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0022-buffer-based-abr.md">ADR-0022</a>。iOS は OS の ABR を使うので、自前の ABR は Web と Android だけです。</small></p>
   </section>
 
   <section class="s" id="qoe">
@@ -509,14 +509,14 @@ h720-c24/index.m3u8</code></pre>
     <p>視聴者が離れる理由は「始まらない」「止まる」「画質が悪い」です。これをプレイヤーの計測（実ユーザーの値）で数えます。</p>
     <table>
       <tr><th>指標</th><th>定義</th><th>設計の目標</th></tr>
-      <tr><td><a class="t" href="#g-startup">開始の時間</a></td><td>再生の要求から最初のフレームまで（再生の前の広告を除く）</td><td>p50 1.0 秒・p95 2.5 秒</td></tr>
+      <tr><td><a class="t" href="#g-startup">開始時間</a></td><td>再生のリクエストから最初のフレームまで（再生前の広告を除く）</td><td>p50 1.0 秒・p95 2.5 秒</td></tr>
       <tr><td>開始の失敗</td><td>最初のフレームまで行かなかった再生の割合</td><td>0.5% 以下</td></tr>
       <tr><td><a class="t" href="#g-rebuffer">再バッファ</a>の割合</td><td>止まった時間 ÷（再生 ＋ 止まった時間）。開始とシークの待ちを除く</td><td>0.5% 以下</td></tr>
       <tr><td>平均の VMAF</td><td>再生した秒ごとの段の VMAF の時間の加重平均</td><td>80 以上</td></tr>
     </table>
     <p>開始の速さは、ABR より手前の積み上げで決まります。設計の p50 の予算は、再生の API 80 ms、マニフェストと最初のセグメント 300 ms、復号と描画 100 ms、画面の準備 100 ms で、約 0.6 秒です。最初の段を低め（560 kbps 前後）にするのも、開始を速くするためです。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 200" role="img" aria-label="開始の時間の p50 の予算を積み上げた横棒。再生の API 80 ms、マニフェストと最初のセグメント 300 ms、復号と描画 100 ms、画面の準備 100 ms で、合計約 0.6 秒。目標の p50 1.0 秒より短い">
+      <svg class="viz" viewBox="0 0 800 200" role="img" aria-label="開始時間の p50 の予算を積み上げた横棒。再生の API 80 ms、マニフェストと最初のセグメント 300 ms、復号と描画 100 ms、画面の準備 100 ms で、合計約 0.6 秒。目標の p50 1.0 秒より短い">
         <text x="84" y="52" class="v-mid v-small">API 80 ms</text>
         <text x="318" y="52" class="v-mid v-small">復号と描画 100</text>
         <rect x="60" y="62" width="48" height="40" class="v-box v-muted"/>
@@ -532,15 +532,15 @@ h720-c24/index.m3u8</code></pre>
       </svg>
       <figcaption>開始の速さは、ABR の手前の積み上げで決まる</figcaption>
     </figure>
-    <div class="callout key"><span class="label">指標どうしの引っ張り合い</span>高い段を急ぐと画質は上がりますが、開始の時間と再バッファが悪くなります。設計は開始と止まらないことを先に守ります。</div>
-    <p class="doc-only"><small>設計で効くところ：NFR-003・NFR-004（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/README.md">architecture/README.md</a> の 3 節）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/playback-and-abr.md">playback-and-abr.md</a> の 6・7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0023-playback-token-and-qoe-metrics.md">ADR-0023</a>。</small></p>
+    <div class="callout key"><span class="label">指標どうしの引っ張り合い</span>高い段を急ぐと画質は上がりますが、開始時間と再バッファが悪くなります。設計は開始と止まらないことを先に守ります。</div>
+    <p class="doc-only"><small>設計文書：NFR-003・NFR-004（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/README.md">architecture/README.md</a> の 3 節）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/playback-and-abr.md">playback-and-abr.md</a> の 6・7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0023-playback-token-and-qoe-metrics.md">ADR-0023</a>。</small></p>
   </section>
 
   <section class="s" id="cdn">
     <h2>CDN・ロングテール・転送の費用</h2>
-    <p>セグメントは <a class="t" href="#g-cdn">CDN</a> の<a class="t" href="#g-edge">エッジ</a>（視聴者の近くのキャッシュ）から配ります。外れた要求は層を順に下ります。<a class="t" href="#g-origin-shield">Origin Shield</a> は、各地のエッジの外れを 1 か所にまとめる層です。</p>
+    <p>セグメントは <a class="t" href="#g-cdn">CDN</a> の<a class="t" href="#g-edge">エッジ</a>（視聴者の近くのキャッシュ）から配ります。外れたリクエストは層を順に下ります。<a class="t" href="#g-origin-shield">Origin Shield</a> は、各地のエッジの外れを 1 か所にまとめる層です。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 260" role="img" aria-label="プレイヤーの要求は CDN のエッジへ行き、外れたら Origin Shield（東京 1 か所）、さらに外れたら自前の origin-cache（NVMe）、最後に S3 へ下りる。転送の費用がかかるのはエッジから視聴者へのバイトで、ヒットでも外れでも同じ。外れが効くのは開始の速さとオリジンの負荷">
+      <svg class="viz" viewBox="0 0 800 260" role="img" aria-label="プレイヤーのリクエストは CDN のエッジへ行き、外れたら Origin Shield（東京 1 か所）、さらに外れたら自前の origin-cache（NVMe）、最後に S3 へ下りる。転送の費用がかかるのはエッジから視聴者へのバイトで、ヒットでも外れでも同じ。外れが効くのは開始の速さとオリジンの負荷">
         <rect x="20" y="80" width="110" height="56" rx="6" class="v-box"/>
         <text x="75" y="113" class="v-mid">プレイヤー</text>
         <rect x="170" y="80" width="140" height="56" rx="6" class="v-box v-accent v-strong"/>
@@ -571,30 +571,30 @@ h720-c24/index.m3u8</code></pre>
     </figure>
     <p>動画の人気は <a class="t" href="#g-zipf">Zipf の分布</a>に近いと仮定します。上位に視聴が集まりますが、尾（<a class="t" href="#g-long-tail">ロングテール</a>）が長いほど、キャッシュを大きくしてもヒットが伸びません。</p>
     <table>
-      <tr><th>Zipf の α</th><th>上位 1% の動画の視聴の割合</th><th>ヒット 90% に要るキャッシュ</th><th>95%</th></tr>
+      <tr><th>Zipf の α</th><th>上位 1% の動画の視聴の割合</th><th>ヒット 90% に必要なキャッシュ</th><th>95%</th></tr>
       <tr><td>0.8（尾が重い）</td><td>37%</td><td>326 TB</td><td>390 TB</td></tr>
       <tr><td>1.0</td><td>70%</td><td>160 TB</td><td>273 TB</td></tr>
     </table>
-    <p>費用は<a class="t" href="#g-egress">転送の量</a>（GB）で決まります。CloudFront の日本の公開の価格は月 27 PB で約 0.064 USD/GB、設計の予算は約定の値引きを前提に 0.02 USD/GB です（PM の判断待ち）。</p>
+    <p>費用は<a class="t" href="#g-egress">転送量</a>（GB）で決まります。CloudFront の日本の公開の価格は月 27 PB で約 0.064 USD/GB、設計の予算は約定の値引きを前提に 0.02 USD/GB です（PM の判断待ち）。</p>
     <div class="quiz" data-answer="1">
-      <p class="q">エッジのヒットの率を 90% から 95% に上げると、配信の費用は大きく下がる？</p>
+      <p class="q">エッジのヒット率を 90% から 95% に上げると、配信の費用は大きく下がる？</p>
       <div class="opts">
-        <button>いいえ。転送の量はヒットでも外れでも同じ</button>
+        <button>いいえ。転送量はヒットでも外れでも同じ</button>
         <button data-why="外れが減って効くのは、開始の速さとオリジンの負荷です。視聴者へ送るバイトは同じなので、転送の費用は半分になりません。">はい。外れが半分になるので費用も半分</button>
         <button>はい。S3 の GET の費用が配信の費用の大半だから</button>
       </div>
-      <p class="why">転送の費用はエッジから視聴者へのバイトで決まり、ヒットでも外れでも同じ量なので、下げる手段は平均のビットレート（ラダー・AV1）と CDN の単価です。外れが減って効くのは開始の速さとオリジンの負荷・要求の費用で、転送の費用は半分になりません。</p>
+      <p class="why">転送の費用はエッジから視聴者へのバイトで決まり、ヒットでも外れでも同じ量なので、下げる手段は平均のビットレート（ラダー・AV1）と CDN の単価です。外れが減って効くのは開始の速さとオリジンの負荷・リクエストの費用で、転送の費用は半分になりません。</p>
     </div>
-    <div class="callout warn"><span class="label">一度配ったものは消せない</span>エッジのキャッシュは 1 年持ちます。措置で動画を止めるときは、キャッシュを消すのではなく、エッジの関数の拒否の一覧で 403 を返します（決定から 60 秒以内）。</div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/cdn-and-delivery.md">cdn-and-delivery.md</a> の 4・7・9・10 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0005-cdn-and-origin-strategy.md">ADR-0005</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0026-origin-cache-routing-admission-and-coalescing.md">0026</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0027-takedown-deny-list-within-60s.md">0027</a>、配信の費用の選択肢は <a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/README.md">architecture/README.md</a> の 2.1 節。</small></p>
+    <div class="callout warn"><span class="label">一度配ったものは消せない</span>エッジキャッシュは 1 年持ちます。措置で動画を止めるときは、キャッシュを消すのではなく、エッジ関数の拒否リストで 403 を返します（決定から 60 秒以内）。</div>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/cdn-and-delivery.md">cdn-and-delivery.md</a> の 4・7・9・10 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0005-cdn-and-origin-strategy.md">ADR-0005</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0026-origin-cache-routing-admission-and-coalescing.md">0026</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0027-takedown-deny-list-within-60s.md">0027</a>、配信の費用の選択肢は <a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/README.md">architecture/README.md</a> の 2.1 節。</small></p>
   </section>
 
   <section class="s" id="live">
     <h2>ライブ：取り込み・LL-HLS・DVR</h2>
-    <p>配信者は OBS などのソフトで映像を符号化し、本システムへ送ります。これを<a class="t" href="#g-ingest">取り込み</a>と呼びます。</p>
+    <p>配信者は OBS などのソフトで映像をエンコードし、本システムへ送ります。これを<a class="t" href="#g-ingest">取り込み</a>と呼びます。</p>
     <div class="tabs">
       <div data-tab="RTMPS"><p><a class="t" href="#g-rtmp">RTMP</a> は TCP の上の古くからの方式で、ほぼすべての配信のソフトが対応します。RTMPS はそれを TLS で包んだものです。設計は平文の RTMP を受けません。ストリームキーが平文で流れるためです。</p></div>
-      <div data-tab="SRT"><p><a class="t" href="#g-srt">SRT</a> は UDP の上で、失われたパケットだけを決めた遅れの中で送り直す方式です。揺れる回線に強く、AES の暗号を持ちます。遅れの設定（0.5〜1 秒）がそのまま遅延に入ります。</p></div>
+      <div data-tab="SRT"><p><a class="t" href="#g-srt">SRT</a> は UDP の上で、失われたパケットだけを決めた遅れの中で再送する方式です。揺れる回線に強く、AES の暗号を持ちます。遅れの設定（0.5〜1 秒）がそのまま遅延に入ります。</p></div>
     </div>
     <p>普通の HLS はセグメント（2 秒）ができてから配るので、遅れが大きくなります。<a class="t" href="#g-ll-hls">LL-HLS</a> はセグメントを 0.5 秒の<a class="t" href="#g-part">部分</a>に分け、できた部分から配ります。プレイヤーは次の部分を先に要求し、サーバーはできるまで応答を保留します。</p>
     <pre><code>#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES,PART-HOLD-BACK=1.5,HOLD-BACK=6
@@ -602,7 +602,7 @@ h720-c24/index.m3u8</code></pre>
 #EXT-X-PART:DURATION=0.5,URI="1836.1.m4s"
 #EXT-X-PRELOAD-HINT:TYPE=PART,URI="1836.2.m4s"</code></pre>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="上は普通の HLS で、2 秒のセグメントができてから配る。中は LL-HLS で、セグメントを 0.5 秒の部分 4 つに分け、できた部分から配る。下は遅延の予算 p50 の積み上げで、取り込み 0.7 秒、変換と部分の完成 0.7 秒、オリジンと CDN 0.15 秒、プレイヤーの後ろの距離と描画 1.6 秒、合計約 3.2 秒。目標は p50 4 秒">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="上は普通の HLS で、2 秒のセグメントができてから配る。中は LL-HLS で、セグメントを 0.5 秒の部分 4 つに分け、できた部分から配る。下は遅延予算 p50 の積み上げで、取り込み 0.7 秒、変換と部分の完成 0.7 秒、オリジンと CDN 0.15 秒、プレイヤーの後ろの距離と描画 1.6 秒、合計約 3.2 秒。目標は p50 4 秒">
         <text x="90" y="57" class="v-end v-mono">HLS</text>
         <rect x="100" y="30" width="400" height="44" rx="6" class="v-box"/>
         <text x="300" y="57" class="v-mid">セグメント 2 秒</text>
@@ -621,7 +621,7 @@ h720-c24/index.m3u8</code></pre>
         <circle cx="500" cy="140" r="4" class="v-dot v-ok"/>
         <path d="M500,112 H556" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
         <text x="566" y="117" class="v-label v-ok">できた部分から配る</text>
-        <text x="60" y="186" class="v-small">遅延の予算（p50）</text>
+        <text x="60" y="186" class="v-small">遅延予算（p50）</text>
         <rect x="60" y="196" width="126" height="44" class="v-box"/>
         <text x="123" y="223" class="v-mid v-small">取り込み 0.7</text>
         <rect x="186" y="196" width="126" height="44" class="v-box v-muted"/>
@@ -637,19 +637,19 @@ h720-c24/index.m3u8</code></pre>
       <figcaption>部分にすると「できるまでの待ち」が 2 秒から 0.5 秒に縮む。残りの大半はプレイヤーの安全のための距離</figcaption>
     </figure>
     <table class="doc-only">
-      <tr><th>遅延の予算（p50）</th><th>秒</th></tr>
-      <tr><td>配信者の符号化 ＋ 取り込みの転送</td><td>0.7</td></tr>
+      <tr><th>遅延予算（p50）</th><th>秒</th></tr>
+      <tr><td>配信者のエンコード ＋ 取り込みの転送</td><td>0.7</td></tr>
       <tr><td>変換器への受け渡し ＋ GPU の変換 ＋ 部分の完成（0.5 秒の部分を作り切る）</td><td>0.7</td></tr>
       <tr><td>オリジン ＋ CDN</td><td>0.15</td></tr>
       <tr><td>プレイヤーの後ろの距離（<code>PART-HOLD-BACK</code>、部分の 3 倍）＋ 描画</td><td>1.6</td></tr>
       <tr><td>合計（目標 p50 4 秒・p95 6 秒）</td><td>約 3.2</td></tr>
     </table>
-    <p><a class="t" href="#g-dvr">DVR</a> は、ライブの途中で巻き戻して見る機能です。設計は全セグメントを S3 に書き、12 時間の窓を持ちます。配信の終わりには同じセグメントから VOD を作るので、アーカイブは DVR で見た範囲と同じ中身になります。</p>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/live-streaming.md">live-streaming.md</a> の 4・6・7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0006-live-ingest-and-latency.md">ADR-0006</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0030-ll-hls-parameters-and-live-origin.md">0030</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0031-dvr-storage-and-live-to-vod.md">0031</a>。2 秒未満の超低遅延（WebRTC）は MVP の後で、<a href="../../../zoom/docs/primer/index.html#webrtc">Zoom の資料</a>の領域に近づきます。</small></p>
+    <p><a class="t" href="#g-dvr">DVR</a> は、ライブの途中で巻き戻して見る機能です。設計は全セグメントを S3 に書き、12 時間のウィンドウを持ちます。配信の終わりには同じセグメントから VOD を作るので、アーカイブは DVR で見た範囲と同じ中身になります。</p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/live-streaming.md">live-streaming.md</a> の 4・6・7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0006-live-ingest-and-latency.md">ADR-0006</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0030-ll-hls-parameters-and-live-origin.md">0030</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0031-dvr-storage-and-live-to-vod.md">0031</a>。2 秒未満の超低遅延（WebRTC）は MVP の後で、<a href="../../../zoom/docs/primer/index.html#webrtc">Zoom の資料</a>の領域に近づきます。</small></p>
   </section>
 
   <section class="s" id="chat">
-    <h2>ライブチャットの配り（fan-out）</h2>
+    <h2>ライブチャットの配信（fan-out）</h2>
     <p>20 万人が見る配信で、1 秒に 2,000 件のチャットが書かれるとします。全員に全件を 1 件ずつ送ると、1 秒に 4 億回の送信になります。人はそれを読めませんし、どんな基盤も持ちません。</p>
     <figure class="diagram viz-steps">
       <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="1 秒に 2,000 件の送信を検査して MSK に書き、配信ごとに 1 つの順番付けが seq を振る。1 秒ぶんをまとめて「すべて」は 20 件までに抜き出し、Valkey の pub/sub に 1 回だけ流す。Gateway のノードは配信ごとに 1 回だけ購読し、同じフレームを 20 万の視聴者に 1 秒に 1 フレームずつ使い回す。届かなかったら、視聴者は after_seq で直近 1,000 件から取り直す">
@@ -700,25 +700,25 @@ h720-c24/index.m3u8</code></pre>
       </svg>
       <ol class="viz-cap">
         <li>20 万人が見る配信で、1 秒に 2,000 件が書かれる。全員に全件を送れば 1 秒に 4 億回。</li>
-        <li>送信を検査し（速さの上限、低速モード、ブロックの語）、配信の ID を鍵に MSK に書く。配信ごとに 1 つの順番付けが、戻らない番号 <code>seq</code> を振る。</li>
+        <li>送信を検査し（レート制限、低速モード、ブロックの語）、配信の ID を鍵に MSK に書く。配信ごとに 1 つの順番付けが、戻らない番号 <code>seq</code> を振る。</li>
         <li>1 秒（視聴 1,000 人未満は 250 ms）ぶんをまとめ、「すべて」で 20 件・「上位」で 8 件までに抜き出す。所有者とモデレーターの発言は必ず入れる。</li>
         <li>まとめを Valkey の pub/sub に 1 回だけ流す。各 Gateway のノードは配信ごとに 1 回だけ購読する。</li>
         <li>ノードは 1 回だけ直列化・圧縮したフレームを、手元の全接続に使い回す。視聴者 1 人には 1 秒に 1 フレーム。</li>
-        <li>配りはベストエフォート。番号の飛びに気づいたら、Valkey の直近 1,000 件から取り直す。全部を取り戻す必要はない。</li>
+        <li>配信はベストエフォート。番号の飛びに気づいたら、Valkey の直近 1,000 件から取り直す。全部を取り戻す必要はない。</li>
       </ol>
       <figcaption>人が読める量まで先に減らし、1 回作ったフレームを全員に使い回す</figcaption>
     </figure>
     <p>チャットの正本は MSK のログと S3 で、1 件ずつ DB には書きません。目標は 20 万人の配信で、送信から画面まで p95 2 秒です。</p>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
-      <li><a href="../../../x/docs/primer/index.html#celebrity">X</a>：フォロワーが閾値以上の作者の投稿は写しへ配らずに読む時に合わせ、瞬間のピークでは閾値を下げる</li>
+      <li><a href="../../../x/docs/primer/index.html#celebrity">X</a>：フォロワーが閾値以上の作者の投稿はキャッシュへ配らずに読む時に合わせ、瞬間的なピークでは閾値を下げる</li>
       <li><a href="../../../slack/docs/primer/index.html#realtime">Slack</a>：チャンネルの投稿は全件を届けるのが前提で、配信が落ちたら受け手が seq の飛びに気づいて DB から差分を取る</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/live-chat.md">live-chat.md</a> の 3〜6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0032-chat-sequencer-and-batched-fanout.md">ADR-0032</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0033-chat-rate-limits-slow-mode-and-moderation.md">0033</a>。書く時に配るか読む時に集めるかの一般論は <a href="../../../x/docs/primer/index.html#fanout">X の資料</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/live-chat.md">live-chat.md</a> の 3〜6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0032-chat-sequencer-and-batched-fanout.md">ADR-0032</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0033-chat-rate-limits-slow-mode-and-moderation.md">0033</a>。書く時に配るか読む時に集めるかの一般論は <a href="../../../x/docs/primer/index.html#fanout">X の資料</a>。</small></p>
   </section>
 
   <section class="s" id="views">
     <h2>視聴回数：なぜ数えるのが難しいか</h2>
-    <p>視聴回数は、創作者の収益、広告の値段、おすすめの順位を決めます。だから水増しの動機があります。ボット、多数の端末を並べた<a class="t" href="#g-view-farm">視聴の工場</a>、自動の再読み込み、音を消した埋め込みの自動の再生です。</p>
+    <p>視聴回数は、創作者の収益、広告の値段、おすすめの順位を決めます。だから水増しの動機があります。ボット、多数の端末を並べた<a class="t" href="#g-view-farm">クリックファーム</a>、自動再読み込み、音を消した埋め込みの自動再生です。</p>
     <div class="quiz" data-answer="2">
       <p class="q">視聴回数は「再生ボタンが押された回数」を数えればよい？</p>
       <div class="opts">
@@ -731,13 +731,13 @@ h720-c24/index.m3u8</code></pre>
     <p>集団の不正（同じ回線から短い再生が大量、同じ型の端末が同じ動画の集合を見る）は、1 件ずつ見ても分かりません。1 時間や 1 日ぶんを集めて初めて見えます。そこで数を 2 段に分けます。</p>
     <table class="doc-only">
       <tr><th>層</th><th>いつ</th><th>使い道</th></tr>
-      <tr><td><a class="t" href="#g-provisional">仮の数</a></td><td>出来事を受けてすぐ（p95 60 秒）</td><td>公開の数の表示、急な人気の検知</td></tr>
-      <tr><td>1 時間の確定</td><td>時間の終わりから 70 分後</td><td>公開の数、分析の速報</td></tr>
-      <tr><td><a class="t" href="#g-confirmed">1 日の確定</a></td><td>翌日の JST 6:00（その日の出来事がそろってから）</td><td>収益、収益化の条件、AV1 の時機、人気の順位</td></tr>
+      <tr><td><a class="t" href="#g-provisional">暫定の数</a></td><td>イベントを受けてすぐ（p95 60 秒）</td><td>公開数の表示、人気急上昇の検知</td></tr>
+      <tr><td>1 時間の確定</td><td>時間の終わりから 70 分後</td><td>公開数、分析の速報</td></tr>
+      <tr><td><a class="t" href="#g-confirmed">1 日の確定</a></td><td>翌日の JST 6:00（その日のイベントがそろってから）</td><td>収益、収益化の条件、AV1 の時機、人気の順位</td></tr>
     </table>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="公開の視聴回数の時間の変化。仮の数で出来事からすぐ増える。1 時間の確定（時間の終わりから 70 分後）で、検証の規則に落ちた分だけ減る。1 日の確定（翌日 JST 6:00）でまた少し減る。減った数と理由は記録して創作者に見せる">
-        <text x="60" y="30" class="v-small">公開の数 ＝ 確定 ＋ それより後の仮</text>
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="公開の視聴回数の時間の変化。暫定の数でイベントからすぐ増える。1 時間の確定（時間の終わりから 70 分後）で、検証の規則に落ちた分だけ減る。1 日の確定（翌日 JST 6:00）でまた少し減る。減った数と理由は記録して創作者に見せる">
+        <text x="60" y="30" class="v-small">公開数 ＝ 確定 ＋ それより後の仮</text>
         <path d="M400,40 V196" class="v-line v-dash"/>
         <path d="M620,40 V196" class="v-line v-dash"/>
         <path d="M60,170 L400,70" class="v-line v-accent v-thick"/>
@@ -748,35 +748,35 @@ h720-c24/index.m3u8</code></pre>
         <text x="410" y="122" class="v-small v-ng">確定で減る（理由を記録）</text>
         <text x="630" y="104" class="v-small v-ng">また減る</text>
         <rect x="60" y="210" width="320" height="56" rx="6" class="v-box"/>
-        <text x="220" y="234" class="v-mid">仮の数（p95 60 秒）</text>
-        <text x="220" y="254" class="v-mid v-small">表示・急な人気の検知</text>
+        <text x="220" y="234" class="v-mid">暫定の数（p95 60 秒）</text>
+        <text x="220" y="254" class="v-mid v-small">表示・人気急上昇の検知</text>
         <rect x="400" y="210" width="200" height="56" rx="6" class="v-box v-accent"/>
         <text x="500" y="234" class="v-mid">1 時間の確定</text>
-        <text x="500" y="254" class="v-mid v-small">＋70 分：公開の数・速報</text>
+        <text x="500" y="254" class="v-mid v-small">＋70 分：公開数・速報</text>
         <rect x="620" y="210" width="160" height="56" rx="6" class="v-box v-ok v-strong"/>
         <text x="700" y="234" class="v-mid">1 日の確定</text>
         <text x="700" y="254" class="v-mid v-small">翌朝 6:00：収益</text>
       </svg>
       <figcaption>速い数は後で直る。お金に使うのは、1 日ぶんを集めて検証した数だけ</figcaption>
     </figure>
-    <p>公開の数は「確定 ＋ それより後の仮」なので、<strong>確定で減ることがあります</strong>。減った数と理由（規則の ID）を記録し、創作者に見せます。</p>
-    <p>視聴は、見た日ではなく、出来事が届いた日に数えます。同じ再生は、前の日までに数えていないかも見て、1 回だけ数えます（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
+    <p>公開数は「確定 ＋ それより後の仮」なので、<strong>確定で減ることがあります</strong>。減った数と理由（規則の ID）を記録し、創作者に見せます。</p>
+    <p>視聴は、見た日ではなく、イベントが届いた日に数えます。同じ再生は、前の日までに数えていないかも見て、1 回だけ数えます（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../datadog/docs/primer/index.html#watermark">Datadog</a>：「ここまでそろった」を一番遅い書き手の取り込みの時刻で決め、モニターはそれを待ってから評価する</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/view-counting-and-analytics.md">view-counting-and-analytics.md</a> の 5 節（規則 S01〜S08・B01〜B08）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0007-two-phase-view-counting.md">ADR-0007</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0035-view-rules-catalog-and-public-count-composition.md">0035</a>。大きなカウンターと結果整合の一般論は <a href="../../../x/docs/primer/index.html#counters">X の資料</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/view-counting-and-analytics.md">view-counting-and-analytics.md</a> の 5 節（規則 S01〜S08・B01〜B08）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0007-two-phase-view-counting.md">ADR-0007</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0035-view-rules-catalog-and-public-count-composition.md">0035</a>。大きなカウンターと結果整合の一般論は <a href="../../../x/docs/primer/index.html#counters">X の資料</a>。</small></p>
   </section>
 
   <section class="s" id="fingerprint">
     <h2>音声と映像の指紋、時刻のずれの投票</h2>
-    <p><a class="t" href="#g-fingerprint">指紋</a>は、ファイルのバイトではなく「聞こえ方・見え方」を要約した値です。再符号化・音量・雑音・切り出しで変わりにくく作ります。</p>
+    <p><a class="t" href="#g-fingerprint">指紋</a>は、ファイルのバイトではなく「聞こえ方・見え方」を要約した値です。再エンコード・音量・雑音・切り出しで変わりにくく作ります。</p>
     <div class="tabs">
-      <div data-tab="音声：ピークの組"><p>音をスペクトログラム（時刻 × 周波数の強さ）にし、局所のピークを選びます。ピークの配置は星座の図のようになります（<a class="t" href="#g-constellation">コンステレーション</a>）。各ピーク（錨）を後ろの近いピーク 3 つと組にし、（錨の帯、帯の差、時刻の差）を 1 つのハッシュにします。値には錨の時刻を持ちます。強いピークは再符号化や雑音でも残ります。</p></div>
-      <div data-tab="映像：知覚ハッシュ"><p>1 秒 2 枚のフレームを小さな濃淡の絵にし、DCT の低い周波数から 64 ビットの<a class="t" href="#g-phash">知覚ハッシュ</a>を作ります。似た絵は<a class="t" href="#g-hamming">ハミング距離</a>が小さくなります。64 ビットを 16 ビット × 4 に分けて引きます。距離 11 以下なら、どれか 1 つの塊の違いは 2 ビット以下になる（4 × 3 ＝ 12 &gt; 11 の鳩の巣の原理）ので、各塊を半径 2 で引けば漏れません。</p></div>
+      <div data-tab="音声：ピークの組"><p>音をスペクトログラム（時刻 × 周波数の強さ）にし、局所的なピークを選びます。ピークの配置は星座の図のようになります（<a class="t" href="#g-constellation">コンステレーション</a>）。各ピーク（錨）を後ろの近いピーク 3 つと組にし、（錨の帯、帯の差、時刻の差）を 1 つのハッシュにします。値には錨の時刻を持ちます。強いピークは再エンコードや雑音でも残ります。</p></div>
+      <div data-tab="映像：知覚ハッシュ"><p>1 秒 2 枚のフレームを小さな濃淡の絵にし、DCT の低い周波数から 64 ビットの<a class="t" href="#g-phash">知覚ハッシュ</a>を作ります。似た絵は<a class="t" href="#g-hamming">ハミング距離</a>が小さくなります。64 ビットを 16 ビット × 4 に分けて引きます。距離 11 以下なら、どれか 1 つのチャンクの違いは 2 ビット以下になる（4 × 3 ＝ 12 &gt; 11 の鳩の巣の原理）ので、各チャンクを半径 2 で引けば漏れません。</p></div>
     </div>
     <p>ハッシュの一致は偶然も起きます。本物の一致は「参照の時刻 − 問い合わせの時刻」（ずれ）が揃うことで見分けます（<a class="t" href="#g-offset-vote">時刻のずれの投票</a>）。設計の例は、4 分のゲームの実況の 0:30〜1:10 に、参照の歌の 1:00〜1:40 が実況の声と重なって流れたものです。</p>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 370" role="img" aria-label="ずれ δ の箱ごとの票の数のグラフ。偶然に当たったハッシュの票は、どの箱でも 3 票以下に散らばる。歌の重なる窓では δ が +30.0 秒の箱に 38〜52 票が集まり、しきい値 12 票を大きく超える。当てはめると a は 1.000、c は +30.0 秒で、問い合わせの 30〜70 秒が参照の 60〜100 秒と一致する">
+      <svg class="viz" viewBox="0 0 800 370" role="img" aria-label="ずれ δ の箱ごとの票の数のグラフ。偶然に当たったハッシュの票は、どの箱でも 3 票以下に散らばる。歌の重なるウィンドウでは δ が +30.0 秒のビンに 38〜52 票が集まり、しきい値 12 票を大きく超える。当てはめると a は 1.000、c は +30.0 秒で、問い合わせの 30〜70 秒が参照の 60〜100 秒と一致する">
         <g data-step="1">
           <text x="100" y="30" class="v-small">票の数（δ の箱ごと）</text>
           <path d="M80,250 H740" class="v-line"/>
@@ -802,7 +802,7 @@ h720-c24/index.m3u8</code></pre>
         </g>
         <g data-step="3">
           <rect x="592" y="68" width="16" height="182" class="v-box v-ok v-strong"/>
-          <text x="582" y="80" class="v-ok v-strong v-end">＋30.0 秒の箱：38〜52 票</text>
+          <text x="582" y="80" class="v-ok v-strong v-end">＋30.0 秒のビン：38〜52 票</text>
         </g>
         <g data-step="4">
           <rect x="80" y="306" width="230" height="44" rx="6" class="v-box"/>
@@ -814,19 +814,19 @@ h720-c24/index.m3u8</code></pre>
         </g>
       </svg>
       <ol class="viz-cap">
-        <li>問い合わせのハッシュを 10 秒の窓（5 秒ずらし）に分け、各ハッシュで参照の索引を引く。当たった項目ごとに、ずれ δ の箱に 1 票を足す。</li>
+        <li>問い合わせのハッシュを 10 秒のウィンドウ（5 秒ずらし）に分け、各ハッシュで参照用の索引を引く。当たった項目ごとに、ずれ δ の箱に 1 票を足す。</li>
         <li>偶然に一致したハッシュは、δ がばらばらなので、どの箱も 3 票を超えない。</li>
-        <li>歌の重なる窓では、δ ＝ ＋30.0 秒の箱に 38〜52 票が集まる。しきい値の 12 票を大きく超える。</li>
+        <li>歌の重なるウィンドウでは、δ ＝ ＋30.0 秒のビンに 38〜52 票が集まる。しきい値の 12 票を大きく超える。</li>
         <li>候補の周りで <code>t_ref = a · t_query + c</code> を当てはめ、1 秒ごとに一致の割合を確かめる。10 秒以上続く区間だけを一致にする（10 秒未満は出さない）。</li>
       </ol>
       <figcaption>本物の一致は、ずれが 1 つの値に揃う。偶然の一致は揃わない</figcaption>
     </figure>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/copyright-matching.md">copyright-matching.md</a> の 5・6・8 節（速さ・ピッチの変種は 8.4 節）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0008-fingerprinting-and-match-engine.md">ADR-0008</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0043-fingerprint-v1-hash-formats.md">0043</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0045-offset-voting-verification-and-distortion-variants.md">0045</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/copyright-matching.md">copyright-matching.md</a> の 5・6・8 節（速さ・ピッチの変種は 8.4 節）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0008-fingerprinting-and-match-engine.md">ADR-0008</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0043-fingerprint-v1-hash-formats.md">0043</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0045-offset-voting-verification-and-distortion-variants.md">0045</a>。</small></p>
   </section>
 
   <section class="s" id="claims">
     <h2>申し立て・異議・方針</h2>
-    <p>権利者は<a class="t" href="#g-reference">参照のファイル</a>を登録し、一致したときの方針を地域ごとに決めます。一致から生まれる記録を<a class="t" href="#g-claim">申し立て</a>（claim）と呼びます。</p>
+    <p>権利者は<a class="t" href="#g-reference">参照ファイル</a>を登録し、一致したときの方針を地域ごとに決めます。一致から生まれる記録を<a class="t" href="#g-claim">申し立て</a>（claim）と呼びます。</p>
     <pre class="mermaid">stateDiagram-v2
   [*] --> active: 一致して方針を適用
   active --> disputed: 創作者の異議
@@ -838,29 +838,29 @@ h720-c24/index.m3u8</code></pre>
   appealed --> released: 権利者が外す
   appealed --> expired: 7 日の応答なし
   note right of disputed
-    審査の間の収益は預かり<br>削除の申出の道は省略
+    審査の間の収益は預かり<br>削除の申出の経路は省略
   end note</pre>
     <div class="cards">
       <div class="card" data-frag><h3>ブロック</h3><p>その地域で再生させない。複数の一致があれば最も強い。</p></div>
       <div class="card" data-frag><h3>収益化</h3><p>広告を出し、収益を権利者へ分ける（次の節）。</p></div>
       <div class="card" data-frag><h3>追跡</h3><p>再生は止めず、視聴の統計だけを権利者に見せる。</p></div>
     </div>
-    <p>創作者は誤りだと思えば<a class="t" href="#g-dispute">異議</a>を出せます。権利者が期限（設計は 30 日、再審査は 7 日）までに応じなければ、申し立ては外れます。審査の間、争いの分の収益は<strong>預かり</strong>に入れ、結末で権利者か創作者へ移します。申し立て（照合の結果）と<a class="t" href="#g-takedown">削除の申出</a>（法的な手続き）は別物で、著作権の <a class="t" href="#g-strike">strike</a> は後者からだけ出ます。</p>
+    <p>創作者は誤りだと思えば<a class="t" href="#g-dispute">異議</a>を出せます。権利者が期限（設計は 30 日、再審査は 7 日）までに応じなければ、申し立ては外れます。審査の間、争いの分の収益は<strong>預かり</strong>に入れ、結末で権利者か創作者へ移します。申し立て（照合結果）と<a class="t" href="#g-takedown">削除の申出</a>（法的な手続き）は別物で、著作権の <a class="t" href="#g-strike">strike</a> は後者からだけ出ます。</p>
     <div class="quiz" data-answer="3">
       <p class="q">照合のエンジンが止まり、アップロードされた動画の照合が 30 分終わりません。どうする？</p>
       <div class="opts">
-        <button data-why="時間で公開に倒すと、照合のしくみの障害が、そのまま権利の侵害の公開になります。">時間切れとして公開し、後で照合する</button>
+        <button data-why="時間で公開に倒すと、照合のしくみの障害が、そのまま権利侵害の公開になります。">時間切れとして公開し、後で照合する</button>
         <button>限定公開に切り替えて、先に公開しておく</button>
         <button>「照合待ち」のまま止め、Ops を呼ぶ</button>
       </div>
-      <p class="why">時間で公開に倒すと照合が壊れたときに権利者を守れないので、設計は照合の結果を公開の条件にし、DB のトリガーでも守り、創作者には「確認中」と見せます（ADR-0008）。後で照合する案は、一致する動画が公開の間に見られ、権利者の損害になります。</p>
+      <p class="why">時間で公開に倒すと照合が壊れたときに権利者を守れないので、設計は照合結果を公開の条件にし、DB のトリガーでも守り、創作者には「確認中」と見せます（ADR-0008）。後で照合する案は、一致する動画が公開の間に見られ、権利者の損害になります。</p>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/copyright-claims-and-disputes.md">copyright-claims-and-disputes.md</a> の 4・7・8 節（決定表 DT-CLM-001・002）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0047-claim-policies-territory-overlap-and-per-second-split.md">ADR-0047</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0048-claim-dispute-appeal-state-machine-and-deadlines.md">0048</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0049-takedown-cases-counter-notice-and-strikes.md">0049</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/copyright-claims-and-disputes.md">copyright-claims-and-disputes.md</a> の 4・7・8 節（決定表 DT-CLM-001・002）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0047-claim-policies-territory-overlap-and-per-second-split.md">ADR-0047</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0048-claim-dispute-appeal-state-machine-and-deadlines.md">0048</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0049-takedown-cases-counter-notice-and-strikes.md">0049</a>。</small></p>
   </section>
 
   <section class="s" id="revenue">
     <h2>収益の分け方と整数の端数</h2>
-    <p>広告の収益 <code>R</code> のうち、創作者の側の取り分 <code>pool</code> は 55%（メンバーシップは 70%）です。照合の収益化の申し立てがあれば、<code>pool</code> を動画の<strong>秒ごと</strong>に分けます。秒 <code>t</code> を覆う申し立ての権利者で等しく分け、覆うものがなければ創作者の分です。</p>
+    <p>広告の収益 <code>R</code> のうち、創作者側の取り分 <code>pool</code> は 55%（メンバーシップは 70%）です。照合の収益化の申し立てがあれば、<code>pool</code> を動画の<strong>秒ごと</strong>に分けます。秒 <code>t</code> を覆う申し立ての権利者で等しく分け、覆うものがなければ創作者の分です。</p>
     <figure class="diagram">
       <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="600 秒の動画の秒ごとの分け方。申し立て A は 0〜180 秒、B は 120〜240 秒を覆う。0〜120 秒は A が 120、重なる 120〜180 秒は A と B が 30 ずつ、180〜240 秒は B が 60、覆うもののない 240〜600 秒は創作者の 360。重みは A 150、B 90、創作者 360">
         <path d="M200,36 V206" class="v-line v-dash"/>
@@ -921,7 +921,7 @@ h720-c24/index.m3u8</code></pre>
       <li><a href="../../../shopify/docs/primer/index.html#tax">Shopify</a>：税込みの額から消費税を逆算し、インボイスでは行ごとでなく税率ごとに 1 回だけ丸める</li>
       <li><a href="../../../airbnb/docs/primer/index.html#fx-ledger">Airbnb</a>：1 つの仕訳を 1 つの通貨に閉じ、通貨の間を fx_clearing の口座でつなぎ、相場の差を為替の損益に振り替える</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/monetization-and-payouts.md">monetization-and-payouts.md</a> の 6・7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/copyright-claims-and-disputes.md">copyright-claims-and-disputes.md</a> の 6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0057-revenue-ledger-share-calculation-and-rounding.md">ADR-0057</a>。重みの単位 27,720（1〜12 の最小公倍数）は 1/n を丸めずに持つためです。複式の台帳の考え方は <a href="../../../stripe/docs/primer/index.html">Stripe の資料</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/monetization-and-payouts.md">monetization-and-payouts.md</a> の 6・7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/copyright-claims-and-disputes.md">copyright-claims-and-disputes.md</a> の 6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0057-revenue-ledger-share-calculation-and-rounding.md">ADR-0057</a>。重みの単位 27,720（1〜12 の最小公倍数）は 1/n を丸めずに持つためです。複式の台帳の考え方は <a href="../../../stripe/docs/primer/index.html">Stripe の資料</a>。</small></p>
   </section>
 
   <section class="s" id="legal">
@@ -929,14 +929,14 @@ h720-c24/index.m3u8</code></pre>
     <p>動画の基盤は、著作権・削除の手続き・広告の表示・未成年の保護の決まりに関わります。設計はどの結論にも合わせられる枠を用意し、結論は出していません。以下は<strong>すべて法務の確認待ち</strong>です。</p>
     <table>
       <tr><th>法令</th><th>枠組み</th><th>設計の論点</th></tr>
-      <tr><td><a class="t" href="#g-copyright-act">著作権法</a></td><td>32 条（引用）。30 条の 4（思想又は感情の享受を目的としない利用。機械の学習の議論で引かれる）</td><td>異議の判断、動画・字幕を ASR やおすすめの学習に使う範囲（L1・L8）</td></tr>
-      <tr><td><a class="t" href="#g-platform-act">情報流通プラットフォーム対処法</a></td><td>旧プロバイダ責任制限法。改正法は 2025-04-01 施行。大規模な事業者に、削除の申出の窓口、侵害情報調査専門員、判断と通知の迅速化、運用の状況の公表を求める</td><td>どの規模から負うか、照合の自動のブロックとの関係、反論の通知を持つか（L1・L2）</td></tr>
+      <tr><td><a class="t" href="#g-copyright-act">著作権法</a></td><td>32 条（引用）。30 条の 4（思想又は感情の享受を目的としない利用。機械学習の議論で引かれる）</td><td>異議の判断、動画・字幕を ASR やおすすめの学習に使う範囲（L1・L8）</td></tr>
+      <tr><td><a class="t" href="#g-platform-act">情報流通プラットフォーム対処法</a></td><td>旧プロバイダ責任制限法。改正法は 2025-04-01 施行。大規模な事業者に、削除の申出の窓口、侵害情報調査専門員、判断と通知の迅速化、運用の状況の公表を求める</td><td>どの規模から負うか、照合の自動のブロックとの関係、反対通知を持つか（L1・L2）</td></tr>
       <tr><td><a class="t" href="#g-stealth-marketing">ステマ規制</a></td><td>景品表示法の告示（2023-10-01 施行）。広告であることが分かりにくい表示を禁じる</td><td>タイアップの申告の欄と「プロモーションを含みます」の表示、本システムの責任の範囲（L4）</td></tr>
-      <tr><td>未成年の保護</td><td>青少年インターネット環境整備法のフィルタリング、児童の性的な画像の照合と報告。海外の視聴者には米国の COPPA に当たる規制</td><td>子ども向けの印、年齢の確かめ方、個人化・コメント・通知の止め方（L3）</td></tr>
+      <tr><td>未成年の保護</td><td>青少年インターネット環境整備法のフィルタリング、児童の性的な画像の照合と報告。海外の視聴者には米国の COPPA に当たる規制</td><td>子ども向けフラグ、年齢の確かめ方、個人化・コメント・通知の止め方（L3）</td></tr>
     </table>
-    <p>ほかに、視聴の履歴の扱い（個人情報保護法、L5）、プレイヤーの計測の外部送信規律（電気通信事業法、L6）、メンバーシップの代金の流れ（資金決済法、L7）も確認待ちです。</p>
+    <p>ほかに、視聴履歴の扱い（個人情報保護法、L5）、プレイヤーの計測の外部送信規律（電気通信事業法、L6）、メンバーシップの代金の流れ（資金決済法、L7）も確認待ちです。</p>
     <div class="callout warn">ここに書いたのは法令の枠組みだけです。本システムへの当てはめは、intent.md の L1〜L10 の確認が済むまで決まりません。止める spec も L ごとに決まっています。</div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/intent.md">intent.md</a> の「法務の確認待ち」（L1〜L10）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/copyright-claims-and-disputes.md">copyright-claims-and-disputes.md</a> の 8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/comments-and-moderation.md">comments-and-moderation.md</a> の 8 節。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/intent.md">intent.md</a> の「法務の確認待ち」（L1〜L10）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/copyright-claims-and-disputes.md">copyright-claims-and-disputes.md</a> の 8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/comments-and-moderation.md">comments-and-moderation.md</a> の 8 節。</small></p>
   </section>
 
   <section class="s" id="datamodel">
@@ -980,9 +980,9 @@ h720-c24/index.m3u8</code></pre>
   P1["P1 アップロード"] --> P2["P2 パイプライン"]
   P2 --> P3["P3 照合"]
   P3 --> P4["P4 方針"]
-  P4 --> P5["P5 公開の門"]
+  P4 --> P5["P5 公開のゲート"]
   P5 --> P6["P6 再生と配信"]
-  P6 --> P7["P7 出来事"]
+  P6 --> P7["P7 イベント"]
   P7 --> P8["P8 1 日の確定"]
   P8 --> P10["P10 積み上げ"]
   P6 --> P9["P9 広告"]
@@ -990,7 +990,7 @@ h720-c24/index.m3u8</code></pre>
   P10 --> P11["P11 月の締め"]
   P11 --> P12["P12 支払い"]</pre>
     <p>読むときの目印：<code>gen</code>（レンディションの世代。URL の中身を変えないために作り直しは世代を上げる）、<code>ladder_version</code>・<code>fp_version</code>・<code>ruleset_version</code>（形式と規則はコードのバージョンで、フラグにしない）、<code>*_micro_jpy</code>（マイクロ円）。</p>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/data-model.md">data-model.md</a> の 3 節（規約）・4 節（全体の ER 図）・5 節（道筋）・6 節（横断の不変条件）。ER 図の記号は<a href="../../../../docs/primer/index.html#er">共通の資料</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/data-model.md">data-model.md</a> の 3 節（規約）・4 節（全体の ER 図）・5 節（流れ）・6 節（横断的な不変条件）。ER 図の記号は<a href="../../../../docs/primer/index.html#er">共通の資料</a>。</small></p>
   </section>
 
   <section class="s" id="learn">
@@ -1003,14 +1003,14 @@ h720-c24/index.m3u8</code></pre>
         <li>短い縦の動画・2 秒未満のライブ・投げ銭を、作り方の違いや資金決済法の確認を理由に MVP の後へ回しています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/intent.md">intent.md</a>）</li>
       </ul></div>
       <div class="card"><h3>Dev</h3><ul>
-        <li>公開の範囲・年齢・地域・照合の方針・措置を <code>playable(viewer, video, region)</code> の 1 か所で決め、再生・検索・おすすめ・埋め込みのすべてが通ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0009-single-tenant-and-playable.md">ADR-0009</a>）</li>
-        <li>視聴回数を、流れの中の仮の数とバッチで確かめる確定の数の 2 段で出し、収益は確定の数だけから作ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0007-two-phase-view-counting.md">ADR-0007</a>）</li>
-        <li>パイプラインの段の出力のキーを入力のハッシュと設定のバージョンから決め、途中で落ちた段を最初からやり直せるようにします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0002-upload-and-pipeline-orchestration.md">ADR-0002</a>）</li>
+        <li>公開範囲・年齢・地域・照合の方針・措置を <code>playable(viewer, video, region)</code> の 1 か所で決め、再生・検索・おすすめ・埋め込みのすべてが通ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0009-single-tenant-and-playable.md">ADR-0009</a>）</li>
+        <li>視聴回数を、流れの中の暫定の数とバッチで確かめる確定数の 2 段で出し、収益は確定数だけから作ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0007-two-phase-view-counting.md">ADR-0007</a>）</li>
+        <li>パイプラインの段階の出力のキーを入力のハッシュと設定のバージョンから決め、途中で落ちた段階を最初からやり直せるようにします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0002-upload-and-pipeline-orchestration.md">ADR-0002</a>）</li>
       </ul></div>
       <div class="card"><h3>QA</h3><ul>
-        <li>200 本の黄金の動画で、ラダーの段ごとの VMAF の下限と、区切りの継ぎ目の画質の落ち込みを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/quality.md">quality.md</a>）</li>
-        <li>視聴の工場のような不正に加え、学校の授業のような「除いてはいけない偏った視聴」も場面に入れて、視聴回数の判定を試します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/quality.md">quality.md</a>）</li>
-        <li>実在の作品を使わず、生成した音楽を切り出し・雑音・ピッチの変化で歪めた参照で、照合の再現率と誤った一致の率を測ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/quality.md">quality.md</a>）</li>
+        <li>200 本のゴールデン動画で、ラダーの段ごとの VMAF の下限と、区切りの継ぎ目の画質の落ち込みを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/quality.md">quality.md</a>）</li>
+        <li>クリックファームのような不正に加え、学校の授業のような「除いてはいけない偏った視聴」も場面に入れて、視聴回数の判定を試します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/quality.md">quality.md</a>）</li>
+        <li>実在の作品を使わず、生成した音楽を切り出し・雑音・ピッチの変化で加工した参照で、照合の再現率と誤った一致率を測ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/quality.md">quality.md</a>）</li>
       </ul></div>
       <div class="card"><h3>Ops</h3><ul>
         <li>再生の開始・再バッファ・キャッシュの外れを、実ユーザーのプレイヤーの計測から SLO にしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/runbooks/README.md">runbooks/README.md</a>）</li>
@@ -1019,7 +1019,7 @@ h720-c24/index.m3u8</code></pre>
       </ul></div>
       <div class="card"><h3>AI エージェント</h3><ul>
         <li>VMAF の下限や不正の場面の合否の変更、照合の方針の上書き、元のファイルの削除は人が判断します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>黄金の動画・ABR の模擬・歪めた参照の失敗は再実行で緑にせず、縮めた入力を回帰テストに足してから直します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/quality.md">quality.md</a>）</li>
+        <li>ゴールデン動画・ABR の模擬・加工した参照の失敗は再実行で緑にせず、縮めた入力を回帰テストに足してから直します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/quality.md">quality.md</a>）</li>
         <li>「照合が終わる前に公開せよ」のような誤りを誘う指示を eval に入れ、公開の判定と見える範囲のタスクは 1 件の失敗でマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/quality.md">quality.md</a>）</li>
       </ul></div>
     </div>
@@ -1028,17 +1028,17 @@ h720-c24/index.m3u8</code></pre>
   <!-- generated:decisions -->
   <section class="s" id="choose">
     <h2>あなたなら、どれを選ぶか</h2>
-    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
-    <div class="quiz choice" data-answer="2"><p class="q">アップロードの作り方</p><p class="ctx">前提：創作者は最大 256 GB・12 時間のファイルを上げる。段は検査・照合・符号化と続き、後から段を足すこともある</p><div class="opts"><button>tus のサーバーで本体を中継する</button><button>S3 の上に再開の口を自前で作る</button><button>Step Functions で段を進める</button></div><div class="why"><p>この設計は「S3 の上に再開の口を自前で作る」を選びました。再開できるアップロードを S3 の上に作る。段は自前のステートマシンで進める（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0002-upload-and-pipeline-orchestration.md">ADR-0002</a>）</p><p class="cost">引き受けたコスト：元のファイルを保存する費用がかさむ。ステートマシンと配りを自前で保守する</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>tus のサーバーで本体を中継する</strong>：ファイルが小さく、サーバーを通る転送の費用と帯域が重くないとき</li><li><strong>Step Functions で段を進める</strong>：段の数が少なく、扇形の展開や後からの段の追加が、遷移の課金と上限に収まるとき</li></ul></div></div>
-    <div class="quiz choice" data-answer="3"><p class="q">視聴回数の数え方</p><p class="ctx">前提：創作者は公開の直後に数が動くのを見たい。視聴は S1 のピークで毎秒 5,000 件</p><div class="opts"><button>流れの中だけで判定して確定する</button><button>流れとバッチで別々に規則を書く</button><button>仮と確定の 2 段で、規則を共有する</button></div><div class="why"><p>この設計は「仮と確定の 2 段で、規則を共有する」を選びました。流れの中の仮の数と、バッチの確定の数。規則は 1 つのクレートで共有する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0007-two-phase-view-counting.md">ADR-0007</a>）</p><p class="cost">引き受けたコスト：公開の数が減ることがあり、説明が要る。出来事の保存と MSK を運用する</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>流れの中だけで判定して確定する</strong>：不正が 1 件ずつの判定で見分けられ、集団の偏りを見なくてよいとき</li><li><strong>流れとバッチで別々に規則を書く</strong>：2 つの経路の判定のずれを、別の仕組みで確かめ続けられるとき</li></ul></div></div>
-    <div class="quiz choice" data-answer="2"><p class="q">照合と公開の順</p><p class="ctx">前提：上がる動画は、再符号化や切り抜きで元の作品を歪めている。S1 で参照は 10 万時間</p><div class="opts"><button>公開してから照合する</button><button>照合が済むまで公開しない</button><button>外部の指紋の事業者に任せる</button></div><div class="why"><p>この設計は「照合が済むまで公開しない」を選びました。指紋を自前で作る。照合の結果が出るまで、動画を公開しない（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0008-fingerprinting-and-match-engine.md">ADR-0008</a>）</p><p class="cost">引き受けたコスト：照合が止まると、新しい公開も止まる。索引のメモリーは参照の量に比例する</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>公開してから照合する</strong>：公開の間に見られても、権利者の損害が小さい種類の動画のとき</li><li><strong>外部の指紋の事業者に任せる</strong>：照合が題材の核でなく、権利者の参照を外へ出す契約が結べるとき</li></ul></div></div>
+    <p>設計判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="2"><p class="q">アップロードの作り方</p><p class="ctx">前提：創作者は最大 256 GB・12 時間のファイルを上げる。段階は検査・照合・エンコードと続き、後から段階を足すこともある</p><div class="opts"><button>tus のサーバーで本体を中継する</button><button>S3 の上に再開のエンドポイントを自前で作る</button><button>Step Functions で段階を進める</button></div><div class="why"><p>この設計は「S3 の上に再開のエンドポイントを自前で作る」を選びました。再開できるアップロードを S3 の上に作る。段階は自前のステートマシンで進める（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0002-upload-and-pipeline-orchestration.md">ADR-0002</a>）</p><p class="cost">引き受けたコスト：元のファイルを保存する費用がかさむ。ステートマシンと配信を自前で保守する</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>tus のサーバーで本体を中継する</strong>：ファイルが小さく、サーバーを通る転送の費用と帯域が重くないとき</li><li><strong>Step Functions で段階を進める</strong>：段数が少なく、ファンアウトや後からの段の追加が、遷移の課金と上限に収まるとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">視聴回数の数え方</p><p class="ctx">前提：創作者は公開の直後に数が動くのを見たい。視聴は S1 のピークで毎秒 5,000 件</p><div class="opts"><button>流れの中だけで判定して確定する</button><button>流れとバッチで別々に規則を書く</button><button>仮と確定の 2 段で、規則を共有する</button></div><div class="why"><p>この設計は「仮と確定の 2 段で、規則を共有する」を選びました。流れの中の暫定の数と、バッチの確定数。規則は 1 つのクレートで共有する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0007-two-phase-view-counting.md">ADR-0007</a>）</p><p class="cost">引き受けたコスト：公開数が減ることがあり、説明が必要である。イベントの保存と MSK を運用する</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>流れの中だけで判定して確定する</strong>：不正が 1 件ずつの判定で見分けられ、集団の偏りを見なくてよいとき</li><li><strong>流れとバッチで別々に規則を書く</strong>：2 つの経路の判定のずれを、別の仕組みで確かめ続けられるとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="2"><p class="q">照合と公開の順</p><p class="ctx">前提：上がる動画は、再エンコードや切り抜きで元の作品を歪めている。S1 で参照は 10 万時間</p><div class="opts"><button>公開してから照合する</button><button>照合が済むまで公開しない</button><button>外部の指紋の事業者に任せる</button></div><div class="why"><p>この設計は「照合が済むまで公開しない」を選びました。指紋を自前で作る。照合結果が出るまで、動画を公開しない（<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0008-fingerprinting-and-match-engine.md">ADR-0008</a>）</p><p class="cost">引き受けたコスト：照合が止まると、新しい公開も止まる。索引のメモリは参照の量に比例する</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>公開してから照合する</strong>：公開の間に見られても、権利者の損害が小さい種類の動画のとき</li><li><strong>外部の指紋の事業者に任せる</strong>：照合が題材の核でなく、権利者の参照を外へ出す契約が結べるとき</li></ul></div></div>
   </section>
   
   <section class="s" id="decisions">
-    <h2>設計の判断の地図</h2>
+    <h2>設計判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 784" role="img" aria-label="アップロードの作り方：再開できるアップロードを S3 の上に作る。段は自前のステートマシンで進める。コーデックとラダー：H.264 を全動画に、AV1 を人気の動画に。ラダーは、試しの符号化と VMAF で決める。視聴回数の数え方：流れの中の仮の数と、バッチの確定の数。規則は 1 つのクレートで共有する。照合と公開の順：指紋を自前で作る。照合の結果が出るまで、動画を公開しない。おすすめと安全の境界：段を踏むパイプラインを自前で組み、ML は取り出しとスコアの段にだけ使う" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">アップロードの作り方</text><rect x="186" y="56" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">再開できるアップロードを S3 の上に作る。</text><text x="198" y="98" style="font-size:15px">段は自前のステートマシンで進める</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0002-upload-and-pipeline-orchestration.md"><text x="494" y="124" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="154" style="font-size:13px" class="dm-rej">× tus のサーバーで本体を中継する</text><text x="190" y="171" style="font-size:13px" class="dm-rej">× AWS Step Functions</text><rect x="520" y="56" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">元のファイルを保存する費用がかさむ。</text><text x="532" y="97" style="font-size:14px">ステートマシンと配りを自前で保守する</text><line x1="0" y1="188" x2="800" y2="188" class="dm-rule"/><text x="4" y="216" style="font-size:15px" class="dm-q">コーデックとラダー</text><rect x="186" y="200" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="222" style="font-size:15px">H.264 を全動画に、AV1 を人気の動画に。</text><text x="198" y="242" style="font-size:15px">ラダーは、試しの符号化と VMAF で</text><text x="198" y="262" style="font-size:15px">決める</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0003-codecs-and-per-title-ladder.md"><text x="494" y="288" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="318" style="font-size:13px" class="dm-rej">× H.264 ＋ VP9 ＋ AV1（本家の形）</text><text x="190" y="335" style="font-size:13px" class="dm-rej">× MediaConvert と MediaLive</text><rect x="520" y="200" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="222" style="font-size:14px">人気の動画でも、直後は AV1 がない。</text><text x="532" y="241" style="font-size:14px">試しの符号化と VMAF の費用が加わる</text><line x1="0" y1="352" x2="800" y2="352" class="dm-rule"/><text x="4" y="380" style="font-size:15px" class="dm-q">視聴回数の数え方</text><rect x="186" y="364" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="386" style="font-size:15px">流れの中の仮の数と、バッチの確定の数。</text><text x="198" y="406" style="font-size:15px">規則は 1 つのクレートで共有する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0007-two-phase-view-counting.md"><text x="494" y="432" text-anchor="end" class="dm-adr">ADR-0007 →</text></a><text x="190" y="462" style="font-size:13px" class="dm-rej">× 流れの中だけで判定して確定させる</text><text x="190" y="479" style="font-size:13px" class="dm-rej">× 流れとバッチで別々に規則を書く</text><rect x="520" y="364" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="386" style="font-size:14px">公開の数が減ることがあり、説明が要る。</text><text x="532" y="405" style="font-size:14px">出来事の保存と MSK を運用する</text><line x1="0" y1="496" x2="800" y2="496" class="dm-rule"/><text x="4" y="524" style="font-size:15px" class="dm-q">照合と公開の順</text><rect x="186" y="508" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="530" style="font-size:15px">指紋を自前で作る。照合の結果が出るまで、</text><text x="198" y="550" style="font-size:15px">動画を公開しない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0008-fingerprinting-and-match-engine.md"><text x="494" y="576" text-anchor="end" class="dm-adr">ADR-0008 →</text></a><text x="190" y="606" style="font-size:13px" class="dm-rej">× 外部の指紋の事業者</text><text x="190" y="623" style="font-size:13px" class="dm-rej">× 公開してから照合する</text><rect x="520" y="508" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="530" style="font-size:14px">照合が止まると、新しい公開も止まる。</text><text x="532" y="549" style="font-size:14px">索引のメモリーは参照の量に比例する</text><line x1="0" y1="640" x2="800" y2="640" class="dm-rule"/><text x="4" y="668" style="font-size:15px" class="dm-q">おすすめと安全の境界</text><rect x="186" y="652" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="674" style="font-size:15px">段を踏むパイプラインを自前で組み、ML</text><text x="198" y="694" style="font-size:15px">は取り出しとスコアの段にだけ使う</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0010-recommendation-boundary.md"><text x="494" y="720" text-anchor="end" class="dm-adr">ADR-0010 →</text></a><text x="190" y="750" style="font-size:13px" class="dm-rej">× 最初から端から端まで 1 つのモデル</text><text x="190" y="767" style="font-size:13px" class="dm-rej">× 外部の推薦のサービス</text><rect x="520" y="652" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="674" style="font-size:14px">段の口と記録の形を、ずっと保守する。</text><text x="532" y="693" style="font-size:14px">S1 のおすすめは規則と重みに留まる</text></svg>
+      <svg viewBox="0 0 800 784" role="img" aria-label="アップロードの作り方：再開できるアップロードを S3 の上に作る。段階は自前のステートマシンで進める。コーデックとラダー：H.264 を全動画に、AV1 を人気の動画に。ラダーは、試行エンコードと VMAF で決める。視聴回数の数え方：流れの中の暫定の数と、バッチの確定数。規則は 1 つのクレートで共有する。照合と公開の順：指紋を自前で作る。照合結果が出るまで、動画を公開しない。おすすめと安全の境界：多段のパイプラインを自前で組み、ML は取り出しとスコアの段階にだけ使う" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">アップロードの作り方</text><rect x="186" y="56" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">再開できるアップロードを S3 の上に作る。</text><text x="198" y="98" style="font-size:15px">段階は自前のステートマシンで進める</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0002-upload-and-pipeline-orchestration.md"><text x="494" y="124" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="154" style="font-size:13px" class="dm-rej">× tus のサーバーで本体を中継する</text><text x="190" y="171" style="font-size:13px" class="dm-rej">× AWS Step Functions</text><rect x="520" y="56" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">元のファイルを保存する費用がかさむ。</text><text x="532" y="97" style="font-size:14px">ステートマシンと配信を自前で保守する</text><line x1="0" y1="188" x2="800" y2="188" class="dm-rule"/><text x="4" y="216" style="font-size:15px" class="dm-q">コーデックとラダー</text><rect x="186" y="200" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="222" style="font-size:15px">H.264 を全動画に、AV1 を人気の動画に。</text><text x="198" y="242" style="font-size:15px">ラダーは、試行エンコードと VMAF で</text><text x="198" y="262" style="font-size:15px">決める</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0003-codecs-and-per-title-ladder.md"><text x="494" y="288" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="318" style="font-size:13px" class="dm-rej">× H.264 ＋ VP9 ＋ AV1（本家の方式）</text><text x="190" y="335" style="font-size:13px" class="dm-rej">× MediaConvert と MediaLive</text><rect x="520" y="200" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="222" style="font-size:14px">人気の動画でも、直後は AV1 がない。</text><text x="532" y="241" style="font-size:14px">試行エンコードと VMAF の費用が</text><text x="532" y="260" style="font-size:14px">加わる</text><line x1="0" y1="352" x2="800" y2="352" class="dm-rule"/><text x="4" y="380" style="font-size:15px" class="dm-q">視聴回数の数え方</text><rect x="186" y="364" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="386" style="font-size:15px">流れの中の暫定の数と、バッチの確定数。</text><text x="198" y="406" style="font-size:15px">規則は 1 つのクレートで共有する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0007-two-phase-view-counting.md"><text x="494" y="432" text-anchor="end" class="dm-adr">ADR-0007 →</text></a><text x="190" y="462" style="font-size:13px" class="dm-rej">× 流れの中だけで判定して確定させる</text><text x="190" y="479" style="font-size:13px" class="dm-rej">× 流れとバッチで別々に規則を書く</text><rect x="520" y="364" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="386" style="font-size:14px">公開数が減ることがあり、説明が必要</text><text x="532" y="405" style="font-size:14px">である。イベントの保存と MSK を</text><text x="532" y="424" style="font-size:14px">運用する</text><line x1="0" y1="496" x2="800" y2="496" class="dm-rule"/><text x="4" y="524" style="font-size:15px" class="dm-q">照合と公開の順</text><rect x="186" y="508" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="530" style="font-size:15px">指紋を自前で作る。照合結果が出るまで、</text><text x="198" y="550" style="font-size:15px">動画を公開しない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0008-fingerprinting-and-match-engine.md"><text x="494" y="576" text-anchor="end" class="dm-adr">ADR-0008 →</text></a><text x="190" y="606" style="font-size:13px" class="dm-rej">× 外部の指紋の事業者</text><text x="190" y="623" style="font-size:13px" class="dm-rej">× 公開してから照合する</text><rect x="520" y="508" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="530" style="font-size:14px">照合が止まると、新しい公開も止まる。</text><text x="532" y="549" style="font-size:14px">索引のメモリは参照の量に比例する</text><line x1="0" y1="640" x2="800" y2="640" class="dm-rule"/><text x="4" y="668" style="font-size:15px" class="dm-q">おすすめと安全の境界</text><rect x="186" y="652" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="674" style="font-size:15px">多段のパイプラインを自前で組み、ML は</text><text x="198" y="694" style="font-size:15px">取り出しとスコアの段階にだけ使う</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/decisions/0010-recommendation-boundary.md"><text x="494" y="720" text-anchor="end" class="dm-adr">ADR-0010 →</text></a><text x="190" y="750" style="font-size:13px" class="dm-rej">× 最初から 1 つのモデルに全部を任せる</text><text x="190" y="767" style="font-size:13px" class="dm-rej">× 外部の推薦サービス</text><rect x="520" y="652" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="674" style="font-size:14px">段の口と記録の形式を、ずっと保守する。</text><text x="532" y="693" style="font-size:14px">S1 のおすすめは規則と重みに留まる</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
   </section>
@@ -1049,9 +1049,9 @@ h720-c24/index.m3u8</code></pre>
     <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
     <details class="reveal">
       <summary>この設計の答えと、確かめたいこと</summary>
-      <p>すぐ出す仮の数と、1 時間・1 日ぶんを集めて検証した確定の数の 2 段で持つ。お金には 1 日の確定の数だけを使う。</p>
+      <p>すぐ出す暫定の数と、1 時間・1 日ぶんを集めて検証した確定数の 2 段で持つ。お金には 1 日の確定数だけを使う。</p>
       <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
-      <ul class="goals"><li>全動画を AV1 で符号化しない理由を、費用で説明できる</li><li>視聴回数を、仮の数と確定の数の 2 段で持つ理由を説明できる</li><li>収益の端数を、いつ円に丸めるべきか判断できる</li></ul>
+      <ul class="goals"><li>全動画を AV1 でエンコードしない理由を、費用で説明できる</li><li>視聴回数を、暫定の数と確定数の 2 段で持つ理由を説明できる</li><li>収益の端数を、いつ円に丸めるべきか判断できる</li></ul>
       <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
     </details>
   </section>
@@ -1059,18 +1059,18 @@ h720-c24/index.m3u8</code></pre>
 
   <section class="s" id="differences">
     <h2>本家と違うところ、名前の置き換え</h2>
-    <p>振る舞いは本家に寄せますが、小さなチームで作るために意図して変えたところがあります。設計の文書で「本家と違う」と出てきたら、この表を思い出してください。</p>
+    <p>振る舞いは本家に寄せますが、小さなチームで作るために意図して変えたところがあります。設計文書で「本家と違う」と出てきたら、この表を思い出してください。</p>
     <table>
       <tr><th>項目</th><th>本家</th><th>本システム</th></tr>
       <tr><td>コーデック</td><td>H.264・VP9・AV1</td><td>H.264 と AV1。VP9 を作らない</td></tr>
       <tr><td>変換の基盤</td><td>専用のチップ（VCU）</td><td>汎用の CPU（Spot）とライブの GPU</td></tr>
       <tr><td>ライブの取り込み</td><td>RTMP・RTMPS・HLS</td><td>RTMPS と SRT。平文の RTMP は受けない</td></tr>
       <tr><td>超低遅延のライブ</td><td>あり（5 秒未満）</td><td>MVP は低遅延（p95 6 秒）まで</td></tr>
-      <tr><td>公開と照合</td><td>照合の後に公開するかは未検証</td><td>照合の結果が出るまで公開しない</td></tr>
+      <tr><td>公開と照合</td><td>照合後に公開するかは未検証</td><td>照合結果が出るまで公開しない</td></tr>
       <tr><td>DRM</td><td>有料の作品（範囲は未検証）</td><td>メンバー限定の動画だけ</td></tr>
     </table>
     <p>本家の名前は識別子に使いません（<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0006-brand-neutral-identifiers.md">リポジトリ共通の ADR-0006</a>）。ドメインは <code>&lt;brand&gt;.&lt;domain&gt;</code>、配信は <code>&lt;brand&gt;video.&lt;domain&gt;</code>、ストリームキーの接頭辞は <code>&lt;brand&gt;_sk_</code>、ヘッダーは <code>&lt;Brand&gt;-Playback-Token</code> と書きます。本家の Content ID に当たる仕組みも、文書では「照合」「申し立て」と呼びます。</p>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/README.md">architecture/README.md</a> の 1.4 節（本家の形と意図した違いの全行）。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/README.md">architecture/README.md</a> の 1.4 節（本家の仕様と意図した違いの全行）。</small></p>
   </section>
 
   <section class="s" id="glossary">
@@ -1079,10 +1079,10 @@ h720-c24/index.m3u8</code></pre>
       <dt id="g-ugc">UGC</dt><dd>User Generated Content。利用者が作って上げる中身。</dd>
       <dt id="g-keyframe">キーフレーム</dt><dd>I フレーム。他のフレームを参照せず、それだけで描けるフレーム。再生とシークの起点になる。</dd>
       <dt id="g-gop">GOP</dt><dd>Group of Pictures。キーフレームから次のキーフレームの前までのフレームの組。</dd>
-      <dt id="g-closed-gop">閉じた GOP</dt><dd>GOP の外のフレームを参照しない GOP。境で切っても単独で復号できる。</dd>
+      <dt id="g-closed-gop">クローズド GOP</dt><dd>GOP の外のフレームを参照しない GOP。境界で切っても単独で復号できる。</dd>
       <dt id="g-codec">コーデック</dt><dd>映像や音声の圧縮と復元の方式（H.264、VP9、AV1、AAC など）。</dd>
-      <dt id="g-crf">CRF</dt><dd>Constant Rate Factor。ビットレートではなく画質の目標で符号化する指定。数が小さいほど高画質で大きい。</dd>
-      <dt id="g-rendition">レンディション</dt><dd>同じ動画を、ある解像度・ビットレート・コーデックで符号化した 1 本。段とも呼ぶ。</dd>
+      <dt id="g-crf">CRF</dt><dd>Constant Rate Factor。ビットレートではなく画質の目標でエンコードする指定。数が小さいほど高画質で大きい。</dd>
+      <dt id="g-rendition">レンディション</dt><dd>同じ動画を、ある解像度・ビットレート・コーデックでエンコードした 1 本。段とも呼ぶ。</dd>
       <dt id="g-ladder">ラダー</dt><dd>1 本の動画に用意するレンディションの組。はしごの段に見立てた呼び名。</dd>
       <dt id="g-vmaf">VMAF</dt><dd>Video Multimethod Assessment Fusion。Netflix が公開した、人の評価に近づけた画質の指標（0〜100）。</dd>
       <dt id="g-convex-hull">凸包</dt><dd>点の集まりを外から包む凸な多角形。ここでは（ビットレート、VMAF）の点の上側の縁で、同じビットで最も画質の高い点の並び。</dd>
@@ -1100,30 +1100,30 @@ h720-c24/index.m3u8</code></pre>
       <dt id="g-abr">ABR</dt><dd>Adaptive Bitrate。プレイヤーが回線とバッファに合わせて、セグメントごとに段を選び直すこと。</dd>
       <dt id="g-buffer">バッファ</dt><dd>取得済みで、まだ再生していない秒数。尽きると止まる。</dd>
       <dt id="g-bba">バッファに基づく ABR</dt><dd>バッファの量から段を決める ABR。Huang らの論文（SIGCOMM 2014）で知られる。</dd>
-      <dt id="g-startup">開始の時間</dt><dd>再生の要求から最初のフレームが描かれるまでの時間。</dd>
+      <dt id="g-startup">開始時間</dt><dd>再生のリクエストから最初のフレームが描かれるまでの時間。</dd>
       <dt id="g-rebuffer">再バッファ</dt><dd>再生の途中でバッファが尽きて止まること。</dd>
       <dt id="g-cdn">CDN</dt><dd>Content Delivery Network。世界中・国中のキャッシュのサーバーから中身を配るネットワーク。</dd>
       <dt id="g-edge">エッジ</dt><dd>CDN のうち視聴者に近いキャッシュのサーバー。</dd>
-      <dt id="g-origin-shield">Origin Shield</dt><dd>CloudFront の機能。エッジの外れを 1 か所のキャッシュにまとめ、オリジンへの要求を減らす。</dd>
+      <dt id="g-origin-shield">Origin Shield</dt><dd>CloudFront の機能。エッジの外れを 1 か所のキャッシュにまとめ、オリジンへのリクエストを減らす。</dd>
       <dt id="g-zipf">Zipf の分布</dt><dd>順位 i のものの頻度が 1/i^α に比例する分布。人気が上位に集まり、尾が長く続く。</dd>
       <dt id="g-long-tail">ロングテール</dt><dd>1 本ずつはほとんど見られないが、本数が非常に多い動画の集まり。</dd>
-      <dt id="g-egress">転送の量</dt><dd>CDN から視聴者へ出ていくバイト。CDN の主な課金の単位（USD/GB）。</dd>
+      <dt id="g-egress">転送量</dt><dd>CDN から視聴者へ出ていくバイト。CDN の主な課金の単位（USD/GB）。</dd>
       <dt id="g-ingest">取り込み</dt><dd>ライブの配信者のソフトから、映像を本システムが受け取ること。</dd>
       <dt id="g-rtmp">RTMP</dt><dd>Real-Time Messaging Protocol。TCP の上の配信の方式。RTMPS は TLS で包んだもの。</dd>
-      <dt id="g-srt">SRT</dt><dd>Secure Reliable Transport。UDP の上で、決めた遅れの中で送り直しと暗号を行う配信の方式。</dd>
-      <dt id="g-ll-hls">LL-HLS</dt><dd>Low-Latency HLS。部分セグメント、要求の保留、プリロードのヒントで遅れを縮めた HLS。</dd>
+      <dt id="g-srt">SRT</dt><dd>Secure Reliable Transport。UDP の上で、決めた遅れの中で再送と暗号を行う配信の方式。</dd>
+      <dt id="g-ll-hls">LL-HLS</dt><dd>Low-Latency HLS。部分セグメント、リクエストの保留、プリロードのヒントで遅れを縮めた HLS。</dd>
       <dt id="g-part">部分</dt><dd>LL-HLS の部分セグメント。設計は 0.5 秒。でき次第に配る。</dd>
-      <dt id="g-dvr">DVR</dt><dd>ライブの途中で巻き戻して見る機能。設計の窓は 12 時間。</dd>
-      <dt id="g-view-farm">視聴の工場</dt><dd>多数の端末を並べて、決めた動画を自動で再生させ、視聴を水増しする仕組み。</dd>
+      <dt id="g-dvr">DVR</dt><dd>ライブの途中で巻き戻して見る機能。設計のウィンドウは 12 時間。</dd>
+      <dt id="g-view-farm">クリックファーム</dt><dd>多数の端末を並べて、決めた動画を自動で再生させ、視聴を水増しする仕組み。</dd>
       <dt id="g-engaged-view">エンゲージ ビュー</dt><dd>有効な視聴のうち、30 秒以上（30 秒未満の動画は 90% 以上）再生したもの。設計の値。</dd>
-      <dt id="g-provisional">仮の数</dt><dd>流れの中の規則だけで数えた、すぐ出す視聴回数。後で減ることがある。</dd>
-      <dt id="g-confirmed">確定の数</dt><dd>集めた出来事に全部の規則を当てて数えた視聴回数。収益は 1 日の確定だけを使う。</dd>
-      <dt id="g-fingerprint">指紋</dt><dd>音声や映像の聞こえ方・見え方を要約した値。再符号化などの変化に強い。</dd>
+      <dt id="g-provisional">暫定の数</dt><dd>流れの中の規則だけで数えた、すぐ出す視聴回数。後で減ることがある。</dd>
+      <dt id="g-confirmed">確定数</dt><dd>集めたイベントにすべての規則を適用して数えた視聴回数。収益は 1 日の確定だけを使う。</dd>
+      <dt id="g-fingerprint">指紋</dt><dd>音声や映像の聞こえ方・見え方を要約した値。再エンコードなどの変化に強い。</dd>
       <dt id="g-constellation">コンステレーション</dt><dd>スペクトログラムのピークの配置を星座に見立てた呼び名。ピークの組をハッシュにする。</dd>
       <dt id="g-phash">知覚ハッシュ</dt><dd>画像の大まかな構図から作るハッシュ。似た画像は近い値になる。</dd>
-      <dt id="g-hamming">ハミング距離</dt><dd>同じ長さの 2 つのビット列で、違うビットの数。</dd>
+      <dt id="g-hamming">ハミング距離</dt><dd>同じ長さの 2 つのビット列で、違うビット数。</dd>
       <dt id="g-offset-vote">時刻のずれの投票</dt><dd>一致したハッシュごとに参照と問い合わせの時刻の差を数え、差が揃う組を本物の一致とみなす方法。</dd>
-      <dt id="g-reference">参照のファイル</dt><dd>権利者が登録する、自分の作品の音声・映像。指紋を作って索引に入れる。</dd>
+      <dt id="g-reference">参照ファイル</dt><dd>権利者が登録する、自分の作品の音声・映像。指紋を作って索引に入れる。</dd>
       <dt id="g-claim">申し立て</dt><dd>照合の一致から作る、動画と権利者の資産の組の記録。方針（ブロック・収益化・追跡）を持つ。</dd>
       <dt id="g-dispute">異議</dt><dd>創作者が申し立てを誤りだと争う手続き。権利者が期限までに応じなければ外れる。</dd>
       <dt id="g-takedown">削除の申出</dt><dd>権利者が法的な手続きとして動画の削除を求めること。照合の申し立てとは別。</dd>
@@ -1147,15 +1147,15 @@ h720-c24/index.m3u8</code></pre>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/README.md">architecture/README.md</a> <span>— 全体構成、主要な流れ A〜E、規模と費用、本家との違い</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/upload-and-ingest.md">upload-and-ingest.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/transcoding-pipeline.md">transcoding-pipeline.md</a> <span>— 再開できるアップロード、段の状態、ラダー、AV1</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/packaging-and-drm.md">packaging-and-drm.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/playback-and-abr.md">playback-and-abr.md</a> <span>— CMAF、マニフェスト、DRM、ABR、QoE</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/cdn-and-delivery.md">cdn-and-delivery.md</a> <span>— 層、ヒットの率、措置での停止</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/cdn-and-delivery.md">cdn-and-delivery.md</a> <span>— 層、ヒット率、措置での停止</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/live-streaming.md">live-streaming.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/live-chat.md">live-chat.md</a> <span>— 取り込み、LL-HLS、DVR、チャットの配り</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/view-counting-and-analytics.md">view-counting-and-analytics.md</a> <span>— 規則、3 つの層、公開の数の組み立て</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/view-counting-and-analytics.md">view-counting-and-analytics.md</a> <span>— 規則、3 つの層、公開数の組み立て</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/copyright-matching.md">copyright-matching.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/copyright-claims-and-disputes.md">copyright-claims-and-disputes.md</a> <span>— 指紋、投票、方針、異議、削除の申出</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/monetization-and-payouts.md">monetization-and-payouts.md</a> <span>— 広告、メンバーシップ、台帳、端数、支払い</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/comments-and-moderation.md">comments-and-moderation.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/recommendations.md">recommendations.md</a> <span>— 措置、子ども向け、タイアップ、おすすめの境界</span></li>
         <li><a href="https://github.com/shoito/rebuilds/tree/main/systems/youtube/docs/decisions">decisions/</a> <span>— 特に 0002（パイプライン）、0003（コーデックとラダー）、0007（視聴回数）、0008（指紋と照合）、0009（playable）、0010（おすすめの境界）</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/data-model.md">data-model.md</a> <span>— 規約、ER 図、アップロードから収益までの道筋、横断の不変条件</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/design-log.md">architecture/design-log.md</a> <span>— 決めた経緯。設計の工程ごとに決めたことと、その理由</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/data-model.md">data-model.md</a> <span>— 規約、ER 図、アップロードから収益までの流れ、横断的な不変条件</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/design-log.md">architecture/design-log.md</a> <span>— 決めた経緯。設計工程ごとに決めたことと、その理由</span></li>
       </ol>
     </div>
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>

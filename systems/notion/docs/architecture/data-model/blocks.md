@@ -1,6 +1,6 @@
 # Data model: ブロック・ページ・中身
 
-ブロックの表と、ページに付く履歴・ファイル。各シャード（`shardNNN`）に置く。規約は [data-model.md](../data-model.md) の 1 節、木の不変条件は同じ文書の 4 節にある。
+ブロックの表と、ページに付く履歴・ファイル。各シャード（`shardNNN`）に置く。規約は [data-model.md](../data-model.md) の 1 節、ツリーの不変条件は同じ文書の 4 節にある。
 
 ## ER 図
 
@@ -30,7 +30,7 @@ erDiagram
     uuid_array content "子の ID の並び"
     uuid synced_from "同期ブロックの元"
     boolean alive "偽なら削除済み"
-    timestamptz trashed_at "ゴミ箱の根だけ"
+    timestamptz trashed_at "ゴミ箱のルートだけ"
     timestamptz purged_at "完全に削除"
     bigint version "行のバージョン"
   }
@@ -80,14 +80,14 @@ erDiagram
 | `id` | uuid | NO | | UUIDv7。クライアントが作る（[block-model.md](../block-model.md) の 6 節） |
 | `type` | text | NO | | ブロックの種類（[block-model.md](../block-model.md) の 3 節）。`linked_database` を含む |
 | `properties` | jsonb | NO | `'{}'` | 中身。リッチテキスト（`title`）、`checked`、`source` など。行のページはプロパティ ID をキーに値を持つ（リレーション・ロールアップ・数式を除く）。`database` ブロックは `title`、`data_source_ids`、`view_ids` を持つ |
-| `format` | jsonb | NO | `'{}'` | 表示の設定（色、アイコン、幅、`toggleable`、ページの `locked` など）。検索の索引の対象外 |
+| `format` | jsonb | NO | `'{}'` | 表示の設定（色、アイコン、幅、`toggleable`、ページの `locked` など）。検索用索引の対象外 |
 | `parent_type` | text | NO | | `teamspace` / `member` / `block` / `data_source`（2026-09-28 に `workspace` を `member` に改めた。[design-log.md](../design-log.md) の決定） |
 | `parent_id` | uuid | NO | | 親の ID。`teamspace` はチームスペース、`member` はプライベートの領域の持ち主、`block` は親のブロック、`data_source` はデータソース |
 | `page_id` | uuid | NO | | 自分を含む最も近い `page`。ページ自身なら自分の ID（T6） |
 | `content` | uuid[] | NO | `'{}'` | 子の ID の並び。行のページはどの `content` にも入らない（T1） |
 | `synced_from` | uuid | YES | | 同期ブロックの参照のときだけ、元の ID |
 | `alive` | boolean | NO | `true` | 偽なら削除済み |
-| `trashed_at` | timestamptz | YES | | ゴミ箱の根にだけ付ける |
+| `trashed_at` | timestamptz | YES | | ゴミ箱のルートにだけ付ける |
 | `trashed_by` | uuid | YES | | `members.id` |
 | `purged_at` | timestamptz | YES | | 完全に削除の段階に入った時刻 |
 | `created_at` | timestamptz | NO | | サーバーの時刻 |
@@ -109,19 +109,19 @@ erDiagram
 
 | 索引 | 用途のクエリ |
 | --- | --- |
-| `(workspace_id, page_id)` | ページを開く：ページの中のブロックを 1 回で読む |
-| `(workspace_id, parent_id)` | 祖先の鎖（権限の判定の再帰 CTE）、子の列挙、移動と復元 |
+| `(workspace_id, page_id)` | ページを開く：ページ内のブロックを 1 回で読む |
+| `(workspace_id, parent_id)` | 祖先のチェーン（権限判定の再帰 CTE）、子の列挙、移動と復元 |
 | `(workspace_id, synced_from) WHERE synced_from IS NOT NULL` | 同期ブロックの元を指す参照の一覧 |
-| `(workspace_id, trashed_at) WHERE trashed_at IS NOT NULL` | ゴミ箱の一覧と、30 日を過ぎた根の検出 |
+| `(workspace_id, trashed_at) WHERE trashed_at IS NOT NULL` | ゴミ箱の一覧と、30 日を過ぎたルートの検出 |
 | `(workspace_id, purged_at) WHERE purged_at IS NOT NULL` | 物理削除の対象（`deletion_jobs` の作成） |
 
-- `properties` と `format` の合計 256KB、リッチテキストの長さなどの上限は、CHECK ではなくトランザクションの検証で確かめる（[block-model.md](../block-model.md) の 10 節）。
+- `properties` と `format` の合計 256KB、リッチテキストの長さなどの上限は、CHECK ではなくトランザクションの検証で確認する（[block-model.md](../block-model.md) の 10 節）。
 - `properties` に索引を張らない。データベースの問い合わせは `dbx_*` で行う（[databases.md](../databases.md) の 3 節）。
-- ブロックの値の形（リッチテキストの正規化、`source`、種類ごとの属性）は [block-model.md](../block-model.md) の 3・4 節、[ADR-0006](../../decisions/0006-rich-text-as-normalized-spans.md)。
+- ブロックの値の形式（リッチテキストの正規化、`source`、種類ごとの属性）は [block-model.md](../block-model.md) の 3・4 節、[ADR-0006](../../decisions/0006-rich-text-as-normalized-spans.md)。
 
 ## page_snapshots
 
-- 目的：ページの履歴のバージョンの目録。本体は S3（gzip の JSON）。
+- 目的：ページの履歴のバージョンの一覧。本体は S3（gzip の JSON）。
 - 正：[block-model.md](../block-model.md) の 8 節
 - 保持・削除：ワークスペースの履歴の日数（MVP は 30 日。プランで 7・30・90 日・無期限）を過ぎたバージョンを、日次の Worker が S3 と一緒に消す（`deletion_jobs` の `history_expire`。[ADR-0022](../../decisions/0022-trash-history-and-deletion-retention.md)）。
 - 規模（S1）：約 1 億行（1 日に更新されるページ 300 万 × 30 日の見積もり）。S3 は約 20 TB（1 バージョン 平均 200 KB の見積もり）
@@ -169,7 +169,7 @@ erDiagram
 | `deleted_at` | timestamptz | YES | | |
 
 - PK `(workspace_id, id)`。
-- FK `(workspace_id, uploaded_by)` → `members`。`block_id`・`comment_id` は外部キーを張らない（ブロックの物理削除の順序を Worker が決めるため。[security.md](../security.md) の 7 節）。
+- FK `(workspace_id, uploaded_by)` → `members`。`block_id`・`comment_id` は外部キーを張らない（ブロックの物理削除順序を Worker が決めるため。[security.md](../security.md) の 7 節）。
 - CHECK `status IN (...)`、`scan_status IN (...)`、`size <= 5368709120`（5 GB。インポートの ZIP の上限）、`NOT (block_id IS NOT NULL AND comment_id IS NOT NULL)`。
 - UK `(workspace_id, storage_key)`。
 

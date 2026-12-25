@@ -143,16 +143,16 @@ erDiagram
 | `branch_code` | `text` | NOT NULL | — | 支店コード（3 桁） |
 | `branch_name` | `text` | NOT NULL | — | |
 | `account_type` | `text` | NOT NULL | `'futsu'` | `futsu`（普通）・`toza`（当座） |
-| `account_number` | `text` | NOT NULL | — | 7 桁。自社の収納用の口座の番号なので暗号化しない |
-| `account_holder_name` | `text` | NOT NULL | — | 運営会社の収納用の名義（法務の確認待ち。[intent.md](../../intent.md) の L1） |
+| `account_number` | `text` | NOT NULL | — | 7 桁。自社の収納用の口座番号なので暗号化しない |
+| `account_holder_name` | `text` | NOT NULL | — | 運営会社の収納用名義（法務の確認待ち。[intent.md](../../intent.md) の L1） |
 | `allocated_at` | `timestamptz` | NOT NULL | — | |
 | `released_at` | `timestamptz` | NULL | — | Customer の削除で外した時刻 |
-| `reusable_after` | `timestamptz` | NULL | — | `released_at` ＋ 13 か月（仮の値） |
+| `reusable_after` | `timestamptz` | NULL | — | `released_at` ＋ 13 か月（暫定値） |
 
 - キー：PK `(account_id, id)`。FK `(account_id, customer_id)` → `customers`。
 - 一意：`UNIQUE (bank_code, branch_code, account_number) WHERE released_at IS NULL`（加盟店をまたいだ一意。RLS と関係なく DB が守る）。`UNIQUE (account_id, customer_id) WHERE released_at IS NULL`（Customer に 1 つ）。
 - 着金の特定：`SECURITY DEFINER` の `resolve_virtual_account(bank_code, branch_code, account_number)` が `(account_id, customer_id)` を返す。割り当てのない口座への着金は照合の保留に回す（[payouts-and-reconciliation.md](payouts-and-reconciliation.md) の `recon_breaks`）。
-- 再割り当て：口座の番号のプールからの割り当ては、`reusable_after` を過ぎた番号だけを候補にする。
+- 再割り当て：口座番号のプールからの割り当ては、`reusable_after` を過ぎた番号だけを候補にする。
 - 保持：7 年。S1 の量：数十万行。
 
 ### 2.4 `cash_balance_transactions`
@@ -168,8 +168,8 @@ erDiagram
 | `type` | `text` | NOT NULL | — | `funded`・`applied_to_payment`・`unapplied_from_payment`・`refunded_from_payment`・`return_initiated`・`return_canceled` |
 | `currency` | `text` | NOT NULL | `'jpy'` | |
 | `net_amount` | `bigint` | NOT NULL | — | 現金残高の増減（増えると正） |
-| `ending_balance` | `bigint` | NOT NULL | — | この取引の後の残高 |
-| `payment_intent_id` | `uuid` | NULL | — | 充当・戻しの対象 |
+| `ending_balance` | `bigint` | NOT NULL | — | この取引後の残高 |
+| `payment_intent_id` | `uuid` | NULL | — | 充当・戻し入れの対象 |
 | `refund_id` | `uuid` | NULL | — | 返金の対象 |
 | `virtual_bank_account_id` | `uuid` | NULL | — | 着金した口座（`funded`） |
 | `funded` | `jsonb` | NULL | — | 振込人の名義・銀行・支店（`funded`）。PII |
@@ -195,7 +195,7 @@ erDiagram
 | `source` | `text` | NOT NULL | — | `customer_input`（顧客が入力）・`transfer_statement`（銀行振込の明細の振込人） |
 | `input_token_hash` | `bytea` | NULL | — | 入力のリンクのトークンの SHA-256 |
 | `input_expires_at` | `timestamptz` | NULL | — | 入力の期限（作成から 45 日） |
-| `bank_code`・`branch_code` | `text` | NULL | — | 入力の後に入る |
+| `bank_code`・`branch_code` | `text` | NULL | — | 入力後に入る |
 | `account_type` | `text` | NULL | — | `futsu`・`toza` |
 | `account_number_ciphertext` | `bytea` | NULL | — | KMS の `bank-accounts` で暗号化。PII |
 | `account_number_last4` | `text` | NULL | — | 画面の表示用 |
@@ -206,6 +206,6 @@ erDiagram
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | — | |
 
 - キー：PK `(account_id, refund_id)`。UK `(input_token_hash)`。FK `(account_id, refund_id)` → `refunds`。
-- 入力のページ（`payments.<domain>`）はトークンで行を引く。RLS の前に要るので `SECURITY DEFINER` の `resolve_refund_input(token_hash)` を使う。
+- 入力のページ（`payments.<domain>`）はトークンで行を引く。RLS の前に必要なので `SECURITY DEFINER` の `resolve_refund_input(token_hash)` を使う。
 - 組み戻しで入力し直すときは、口座の列を消してトークンを作り直す。
 - 保持：`purge_after` で口座の列を消す（[security.md](../security.md) の 13 節）。S1 の量：1 日 数千行。

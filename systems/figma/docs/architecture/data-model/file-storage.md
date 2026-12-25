@@ -156,8 +156,8 @@ erDiagram
 - 主キー：`(org_id, id)`。外部キー：`(org_id, file_id)` → `files`。
 - CHECK：`kind IN (...)`、`(kind = 'named') = (name IS NOT NULL)`、`seq >= 0`、`region_gen >= 1`。
 - 索引：`(org_id, file_id, id DESC)`（バージョンの一覧。新しい順に 50 件ずつ）、`(delete_after) WHERE delete_after IS NOT NULL`（無料のプランの期限。`scheduler_due_items`）。
-- 書き方：チェックポイントの `files` の更新と同じトランザクションで足す。`files` の更新が 0 行でも、`state` が `purging` でなければ足す。`id` はバージョン 1 つにつき 1 回だけ決め、やり直しでも同じ値を使う。`ON CONFLICT (org_id, id) DO NOTHING` で二重にしない（[file-storage-and-history.md](../file-storage-and-history.md) の 5.2 節）。
-  > 2026-12-23 の注記：前は `checkpoint_seq < :s` の条件で二重を防いでいた。前のチェックポイントから変更がないと条件に合わず、利用者が付けた名前のバージョンも、復元の前のバージョンも残らなかった。
+- 書き方：チェックポイントの `files` の更新と同じトランザクションで追加する。`files` の更新が 0 行でも、`state` が `purging` でなければ追加する。`id` はバージョン 1 つにつき 1 回だけ決め、やり直しでも同じ値を使う。`ON CONFLICT (org_id, id) DO NOTHING` で二重にしない（[file-storage-and-history.md](../file-storage-and-history.md) の 5.2 節）。
+  > 2026-12-23 の注記：前は `checkpoint_seq < :s` の条件で二重を防いでいた。前のチェックポイントから変更がないと条件に合わず、利用者が付けた名前のバージョンも、復元前のバージョンも残らなかった。
 - 保持：無料のプランは 30 日。過ぎたバージョンは、最新の 1 つを除いて消す（掃除でマニフェストも消す）。プランを下げたとき、既存のバージョンの `delete_after` を埋める。
 - 削除：ファイルの完全な削除で消す。
 - S1 の規模：1 年で約 5,000 万行（編集されたファイル 1 日 5 万 × 自動のバージョン 3。仮定）。
@@ -172,20 +172,20 @@ erDiagram
 | `file_id` | `uuid` | NO | | |
 | `kind` | `text` | NO | | `gc`・`purge`・`duplicate`・`restore`・`orphan_recovery`・`dr_salvage` |
 | `region` | `text` | NO | | 手順を行うリージョン（`ap-northeast-1`・`ap-northeast-3`）。`purge` と `gc` は東京と大阪を別の行にする（ADR-0045） |
-| `step` | `text` | NO | | 今の手順の名前（例：`purge` は `lease`・`journal`・`s3`・`assets`・`metadata`・`finalize`） |
+| `step` | `text` | NO | | 現在の手順の名前（例：`purge` は `lease`・`journal`・`s3`・`assets`・`metadata`・`finalize`） |
 | `params` | `jsonb` | NO | `'{}'` | 例：複製の `dst_file_id`・`version_id`、取り戻しの `base_gen`・`base_end_seq` |
 | `state` | `text` | NO | `'queued'` | `queued`・`running`・`succeeded`・`failed`・`cancelled` |
 | `attempts` | `integer` | NO | `0` | |
 | `next_run_at` | `timestamptz` | NO | `now()` | |
 | `last_error` | `text` | YES | | エラーの種類のコードだけ。中身を含めない |
-| `created_by` | `uuid` | YES | | 利用者の操作なら人。定期のジョブは NULL |
+| `created_by` | `uuid` | YES | | 利用者の操作なら人。定期ジョブは NULL |
 | `created_at`・`updated_at` | `timestamptz` | NO | `now()` | |
 | `finished_at` | `timestamptz` | YES | | |
 
 - 主キー：`(org_id, id)`。外部キー：`(org_id, file_id)` → `files`（`purged` の行も残るので切れない）。
 - 一意：`UNIQUE (org_id, file_id, kind, region) WHERE state IN ('queued','running')`（同じファイルの同じ種類のジョブを 2 つ動かさない）。
 - CHECK：`kind IN (...)`、`state IN (...)`、`region IN (...)`、`attempts >= 0`。
-- 索引：`(next_run_at) WHERE state IN ('queued','running')`（`scheduler_due_items('file_storage_jobs', …)`）、`(org_id, file_id, created_at DESC)`（運用の調べ）。
+- 索引：`(next_run_at) WHERE state IN ('queued','running')`（`scheduler_due_items('file_storage_jobs', …)`）、`(org_id, file_id, created_at DESC)`（運用の調査）。
 - 保持：終わってから 30 日で消す。
 - S1 の規模：常に数十万行（毎日の掃除 1 日 5 万 × 2 リージョン × 30 日。仮定）。
 
@@ -214,11 +214,11 @@ file_id は UUID の小文字の 36 文字
 | 属性 | 型 | 説明 |
 | --- | --- | --- |
 | `pk`・`seq` | S・N | `seq = 0` |
-| `epoch` | N | 今の持ち主の `epoch`。`file_leases.epoch` と同じ値 |
+| `epoch` | N | 現在の持ち主の `epoch`。`file_leases.epoch` と同じ値 |
 | `owner` | S | Document Server のタスクの ID |
 | `fenced_at` | N | UNIX ミリ秒 |
 | `base_gen` | N | 世代 2 以降だけ：回復の元の世代 |
-| `base_end_seq` | N | 世代 2 以降だけ：元の世代から当てた最後の `seq`。この世代の `seq` は `base_end_seq + 1` から続く |
+| `base_end_seq` | N | 世代 2 以降だけ：元の世代から適用した最後の `seq`。この世代の `seq` は `base_end_seq + 1` から続く |
 
 **ジャーナルの項目**（`seq ≥ 1`。1 つのまとまり）：
 
@@ -231,7 +231,7 @@ file_id は UUID の小文字の 36 文字
 | `body` | B | `zstd(JournalBatch)`（[document.md](document.md) の 5.3 節）。350 KiB を超えるときは持たない |
 | `blob_key` | S | `body` の代わりに S3 に置いたときのキー（5 節） |
 | `body_sha256` | B | 圧縮した本体の SHA-256（32 バイト） |
-| `bytes` | N | 圧縮の前の大きさ |
+| `bytes` | N | 圧縮前の大きさ |
 | `written_at` | N | UNIX 秒 |
 | `ttl` | N | `written_at + 30 日`（ADR-0024） |
 
@@ -246,13 +246,13 @@ TransactWriteItems(
 )
 ```
 
-- フェンス：`UpdateItem journal[pk, 0] SET epoch = :E, owner = :me, fenced_at = :now IF attribute_not_exists(epoch) OR epoch < :E`。世代 2 以降で `base_*` がまだなければ、回復の後、受け付けの前に、`SET base_gen = ..., base_end_seq = ... IF epoch = :E` で書く（ADR-0048）。
+- フェンス：`UpdateItem journal[pk, 0] SET epoch = :E, owner = :me, fenced_at = :now IF attribute_not_exists(epoch) OR epoch < :E`。世代 2 以降で `base_*` がまだなければ、回復後、受け付けの前に、`SET base_gen = ..., base_end_seq = ... IF epoch = :E` で書く（ADR-0048）。
 - 読み取りのパターン：
 
 | 用途 | 操作 |
 | --- | --- |
-| 回復・Render Worker・file-read | `checkpoint_gen` が今の世代のとき、`Query pk = :pk AND seq > :checkpoint_seq`（強い整合性。1 MB ごとに続きを読む） |
-| 世代をまたぐ回復・読み取り（`checkpoint_gen` が今の世代でないとき） | 今の世代の `seq = 0` を読む。`base_*` があれば、元の世代の `pk` を `base_end_seq` まで、続けて今の世代を `Query`。なければ、元の世代の `pk` を飛びの手前まで `Query`（`blob_key` の本体が S3 にない項目も飛びとみなす。ADR-0048） |
+| 回復・Render Worker・file-read | `checkpoint_gen` が現在の世代のとき、`Query pk = :pk AND seq > :checkpoint_seq`（強い整合性。1 MB ごとに続きを読む） |
+| 世代をまたぐ回復・読み取り（`checkpoint_gen` が現在の世代でないとき） | 現在の世代の `seq = 0` を読む。`base_*` があれば、元の世代の `pk` を `base_end_seq` まで、続けて現在の世代を `Query`。なければ、元の世代の `pk` を飛びの手前まで `Query`（`blob_key` の本体が S3 にない項目も飛びとみなす。ADR-0048） |
 | 完全な削除 | 全世代の `pk` を `Query` し、`BatchWriteItem` の削除（25 件ずつ） |
 | `dr-salvage` | 元の世代の `pk` で `seq > base_end_seq` を `Query`（項目と S3 の本体がそろってから） |
 
@@ -266,11 +266,11 @@ TransactWriteItems(
 | 属性 | 型 | 説明 |
 | --- | --- | --- |
 | `file_id` | S | PK |
-| `org_id` | S | ファイルを持つ組織。割り当てるときに Gateway が能力のチケットから渡す。Document Server と回復のジョブは、これで Aurora の組織の文脈を設定する（data-model.md の 9.1 節の D-6） |
+| `org_id` | S | ファイルを持つ組織。割り当てるときに Gateway が権限チケットから渡す。Document Server と回復ジョブは、これで Aurora の組織のコンテキストを設定する（data-model.md の 9.1 節の D-6） |
 | `state` | S | `owned`・`handoff`・`released`・`deleted` |
 | `owner_task`・`owner_incarnation` | S | 持ち主のタスクと、その起動ごとの乱数 |
 | `epoch` | N | 割り当てごとに + 1。ジャーナルのフェンスの `epoch` と同じ値。`deleted` は最大値（2^53 − 1） |
-| `region_gen` | N | 割り当てた世代。今の世代でなければ「持ち主なし」とみなす（ADR-0048） |
+| `region_gen` | N | 割り当てた世代。現在の世代でなければ「持ち主なし」とみなす（ADR-0048） |
 | `assigned_at`・`released_at` | N | UNIX ミリ秒 |
 | `released_seq` | N | `released`・`handoff` のときの `durable_seq` |
 | `recover_then_release` | BOOL | 回復だけの割り当て（回復してチェックポイントを書き、接続が 0 なら `released`） |
@@ -278,15 +278,15 @@ TransactWriteItems(
 | `ttl` | N | `deleted` のときだけ、400 日後 |
 
 - 割り当て：`UpdateItem ... SET epoch = epoch + 1, state = owned, owner_task = :t, ... IF epoch = :old`（初めてなら `attribute_not_exists(file_id)`）。
-- 割り当て直し：生きている持ち主が `not_held { epoch }` を返したら、`epoch` がその値のままのとき、割り当てと同じ書き込みで 1 上げる（[infrastructure.md](../infrastructure.md) の 5.2 節）。
+- 再割り当て：生きている持ち主が `not_held { epoch }` を返したら、`epoch` がその値のままのとき、割り当てと同じ書き込みで 1 上げる（[infrastructure.md](../infrastructure.md) の 5.2 節）。
 - 手放し：`SET state = released, released_seq = :s, released_at = :now REMOVE gsi_owner IF owner_task = :me AND epoch = :e`。
-- GSI `by_owner`：PK `gsi_owner`、SK `file_id`。射影は `KEYS_ONLY` に `org_id`・`epoch`・`state` を足す（INCLUDE）。回復のジョブが落ちたタスクのファイルを集める。毎日の見張りも読む。
+- GSI `by_owner`：PK `gsi_owner`、SK `file_id`。射影は `KEYS_ONLY` に `org_id`・`epoch`・`state` を追加する（INCLUDE）。回復ジョブが落ちたタスクのファイルを集める。毎日の監視も読む。
 - 持ち主が有効なのは、`state = owned` で、`ds_liveness[owner_task]` の `incarnation` が一致し、`expires_at_ms + 2 秒 > now` のときだけ。
-- S1 の規模：開かれたことのあるファイルの数（約 300 万項目）。`owned`・`handoff` は同時に開いたファイルの数（約 1 万）。
+- S1 の規模：開かれたことのあるファイル数（約 300 万項目）。`owned`・`handoff` は同時に開いたファイル数（約 1 万）。
 
 ### 3.3 ds_liveness
 
-Document Server のタスクの生存と負荷。リージョンの中の事実なので複製しない。
+Document Server のタスクの生存と負荷。リージョン内の事実なので複製しない。
 
 | 属性 | 型 | 説明 |
 | --- | --- | --- |
@@ -296,12 +296,12 @@ Document Server のタスクの生存と負荷。リージョンの中の事実�
 | `az`・`addr` | S | AZ と、Gateway がつなぐアドレス |
 | `state` | S | `active`・`draining`・`full` |
 | `expires_at_ms` | N | 2 秒ごとに `now + 10 秒` へ延ばす |
-| `files`・`conns` | N | 開いたファイルの数、接続の数 |
+| `files`・`conns` | N | 開いたファイル数、接続数 |
 | `mem_used`・`mem_budget` | N | バイト（ADR-0051 の受け入れの判断） |
 | `ttl` | N | `expires_at_ms / 1000 + 1 日` |
 
 - 延長：`UpdateItem ... SET expires_at_ms = :t ... IF incarnation = :me`。
-- Router は 30 秒ごとに `Scan` する（タスクの数だけの小さな表。S1 で約 100 項目）。
+- Router は 30 秒ごとに `Scan` する（タスク数だけの小さな表。S1 で約 100 項目）。
 
 ## 4. 手順の順序（保存の不変条件）
 
@@ -325,18 +325,18 @@ Document Server のタスクの生存と負荷。リージョンの中の事実�
 | `files/{file_id}/chunks/{sha256}` | zstd のチャンク（ページ・`document_chunk`・`sessions_chunk`・`blob_refs_chunk`）。`sha256` は 64 文字の 16 進。世代で分けない | Document Server、複製のジョブ（`CopyObject`） | 掃除（参照がなく 7 日を過ぎたもの）、完全な削除 |
 | `files/{file_id}/journal-blobs/{start_seq}-{epoch}` | 350 KiB を超える `JournalBatch` の本体（世代 1） | Document Server | 掃除（ジャーナルの TTL の 30 日を過ぎたもの） |
 | `files/{file_id}/journal-blobs/g{g}/{start_seq}-{epoch}` | 同（世代 `g ≥ 2`） | Document Server | 同上 |
-| `files/{file_id}/salvage/g{g}/{seq:020}` | `dr-salvage` が取り戻したバージョンのマニフェスト（`g` は元の世代）。今の世代の `seq` と重なりうるので、`checkpoints/` と分ける | `dr-salvage` のジョブ | バージョンの保持に従う |
+| `files/{file_id}/salvage/g{g}/{seq:020}` | `dr-salvage` が取り戻したバージョンのマニフェスト（`g` は元の世代）。現在の世代の `seq` と重なりうるので、`checkpoints/` と分ける | `dr-salvage` のジョブ | バージョンの保持に従う |
 
 - オブジェクトのメタデータ：マニフェストに `x-amz-meta-schema-hash`・`x-amz-meta-format-version`、チャンクに `x-amz-meta-raw-bytes`。
-- 配信：`files.<brand>usercontent.<domain>` の CloudFront。パスは `files/{file_id}/chunks/{sha256}`、署名付き URL は 5 分、`Cache-Control: public, max-age=31536000, immutable`。署名はキャッシュの鍵に含めない（[permissions-and-sharing.md](../permissions-and-sharing.md) の 11 節）。マニフェストとジャーナルの本体は CloudFront から配らない（Document Server と API が読む）。
-- 大きさの上限：チェックポイント全体（圧縮の前）2 GiB、ページのチャンク 4 MiB（超えたら ID の順に分ける）。
+- 配信：`files.<brand>usercontent.<domain>` の CloudFront。パスは `files/{file_id}/chunks/{sha256}`、署名付き URL は 5 分、`Cache-Control: public, max-age=31536000, immutable`。署名はキャッシュのキーに含めない（[permissions-and-sharing.md](../permissions-and-sharing.md) の 11 節）。マニフェストとジャーナルの本体は CloudFront から配らない（Document Server と API が読む）。
+- 大きさの上限：チェックポイント全体（圧縮前）2 GiB、ページのチャンク 4 MiB（超えたら ID の順に分ける）。
 - S1 の規模：約 300 万ファイル × 平均 1 MB（圧縮後）＋バージョンと 30 日の保持で、約 10 TB（仮定。[capacity.md](../capacity.md) の 6 節で見直す）。
 
 ## 6. 保持の一覧
 
 | 対象 | 保持 | 消し方 |
 | --- | --- | --- |
-| ジャーナルの項目 | 書いてから 30 日 | TTL。回復のジョブで漏れを防ぐ（ADR-0047） |
+| ジャーナルの項目 | 書いてから 30 日 | TTL。回復ジョブで漏れを防ぐ（ADR-0047） |
 | フェンスの項目 | ファイルがある間 | 完全な削除 |
 | `file_leases` | ファイルがある間。`deleted` は 400 日 | TTL |
 | `ds_liveness` | 期限 + 1 日 | TTL |

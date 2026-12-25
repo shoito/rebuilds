@@ -1,12 +1,12 @@
-# Data model: クライアントのローカルの保存（SQLite・OPFS）
+# Data model: クライアントのローカル保存（SQLite・OPFS）
 
 ブラウザとデスクトップの SQLite（WASM、`opfs-sahpool`）。アカウントごとに 1 つのファイルにし、ログアウトで消す。書くのは Web Locks で選んだ 1 つのタブの専用ワーカーだけ（[ADR-0008](../../decisions/0008-sqlite-wasm-opfs-local-store.md)、[ADR-0013](../../decisions/0013-offline-availability-policy.md)、[ADR-0032](../../decisions/0032-desktop-uses-wasm-sqlite-in-s1.md)）。
 
-- 名前と形の正は [editor.md](../editor.md) の 10 節と [collaboration.md](../collaboration.md) の 11 節。この文書で列と索引を足した。
-- サーバーの写しで、正本はサーバー。消えても API から取り直して動く。例外は `transaction_queue` と `failed_changes` で、消えると未送信の入力が失われる（画面で警告する）。
-- キーに `workspace_id` を含める。1 つのファイルに、アカウントが属する複数のワークスペースの写しが入る。
+- 名前と形の正は [editor.md](../editor.md) の 10 節と [collaboration.md](../collaboration.md) の 11 節。この文書で列と索引を追加した。
+- サーバーのコピーで、正本はサーバー。消えても API から取り直して動く。例外は `transaction_queue` と `failed_changes` で、消えると未送信の入力が失われる（画面で警告する）。
+- キーに `workspace_id` を含める。1 つのファイルに、アカウントが属する複数のワークスペースのコピーが入る。
 - 独自の暗号化はしない（S1。[security.md](../security.md) の 11 節）。
-- スキーマのバージョンは `meta` の `schema_version`。バージョンが上がったら、写しの表は作り直し、`transaction_queue` と `failed_changes` だけを移す。
+- スキーマのバージョンは `meta` の `schema_version`。バージョンが上がったら、コピーの表は作り直し、`transaction_queue` と `failed_changes` だけを移す。
 
 ## ER 図
 
@@ -16,7 +16,7 @@ erDiagram
   records ||--o{ text_states : "ブロックのテキスト"
   offline_pages ||--|{ offline_actions : "置く理由"
   records ||--o{ offline_pages : "ページのレコード"
-  transaction_queue ||--o{ records : "楽観的に当てる"
+  transaction_queue ||--o{ records : "楽観的に適用する"
   transaction_queue ||--o{ failed_changes : "拒否されたとき本人の入力を移す"
   recent_pages ||--o{ offline_actions : "reason が recent"
   meta ||--o{ transaction_queue : "device_id と次の tx_counter"
@@ -78,7 +78,7 @@ SQLite の型は `TEXT`・`INTEGER`・`BLOB`。UUID は文字列、時刻は UNI
 
 ## records
 
-- 目的：レコードの写し（RecordCache）。ブロック、データソース、ビュー、メンバー、チームスペース、ディスカッション、コメント。
+- 目的：レコードのコピー（RecordCache）。ブロック、データソース、ビュー、メンバー、チームスペース、ディスカッション、コメント。
 - 追い出し：オフラインのページの部分木と、`transaction_queue` が参照するレコードを除いて LRU で追い出す。総量は 500MB を目安にする（[editor.md](../editor.md) の 10 節）。
 
 | 列 | 型 | NULL | 説明 |
@@ -115,17 +115,17 @@ SQLite の型は `TEXT`・`INTEGER`・`BLOB`。UUID は文字列、時刻は UNI
 | `transaction_id` | TEXT | NO | `tx_id`（UUIDv7） |
 | `workspace_id` | TEXT | NO | |
 | `tx_counter` | INTEGER | NO | 端末ごとの連番。`meta.next_tx_counter` から振る |
-| `payload` | TEXT | NO | [collaboration.md](collaboration.md) のトランザクションの形 |
+| `payload` | TEXT | NO | [collaboration.md](collaboration.md) のトランザクションの形式 |
 | `created_at` | INTEGER | NO | |
 | `attempts` | INTEGER | NO | 試行の回数 |
 | `state` | TEXT | NO | `pending` / `sending` / `rejected`（`failed_changes` へ移す前） |
 
 - PK `(transaction_id)`。UK `(tx_counter)`。索引 `(workspace_id, tx_counter)`：送る順。
-- 1 つのワークスペースで `sending` にするのは、1 つの要求に入れた分だけ。答えを受けてから次を送る（[collaboration.md](../collaboration.md) の 4 節）。
+- 1 つのワークスペースで `sending` にするのは、1 つのリクエストに入れた分だけ。応答を受けてから次を送る（[collaboration.md](../collaboration.md) の 4 節）。
 
 ## offline_pages、offline_actions
 
-- 目的：オフラインで使うページと、置く理由。最後の理由が消えたときだけページを外す（本家の形に倣う）。上限は、ワークスペースごとに 2,000 ページ・合計 1GB。
+- 目的：オフラインで使うページと、置く理由。最後の理由が消えたときだけページを外す（本家の仕様に倣う）。上限は、ワークスペースごとに 2,000 ページ・合計 1GB。
 
 `offline_pages`：
 
@@ -134,7 +134,7 @@ SQLite の型は `TEXT`・`INTEGER`・`BLOB`。UUID は文字列、時刻は UNI
 | `workspace_id` | TEXT | NO | |
 | `page_id` | TEXT | NO | |
 | `last_fetched_at` | INTEGER | YES | 最後に取得した時刻 |
-| `size_bytes` | INTEGER | NO | ファイルの写しを含む容量 |
+| `size_bytes` | INTEGER | NO | ファイルのコピーを含む容量 |
 
 - PK `(workspace_id, page_id)`。
 
@@ -168,7 +168,7 @@ SQLite の型は `TEXT`・`INTEGER`・`BLOB`。UUID は文字列、時刻は UNI
 
 ## recent_pages
 
-- 目的：最近開いたページ。クイック検索の空の入力、検索の加点（最大 50 件）、オフラインの理由 `recent` の元。サーバーには閲覧の履歴を持たない（[search.md](../search.md) の 7・12 節）。2026-09-28 に最小の定義を置いた。
+- 目的：最近開いたページ。クイック検索の空の入力、検索の加点（最大 50 件）、オフラインの理由 `recent` の元。サーバーには閲覧履歴を持たない（[search.md](../search.md) の 7・12 節）。2026-09-28 に最小の定義を置いた。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |

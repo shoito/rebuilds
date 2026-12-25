@@ -82,14 +82,14 @@ Checkout Session。定義元：[checkout.md](../checkout.md) の 3.1・15 節。
 | `setup_intent_id` | `uuid` | NULL | — | `mode = setup` のとき |
 | `customer_id` | `uuid` | NULL | — | 銀行振込には必須 |
 | `customer_email` | `text` | NULL | — | PII |
-| `line_items` | `jsonb` | NOT NULL | `'[]'` | 表示用の品目（名前、数量、単価） |
+| `line_items` | `jsonb` | NOT NULL | `'[]'` | 表示用品目（名前、数量、単価） |
 | `amount_total` | `bigint` | NULL | — | `mode = payment` のとき |
 | `currency` | `text` | NULL | — | |
 | `payment_method_types` | `text[]` | NOT NULL | — | ダッシュボードで有効にしたものから絞った結果 |
 | `locale` | `text` | NOT NULL | `'auto'` | `ja`・`en`・`auto` |
 | `success_url`・`cancel_url` | `text` | NULL | — | `hosted_page` |
 | `return_url` | `text` | NULL | — | `embedded_page`。オリジンを埋め込みの許可に使う |
-| `url_token_hash` | `bytea` | NULL | — | ホスト型の URL の秘密の断片のハッシュ（Session の表示用の情報の認可） |
+| `url_token_hash` | `bytea` | NULL | — | ホスト型の URL の秘密の断片のハッシュ（Session の表示用情報の認可） |
 | `expires_at` | `timestamptz` | NOT NULL | — | 作成から 30 分〜24 時間（既定 24 時間） |
 | `completed_at` | `timestamptz` | NULL | — | |
 | `metadata` | `jsonb` | NOT NULL | `'{}'` | |
@@ -129,13 +129,13 @@ Checkout Session。定義元：[checkout.md](../checkout.md) の 3.1・15 節。
 | `charge_id` | `uuid` | NOT NULL | — | 発行の試行 |
 | `voucher_token_hash` | `bytea` | NOT NULL | — | `hosted_voucher_url` のトークンのハッシュ |
 | `connector` | `text` | NOT NULL | — | 収納代行 |
-| `connector_voucher_ref` | `text` | NOT NULL | — | 収納代行の側の番号 |
+| `connector_voucher_ref` | `text` | NOT NULL | — | 収納代行側の番号 |
 | `confirmation_number` | `text` | NOT NULL | — | 10〜11 桁 |
 | `store_codes` | `jsonb` | NOT NULL | — | 店舗のチェーンごとの `payment_code`（`{"familymart": {"payment_code": "..."}, ...}`） |
 | `expires_at` | `timestamptz` | NOT NULL | — | 支払い期限 |
 | `status` | `text` | NOT NULL | `'issued'` | `issued`・`paid`・`expired`・`canceled` |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | — | |
 
-- キー：PK `(account_id, payment_intent_id)`（有効な払込票は PaymentIntent に 1 つ。更新で取り消したら行を置き換える）。UK `(voucher_token_hash)` — 払込票のページの表示（RLS の前に要るので `SECURITY DEFINER` の `resolve_konbini_voucher(token_hash)`）。UK `(connector, connector_voucher_ref)`。
+- キー：PK `(account_id, payment_intent_id)`（有効な払込票は PaymentIntent に 1 つ。更新で取り消したら行を置き換える）。UK `(voucher_token_hash)` — 払込票のページ表示（RLS の前に必要なので `SECURITY DEFINER` の `resolve_konbini_voucher(token_hash)`）。UK `(connector, connector_voucher_ref)`。
 - 索引：`(expires_at) WHERE status = 'issued'` — 期限＋猶予の後の失効（`sweeper`）。
 - 保持：7 年。S1 の量：1 日 数万行。

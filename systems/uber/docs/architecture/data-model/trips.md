@@ -147,7 +147,7 @@ erDiagram
 
 ## 2. 型
 
-乗降の座標は、乗客が確かめたピンだけを書けるように型で縛る（PROP-MAP-004、[ADR-0034](../../decisions/0034-geocoding-provider-and-pickup-points.md)）。
+乗降の座標は、乗客が確認したピンだけを書けるように型で縛る（PROP-MAP-004、[ADR-0034](../../decisions/0034-geocoding-provider-and-pickup-points.md)）。
 
 ```sql
 CREATE TYPE geo_pin AS (lat_e7 integer, lng_e7 integer, origin text);
@@ -157,7 +157,7 @@ CREATE DOMAIN rider_pin AS geo_pin
          AND (VALUE).lng_e7 BETWEEN 1220000000 AND 1540000000));
 ```
 
-- `geo_pin.origin`：`rider_confirmed_pin`（乗客が地図で確かめた点）・`driver_reported`（ドライバーの操作の時の位置）。提供者の座標（`provider`）の値はない。
+- `geo_pin.origin`：`rider_confirmed_pin`（乗客が地図で確認した点）・`driver_reported`（ドライバーの操作時の位置）。提供者の座標（`provider`）の値はない。
 - 範囲は位置の検証の V1（[location-ingestion.md](../location-ingestion.md) の 5 節）と同じ。
 
 ## 3. テーブル
@@ -170,26 +170,26 @@ CREATE DOMAIN rider_pin AS geo_pin
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `city_id` | `text` | NOT NULL | — | 乗車地の `metro` のセルから決めた都市（S1 は `tokyo`）。乗車の間は変えない |
-| `rider_id` | `uuid` | NULL | — | → `rider_accounts`。保持の期限の後に NULL（ID の切り離し） |
-| `client_request_id` | `uuid` | NULL | — | 乗客のアプリが作る。作成の冪等。NULL は作り直した行だけ（下の「作り直した行」） |
+| `rider_id` | `uuid` | NULL | — | → `rider_accounts`。保持期限の後に NULL（ID の切り離し） |
+| `client_request_id` | `uuid` | NULL | — | 乗客アプリが作る。作成の冪等。NULL は作り直した行だけ（下の「作り直した行」） |
 | `state` | `text` | NOT NULL | — | `payment_pending`・`requested`・`offered`・`accepted`・`arriving`・`arrived`・`on_trip`・`awaiting_fare`・`completed`・`cancelled_by_rider`・`cancelled_by_driver`・`cancelled_by_system`・`no_driver_found`・`no_show`・`payment_failed` |
 | `version` | `bigint` | NOT NULL | `1` | `trip_version`。遷移ごとに 1 増える。新しさは `(region_gen, version)` の辞書順で比べる |
-| `region_gen` | `bigint` | NOT NULL | — | 最後の遷移の時の世代（AppConfig の `region_gen`）。今の世代より古い `requested`・`offered` の乗車は、切り替えの後の待ちが終わるまで進めない（8.5 節） |
-| `rider_session_id` | `uuid` | NULL | — | 頼んだ時の `rider_sessions.id`。ログインを止めた時に、乗車だけのトークンを出す端末を決める（[security.md](../security.md) の 4 節）。セッションの行は先に消えるので、外部キーは張らない。終端に入る時に NULL にする（残すと、`rider_id` を外した後も、同じ人の乗車がつながる）。作り直した行も NULL（2026-12-25 に足した） |
+| `region_gen` | `bigint` | NOT NULL | — | 最後の遷移の時の世代（AppConfig の `region_gen`）。現在の世代より古い `requested`・`offered` の乗車は、切り替え後の待ちが終わるまで進めない（8.5 節） |
+| `rider_session_id` | `uuid` | NULL | — | 依頼した時の `rider_sessions.id`。ログインを止めた時に、乗車だけのトークンを出す端末を決める（[security.md](../security.md) の 4 節）。セッションの行は先に消えるので、外部キーは張らない。終端に入る時に NULL にする（残すと、`rider_id` を外した後も、同じ人の乗車がつながる）。作り直した行も NULL |
 | `service_request` | `text` | NOT NULL | — | `taxi`・`taxi_or_rideshare`・`rideshare` |
 | `product_code` | `text` | NOT NULL | `'standard'` | 商品（`standard`・`ud` など。`product_vehicle_map` の鍵） |
 | `party_size` | `smallint` | NOT NULL | `1` | 人数（配車の E3） |
-| `pricing_group_id` | `uuid` | NOT NULL | — | → `pricing_groups`。配車はこの群の事業者の車だけを候補にする |
+| `pricing_group_id` | `uuid` | NOT NULL | — | → `pricing_groups`。配車はこのグループの事業者の車だけを候補にする |
 | `fare_quote_id` | `uuid` | NULL | — | → `fare_quotes`。NULL は作り直した行だけ |
 | `fare_type` | `text` | NOT NULL | — | `meter`・`upfront`・`dynamic_upfront` |
 | `fare_rule_set_id` | `uuid` | NULL | — | 見積もりに使った規則（再計算と監査）。NULL は作り直した行だけ |
 | `fare_rule_version` | `int` | NULL | — | 同上 |
-| `pickup_pin` | `rider_pin` | NULL | — | 乗客が確かめた乗車地（◎）。NULL は作り直した行と、保持の期限の後だけ |
+| `pickup_pin` | `rider_pin` | NULL | — | 乗客が確認した乗車地（◎）。NULL は作り直した行と、保持期限の後だけ |
 | `dropoff_pin` | `rider_pin` | NULL | — | 同じく降車地。降車地のない依頼（メーター）は NULL（◎） |
 | `pickup_street_cell` | `bigint` | NOT NULL | — | `pickup_pin` の `street` のセル（丸めた表示と保持の後） |
 | `dropoff_street_cell` | `bigint` | NULL | — | 同上 |
-| `pickup_point_id` | `text` | NULL | — | → `pickup_points`（乗降の地点を選んだとき） |
-| `pickup_area_ids` | `text[]` | NOT NULL | — | 乗車地を含む区域。要素は `<area_id>@<version>`（作成の時の `Contains`） |
+| `pickup_point_id` | `text` | NULL | — | → `pickup_points`（乗降地点を選んだとき） |
+| `pickup_area_ids` | `text[]` | NOT NULL | — | 乗車地を含む区域。要素は `<area_id>@<version>`（作成時の `Contains`） |
 | `dropoff_area_ids` | `text[]` | NOT NULL | `'{}'` | 同上（降車地） |
 | `rideshare_consented_at` | `timestamptz` | NULL | — | 日本版ライドシェアの承諾 |
 | `upfront_notice_version` | `text` | NULL | — | 事前確定運賃の注意事項のバージョン |
@@ -199,16 +199,16 @@ CREATE DOMAIN rider_pin AS geo_pin
 | `payment_id` | `uuid` | NULL | — | `money` の `trip_payments.id`（外部キーなし） |
 | `current_assignment_id` | `uuid` | NULL | — | → `driver_assignments`（`DEFERRABLE INITIALLY DEFERRED`）。終わった後も最後の割り当てを残す |
 | `operator_id` | `uuid` | NULL | — | 最後に受諾した割り当ての事業者（受諾で入れる）。RLS の鍵 |
-| `offer_count` | `smallint` | NOT NULL | `0` | 探し始めてからのオファーの回数（10 回で `no_driver_found`）。ドライバーの取り消しと、切り替えの後の配車のやり直しで 0 に戻す |
-| `authorized_at`・`accepted_at`・`arrived_at`・`started_at`・`dropped_off_at`・`completed_at`・`cancelled_at` | `timestamptz` | NULL | — | 各遷移の発生の時刻 |
+| `offer_count` | `smallint` | NOT NULL | `0` | 探し始めてからのオファーの回数（10 回で `no_driver_found`）。ドライバーの取り消しと、切り替え後の配車のやり直しで 0 に戻す |
+| `authorized_at`・`accepted_at`・`arrived_at`・`started_at`・`dropped_off_at`・`completed_at`・`cancelled_at` | `timestamptz` | NULL | — | 各遷移の発生時刻 |
 | `promised_arrival_at` | `timestamptz` | NULL | — | 受諾の時点の約束の到着（キャンセル料の判定。割り当てにも同じ値） |
-| `terminal_reason` | `text` | NULL | — | 取り消しの理由のコードなど |
+| `terminal_reason` | `text` | NULL | — | 取り消しの理由コードなど |
 | `cancellation_fee_yen` | `bigint` | NULL | — | DT-TRIP-002・003 の料金。次の列が NULL の間は、決まっていない |
 | `cancellation_fee_finalized_at` | `timestamptz` | NULL | — | 料金が決まった時刻。無断キャンセルと 0 円の取り消しでは終端に入った時、乗客の取り消しで料金がかかるときは `trip.cancellation_fee_finalized` を出した時（trips-lifecycle の 7.1 節） |
 | `final_fare_yen` | `bigint` | NULL | — | 確定の額（`trip.fare_finalized` の額） |
-| `restored_at` | `timestamptz` | NULL | — | 大阪への切り替えの後、要約から作り直した乗車（8.5 節） |
+| `restored_at` | `timestamptz` | NULL | — | 大阪への切り替え後、要約から作り直した乗車（8.5 節） |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
-| `redacted_at` | `timestamptz` | NULL | — | 保持の期限の後の処理（`rider_id` を NULL、ピンを NULL にして `street` のセルだけ残す） |
+| `redacted_at` | `timestamptz` | NULL | — | 保持期限の後の処理（`rider_id` を NULL、ピンを NULL にして `street` のセルだけ残す） |
 
 - キー：PK `(id)`。UK `(rider_id, client_request_id)`。FK `rider_id` → `rider_accounts`、`fare_quote_id` → `fare_quotes`、`pricing_group_id` → `pricing_groups`、`pickup_point_id` → `pickup_points`、`current_assignment_id` → `driver_assignments`（遅延）、`operator_id` → `operators`。
 - 部分一意（[trips-lifecycle.md](../trips-lifecycle.md) の 5.3 節）：
@@ -218,17 +218,17 @@ CREATE DOMAIN rider_pin AS geo_pin
   - `(operator_id, created_at DESC)` — 事業者の管理画面の乗車の履歴（RLS）。
   - `(rider_id, created_at DESC)` — 乗客の乗車の履歴。
   - `(updated_at) WHERE state = 'awaiting_fare'` — 止まった乗車の監視（`stuck-trips.md`）。
-  - `(completed_at) WHERE redacted_at IS NULL` — 保持の削除のジョブ。
+  - `(completed_at) WHERE redacted_at IS NULL` — 保持の削除ジョブ。
 - CHECK：
   - `state IN (...)`、`fare_type IN (...)`、`payment_mode IN (...)`、`service_request IN (...)`、`party_size BETWEEN 1 AND 9`。
-  - 日本版ライドシェアの条件（DB の最後の守り。[ADR-0014](../../decisions/0014-dispatch-eligibility-and-street-hails.md) の E1）：`service_request = 'taxi' OR (rideshare_consented_at IS NOT NULL AND fare_type <> 'meter' AND payment_mode = 'app' AND dropoff_pin IS NOT NULL)`。
+  - 日本版ライドシェアの条件（DB の最後の防御。[ADR-0014](../../decisions/0014-dispatch-eligibility-and-street-hails.md) の E1）：`service_request = 'taxi' OR (rideshare_consented_at IS NOT NULL AND fare_type <> 'meter' AND payment_mode = 'app' AND dropoff_pin IS NOT NULL)`。
   - 事前確定の同意：`fare_type = 'meter' OR (upfront_notice_version IS NOT NULL AND upfront_consented_at IS NOT NULL)`。
   - `final_fare_yen >= 0`、`cancellation_fee_yen >= 0`、`offer_count BETWEEN 0 AND 10`、`region_gen >= 1`、`cancellation_fee_finalized_at IS NULL OR cancellation_fee_yen IS NOT NULL`。
   - `redacted_at IS NOT NULL OR rider_id IS NOT NULL`。
   - 作り直した行でなければ、見積もりと決済の列がある：`restored_at IS NOT NULL OR (client_request_id IS NOT NULL AND fare_quote_id IS NOT NULL AND fare_rule_set_id IS NOT NULL AND fare_rule_version IS NOT NULL AND rider_payment_method_id IS NOT NULL)`、`pickup_pin IS NOT NULL OR restored_at IS NOT NULL OR redacted_at IS NOT NULL`。
-- **作り直した行**（`restored_at` がある。切り替えで行を失い、`TripSnapshot` から戻した乗車）：要約にない列は NULL のままにし、`pickup_area_ids` は `pickup_street_cell` の中心から求め直す。日本版ライドシェアと事前確定の同意の CHECK は、東京で通った乗車なので当てない（どちらの CHECK にも `restored_at IS NOT NULL OR` を付ける）。同意の時刻がないので、ドライバーが取り消した後に、日本版ライドシェアの車へは配らない（提案の検査で落ちる）。
+- **作り直した行**（`restored_at` がある。切り替えで行を失い、`TripSnapshot` から戻した乗車）：要約にない列は NULL のままにし、`pickup_area_ids` は `pickup_street_cell` の中心から求め直す。日本版ライドシェアと事前確定の同意の CHECK は、東京で通った乗車なので適用しない（どちらの CHECK にも `restored_at IS NOT NULL OR` を付ける）。同意の時刻がないので、ドライバーが取り消した後に、日本版ライドシェアの車へは配らない（提案の検査で落ちる）。
 - 更新：`trips_svc` だけ。`version` は `UPDATE ... WHERE id = $1 AND version = $2` の一致を条件に増やす。
-- アクセス：`operator_api` は `pickup_pin`・`dropoff_pin` の列の権限を持たず、ビュー `operator_trip_rows` で読む。ビューは状態が `accepted`〜`on_trip` の間だけピンを返し、それ以外は `street` のセルの中心を返す（[supply-and-operators.md](../supply-and-operators.md) の 9 節）。ビューの持ち主は、専用のロール `operator_view` にする（[data-model.md](../data-model.md) の 3.3 節）。`ops_api` も同じビューで、正確な値は `trail-viewer` の窓口（許可と監査）だけ。
+- アクセス：`operator_api` は `pickup_pin`・`dropoff_pin` の列の権限を持たず、ビュー `operator_trip_rows` で読む。ビューは状態が `accepted`〜`on_trip` の間だけピンを返し、それ以外は `street` のセルの中心を返す（[supply-and-operators.md](../supply-and-operators.md) の 9 節）。ビューの持ち主は、専用ロール `operator_view` にする（[data-model.md](../data-model.md) の 3.3 節）。`ops_api` も同じビューで、正確な値は `trail-viewer` の窓口（許可と監査）だけ。
 - 保持：乗車の終わりから 7 年（既定。法務の確認待ち（L4）。[security.md](../security.md) の 7.2 節）。期限の後は `rider_id` とピンを NULL にし、`street` のセルだけを残す。
 - S1 の量：作成 1 日 約 60 万行（受け付けの量。成立しない依頼を含む）、成立 1 日 約 15 万行。7 年で 約 15 億行。**S1 は分割しない。** 部分一意索引 `one_active_trip_per_rider` はパーティションをまたげないため。S2 の前に、終わった乗車を別の表へ移すか、パーティションと別の一意の仕組みに替えるかを決める（[data-model.md](../data-model.md) の 9 節の持ち越し）。
 
@@ -246,7 +246,7 @@ CREATE DOMAIN rider_pin AS geo_pin
 
 - キー：PK `(driver_id)`。行がなければ提案のトランザクションで `INSERT ... ON CONFLICT DO NOTHING`（epoch 0）。
 - CHECK：`assignment_epoch >= 0`、`region_gen >= 1`。
-- トリガー：`(region_gen, assignment_epoch)` を辞書順で小さくする更新を拒否する（PROP-TRIP-002 の DB の守り）。
+- トリガー：`(region_gen, assignment_epoch)` を辞書順で小さくする更新を拒否する（PROP-TRIP-002 の DB の保護）。
 - 保持：ドライバーの行と同じ。S1 の量：約 2 万行。
 
 ### 3.3 `driver_assignments`
@@ -262,11 +262,11 @@ CREATE DOMAIN rider_pin AS geo_pin
 | `operator_id` | `uuid` | NOT NULL | — | ◇ | |
 | `driver_session_id` | `uuid` | NOT NULL | — | ◇ | |
 | `service_kind` | `text` | NOT NULL | — | ◇ | `taxi`・`rideshare` |
-| `region_gen` | `bigint` | NOT NULL | — | ◇ | 作成の時の世代 |
-| `assignment_epoch` | `bigint` | NOT NULL | — | ◇ | 作成の時の epoch（作成で増やした後の値） |
+| `region_gen` | `bigint` | NOT NULL | — | ◇ | 作成時の世代 |
+| `assignment_epoch` | `bigint` | NOT NULL | — | ◇ | 作成時の epoch（作成で増やした後の値） |
 | `status` | `text` | NOT NULL | `'offered'` | ◇ | 有効：`offered`・`accepted`・`arriving`・`arrived`・`on_trip`。終わり：`declined`・`expired`・`undelivered`・`revoked`・`released`・`driver_cancelled`・`completed`・`no_show` |
 | `decision_id` | `text` | NOT NULL | — | △ | `<zone>/<batch_id>`。`DispatchBatchRecord` を引く鍵 |
-| `pickup_eta_s` | `int` | NOT NULL | — | △ | 提案の時の迎車の ETA |
+| `pickup_eta_s` | `int` | NOT NULL | — | △ | 提案時の迎車の ETA |
 | `eta_source` | `text` | NOT NULL | — | △ | `valhalla:<tile_version>`・`fallback` |
 | `offer_expires_at` | `timestamptz` | NOT NULL | — | ◇ | 作成 ＋ 16.5 秒（[ADR-0015](../../decisions/0015-offer-protocol-decision-log-and-replay.md)） |
 | `delivered_at` | `timestamptz` | NULL | — | ▽ | `OfferDelivered` を記録した時刻 |
@@ -277,7 +277,7 @@ CREATE DOMAIN rider_pin AS geo_pin
 | `promised_arrival_at` | `timestamptz` | NULL | — | ◇ | 約束の到着 |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | ◇ | |
 | `accepted_at`・`ended_at` | `timestamptz` | NULL | — | ◇ | |
-| `end_reason` | `text` | NULL | — | ◇ | 解放の理由のコード |
+| `end_reason` | `text` | NULL | — | ◇ | 解放の理由コード |
 
 - キー：PK `(id)`。FK `trip_id` → `trips`、`(driver_id, operator_id)` → `drivers (id, operator_id)`、`(vehicle_id, operator_id)` → `vehicles`、`driver_session_id` → `driver_sessions`。
 - 部分一意（NFR-005 の最後の砦）：
@@ -285,8 +285,8 @@ CREATE DOMAIN rider_pin AS geo_pin
   - `one_active_assignment_per_trip ON (trip_id) WHERE status IN ('offered','accepted','arriving','arrived','on_trip')`
 - 索引：`(trip_id, created_at)` — 試したドライバーの一覧（配車の E7 の除外、提案の検査の 3）。`(decision_id)` — 判断の記録との突き合わせ。`(driver_id, created_at DESC)` — 時間切れの連続、取り消しの回数。`(operator_id, created_at DESC)` — 事業者の画面（RLS）。
 - CHECK：`status IN (...)`、`offer_expires_at > created_at`、`status NOT IN ('accepted','arriving','arrived','on_trip','completed','no_show') OR accepted_at IS NOT NULL`、終わりの状態なら `ended_at IS NOT NULL`、`delivery_channel IN ('stream','push','api')`。
-- 切り替えの後の復元で行を作るとき：`id` は要約の `assignment_id`、`driver_session_id` と `vehicle_id` はドライバーの今のセッションから入れる。`decision_id` と `eta_source` は `restored`、`pickup_eta_s` は 0、`offer_expires_at` は作成 ＋ 16.5 秒、`accepted_at` は復元の時刻にする。約束の到着は分からないので NULL にし、キャンセル料の判定では「遅れている」とみなす（料金をかけない）。
-- 保持：乗車の記録と同じ 7 年。S1 の量：1 日 約 30 万行（成立の量 × オファーの試み 約 2 回）。
+- 切り替え後の復元で行を作るとき：`id` は要約の `assignment_id`、`driver_session_id` と `vehicle_id` はドライバーの現在のセッションから入れる。`decision_id` と `eta_source` は `restored`、`pickup_eta_s` は 0、`offer_expires_at` は作成 ＋ 16.5 秒、`accepted_at` は復元の時刻にする。約束の到着は分からないので NULL にし、キャンセル料の判定では「遅れている」とみなす（料金をかけない）。
+- 保持：乗車の記録と同じ 7 年。S1 の量：1 日 約 30 万行（成立の量 × オファーの試行 約 2 回）。
 
 ### 3.4 `trip_segments`
 
@@ -297,9 +297,9 @@ CREATE DOMAIN rider_pin AS geo_pin
 | `trip_id` | `uuid` | NOT NULL | — | |
 | `segment_no` | `smallint` | NOT NULL | — | 1 から |
 | `fare_type` | `text` | NOT NULL | — | `meter`・`upfront`・`dynamic_upfront` |
-| `started_at` | `timestamptz` | NOT NULL | — | 発生の時刻 |
+| `started_at` | `timestamptz` | NOT NULL | — | 発生時刻 |
 | `ended_at` | `timestamptz` | NULL | — | |
-| `start_point` | `geo_pin` | NOT NULL | — | ドライバーの操作の時の位置（`origin = driver_reported`）（◎） |
+| `start_point` | `geo_pin` | NOT NULL | — | ドライバーの操作時の位置（`origin = driver_reported`）（◎） |
 | `end_point` | `geo_pin` | NULL | — | 同上（◎） |
 | `meter_reading_id` | `uuid` | NULL | — | → `meter_readings` |
 
@@ -312,28 +312,28 @@ CREATE DOMAIN rider_pin AS geo_pin
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `recorded_at` | `timestamptz` | NOT NULL | `now()` | 記録の時刻。パーティションの鍵 |
+| `recorded_at` | `timestamptz` | NOT NULL | `now()` | 記録の時刻。パーティションキー |
 | `trip_id` | `uuid` | NOT NULL | — | |
 | `version` | `bigint` | NOT NULL | — | 遷移の後の `trip_version` |
-| `from_state`・`to_state` | `text` | NOT NULL | — | 状態を変えない事象（タイマーの無効など）は記録しない |
-| `event_type` | `text` | NOT NULL | — | 3.2 節の事象の名前 |
+| `from_state`・`to_state` | `text` | NOT NULL | — | 状態を変えないイベント（タイマーの無効など）は記録しない |
+| `event_type` | `text` | NOT NULL | — | 3.2 節のイベント名 |
 | `actor_kind` | `text` | NOT NULL | — | `rider`・`driver`・`dispatch`・`payments`・`pricing`・`timer`・`ops`・`safety` |
 | `actor_id` | `uuid` | NULL | — | |
 | `command_id` | `uuid` | NULL | — | |
 | `assignment_id` | `uuid` | NULL | — | |
-| `region_gen`・`assignment_epoch` | `bigint` | NULL | — | 事象の時の値 |
-| `occurred_at` | `timestamptz` | NOT NULL | — | 発生の時刻（セッションの基準点から求めた値） |
-| `occurred_at_replaced` | `boolean` | NOT NULL | `false` | 発生の時刻を受信の時刻に置き換えた（2 秒以上未来か、前の遷移より前） |
+| `region_gen`・`assignment_epoch` | `bigint` | NULL | — | イベントの時の値 |
+| `occurred_at` | `timestamptz` | NOT NULL | — | 発生時刻（セッションの基準点から求めた値） |
+| `occurred_at_replaced` | `boolean` | NOT NULL | `false` | 発生時刻を受信時刻に置き換えた（2 秒以上未来か、前の遷移より前） |
 | `journal_seq` | `int` | NULL | — | ドライバーの journal の番号 |
 | `lat_e7`・`lng_e7` | `int` | NULL | — | ドライバーの操作（到着・開始・降車）の位置（◎） |
 | `restored` | `boolean` | NOT NULL | `false` | 要約から戻した遷移（8.5 節） |
-| `detail` | `jsonb` | NOT NULL | `'{}'` | 理由のコード、料金など。位置・名前を入れない |
+| `detail` | `jsonb` | NOT NULL | `'{}'` | 理由コード、料金など。位置・名前を入れない |
 
 - キー：PK `(recorded_at, trip_id, version)`。
 - パーティション：`recorded_at` の月（pg_partman で先に 3 個）。
 - 索引：`(trip_id, version)`（パーティションごと）— 乗車の時系列。`trip_id` は UUIDv7 なので、作成の月からパーティションを絞れる。
 - 更新：`trips_svc` は `INSERT`・`SELECT` だけ（追記のみ）。
-- 保持：乗車の記録と同じ 7 年。期限の後は位置の列を NULL にする（パーティションごとの一括の更新）。S1 の量：1 日 約 150 万行（遷移のコミット 約 180 件/秒のピーク）。
+- 保持：乗車の記録と同じ 7 年。期限の後は位置の列を NULL にする（パーティションごとの一括更新）。S1 の量：1 日 約 150 万行（遷移のコミット 約 180 件/秒のピーク）。
 
 ### 3.6 `trip_commands`
 
@@ -342,7 +342,7 @@ CREATE DOMAIN rider_pin AS geo_pin
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `trip_id` | `uuid` | NOT NULL | — | |
-| `command_id` | `uuid` | NOT NULL | — | 送り手が作る。Payments の事象は outbox の `event_id` |
+| `command_id` | `uuid` | NOT NULL | — | 送り手が作る。Payments のイベントは outbox の `event_id` |
 | `command_type` | `text` | NOT NULL | — | |
 | `result` | `jsonb` | NOT NULL | — | 前の応答（`TripSnapshot` を除く） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -352,7 +352,7 @@ CREATE DOMAIN rider_pin AS geo_pin
 
 ### 3.7 `trip_timers`
 
-時間で動く事象。定義元：trips-lifecycle の 6 節、[ADR-0015](../../decisions/0015-offer-protocol-decision-log-and-replay.md)。
+時間で動くイベント。定義元：trips-lifecycle の 6 節、[ADR-0015](../../decisions/0015-offer-protocol-decision-log-and-replay.md)。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -367,17 +367,17 @@ CREATE DOMAIN rider_pin AS geo_pin
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(id)`。部分一意：`UNIQUE (trip_id, kind) WHERE status = 'pending'`（同じ種類の待ちは 1 つ）。
-- 索引：`trip_timers_due ON (due_at) WHERE status = 'pending'`。処理は 200 ms ごとに `ORDER BY due_at LIMIT 200` で読み（ロックは取らない）、1 件ずつ、乗車の行をロックしてから `pending` を確かめる（trips-lifecycle の 6 節）。
+- 索引：`trip_timers_due ON (due_at) WHERE status = 'pending'`。処理は 200 ms ごとに `ORDER BY due_at LIMIT 200` で読み（ロックは取らない）、1 件ずつ、乗車の行をロックしてから `pending` を確認する（trips-lifecycle の 6 節）。
 - 保持：`fired`・`cancelled` は 7 日で消す。S1 の量：1 日 約 200 万行。
 
 ### 3.8 `outbox_events`
 
-事象の outbox。**`core` と `money` の両方に同じ形で置く**（クラスタをまたぐトランザクションを書かないため）。定義元：trips-lifecycle の 8.1 節、[ADR-0022](../../decisions/0022-trip-outbox-and-offline-continuation.md)、[payments-and-payouts.md](../payments-and-payouts.md) の 5.2 節。事象の種類と本文は [stores.md](stores.md) の 7 節。
+イベントの outbox。**`core` と `money` の両方に同じ形で置く**（クラスタをまたぐトランザクションを書かないため）。定義元：trips-lifecycle の 8.1 節、[ADR-0022](../../decisions/0022-trip-outbox-and-offline-continuation.md)、[payments-and-payouts.md](../payments-and-payouts.md) の 5.2 節。イベントの種類と本文は [stores.md](stores.md) の 7 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `bigint` | NOT NULL | identity | 中継の順序 |
-| `event_id` | `uuid` | NOT NULL | `uuidv7()` | 購読する側の冪等の鍵（Trips では `command_id` に使う） |
+| `event_id` | `uuid` | NOT NULL | `uuidv7()` | 購読する側の冪等キー（Trips では `command_id` に使う） |
 | `aggregate_type` | `text` | NOT NULL | — | `core`：`trip`・`driver_assignment`・`driver_session`・`fare_rules`・`audit`・`safety`。`money`：`trip_payment`・`settlement`・`audit` |
 | `aggregate_id` | `uuid` | NOT NULL | — | |
 | `event_type` | `text` | NOT NULL | — | [stores.md](stores.md) の 7 節 |
@@ -392,7 +392,7 @@ CREATE DOMAIN rider_pin AS geo_pin
 
 ### 3.9 `trip_conflicts`
 
-遅れて届いた操作と今の状態の食い違い、復元の食い違い。定義元：trips-lifecycle の 8.4・8.5 節、[support-and-operations-tools.md](../support-and-operations-tools.md) の 3.4 節。
+遅れて届いた操作と現在の状態の食い違い、復元の食い違い。定義元：trips-lifecycle の 8.4・8.5 節、[support-and-operations-tools.md](../support-and-operations-tools.md) の 3.4 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -416,7 +416,7 @@ CREATE DOMAIN rider_pin AS geo_pin
 
 ### 3.10 `trip_place_refs`
 
-乗降の提供者の内容（表示の名前、提供者の ID）。**提供者ごとの期限で消す。** 持ち主は places。定義元：[maps-and-geodata.md](../maps-and-geodata.md) の 7.3 節、[ADR-0034](../../decisions/0034-geocoding-provider-and-pickup-points.md)。
+乗降の提供者の内容（表示名、提供者の ID）。**提供者ごとの期限で消す。** 持ち主は places。定義元：[maps-and-geodata.md](../maps-and-geodata.md) の 7.3 節、[ADR-0034](../../decisions/0034-geocoding-provider-and-pickup-points.md)。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -424,11 +424,11 @@ CREATE DOMAIN rider_pin AS geo_pin
 | `leg` | `text` | NOT NULL | — | `pickup`・`dropoff` |
 | `provider` | `text` | NOT NULL | — | 提供者のコード（選定の後に決める） |
 | `place_ref` | `text` | NOT NULL | — | 提供者の場所の ID |
-| `display_name` | `text` | NOT NULL | — | 乗客に見せた名前 |
-| `expires_at` | `timestamptz` | NOT NULL | — | 提供者の保存の条件から決める |
+| `display_name` | `text` | NOT NULL | — | 乗客に表示した名前 |
+| `expires_at` | `timestamptz` | NOT NULL | — | 提供者の保存条件から決める |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(trip_id, leg)`。索引：`(expires_at)` — 削除のジョブ。
+- キー：PK `(trip_id, leg)`。索引：`(expires_at)` — 削除ジョブ。
 - **提供者の座標を持つ列を作らない**（PROP-MAP-004）。
 - 保持：`expires_at`（提供者の条件。法務の確認待ち（L3））。S1 の量：1 日 約 100 万行。
 
@@ -460,13 +460,13 @@ CREATE DOMAIN rider_pin AS geo_pin
 | `trip_id` | `uuid` | NOT NULL | — | |
 | `s3_key` | `text` | NOT NULL | — | `trip-trails/<yyyymm>/<trip_id>.pb` |
 | `sample_count` | `int` | NOT NULL | — | |
-| `matched_distance_m` | `int` | NULL | — | 当てはめた距離（影の計算の入力） |
+| `matched_distance_m` | `int` | NULL | — | 当てはめた距離（シャドー計算の入力） |
 | `match_quality` | `text` | NOT NULL | — | `good`・`partial`・`failed` |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `expires_at` | `timestamptz` | NOT NULL | — | 作成 ＋ 1 年 |
 
 - キー：PK `(trip_id)`（書き込みは冪等）。索引：`(expires_at)`。
-- アクセス：`trail-builder` が書き、`trail-viewer` の窓口が `location_access_grants` を確かめてから読む。
+- アクセス：`trail-builder` が書き、`trail-viewer` の窓口が `location_access_grants` を確認してから読む。
 - 保持：1 年（既定。法務の確認待ち（L4））。S1 の量：1 日 約 15 万行。
 
 ### 3.13 `trip_nav_events`
@@ -502,11 +502,11 @@ CREATE DOMAIN rider_pin AS geo_pin
 
 - キー：PK `(city_id, bucket_minute, block_cell, reason)`。API のタスクが 10 秒ごとに手元の数を `INSERT ... ON CONFLICT DO UPDATE SET count = count + excluded.count` で足す（嵐の日の 1 件ずつの書き込みを避ける）。
 - CHECK：`(block_cell >> 60) = 2`（`block` のレベル）、`count > 0`。
-- 保持：2 年（ID を持たない集計。[security.md](../security.md) の 7.2 節の速度の標本・台数の集計と同じ）。S1 の量：平常は少なく、嵐の日に 1 日 数十万行。
+- 保持：2 年（ID を持たない集計。[security.md](../security.md) の 7.2 節の速度のサンプル・台数の集計と同じ）。S1 の量：平常は少なく、嵐の日に 1 日 数十万行。
 
 ### 3.15 `product_vehicle_map`
 
-商品と車両の種類の対応（バージョンつき）。配車の E2 と Trips の確かめ直しが同じバージョンを読む。定義元：[dispatch-and-matching.md](../dispatch-and-matching.md) の 5 節。
+商品と車両の種類の対応（バージョン付き）。配車の E2 と Trips の再確認が同じバージョンを読む。定義元：[dispatch-and-matching.md](../dispatch-and-matching.md) の 5 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -516,5 +516,5 @@ CREATE DOMAIN rider_pin AS geo_pin
 | `effective_from` | `timestamptz` | NOT NULL | — | |
 | `status` | `text` | NOT NULL | `'draft'` | `draft`・`active`・`retired` |
 
-- キー：PK `(version, product_code, vehicle_class)`。有効なバージョンは 1 つ（`UNIQUE (status) WHERE status = 'active'` をバージョンの表に持つ代わりに、`active` の行の `version` がすべて同じことをトリガーで確かめる）。
+- キー：PK `(version, product_code, vehicle_class)`。有効なバージョンは 1 つ（`UNIQUE (status) WHERE status = 'active'` をバージョンの表に持つ代わりに、`active` の行の `version` がすべて同じことをトリガーで確認する）。
 - 保持：消さない。S1 の量：数十行。

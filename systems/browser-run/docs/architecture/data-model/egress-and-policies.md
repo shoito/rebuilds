@@ -1,9 +1,9 @@
-# Data model: 送り先の方針
+# Data model: 送信先の方針
 
-テナントの送り先の一覧、セッションの署名した方針、例外の許し。振る舞いは [egress-control.md](../egress-control.md)、方針は [ADR-0006](../../decisions/0006-egress-proxy-and-ssrf.md)・[ADR-0050](../../decisions/0050-egress-channel-and-signed-session-policy.md)・[ADR-0052](../../decisions/0052-allowlist-patterns-and-exceptions.md)。
+テナントの送信先の一覧、セッションの署名した方針、例外の許可。振る舞いは [egress-control.md](../egress-control.md)、方針は [ADR-0006](../../decisions/0006-egress-proxy-and-ssrf.md)・[ADR-0050](../../decisions/0050-egress-channel-and-signed-session-policy.md)・[ADR-0052](../../decisions/0052-allowlist-patterns-and-exceptions.md)。
 
-- **判定するのは `egress-proxy` だけ**で、`egress-proxy` はこの DB を読まない。署名した方針と許しを、`host-agent` 経由で受けて確かめる。
-- 全体の禁止の一覧（`global_denylist`）は [abuse-and-legal.md](abuse-and-legal.md)。`egress-proxy` の手元の数と記録は [stores.md](stores.md) の 4 節。
+- **判定するのは `egress-proxy` だけ**で、`egress-proxy` はこの DB を読まない。署名した方針と許可を `host-agent` 経由で受けて確認する。
+- 全体の禁止リスト（`global_denylist`）は [abuse-and-legal.md](abuse-and-legal.md)。`egress-proxy` のローカルの数と記録は [stores.md](stores.md) の 4 節。
 
 ## 1. ER 図
 
@@ -40,9 +40,9 @@ erDiagram
 
 ### 2.1 `host_lists`
 
-名前を付けて使い回す一覧。直すたびに新しいバージョンの行を足す。
+名前を付けて使い回す一覧。直すたびに新しいバージョンの行を追加する。
 
-- 書く者：`api`。見える範囲：テナント。区分 C。
+- 書き込み元：`api`。見える範囲：テナント。区分 C。
 - 保持：テナントの消去まで。S1 の量：約 3,000 行。
 
 | 列 | 型 | NULL | 説明 |
@@ -56,21 +56,21 @@ erDiagram
 | `updated_by` | `uuid` | NOT NULL | |
 | `created_at` | `timestamptz` | NOT NULL | |
 
-- セッションを作るときに中身を写す。後で直しても、走っているセッションは変わらない。
+- セッションを作るときに中身をコピーする。後で直しても、走っているセッションは変わらない。
 - 広げる更新は、監査の行を先に書く（[ADR-0082](../../decisions/0082-audit-before-granting.md)）。
-- 形・公開の接尾辞・Punycode は `api` が確かめる。`CHECK` は数だけを見る。
+- 形・公開接尾辞・Punycode は `api` が確認する。`CHECK` は数だけを見る。
 
 ### 2.2 `session_policies`
 
 署名した方針。番号ごとに 1 行。追記だけ。
 
-- 書く者：`session-service`。見える範囲：テナント。区分 C。
+- 書き込み元：`session-service`。見える範囲：テナント。区分 C。
 - 保持：`sessions` と同じ区画で消す（90 日）。S1 の量：1 日 約 149 万行。1 行は最大 32 KiB、ふつう 1 KB。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | 主キー |
-| `session_id` | `uuid` | NOT NULL | 主キー。分割の鍵 |
+| `session_id` | `uuid` | NOT NULL | 主キー。パーティションキー |
 | `policy_seq` | `integer` | NOT NULL | 主キー。1 から。狭めるたびに 1 増える |
 | `host_id` | `uuid` | NOT NULL | 方針を結ぶホスト |
 | `mode` | `text` | NOT NULL | `list`・`public` |
@@ -84,15 +84,15 @@ erDiagram
 | `expires_at` | `timestamptz` | NOT NULL | 寿命の終わり ＋ 5 分 |
 | `signed_at` | `timestamptz` | NOT NULL | |
 
-- `policy_seq` が大きい行は、前の行より狭い。広げる差分は `session-service` が拒み、性質のテストで確かめる。
+- `policy_seq` が大きい行は、前の行より狭い。広げる差分は `session-service` が拒否し、プロパティベーステストで確認する。
 - `(entry_kind = 'crawl') = (ip_pool = 'crawl')`。
-- 宣言した秘密があるか、MCP のセッションなら `mode = 'list'`（[ADR-0010](../../decisions/0010-prompt-injection-and-approval-gates.md)）。
+- 宣言したシークレットがあるか、MCP のセッションなら `mode = 'list'`（[ADR-0010](../../decisions/0010-prompt-injection-and-approval-gates.md)）。
 
 ### 2.3 `egress_grants`
 
-一覧にないホスト 1 つを、10 分だけ通す許し（[ADR-0043](../../decisions/0043-forced-approval-flow-and-grants.md)・[ADR-0052](../../decisions/0052-allowlist-patterns-and-exceptions.md)）。方針の行は変えない。
+一覧にないホスト 1 つを、10 分だけ通す許可（[ADR-0043](../../decisions/0043-forced-approval-flow-and-grants.md)・[ADR-0052](../../decisions/0052-allowlist-patterns-and-exceptions.md)）。方針の行は変えない。
 
-- 書く者：`api`。見える範囲：テナント。区分 C。
+- 書き込み元：`api`。見える範囲：テナント。区分 C。
 - 保持：90 日。S1 の量：1 日 数百行（既定は `deny`）。
 
 | 列 | 型 | NULL | 説明 |
@@ -106,5 +106,5 @@ erDiagram
 | `expires_at` | `timestamptz` | NOT NULL | `CHECK (expires_at <= signed_at + interval '10 minutes')` |
 | `signed_at` | `timestamptz` | NOT NULL | |
 
-- 生きている許しは 1 つのセッションに 10 まで。`api` が、セッションの助言ロックの中で数える。
-- 拒否の一覧・全体の禁止・アドレスの判定は越えられない。越えようとするホストには、頼みも作らない。
+- 生きている許可は 1 つのセッションに 10 まで。`api` が、セッションの助言ロックの中で数える。
+- 拒否リスト・全体の禁止・アドレスの判定は越えられない。越えようとするホストには、依頼も作らない。

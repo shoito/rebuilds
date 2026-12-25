@@ -4,7 +4,7 @@
 
 - Issue と Pull Request は同じ `issues` の行。PR は `pull_requests` の行（1 対 0..1）が付いたもの（[pull-requests.md](pull-requests.md)）。コメント、ラベル、担当者、マイルストーン、リアクション、タイムライン、通知のスレッドを共有する。
 - すべてのテーブルは区分 R。`repo_id` を持ち、判定を経ない読み取りを lint で禁止する。
-- 削除は論理削除（`deleted_at`）で、すぐに見えなくし、日次の消去のジョブで消す（[ADR-0030](../../decisions/0030-data-retention-and-deletion.md)）。PR は削除できない。
+- 削除は論理削除（`deleted_at`）で、すぐに見えなくし、日次の消去ジョブで消す（[ADR-0030](../../decisions/0030-data-retention-and-deletion.md)）。PR は削除できない。
 - S1 の行数：Issue 2,000 万・PR 1,000 万（リポジトリあたり 30）、コメント 8,000 万を前提にした見積もり。
 
 ## ER 図
@@ -139,7 +139,7 @@ erDiagram
 
 Issue と PR の共通の行。番号はリポジトリごとに共有する。出典：[issues.md](../issues.md) の 1・2 節、[ADR-0017](../../decisions/0017-shared-issue-numbering.md)。
 
-- 区分：R（Issue は `issues:read`、PR は `pull_requests:read`）／分割：なし／保持：論理削除の後、日次の消去（PR は消さない）。リポジトリの消去で消す／S1：3,000 万行
+- 区分：R（Issue は `issues:read`、PR は `pull_requests:read`）／分割：なし／保持：論理削除後、日次の消去（PR は消さない）。リポジトリの消去で消す／S1：3,000 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -160,7 +160,7 @@ Issue と PR の共通の行。番号はリポジトリごとに共有する。�
 | `reaction_counts` | jsonb | NO | `'{}'` | `{"+1": 3, ...}` |
 | `closed_by_id` | bigint | YES | | |
 | `transfer_state` | text | YES | | 非同期の移動の途中は `transferring` |
-| `search_version` | bigint | NO | 0 | 検索の文書に入る値が変わるたびに、どの表の変更でも、同じトランザクションで 1 上げる。OpenSearch の外部のバージョンは、これと `repositories.search_version` の和（[search.md](../search.md) の 5.3 節） |
+| `search_version` | bigint | NO | 0 | 検索の文書に入る値が変わるたびに、どの表の変更でも、同じトランザクションで 1 上げる。OpenSearch の外部バージョンは、これと `repositories.search_version` の和（[search.md](../search.md) の 5.3 節） |
 | `created_at` | timestamptz | NO | now() | |
 | `updated_at` | timestamptz | NO | now() | |
 | `closed_at` | timestamptz | YES | | |
@@ -180,7 +180,7 @@ Issue と PR の共通の行。番号はリポジトリごとに共有する。�
 
 Issue・PR のタイムラインのコメント。PR の行へのコメントは `review_comments`（[pull-requests.md](pull-requests.md)）。出典：同 2・8 節。
 
-- 区分：R／分割：なし／保持：論理削除の後、日次の消去／S1：8,000 万行
+- 区分：R／分割：なし／保持：論理削除後、日次の消去／S1：8,000 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -198,11 +198,11 @@ Issue・PR のタイムラインのコメント。PR の行へのコメントは
 
 - PK：`id`。FK：`issue_id` → `issues.id`、`repo_id` → `repositories.id`、`author_id` → `users.id`。
 - 索引：`(issue_id, created_at) WHERE deleted_at IS NULL` — タイムライン。`(author_id, created_at)` — 利用者の削除での付け替え。
-- 1 つの Issue に 2,500 件まで（アプリで確かめる）。
+- 1 つの Issue に 2,500 件まで（アプリで確認する）。
 
 ### `user_content_edits`
 
-本文とコメントの編集の履歴。本文を読める人に見える。出典：同 2 節。
+本文とコメントの編集履歴。本文を読める人に見える。出典：同 2 節。
 
 - 区分：R／分割：なし／保持：元の本文と一緒に消す／S1：1,500 万行
 
@@ -213,7 +213,7 @@ Issue・PR のタイムラインのコメント。PR の行へのコメントは
 | `subject_type` | text | NO | | `issue`・`issue_comment`・`pull_request_review`・`review_comment`・`release` |
 | `subject_id` | bigint | NO | | |
 | `editor_id` | bigint | NO | | |
-| `previous_body` | text | NO | | 編集の前の本文 |
+| `previous_body` | text | NO | | 編集前の本文 |
 | `created_at` | timestamptz | NO | now() | |
 
 - PK：`id`。索引：`(subject_type, subject_id, created_at)`。
@@ -222,7 +222,7 @@ Issue・PR のタイムラインのコメント。PR の行へのコメントは
 
 リポジトリのラベル。出典：同 3 節。
 
-- 区分：R（作成・編集は write）／分割：なし／保持：削除で消す（`issue_labels` から外す。タイムラインは写しを持つ）／S1：1,200 万行（既定の 10 個 × 100 万＋独自）
+- 区分：R（作成・編集は write）／分割：なし／保持：削除で消す（`issue_labels` から外す。タイムラインはコピーを持つ）／S1：1,200 万行（既定の 10 個 × 100 万＋独自）
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -261,7 +261,7 @@ Issue × ラベル。
 | --- | --- | --- | --- | --- |
 | `id` | bigint | NO | IDENTITY | |
 | `repo_id` | bigint | NO | | |
-| `number` | integer | NO | | `max(number) + 1`。一意制約の違反で再試行（作成の頻度が低いので `repositories` の行をロックしない） |
+| `number` | integer | NO | | `max(number) + 1`。一意制約違反で再試行（作成の頻度が低いので `repositories` の行をロックしない） |
 | `title` | text | NO | | |
 | `description` | text | YES | | |
 | `due_on` | date | YES | | |
@@ -312,7 +312,7 @@ Issue × 担当者（10 人まで）。
 
 親 × 子。子は親を 1 つだけ持つ。別のリポジトリの Issue も子にできる。出典：同 5.2 節。
 
-- 区分：R（親と子の両方のリポジトリ。見せる側で相手を `canMany` で判定する）／分割：なし／保持：外すかどちらかの削除で消す／S1：200 万行
+- 区分：R（親と子の両方のリポジトリ。表示する側で相手を `canMany` で判定する）／分割：なし／保持：外すかどちらかの削除で消す／S1：200 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -340,7 +340,7 @@ Issue × 担当者（10 人まで）。
 | `issue_id` | bigint | NO | | |
 | `actor_id` | bigint | YES | | |
 | `event` | text | NO | | `labeled`・`closed`・`cross-referenced`・`transferred` など（[issues.md](../issues.md) の 6.2 節の表） |
-| `payload` | jsonb | NO | `'{}'` | ラベルの名前と色の写しなど |
+| `payload` | jsonb | NO | `'{}'` | ラベルの名前と色のコピーなど |
 | `source_repo_id` | bigint | YES | | 参照・移動・sub-issue の相手のリポジトリ |
 | `created_at` | timestamptz | NO | now() | |
 
@@ -406,7 +406,7 @@ Issue × 担当者（10 人まで）。
 
 移動した Issue の元の番号。元の URL・API を転送し、番号を再利用させない。出典：同 9 節、[ADR-0017](../../decisions/0017-shared-issue-numbering.md)。
 
-- 区分：R（転送の先も判定を通す）／分割：なし／保持：元のリポジトリの消去で消す／S1：50 万行
+- 区分：R（転送先も判定を通す）／分割：なし／保持：元のリポジトリの消去で消す／S1：50 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |

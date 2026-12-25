@@ -18,7 +18,7 @@ flowchart LR
   app["アプリ（ボット・連携）<br/>公開 API・イベントの配信（E12、MVP の後）"]
   ops["運用者（Ops）"]
   sys["本システム<br/>ワークスペース、チャンネル、メッセージ、<br/>既読と通知、検索、ファイル"]
-  idp["ID の提供者<br/>SAML・OIDC の SSO、Google・Microsoft"]
+  idp["ID プロバイダー<br/>SAML・OIDC の SSO、Google・Microsoft"]
   push["Web Push サービス"]
   mail["メールの送信（SES）"]
   site["外部の Web サイト<br/>リンクのプレビューの取得先"]
@@ -28,7 +28,7 @@ flowchart LR
   pwa -- "HTTPS・WebSocket" --> sys
   agent -- "リモート MCP" --> sys
   app <-- "公開 API・Webhook" --> sys
-  ops -- "期限つきの権限" --> sys
+  ops -- "期限付きの権限" --> sys
   sys --> idp
   sys --> push
   sys --> mail
@@ -81,10 +81,10 @@ flowchart LR
 ### 1.3 主要な流れ
 
 - **送信キューと楽観表示**：送信は IndexedDB の `outbox` に書いてから「送信中」で出し、SharedWorker がチャンネルごとの FIFO で 1 件ずつ送り、結果ごとに差し替え・再送・失敗にする（[client.md](client.md) の 3.6 節）
-- **チャンネルごとの同期の状態**：`stale`・`catching_up`・`live` を、WebSocket の接続・差分の取得・`seq` の欠損で移る（[client.md](client.md) の 3.5 節）
+- **チャンネルごとの同期の状態**：`stale`・`catching_up`・`live` を、WebSocket の接続・差分取得・`seq` の欠損で移る（[client.md](client.md) の 3.5 節）
 - **再接続と差分取得**：欠損の検知や再接続のとき `after_seq` で差分を取り、reader の結果が届かなければ writer から読み直す（[realtime.md](realtime.md) の 6 節）
 
-### 1.4 本家の形（確かめたこと）
+### 1.4 本家の仕様（確認したこと）
 
 | 項目 | 本家 | 出典 |
 | --- | --- | --- |
@@ -99,7 +99,7 @@ flowchart LR
 | プランの区分と機能 | Free・Pro・Business+・Enterprise。SAML の SSO と SCIM は Business+ から。監査ログ・リーガルホールドは Enterprise だけ。有料プランに人数の上限はない | [ADR-0033](../decisions/0033-slack-aligned-platform-and-plan-decisions.md) の References（2026 年 9 月に確認） |
 | ファイル | 1 ファイル 1 GB まで | [Add files to Slack](https://slack.com/help/articles/201330736-Add-files-to-Slack)（ページは取得できず、検索の抜粋で確認） |
 | 対応ブラウザ | Web（PWA を含む）は Safari 17 以上（macOS・iOS・iPadOS）。Chrome・Edge・Firefox は [client.md](client.md) の 1 節の表。ネイティブアプリは作らない。半年ごと（5 月・11 月）に見直す | [client.md](client.md) の 13 節（2026-09-26 に確認） |
-| 本家の DB・検索の索引・通知の経路の内部、通知の遅延と SLA の数値 | 公式の資料で確かめられなかった | **未検証** |
+| 本家の DB・検索用索引・通知経路の内部、通知の遅延と SLA の数値 | 公式資料で確認できなかった | **未検証** |
 
 表の 1〜5 行目と 7・8・10 行目は 2026-10-11 に確認した。この設計は振る舞いを参考にするが、本家の内部実装の再現は目的にしない（[intent.md](../intent.md) の Constraints、[リポジトリ共通の ADR-0007](../../../../docs/decisions/0007-no-reuse-of-original-implementation.md)）。
 
@@ -123,15 +123,15 @@ flowchart LR
 
 | 段階 | 同時接続 | 最大ワークスペースの人数 | 構成 |
 | --- | --- | --- | --- |
-| S1（MVP） | 5 万 | 5,000 | 1 リージョン（東京）・3 AZ。DB は writer 1 台＋reader 1 台。Valkey は 1 シャード。検索は PostgreSQL。災害復旧は、大阪にインスタンスなしの Aurora Global Database の二次クラスタを置く |
+| S1（MVP） | 5 万 | 5,000 | 1 リージョン（東京）・3 AZ。DB は writer 1 台＋reader 1 台。Valkey は 1 シャード。検索は PostgreSQL。災害復旧は、大阪にインスタンスなしの Aurora Global Database のセカンダリクラスタを置く |
 | S2 | 25 万 | 20,000 | DB の reader を増やす。Valkey をクラスタにし、sharded pub/sub を使う。検索を OpenSearch へ移す（ADR-0004）。巨大チャンネル向けのファンアウト経路を分ける |
-| S3 | 100 万 | 100,000 | セル構成：1 つのセルがスタック一式を持ち、ワークスペースをセルに割り当てる。大口のワークスペースには専用のセルを割り当てる。災害復旧用に大阪リージョンを使う |
+| S3 | 100 万 | 100,000 | セル構成：1 つのセルがスタック一式を持ち、ワークスペースをセルに割り当てる。大口のワークスペースには専用セルを割り当てる。災害復旧用に大阪リージョンを使う |
 
 段階を上げる判断の基準は、[infrastructure.md](infrastructure.md) に書く。
 
-### 2.1 費用のモデル
+### 2.1 費用モデル
 
-アクティブなメンバー 1 人・1 か月の原価を、次の和で見る。S1 の月額は [infrastructure.md](infrastructure.md) の 9 節の概算（東京のオンデマンド料金、±50%）を、DAU は [capacity.md](capacity.md) の 1 節の 10 万を使う。
+アクティブなメンバー 1 人・1 か月の原価を次の和で見る。S1 の月額は [infrastructure.md](infrastructure.md) の 9 節の概算（東京のオンデマンド料金、±50%）を、DAU は [capacity.md](capacity.md) の 1 節の 10 万を使う。
 
 ```
 メンバー 1 人・1 か月の原価 = 接続と API（Fargate：Gateway、API、Worker）
@@ -147,7 +147,7 @@ flowchart LR
 
 - S1 の本番は月 約 10,000 USD で、DAU 10 万で割ると、メンバー 1 人・1 か月 約 0.1 USD になる（staging・dev・shared の約 3,000 USD を含めない）。
 - いちばん大きいのは Aurora（約 2,500 USD、本番の約 25%）で、Fargate、CloudFront・ALB・データ転送、可観測性（各 約 1,500 USD）が続く（[infrastructure.md](infrastructure.md) の 9 節）。
-- S2 では検索に OpenSearch が加わる（[ADR-0004](../decisions/0004-postgres-fulltext-search-first.md)）。段階ごとの単価と台数は、capacity の領域で公開の価格から入れ、負荷試験で確かめる。
+- S2 では検索に OpenSearch が加わる（[ADR-0004](../decisions/0004-postgres-fulltext-search-first.md)）。段階ごとの単価と台数は、capacity の領域で公開の価格から入れ、負荷試験で確認する。
 - ワークスペースごとの原価は、[observability.md](observability.md) の上位テナントの指標から按分して推定する（[infrastructure.md](infrastructure.md) の 9 節）。
 
 ## 3. 非機能要件
@@ -161,8 +161,8 @@ flowchart LR
 | NFR-005 | 耐久性 | 投稿 API が成功を返したメッセージは失わない | |
 | NFR-006 | 検索への反映 | 投稿から 10 秒以内 | |
 | NFR-007 | 復旧（AZ の障害） | RPO 0、RTO 5 分以内 | 自動フェイルオーバー |
-| NFR-008 | 復旧（リージョンの障害） | RPO 15 分以内、RTO 4 時間以内 | S3 で RPO 1 分、RTO 1 時間 |
-| NFR-009 | テナント分離 | 別のワークスペースのデータが見える事象は 0 件 | ADR-0009 |
+| NFR-008 | 復旧（リージョン障害） | RPO 15 分以内、RTO 4 時間以内 | S3 で RPO 1 分、RTO 1 時間 |
+| NFR-009 | テナント分離 | 別のワークスペースのデータが見えるイベントは 0 件 | ADR-0009 |
 | NFR-010 | 通知の遅延 | DM と @メンバーの Web Push を、投稿から p95 5 秒以内に送信する | [read-state-and-notifications.md](read-state-and-notifications.md) の 10 節。送信までを測る（端末への到達は Push サービスに依存するため含めない） |
 
 ## 4. 技術スタック
@@ -223,21 +223,21 @@ flowchart LR
 | [0031](../decisions/0031-app-platform.md) | アプリのプラットフォーム（インストール、ボット、イベントの配信、インタラクティブ） |
 | [0032](../decisions/0032-plans-and-entitlements.md) | プランごとの上限と機能を、ワークスペースの entitlement として持つ |
 | [0033](../decisions/0033-slack-aligned-platform-and-plan-decisions.md) | プラン、アプリの配布と審査、ボットの投稿の枠、配送の記録を、本家 Slack に寄せて決める |
-| [0034](../decisions/0034-workspace-import-from-other-tools.md) | 他のツールからの取り込みは、新しいチャンネルに通常の投稿の経路を通さずに行う。MVP の後（E8）に提供する |
-| [0035](../decisions/0035-operator-access.md) | 運用者は常設で本文を読めず、DB は期限つきの権限、中身の参照は owner の許可で行う |
+| [0034](../decisions/0034-workspace-import-from-other-tools.md) | 他のツールからの取り込みは、新しいチャンネルに通常の投稿経路を通さずに行う。MVP の後（E8）に提供する |
+| [0035](../decisions/0035-operator-access.md) | 運用者は常設で本文を読めず、DB は期限付きの権限、中身の参照は owner の許可で行う |
 
 リポジトリ共通の決定（開発プロセス、ブランチモデル）は、ルートの [docs/decisions/](../../../../docs/decisions/) にある。
 
 ## 6. リスクと未解決の問い
 
 - **巨大チャンネル（数千人）のファンアウト**：1 投稿あたり数千件の push になる。Gateway 側で購読をチャンネル単位にまとめ、Valkey からの受信を Gateway 1 台につき 1 回にする設計で足りるかは、負荷試験で確認する。
-- **`last_seq` 採番のホットスポット**：全社アナウンスのように書き込みが集中するチャンネルでは、行ロックの待ちが発生しうる。書き込み頻度は低いため問題になりにくいと見込むが、計測する。
-- **RLS の性能と設定漏れ**：ポリシーの条件が全クエリに加わる。`workspace_id` を先頭にしたインデックスで足りるかを、負荷試験で確認する。コンテキストの設定漏れは 0 件になる（安全側に倒れる）が、「データが消えた」ように見える不具合として現れるため、検知しにくい。
+- **`last_seq` 採番のホットスポット**：全社アナウンスのように書き込みが集中するチャンネルでは、行ロック待ちが発生しうる。書き込み頻度は低いため問題になりにくいと見込むが、計測する。
+- **RLS の性能と設定漏れ**：ポリシーの条件が全クエリに加わる。`workspace_id` を先頭にしたインデックスで足りるかを負荷試験で確認する。コンテキストの設定漏れは 0 件になる（安全側に倒れる）が、「データが消えた」ように見える不具合として現れるため、検知しにくい。
 - **テナント間の負荷の偏り**：大きなワークスペース 1 つが共有 DB と Gateway を占有しうる。テナント単位の上限とレート制限（runbooks）で抑え、足りなければ ADR-0009 の「将来の拡張」へ移る。
 - **未読数の正確さ**：近似で許容したが、「未読 3 件と出ているのに見当たらない」はユーザーの不信を招く。
 - **データ保持と削除**：保持期間ポリシーやリーガルホールドは MVP に含めていない。E8 で扱う（ADR-0019、ADR-0033）。
-- **マネージドサービスの対応状況**：2026-09 に確認済み。Aurora PostgreSQL は PostgreSQL 18（`uuidv7()`）と pg_bigm に対応し、大阪リージョンも Aurora PostgreSQL 18.3 以降の Global Database に対応している（ADR-0011 の Confirmation）。残るのは、大阪の二次クラスタをインスタンスなしで持ち、切り替え前にインスタンスを足す手順を、実環境で試すことだけ（[infrastructure.md](infrastructure.md)）。
-- **検索の RLS の例外**：`search` スキーマだけは、テナントの分離を関数の実装に頼る（ADR-0027）。関数の変更のレビューと、性質ベーステストで守る。
+- **マネージドサービスの対応状況**：2026-09 に確認済み。Aurora PostgreSQL は PostgreSQL 18（`uuidv7()`）と pg_bigm に対応し、大阪リージョンも Aurora PostgreSQL 18.3 以降の Global Database に対応している（ADR-0011 の Confirmation）。残るのは、大阪のセカンダリクラスタをインスタンスなしで持ち、切り替え前にインスタンスを追加する手順を、実環境で試すことだけ（[infrastructure.md](infrastructure.md)）。
+- **検索の RLS の例外**：`search` スキーマだけは、テナント分離を関数の実装に頼る（ADR-0027）。関数の変更のレビューと、プロパティベーステストで守る。
 - **認証の基盤への依存**：Better Auth の脆弱性（例：SSO プラグインの CVE-2026-53515、1.6.11 で修正）の影響を直接受ける。使うエンドポイントを許可リストで絞り、勧告を監視する（ADR-0012）。
 - **ブラウザの対応**：SharedWorker と Web Push の対応は、ブラウザと OS のバージョンに依存する。下限は Safari 17 に決めた（[client.md](client.md) の 13 節）。
 - **第三者のスクリプト**：GA4 を読み込むワークスペースでは、CSP が広がる（ADR-0025）。
@@ -252,7 +252,7 @@ flowchart LR
 | 項目 | いつ・どう決めるか |
 | --- | --- |
 | 巨大チャンネルのファンアウト、`last_seq` のホットスポット、RLS の性能 | E7 の `capacity-load-tests`（k6）で計測して判断する。足りなければ E10 の `large-channel-path` へ |
-| 大阪の headless の二次クラスタの切り替え手順 | 対応状況は確認済み（ADR-0011）。E1 の `terraform-foundation` の後、staging で手順を試す |
+| 大阪の headless のセカンダリクラスタの切り替え手順 | 対応状況は確認済み（ADR-0011）。E1 の `terraform-foundation` の後、staging で手順を試す |
 | iOS の PWA のバックグラウンドでの接続の寿命 | E4 の着手前に、実機の PoC で測る（[client.md](client.md) の 3.4 節） |
 
 法務の確認待ちの項目（全データのエクスポートでメンバーへ自動で通知しないこと）は決めていない（[intent.md](../intent.md) の Open questions）。
@@ -263,7 +263,7 @@ flowchart LR
 
 | ファイル | 範囲 | ADR |
 | --- | --- | --- |
-| [data-model.md](data-model.md) | データモデルの正本：規約、ER 図、テーブルの定義（[data-model/](data-model/identity.md) に領域ごと）、Valkey・S3・検索・イベントの形、横断的な不変条件、テナントのコンテキスト | [0001](../decisions/0001-per-channel-sequence.md)、[0002](../decisions/0002-db-as-source-of-truth-with-outbox.md)、[0009](../decisions/0009-pooled-tenancy-with-rls.md)、[0010](../decisions/0010-accounts-and-workspace-members.md) |
+| [data-model.md](data-model.md) | データモデルの正本：規約、ER 図、テーブルの定義（[data-model/](data-model/identity.md) に領域ごと）、Valkey・S3・検索・イベントの形式、横断的な不変条件、テナントのコンテキスト | [0001](../decisions/0001-per-channel-sequence.md)、[0002](../decisions/0002-db-as-source-of-truth-with-outbox.md)、[0009](../decisions/0009-pooled-tenancy-with-rls.md)、[0010](../decisions/0010-accounts-and-workspace-members.md) |
 | [identity-and-access.md](identity-and-access.md) | 認証、セッション、SSO、招待、ロールと権限 | [0005](../decisions/0005-single-authorization-check.md)、[0009](../decisions/0009-pooled-tenancy-with-rls.md)、[0010](../decisions/0010-accounts-and-workspace-members.md)、[0012](../decisions/0012-self-hosted-auth-with-better-auth.md) |
 | [messaging.md](messaging.md) | 投稿・編集・削除・スレッド・リアクション・メンション、本文、リンクのプレビュー | [0001](../decisions/0001-per-channel-sequence.md)、[0002](../decisions/0002-db-as-source-of-truth-with-outbox.md)、[0005](../decisions/0005-single-authorization-check.md)、[0006](../decisions/0006-message-body-ast.md) |
 | [realtime.md](realtime.md) | Gateway、購読、ファンアウト、在席・入力中、再接続と差分取得 | [0001](../decisions/0001-per-channel-sequence.md)、[0002](../decisions/0002-db-as-source-of-truth-with-outbox.md)、[0003](../decisions/0003-redis-pubsub-for-fanout.md)、[0008](../decisions/0008-hono-rpc-for-api-contract.md)、[0009](../decisions/0009-pooled-tenancy-with-rls.md)、[0011](../decisions/0011-aws-container-platform.md)、[0013](../decisions/0013-gateway-scaling-and-presence.md) |
@@ -277,7 +277,7 @@ flowchart LR
 | [security.md](security.md) | 脅威モデル、暗号化、監査ログ、濫用対策、データのライフサイクル | [0016](../decisions/0016-isolated-link-unfurling.md)、[0017](../decisions/0017-encryption-and-key-management.md)、[0018](../decisions/0018-audit-log.md)、[0019](../decisions/0019-data-retention-and-deletion.md)、[0034](../decisions/0034-workspace-import-from-other-tools.md)、[0035](../decisions/0035-operator-access.md) |
 | [infrastructure.md](infrastructure.md) | AWS の構成、環境、IaC、冗長化、バックアップと災害復旧、デプロイ、コスト | [0011](../decisions/0011-aws-container-platform.md)、[0020](../decisions/0020-infrastructure-as-code-with-terraform.md)、[0022](../decisions/0022-zero-downtime-deploy-and-migrations.md)、[0023](../decisions/0023-cell-based-architecture.md) |
 | [observability.md](observability.md) | ログ、メトリクス、トレース | [0021](../decisions/0021-observability-stack.md) |
-| [capacity.md](capacity.md) | 負荷のモデル、部品ごとの必要量、パラメーターの設定、キャパシティの運用 | — |
+| [capacity.md](capacity.md) | 負荷モデル、部品ごとの必要量、パラメーターの設定、キャパシティの運用 | — |
 | [delivery.md](delivery.md) | ブランチ、CI、デプロイ、リリース、フィーチャーフラグ | [0020](../decisions/0020-infrastructure-as-code-with-terraform.md)、[0022](../decisions/0022-zero-downtime-deploy-and-migrations.md)、[0026](../decisions/0026-feature-flags.md) |
 | [rate-limiting.md](rate-limiting.md) | レート制限、同時実行の制限、テナント単位の上限の一覧（プランによらない） | [0029](../decisions/0029-rate-limiting.md)、[0032](../decisions/0032-plans-and-entitlements.md)、[0033](../decisions/0033-slack-aligned-platform-and-plan-decisions.md) |
-| [design-log.md](design-log.md) | 設計の工程ごとの決定の記録（経緯） | — |
+| [design-log.md](design-log.md) | 設計工程ごとの決定の記録（経緯） | — |

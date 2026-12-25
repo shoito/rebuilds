@@ -1,6 +1,6 @@
 # Data model: ITSM のプロセス（優先度・メジャーインシデント・変更）
 
-[data-model.md](../data-model.md) の一部。優先度の表、メジャーインシデントの候補、標準の変更の雛形、リスクの評価、変更の承認の方針、CAB、変更の予定表・衝突・影響を受ける CI・影響の範囲の写しを定義する。インシデント・問題・変更の本体は `task` の型付きの列（[records-and-audit.md](records-and-audit.md) の 2.2 節）。状態のモデル（`incident`、`problem`、`change.*`、`generic_task`）はコードのバージョンだけに持ち、表を持たない。振る舞いは [itsm-processes.md](../itsm-processes.md) を正とする。
+[data-model.md](../data-model.md) の一部。優先度の表、メジャーインシデントの候補、標準変更の雛形、リスクの評価、変更の承認方針、CAB、変更の予定表・衝突・影響を受ける CI・影響範囲のコピーを定義する。インシデント・問題・変更の本体は `task` の型付きの列（[records-and-audit.md](records-and-audit.md) の 2.2 節）。状態のモデル（`incident`、`problem`、`change.*`、`generic_task`）はコードのバージョンだけに持ち、表を持たない。振る舞いは [itsm-processes.md](../itsm-processes.md) を正とする。
 
 ## 1. ER 図
 
@@ -171,7 +171,7 @@ erDiagram
 | メタデータの共通の列 | | | | |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, table_id, impact, urgency) WHERE deleted_at IS NULL`。
-- CHECK：`impact BETWEEN 1 AND 3`、`urgency BETWEEN 1 AND 3`、`priority BETWEEN 1 AND 4`。1 テーブルで 9 行すべてを持つことは、保存のトランザクションの終わりの遅延制約のトリガーで確かめる。
+- CHECK：`impact BETWEEN 1 AND 3`、`urgency BETWEEN 1 AND 3`、`priority BETWEEN 1 AND 4`。1 テーブルで 9 行すべてを持つことは、保存のトランザクションの終わりの遅延制約トリガーで確認する。
 - 保持：メタデータ。S1 の量：1 テナント 数十行。
 
 ### 2.2 `major_incident_trigger`
@@ -219,7 +219,7 @@ erDiagram
 
 ### 3.1 `std_change_template`・`std_change_template_version`
 
-標準の変更の雛形とバージョン。バージョンの承認が、個々の標準の変更の承認の証跡になる。定義元：同じ文書の 8.2 節。
+標準変更の雛形とバージョン。バージョンの承認が個々の標準変更の承認の証跡になる。定義元：同じ文書の 8.2 節。
 
 | 表 | 列 |
 | --- | --- |
@@ -232,7 +232,7 @@ erDiagram
 
 ### 3.2 `risk_condition`・`risk_questionnaire`・`risk_questionnaire_response`
 
-リスクの規則と質問票。高いほう（数値の小さいほう）を採る（DT-RISK-001）。質問票の回答の表は、2026-09-28 の統合で最小の形で足した（`request_assessment` の前に回答を置く場所）。定義元：同じ文書の 8.3 節。
+リスクの規則と質問票。高いほう（数値の小さいほう）を採る（DT-RISK-001）。質問票の回答の表は、2026-09-28 の統合で最小構成で追加した（`request_assessment` の前に回答を置く場所）。定義元：同じ文書の 8.3 節。
 
 | 表 | 列 |
 | --- | --- |
@@ -246,30 +246,30 @@ erDiagram
 
 ### 3.3 `change_risk_assessment`
 
-評価の入力と結果の写し（評価の後に入力が変わっても、評価の根拠を残す）。定義元：同じ文書の 8.3 節。
+評価の入力と結果のコピー（評価後に入力が変わっても、評価の根拠を残す）。定義元：同じ文書の 8.3 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `change_id` | `uuid` | NOT NULL | — | |
-| `change_version` | `bigint` | NOT NULL | — | 評価の時の変更の `version` |
+| `change_version` | `bigint` | NOT NULL | — | 評価時の変更の `version` |
 | `rule_results` | `jsonb` | NOT NULL | — | 一致した規則の `id`・`rev`・`risk` |
 | `rule_risk` | `smallint` | NULL | — | |
 | `questionnaire_response_id` | `uuid` | NULL | — | |
 | `questionnaire_risk` | `smallint` | NULL | — | |
-| `impact_count` | `integer` | NULL | — | 影響を受けるサービスの数（影響の範囲の写しから） |
+| `impact_count` | `integer` | NULL | — | 影響を受けるサービスの数（影響範囲のコピーから） |
 | `risk` | `smallint` | NOT NULL | — | |
 | `risk_source` | `text` | NOT NULL | — | `rule`・`questionnaire`・`default` |
 | `assessed_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, id)`。FK `(tenant_id, change_id)` → `task`、`(tenant_id, questionnaire_response_id)` → `risk_questionnaire_response`。
 - 索引：`(tenant_id, change_id, assessed_at DESC)`。
-- 追記だけ（`reschedule` の評価し直しは新しい行）。保持：監査と同じ 7 年（変更が残る間は残す）。S1 の量：年 数十万行。
+- 追記だけ（`reschedule` の再評価は新しい行）。保持：監査と同じ 7 年（変更が残る間は残す）。S1 の量：年 数十万行。
 
 ### 3.4 `change_approval_policy_rule`
 
-組み込みのフロー `change_approval_policy` の、テナントが変える値（段ごとの承認者・規則・期限・期限切れの動作）。NULL の行を持たない。定義元：同じ文書の 8.5.1 節（列の定義はここを正とし、振る舞いはあちらを正とする）。
+組み込みのフロー `change_approval_policy` の、テナントが変える値（段階ごとの承認者・規則・期限・期限切れの動作）。NULL の行を持たない。定義元：同じ文書の 8.5.1 節（列の定義はここを正とし、振る舞いはあちらを正とする）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -290,7 +290,7 @@ erDiagram
 | メタデータの共通の列 | | | | |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, change_type, risk, stage) WHERE active AND deleted_at IS NULL`。FK `approver_group_id`・`escalate_to_group_id` → `group`、`approver_user_id` → `user`。
-- CHECK（DT-CHG-003）：`approver_kind <> 'none' OR change_type = 'standard'`、`change_type <> 'emergency' OR (stage IN ('authorize','post_review') AND risk = '*')`、`on_due IN ('escalate','reject')`、`approver_kind NOT IN ('group','user') OR coalesce(approver_group_id, approver_user_id) IS NOT NULL`、`rule <> 'percent' OR rule_param BETWEEN 1 AND 100`、`rule <> 'count' OR rule_param >= 1`、`risk IN ('1','2','3','4','*')`。相手が無効かどうかは保存の時にアプリで確かめる。
+- CHECK（DT-CHG-003）：`approver_kind <> 'none' OR change_type = 'standard'`、`change_type <> 'emergency' OR (stage IN ('authorize','post_review') AND risk = '*')`、`on_due IN ('escalate','reject')`、`approver_kind NOT IN ('group','user') OR coalesce(approver_group_id, approver_user_id) IS NOT NULL`、`rule <> 'percent' OR rule_param BETWEEN 1 AND 100`、`rule <> 'count' OR rule_param >= 1`、`risk IN ('1','2','3','4','*')`。相手が無効かどうかは保存時にアプリで確認する。
 - 書けるのは `change_manager` だけ。パッケージで移送できる。
 - 保持：メタデータ。S1 の量：1 テナント 十数行。
 
@@ -304,7 +304,7 @@ CAB の定義・会議・議題。会議の決定は各承認者の回答とし�
 | `cab_meeting` | `tenant_id`、`id`、`definition_id`、`starts_at`、`ends_at`、`state`（`planned`・`in_progress`・`completed`・`cancelled`）、`notes`（`text`）、`version`、`created_at` |
 | `cab_agenda_item` | `tenant_id`、`meeting_id`、`change_id`（→ `task`）、`order`、`allotted_minutes`（`smallint`）、`state`（`pending`・`in_discussion`・`decided`・`skipped`・`deferred`）、`decision_summary`（`text`）、`updated_at` |
 
-- キー：`cab_definition` PK `(tenant_id, id)`。`cab_meeting` PK `(tenant_id, id)`、UK `(tenant_id, definition_id, starts_at)`（議題を作るジョブの冪等）、索引 `(tenant_id, starts_at)`。`cab_agenda_item` PK `(tenant_id, meeting_id, change_id)`、索引 `(tenant_id, change_id)`（変更の画面の議題の履歴）。
+- キー：`cab_definition` PK `(tenant_id, id)`。`cab_meeting` PK `(tenant_id, id)`、UK `(tenant_id, definition_id, starts_at)`（議題を作るジョブの冪等）、索引 `(tenant_id, starts_at)`。`cab_agenda_item` PK `(tenant_id, meeting_id, change_id)`、索引 `(tenant_id, change_id)`（変更画面の議題の履歴）。
 - CHECK：`starts_at < ends_at`、`allotted_minutes BETWEEN 1 AND 240`。
 - 保持：監査と同じ 7 年。S1 の量：会議 年 数万行、議題 年 数十万行。
 
@@ -340,7 +340,7 @@ CAB の定義・会議・議題。会議の決定は各承認者の回答とし�
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `change_id` | `uuid` | NOT NULL | — | |
-| `kind` | `text` | NOT NULL | — | DT-CONF-001 の 8 種 |
+| `kind` | `text` | NOT NULL | — | DT-CONF-001 の 8 種類 |
 | `severity` | `text` | NOT NULL | — | `blocking`・`warning` |
 | `ci_id` | `uuid` | NULL | — | |
 | `other_change_id` | `uuid` | NULL | — | |
@@ -350,7 +350,7 @@ CAB の定義・会議・議題。会議の決定は各承認者の回答とし�
 | `computed_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, id)`。FK `(tenant_id, change_id)` → `task`（`ON DELETE CASCADE`）、`window_id` → `change_window`。
-- 索引：`(tenant_id, change_id)` — 変更の画面、`conflict_status` の計算。`USING gist (tenant_id, ci_id, overlap)` — 他の変更の予定の変更での、影響を受ける変更の非同期の計算し直し。
+- 索引：`(tenant_id, change_id)` — 変更の画面、`conflict_status` の計算。`USING gist (tenant_id, ci_id, overlap)` — 他の変更予定の変更での、影響を受ける変更の非同期の再計算。
 - CHECK：`kind IN (...)`、`severity IN ('blocking','warning')`。1 つの変更で 1,000 件まで（超えたら切り、`task.conflict_truncated` を立てる）。
 - 保持：変更に従う。S1 の量：年 数百万行。
 
@@ -372,7 +372,7 @@ CAB の定義・会議・議題。会議の決定は各承認者の回答とし�
 
 ### 4.4 `change_impact_snapshot`
 
-影響の範囲の写し（変更の `request_assessment`、メジャーインシデント）。システムの主体で全体を走査して写し、見るときに見る人の ACL で各項目を絞る。定義元：同じ文書の 9.4 節、[cmdb-and-reconciliation.md](../cmdb-and-reconciliation.md) の 8.2 節。
+影響範囲のコピー（変更の `request_assessment`、メジャーインシデント）。システムの主体で全体を走査してコピー、見るときに見る人の ACL で各項目を絞る。定義元：同じ文書の 9.4 節、[cmdb-and-reconciliation.md](../cmdb-and-reconciliation.md) の 8.2 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |

@@ -1,8 +1,8 @@
 # Data model: サービスカタログと要求
 
-[data-model.md](../data-model.md) の一部。カタログ・カテゴリ・品目と不変のバージョン・変数のまとまり・利用できる人（`audience`）・回答の索引を定義する。要求・要求の品目・実行のタスクは `task` のクラス（[records-and-audit.md](records-and-audit.md) の 2.2 節）。振る舞い（公開の検証 DT-CAT-001、回答の正規化 DT-VAR-001、申請の冪等、依頼者の ACL）は [service-catalog-and-requests.md](../service-catalog-and-requests.md) を正とする。
+[data-model.md](../data-model.md) の一部。カタログ・カテゴリ・品目と不変のバージョン・変数のまとまり・利用できる人（`audience`）・回答の索引を定義する。要求・要求アイテム・実行のタスクは `task` のクラス（[records-and-audit.md](records-and-audit.md) の 2.2 節）。振る舞い（公開の検証 DT-CAT-001、回答の正規化 DT-VAR-001、申請の冪等、依頼者の ACL）は [service-catalog-and-requests.md](../service-catalog-and-requests.md) を正とする。
 
-- **品目は公開で不変のバージョンになる。** 申請は申請の時点のバージョンを要求の品目に固定する（`task.item_version_id`）。変数のまとまりは、品目の公開の時に中身を品目のバージョンへ写す（参照しない）。
+- **品目は公開で不変のバージョンになる。** 申請は申請時点のバージョンを要求アイテムに固定する（`task.item_version_id`）。変数のまとまりは、品目の公開時に中身を品目のバージョンへコピーする（参照しない）。
 - `audience` は、ナレッジベースの読める人・書ける人にも使う（[knowledge.md](knowledge.md)）。
 
 ## 1. ER 図
@@ -96,7 +96,7 @@ erDiagram
 | `catalog_category` | `tenant_id`、`id`、`catalog_id`、`parent_id`（→ `catalog_category`。深さ 4 まで）、`name`、`order`、`audience_id`（→ `audience`）、`active`、メタデータの共通の列 |
 
 - キー：どちらも PK `(tenant_id, id)`、UK `(tenant_id, stable_key)`。`catalog_category` は索引 `(tenant_id, catalog_id, parent_id, "order")`（ポータルのカテゴリの一覧）。
-- 深さ 4 は保存の時にアプリで数える。
+- 深さ 4 は保存時にアプリで数える。
 - 保持：メタデータ。S1 の量：1 テナント カテゴリ 数百行。
 
 ### 2.2 `catalog_item`
@@ -127,20 +127,20 @@ erDiagram
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `item_id` | `uuid` | NOT NULL | — | |
 | `version_no` | `integer` | NOT NULL | — | |
-| `definition` | `jsonb` | NOT NULL | — | `ItemDefinition`（変数 150、UI の規則 100、選択肢 1,000 まで。変数のまとまりの中身を写したもの） |
-| `audience_id` | `uuid` | NOT NULL | — | 定義から写す（見える品目の集合の計算の索引のため） |
-| `allow_request_for_others` | `boolean` | NOT NULL | `false` | 定義から写す |
-| `fulfillment_flow_version_id` | `uuid` | NULL | — | `request_item` のとき。公開の時に有効なバージョンに固定（→ `flow_version`） |
+| `definition` | `jsonb` | NOT NULL | — | `ItemDefinition`（変数 150、UI の規則 100、選択肢 1,000 まで。変数のまとまりの中身をコピーしたもの） |
+| `audience_id` | `uuid` | NOT NULL | — | 定義からコピーする（見える品目の集合の計算の索引のため） |
+| `allow_request_for_others` | `boolean` | NOT NULL | `false` | 定義からコピーする |
+| `fulfillment_flow_version_id` | `uuid` | NULL | — | `request_item` のとき。公開時に有効なバージョンに固定（→ `flow_version`） |
 | `content_hash` | `bytea` | NOT NULL | — | |
 | `published_at`・`published_by` | | | | |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, item_id, version_no)`。FK `(tenant_id, item_id)` → `catalog_item`、`(tenant_id, audience_id)` → `audience`、`fulfillment_flow_version_id` → `flow_version(id)`（`check_shared_ref()`。組み込みの雛形は NULL の行）。
 - 索引：`(tenant_id, audience_id)` — 主体ごとの見える品目の計算。
-- 保持：バージョンを消さない（要求の品目が指すため）。S1 の量：1 テナント 年 数千行、1 バージョン 平均 30 KB。
+- 保持：バージョンを消さない（要求アイテムが指すため）。S1 の量：1 テナント 年 数千行、1 バージョン 平均 30 KB。
 
 ### 2.4 `catalog_item_category`
 
-品目とカテゴリの対応（`definition.category_ids` から公開の時に作り直す）。2026-09-28 の統合で最小の形で足した（ポータルのカテゴリごとの品目の一覧を索引で引くため）。
+品目とカテゴリの対応（`definition.category_ids` から公開時に作り直す）。2026-09-28 の統合で最小構成で追加した（ポータルのカテゴリごとの品目の一覧を索引で引くため）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -185,13 +185,13 @@ erDiagram
 
 ## 3. `answer_index`
 
-`reportable = true` の変数の回答の索引。要求の品目の保存と同じトランザクションで書く。定義元：同じ文書の 4.3 節。
+`reportable = true` の変数の回答の索引。要求アイテムの保存と同じトランザクションで書く。定義元：同じ文書の 4.3 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
-| `record_id` | `uuid` | NOT NULL | — | 要求の品目（→ `task`） |
-| `variable_name` | `text` | NOT NULL | — | 品目の中で一意、公開の後に変えない |
+| `record_id` | `uuid` | NOT NULL | — | 要求アイテム（→ `task`） |
+| `variable_name` | `text` | NOT NULL | — | 品目の中で一意、公開後に変えない |
 | `item_id` | `uuid` | NOT NULL | — | |
 | `value_text` | `text` | NULL | — | |
 | `value_number` | `numeric` | NULL | — | |
@@ -201,4 +201,4 @@ erDiagram
 - キー：PK `(tenant_id, record_id, variable_name)`。FK `(tenant_id, record_id)` → `task`（`ON DELETE CASCADE`）。
 - 索引：`(tenant_id, item_id, variable_name, value_text)`・`value_number`・`value_time`・`value_ref`（それぞれ部分索引） — レポートの絞り込みとグループ化。
 - CHECK：`num_nonnulls(value_text, value_number, value_time, value_ref) = 1`。
-- 保持：要求の品目に従う。S1 の量：年 数千万行。
+- 保持：要求アイテムに従う。S1 の量：年 数千万行。

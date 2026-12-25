@@ -1,6 +1,6 @@
 # Data model: 料金、手数料、税
 
-泊の料金の規則、季節の規則、サービス料の表、税の表のバージョンと行、予約の泊ごとの税。見積もりの写し `quotes` は [bookings-and-quotes.md](bookings-and-quotes.md)、日付の上書き `calendar_days.nightly_price_override` は [availability-and-calendars.md](availability-and-calendars.md)、祝日の表 `jp_holidays` は [regulatory-japan.md](regulatory-japan.md)、為替の上乗せ `fx_markup_versions` は [payments-and-fx.md](payments-and-fx.md)、税の区域 `tax_zones` は [location-and-places.md](location-and-places.md)。振る舞いは [pricing-and-fees.md](../pricing-and-fees.md)・[taxes.md](../taxes.md)、方針は [ADR-0029](../../decisions/0029-nightly-price-rules-and-discounts.md)〜[ADR-0034](../../decisions/0034-tax-collection-model.md)。規約は [data-model.md](../data-model.md) の 3 節。
+泊の料金の規則、季節の規則、サービス料の表、税の表のバージョンと行、予約の泊ごとの税。見積もりのスナップショット `quotes` は [bookings-and-quotes.md](bookings-and-quotes.md)、日付の上書き `calendar_days.nightly_price_override` は [availability-and-calendars.md](availability-and-calendars.md)、祝日の表 `jp_holidays` は [regulatory-japan.md](regulatory-japan.md)、為替の上乗せ `fx_markup_versions` は [payments-and-fx.md](payments-and-fx.md)、税の区域 `tax_zones` は [location-and-places.md](location-and-places.md)。振る舞いは [pricing-and-fees.md](../pricing-and-fees.md)・[taxes.md](../taxes.md)、方針は [ADR-0029](../../decisions/0029-nightly-price-rules-and-discounts.md)〜[ADR-0034](../../decisions/0034-tax-collection-model.md)。規約は [data-model.md](../data-model.md) の 3 節。
 
 - どの表も core にある。`pricing_rules`・`seasonal_rules` は `pricing` のサービスが書く（ホストの画面と PMS の `rates` の経路）。設定の表（`service_fee_schedules`・`tax_table_versions`・`tax_rules`）は `config-loader` だけが入れ、行を変えない（[delivery.md](../delivery.md) の 3.4 節）。
 - 金額はリスティングの通貨（MVP は円）の最小単位の整数。率は基点の整数（`_bps`、1,500 = 15%。D-7）か百分率の整数（`_pct`）。浮動小数点を使わない。
@@ -77,8 +77,8 @@ erDiagram
     }
 ```
 
-- `listings ||--o| pricing_rules`：公開の前に料金の規則が要る（[listings-and-content.md](../listings-and-content.md) の 4.2 節）。下書きのリスティングは作成と同じトランザクションで既定の行を作る。
-- `quotes ||--o{ reservation_tax_nights`：予約に使った見積もり（最初の見積もりと、変更の受諾の新しい見積もり）ごとの泊の税。予約の今の税は `reservations.current_quote_id` の行（D-31）。
+- `listings ||--o| pricing_rules`：公開前に料金の規則が必要である（[listings-and-content.md](../listings-and-content.md) の 4.2 節）。下書きのリスティングは作成と同じトランザクションで既定の行を作る。
+- `quotes ||--o{ reservation_tax_nights`：予約に使った見積もり（最初の見積もりと、変更の受諾の新しい見積もり）ごとの泊の税。予約の現在の税は `reservations.current_quote_id` の行（D-31）。
 
 ## 2. 表
 
@@ -89,7 +89,7 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `listing_id` | `uuid` | NOT NULL | — | |
-| `host_account_id` | `uuid` | NOT NULL | — | RLS のための写し |
+| `host_account_id` | `uuid` | NOT NULL | — | RLS のためのコピー |
 | `currency` | `char(3)` | NOT NULL | `'JPY'` | ホストのアカウントの通貨 |
 | `base_nightly` | `bigint` | NOT NULL | — | 基本の 1 泊 |
 | `weekend_nightly` | `bigint` | NULL | — | |
@@ -109,7 +109,7 @@ erDiagram
 
 - キー：PK `(listing_id)`。FK → `listings`。
 - CHECK（円の範囲。[pricing-and-fees.md](../pricing-and-fees.md) の 4.4 節）：`base_nightly BETWEEN 1000 AND 1000000`、`weekend_nightly IS NULL OR weekend_nightly BETWEEN 1000 AND 1000000`、`cleaning_fee BETWEEN 0 AND 100000`、`extra_guest_fee BETWEEN 0 AND 50000`、`pet_fee BETWEEN 0 AND 50000`、`weekly_discount_pct BETWEEN 0 AND 90`、`monthly_discount_pct BETWEEN 0 AND 90`、`NOT pricing_suggestion_enabled OR (suggestion_min IS NOT NULL AND suggestion_max IS NOT NULL AND suggestion_min <= suggestion_max)`、`currency = 'JPY'`（MVP）。
-- RLS：ホストのアカウント（DT-HST-001 の行 9）。公開の読み出しは料金の写し `prc:` と見積もりを通す。サービス：`pricing`、`availability-cache-writer`、`search-indexer`。区分：U。
+- RLS：ホストのアカウント（DT-HST-001 の行 9）。公開の読み出しは料金のキャッシュ `prc:` と見積もりを通す。サービス：`pricing`、`availability-cache-writer`、`search-indexer`。区分：U。
 - S1 の量：15 万行。
 
 ### 2.2 `seasonal_rules`
@@ -120,7 +120,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `listing_id` | `uuid` | NOT NULL | — | |
-| `host_account_id` | `uuid` | NOT NULL | — | RLS のための写し |
+| `host_account_id` | `uuid` | NOT NULL | — | RLS のためのコピー |
 | `date_from` | `date` | NOT NULL | — | 夜の日付（含む） |
 | `date_to` | `date` | NOT NULL | — | 含む |
 | `nightly` | `bigint` | NOT NULL | — | |
@@ -149,7 +149,7 @@ erDiagram
 
 - キー：PK `(version, applies_to)`。索引：`(applies_to, effective_from DESC)` — 見積もりの時の有効なバージョン。
 - CHECK：`rate_bps BETWEEN 0 AND 5000`、`cardinality(approved_by) >= 2`。
-- 行の `UPDATE`・`DELETE` を権限で禁止する（守る物）。
+- 行の `UPDATE`・`DELETE` を権限で禁止する（保護対象）。
 - RLS：公開の設定（読み出し）。書き込みは `config-loader`。区分：F。保持：消さない。
 
 ### 2.4 `tax_table_versions`
@@ -178,26 +178,26 @@ erDiagram
 | `rule_id` | `text` | NOT NULL | — | バージョンをまたいで変えない行の名前（例 `kyoto-city-lodging-2026`） |
 | `jurisdiction` | `text` | NOT NULL | — | 都道府県のコード、市区町村のコード、`zone:<tax_zones.id>` |
 | `tax_kind` | `text` | NOT NULL | — | `lodging_tax`・`bathing_tax` |
-| `valid_from` | `date` | NOT NULL | — | 泊の日（物件の現地の日付） |
+| `valid_from` | `date` | NOT NULL | — | 宿泊日（物件の現地の日付） |
 | `valid_to` | `date` | NULL | — | 含む |
 | `facility_types` | `text[]` | NOT NULL | — | `minpaku`・`tokku_minpaku`・`ryokan_hotel`・`kan_i_shukusho` |
 | `calc_type` | `text` | NOT NULL | — | `bracket_per_person_night`・`percent_per_person_night`・`flat_per_person_night` |
 | `brackets` | `jsonb` | NULL | — | `[{from, to, amount}]`（`from` を含み `to` を含まない） |
 | `percent_bps` | `integer` | NULL | — | 定率（領域の文書の `percent_bp`。D-7） |
-| `exempt_below` | `bigint` | NULL | — | 1 人 1 泊の標準の下限 |
+| `exempt_below` | `bigint` | NULL | — | 1 人 1 泊の標準下限 |
 | `flat_amount` | `bigint` | NULL | — | |
 | `base_includes` | `text[]` | NOT NULL | `'{}'` | `cleaning_fee`・`pet_fee`・`extra_guest_fee` |
-| `unverified` | `boolean` | NOT NULL | `true` | 課税の標準・端数を資料で確かめていない。本番の表に入れない |
+| `unverified` | `boolean` | NOT NULL | `true` | 課税の標準・端数を資料で確認していない。本番の表に入れない |
 | `person_rule` | `text` | NOT NULL | — | `adults_and_children`・`adults_only`・`age_from:N` |
 | `requires_amenity` | `text` | NULL | — | 入湯税は `onsen_bath` |
 | `rounding` | `text` | NOT NULL | — | `per_person_night_floor` など |
 | `collected_with` | `text` | NULL | — | 一括して集める他の行の `rule_id` |
-| `source_url` | `text` | NOT NULL | — | 公式の資料 |
+| `source_url` | `text` | NOT NULL | — | 公式資料 |
 | `source_checked_at` | `date` | NOT NULL | — | 確認日 |
 
 - キー：PK `(table_version, rule_id)`。FK `table_version → tax_table_versions`。索引：`(table_version, jurisdiction, tax_kind, valid_from)`。
 - CHECK：`tax_kind IN (...)`、`calc_type IN (...)`、`(calc_type = 'bracket_per_person_night') = (brackets IS NOT NULL)`、`(calc_type = 'percent_per_person_night') = (percent_bps IS NOT NULL)`、`(calc_type = 'flat_per_person_night') = (flat_amount IS NOT NULL)`、`valid_to IS NULL OR valid_to >= valid_from`。
-- 本番の `config-loader` は `unverified = true` の行を拒む（CI でも確かめる）。
+- 本番の `config-loader` は `unverified = true` の行を拒否する（CI でも確認する）。
 - RLS：公開の設定。区分：F。保持：消さない。S1 の量：1 バージョン 100 行未満。
 
 ### 2.6 `reservation_tax_nights`
@@ -208,17 +208,17 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `reservation_id` | `uuid` | NOT NULL | — | |
 | `quote_id` | `uuid` | NOT NULL | — | 計算に使った見積もり |
-| `night_date` | `date` | NOT NULL | — | 泊の日（領域の文書の `date`。D-8） |
+| `night_date` | `date` | NOT NULL | — | 宿泊日（領域の文書の `date`。D-8） |
 | `jurisdiction` | `text` | NOT NULL | — | |
 | `tax_kind` | `text` | NOT NULL | — | |
 | `rule_id` | `text` | NOT NULL | — | |
 | `table_version` | `integer` | NOT NULL | — | |
-| `base_numerator` | `bigint` | NOT NULL | — | 1 人 1 泊の標準の分子（標準 = 分子 ÷ `persons_counted`。有理数のまま比べるため） |
+| `base_numerator` | `bigint` | NOT NULL | — | 1 人 1 泊の標準分子（標準 = 分子 ÷ `persons_counted`。有理数のまま比べるため） |
 | `persons_counted` | `smallint` | NOT NULL | — | |
 | `per_person_amount` | `bigint` | NOT NULL | — | |
 | `amount` | `bigint` | NOT NULL | — | 夜の税（リスティングの通貨） |
 | `currency` | `char(3)` | NOT NULL | — | |
-| `guest_id` | `uuid` | NOT NULL | — | RLS のための写し |
+| `guest_id` | `uuid` | NOT NULL | — | RLS のためのコピー |
 | `host_account_id` | `uuid` | NOT NULL | — | 同 |
 
 - キー：PK `(reservation_id, quote_id, night_date, jurisdiction, tax_kind)`。FK `reservation_id → reservations`、`quote_id → quotes`。索引：`(host_account_id, night_date)` — ホストの月ごとの明細と申告の資料。

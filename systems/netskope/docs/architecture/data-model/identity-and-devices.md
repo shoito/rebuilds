@@ -1,6 +1,6 @@
 # Data model: ID と端末
 
-利用者、組、所属、SCIM の符号、ID の差分、無効化の保留、端末、端末の証明書と発行の CA、登録の符号、端末の状態の上書き、MDM の接続。振る舞いは [identity-and-provisioning.md](../identity-and-provisioning.md)、[steering-and-client.md](../steering-and-client.md) の 4.6 節。方針は [ADR-0012](../../decisions/0012-identity-federation-and-user-binding.md)・[ADR-0017](../../decisions/0017-device-posture-reporting-and-freshness.md)・[ADR-0053](../../decisions/0053-scim-intake-and-identity-delta.md)・[ADR-0054](../../decisions/0054-device-certificate-lifecycle.md)。
+利用者、グループ、所属、SCIM のトークン、ID の差分、無効化の保留、端末、端末証明書と発行 CA、登録コード、端末の状態の上書き、MDM の接続。振る舞いは [identity-and-provisioning.md](../identity-and-provisioning.md)、[steering-and-client.md](../steering-and-client.md) の 4.6 節。方針は [ADR-0012](../../decisions/0012-identity-federation-and-user-binding.md)・[ADR-0017](../../decisions/0017-device-posture-reporting-and-freshness.md)・[ADR-0053](../../decisions/0053-scim-intake-and-identity-delta.md)・[ADR-0054](../../decisions/0054-device-certificate-lifecycle.md)。
 
 - どの表も Aurora にあり、`identity-sync` が書く。SCIM の変更は同じトランザクションで `outbox` に行を書き、`id-delta-builder` が ID の差分を作る（[../data-model.md](../data-model.md) の 5.2 節）。
 - 氏名とメールアドレスは `users` にだけ置く。差分・証明書・イベントは `user_ref` と `device_id` だけ。
@@ -97,7 +97,7 @@ erDiagram
 | `tenant_id`・`user_ref` | `uuid` | NOT NULL | 主キー。`user_ref` は UUIDv7（仮の ID） |
 | `external_id` | `text` | NOT NULL | SCIM の `externalId`。`(tenant_id, external_id)` で一意 |
 | `user_name` | `text` | NULL | 列の暗号。削除から 30 日で NULL |
-| `user_name_hmac` | `bytea` | NULL | SCIM の `userName` の完全一致の引き。`(tenant_id, user_name_hmac)` で一意 |
+| `user_name_hmac` | `bytea` | NULL | SCIM の `userName` の完全一致の参照。`(tenant_id, user_name_hmac)` で一意 |
 | `email`・`display_name` | `text` | NULL | 列の暗号。削除から 30 日で NULL |
 | `status` | `text` | NOT NULL | `active`・`disabled`・`held` |
 | `deleted_at` | `timestamptz` | NULL | SCIM の `DELETE` |
@@ -126,7 +126,7 @@ erDiagram
 
 ### 2.4 `scim_tokens`
 
-SCIM の受け口の符号。区分 S（ハッシュだけ）。
+SCIM の受け口のトークン。区分 S（ハッシュだけ）。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -138,20 +138,20 @@ SCIM の受け口の符号。区分 S（ハッシュだけ）。
 
 ### 2.5 `identity_deltas`
 
-署名した ID の差分と全体の写しの目録。本体は S3。区分 C。1 テナント 1 日 数百〜数千行、7 日で消す。
+署名した ID の差分と全体のコピーのカタログ。本体は S3。区分 C。1 テナント 1 日 数百〜数千行、7 日で消す。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
-| `tenant_id`・`id_seq` | | NOT NULL | 主キー。`id_seq` は境界の値の写し |
+| `tenant_id`・`id_seq` | | NOT NULL | 主キー。`id_seq` は境界の値のコピー |
 | `kind` | `text` | NOT NULL | `delta`・`snapshot`（毎時） |
-| `outbox_from`・`outbox_to` | `bigint` | NOT NULL | 作った outbox の範囲（境界が確かめる） |
-| `resumed_from` | `bigint` | NULL | 大阪へ切り替えた後の最初の `snapshot` だけ。写しの最後の `id_seq`（ADR-0075） |
+| `outbox_from`・`outbox_to` | `bigint` | NOT NULL | 作った outbox の範囲（境界が確認する） |
+| `resumed_from` | `bigint` | NULL | 大阪へ切り替えた後の最初の `snapshot` だけ。コピーの最後の `id_seq`（ADR-0075） |
 | `content_hash` | `bytea` | NOT NULL | |
-| `priority` | `boolean` | NOT NULL | `disabled` を含む差分（すぐ知らせる） |
+| `priority` | `boolean` | NOT NULL | `disabled` を含む差分（すぐ通知する） |
 | `size_bytes` | `bigint` | NOT NULL | |
 | `signed_at` | `timestamptz` | NOT NULL | |
 
-差分の中身：利用者ごとの状態（`active`・`disabled`）、組のビット集合（`bundle_group_index`）、失効した `device_id` の一覧（証明書の `not_after` の 30 日後まで。I17）、端末の状態の上書き（`device_posture_overrides`。N14、[../data-model.md](../data-model.md) の 10 節の G1）。
+差分の中身：利用者ごとの状態（`active`・`disabled`）、グループのビット集合（`bundle_group_index`）、失効した `device_id` の一覧（証明書の `not_after` の 30 日後まで。I17）、端末の状態の上書き（`device_posture_overrides`。N14、[../data-model.md](../data-model.md) の 10 節の G1）。
 
 ### 2.6 `deprovision_holds`
 
@@ -161,7 +161,7 @@ SCIM の受け口の符号。区分 S（ハッシュだけ）。
 | --- | --- | --- | --- |
 | `tenant_id`・`hold_id` | `uuid` | NOT NULL | 主キー |
 | `user_refs` | `uuid[]` | NOT NULL | 保留した利用者 |
-| `window_start` | `timestamptz` | NOT NULL | 1 時間の窓 |
+| `window_start` | `timestamptz` | NOT NULL | 1 時間のウィンドウ |
 | `threshold` | `integer` | NOT NULL | `min(有効な利用者 × 20%, 500)` |
 | `status` | `text` | NOT NULL | `held`・`confirmed`・`cancelled`・`auto_applied`（24 時間） |
 | `decided_by` | `uuid` | NULL | |
@@ -169,7 +169,7 @@ SCIM の受け口の符号。区分 S（ハッシュだけ）。
 
 ### 2.7 `devices`
 
-登録した端末。identity-and-provisioning の表に steering-and-client の列を足した（N2）。区分 C。S1 6 万行。
+登録した端末。identity-and-provisioning の表に steering-and-client の列を追加した（N2）。区分 C。S1 6 万行。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -180,15 +180,15 @@ SCIM の受け口の符号。区分 S（ハッシュだけ）。
 | `public_key_hash` | `bytea` | NOT NULL | 更新で鍵を替えない（ADR-0054） |
 | `revoked_reason` | `text` | NULL | `user_disabled`・`device_deleted`・`key_compromise`・`reenrolled` |
 | `client_version` | `text` | NULL | |
-| `last_seen_at` | `timestamptz` | NULL | 流れを開いた最後の時刻（`tunnel-gw` の報告を 5 分ごとにまとめる） |
+| `last_seen_at` | `timestamptz` | NULL | フローを開いた最後の時刻（`tunnel-gw` の報告を 5 分ごとにまとめる） |
 | `last_pop_id` | `text` | NULL | |
-| `posture_reported_at` | `timestamptz` | NULL | 最後の署名つきの報告 |
+| `posture_reported_at` | `timestamptz` | NULL | 最後の署名付きの報告 |
 | `posture_mdm_checked_at` | `timestamptz` | NULL | 最後の MDM の照合 |
 | `mdm_device_ref` | `text` | NULL | MDM の端末の ID |
 
 ### 2.8 `device_certificates`
 
-端末の証明書（7 日）。区分 C。S1 約 50 万行（6 万台 × 約 5 日ごとの更新、`not_after` から 30 日残す）。
+端末証明書（7 日）。区分 C。S1 約 50 万行（6 万台 × 約 5 日ごとの更新、`not_after` から 30 日残す）。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -200,7 +200,7 @@ SCIM の受け口の符号。区分 S（ハッシュだけ）。
 
 ### 2.9 `device_issuing_cas`
 
-テナントごとの端末の発行の中間 CA（`identity` の KMS）。区分 C（鍵は KMS）。全テナントの一覧は共通のバンドル `device_cas` で `tunnel-gw` に配る。
+テナントごとの端末の発行の中間 CA（`identity` の KMS）。区分 C（鍵は KMS）。全テナントの一覧は共通バンドル `device_cas` で `tunnel-gw` に配る。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -212,7 +212,7 @@ SCIM の受け口の符号。区分 S（ハッシュだけ）。
 
 ### 2.10 `enrollment_codes`
 
-登録の符号（1 回だけ、5 分）。区分 S（ハッシュだけ）。
+登録コード（1 回だけ、5 分）。区分 S（ハッシュだけ）。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -235,7 +235,7 @@ MDM の照合で食い違った端末の状態の項目（DT-STEER-003 の 5 行
 
 ### 2.12 `mdm_connections`
 
-テナントがつないだ MDM の API（1 時間ごとの照合。ADR-0017）。区分 S（資格は `secret_ref`）。
+テナントがつないだ MDM の API（1 時間ごとの照合。ADR-0017）。区分 S（資格情報は `secret_ref`）。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -250,5 +250,5 @@ MDM の照合で食い違った端末の状態の項目（DT-STEER-003 の 5 行
 
 | もの | 置き場所 | 中身 |
 | --- | --- | --- |
-| ID の層 | `inline-proxy`・`tunnel-gw` のメモリ。ディスクには、最後の全体の写しと、その後に当てた差分（署名のついたまま。今の `id_seq` はこの 2 つから数える） | `user_ref` → 状態と組のビット集合、失効した `device_id` の集合、端末の状態の上書き。ポリシーのバンドルを入れ替えても残る（ADR-0053） |
-| 明示のプロキシの IP の結び付け | `inline-proxy` のメモリ | `(tenant_id, 送り元の IP)` → `user_ref`（30 分。テナントが有効にしたときだけ。[ADR-0055](../../decisions/0055-explicit-proxy-authentication.md)） |
+| ID の層 | `inline-proxy`・`tunnel-gw` のメモリ。ディスクには、最後の全体のコピーと、その後に適用した差分（署名のついたまま。現在の `id_seq` はこの 2 つから数える） | `user_ref` → 状態とグループのビット集合、失効した `device_id` の集合、端末の状態の上書き。ポリシーバンドルを入れ替えても残る（ADR-0053） |
+| 明示型プロキシの IP の結び付け | `inline-proxy` のメモリ | `(tenant_id, 送り元の IP)` → `user_ref`（30 分。テナントが有効にしたときだけ。[ADR-0055](../../decisions/0055-explicit-proxy-authentication.md)） |

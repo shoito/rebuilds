@@ -7,7 +7,7 @@ date: 2026-09-27
 
 ## Context
 
-Universal Login は、`/authorize` から始まるログインの画面の一式（識別子、パスワード、サインアップ、再設定、MFA、同意、エラー）である。ログイン・サインアップ・再設定の画面は、パスワードとセッションを扱うので、フィッシング・クリックジャッキング・CSRF・XSS・オープンリダイレクトの標的になる。
+Universal Login は、`/authorize` から始まるログイン画面の一式（識別子、パスワード、サインアップ、再設定、MFA、同意、エラー）である。ログイン・サインアップ・再設定画面は、パスワードとセッションを扱うので、フィッシング・クリックジャッキング・CSRF・XSS・オープンリダイレクトの標的になる。
 
 本家 Auth0 の振る舞い（2026-09-27 に確認）：
 
@@ -43,14 +43,14 @@ Universal Login は、`/authorize` から始まるログインの画面の一式
 ### 描き方
 
 - 画面はサーバーで描く。JavaScript がなくても、パスワードのログイン、サインアップ、再設定、TOTP が完了できる。パスキー（WebAuthn）は JavaScript を要する。
-- 画面のパスは本家に寄せ、`/u/` の下に置く（`/u/login`、`/u/login/password`、`/u/signup`、`/u/reset-password/request`、`/u/reset-password/change`、`/u/email-verification`、`/u/consent`、`/u/mfa/*`、`/u/logout`、`/u/error`）。
+- 画面のパスは本家に合わせ、`/u/` の下に置く（`/u/login`、`/u/login/password`、`/u/signup`、`/u/reset-password/request`、`/u/reset-password/change`、`/u/email-verification`、`/u/consent`、`/u/mfa/*`、`/u/logout`、`/u/error`）。
 - **Identifier First を既定にする。** 最初の画面は識別子（メールアドレスかユーザー名）と、有効なソーシャル接続・パスキーのボタンを出す。識別子の後に、パスワードの画面か、エンタープライズ接続（MVP の後）へ進む。パスワードと識別子を 1 画面で聞く形も、テナントが選べる。
 - 3（埋め込み）は提供しない（[intent.md](../intent.md) の Non-goals）。
 
 ### トランザクション
 
-- `/authorize` の検証（authentication-flows の領域）を通った要求ごとに、`login_transactions` の行を作る。ID は 256 ビットの乱数で、保存するのは SHA-256 の値だけ（[ADR-0004](0004-credential-storage.md)）。
-- URL には `?state=<ID>` を載せる（本家の形に寄せる）。OAuth の `state`（アプリが送る値）とは別物で、アプリの `state` はトランザクションの中に保存して、最後に返す。
+- `/authorize` の検証（authentication-flows の領域）を通ったリクエストごとに、`login_transactions` の行を作る。ID は 256 ビットの乱数で、保存するのは SHA-256 の値だけ（[ADR-0004](0004-credential-storage.md)）。
+- URL には `?state=<ID>` を載せる（本家の仕様に合わせる）。OAuth の `state`（アプリが送る値）とは別物で、アプリの `state` はトランザクションの中に保存して、最後に返す。
 - 同時に、トランザクションの ID を束ねた `__Host-<brand>_tx` の Cookie（`Secure`・`HttpOnly`・`SameSite=Lax`・`Path=/`）を出す。**URL の `state` と Cookie の両方が合わないと、画面を進めない。** URL だけを他人に渡しても（ログイン CSRF、セッションの固定）続きを乗っ取れない。
 - 画面の各フォームには、トランザクションに結び付けた同期トークン（CSRF のトークン）を hidden で入れ、POST のたびに定数時間で照合する。加えて `Origin` の検査（自分のホスト名と一致）と、`Sec-Fetch-Site` が `cross-site` の POST の拒否を行う。
 - 有効期間：作成から 60 分で失効する（本家の値は未検証。本システムの決定）。完了（コードの発行）で使用済みにし、同じ ID では進めない。期限切れ・使用済みのトランザクションには、「最初からやり直す」画面を出し、アプリの `redirect_uri` が分かるときはエラー（`access_denied` ではなく、authentication-flows の領域で決めたコード）で戻す。
@@ -59,10 +59,10 @@ Universal Login は、`/authorize` から始まるログインの画面の一式
 
 ### ヘッダー
 
-- すべての `/u/*` の応答に、次を付ける。
+- すべての `/u/*` の応答に次を付ける。
   - `Content-Security-Policy`：`default-src 'none'; script-src 'nonce-<毎回>' 'strict-dynamic'; style-src 'self' 'nonce-<毎回>'; img-src 'self' <資産の配信のオリジン> data:; font-src <資産の配信のオリジン>; connect-src 'self'; form-action 'self' <このトランザクションで許す遷移先>; frame-ancestors 'none'; base-uri 'none'; object-src 'none'`
   - `X-Frame-Options: DENY`、`Referrer-Policy: no-referrer`、`Cache-Control: no-store`、`Cross-Origin-Opener-Policy: same-origin`、`X-Content-Type-Options: nosniff`、`Permissions-Policy`（使わない機能を止める。`publickey-credentials-get`・`publickey-credentials-create` は `self`）
-- `form-action` には、POST の後のリダイレクトの行き先（アプリの `redirect_uri` のオリジン、`response_mode=form_post` の送信先、選んだソーシャル IdP の認可のエンドポイントのオリジン）を、トランザクションごとに足す。CSP Level 3 は、フォームの送信の後のリダイレクトにも `form-action` を当てる。ブラウザごとの実装の差は未検証で、E4 の E2E で主要なブラウザを確かめる。
+- `form-action` には、POST の後のリダイレクトの行き先（アプリの `redirect_uri` のオリジン、`response_mode=form_post` の送信先、選んだソーシャル IdP の認可のエンドポイントのオリジン）を、トランザクションごとに追加する。CSP Level 3 は、フォームの送信後のリダイレクトにも `form-action` を適用する。ブラウザごとの実装の差は未検証で、E4 の E2E で主要なブラウザを確認する。
 - iframe での表示は、どの設定でも許さない（本家の新しい Universal Login と同じ）。
 
 ## Consequences
@@ -81,5 +81,5 @@ Universal Login は、`/authorize` から始まるログインの画面の一式
 - 結合テスト：URL の `state` だけを別のブラウザ（Cookie なし）で開くと、進めずにやり直しの画面になる。
 - 結合テスト：CSRF のトークンのない POST、`Origin` の違う POST、`Sec-Fetch-Site: cross-site` の POST が 403 になる。
 - 結合テスト：すべての `/u/*` の応答に、上のヘッダーが付く（ルートの一覧から自動で生成したテスト）。
-- 性質ベーステスト：任意の手順の列で、使用済み・期限切れのトランザクションから認可コードが出ない。
+- プロパティベーステスト：任意の手順の列で、使用済み・期限切れのトランザクションから認可コードが出ない。
 - E2E：JavaScript を無効にしたブラウザで、パスワードのログイン・サインアップ・再設定が完了する。

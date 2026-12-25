@@ -3,7 +3,7 @@
 [data-model.md](../data-model.md) の一部。振る舞いは [security.md](../security.md) の 6・14 節、[api-and-webhooks.md](../api-and-webhooks.md) の 3.3 節、決定は [ADR-0005](../../decisions/0005-git-as-source-of-truth.md)・[ADR-0029](../../decisions/0029-audit-log.md)・[ADR-0030](../../decisions/0030-data-retention-and-deletion.md)。
 
 - outbox は、すべての領域の Event の出口。元の変更と同じトランザクションで書き、Relay が SQS へ流す。Event の形は [non-relational.md](non-relational.md) の 5 節。
-- 監査ログは、管理の操作を同じトランザクションで `audit_events`（Organization・Enterprise）か `platform_audit_events`（それ以外）に書く。clone・fetch とアクセスの記録は DB に入れず、Firehose で S3 に集める（ADR-0029）。
+- 監査ログは、管理操作を同じトランザクションで `audit_events`（Organization・Enterprise）か `platform_audit_events`（それ以外）に書く。clone・fetch とアクセスの記録は DB に入れず、Firehose で S3 に集める（ADR-0029）。
 
 ## ER 図
 
@@ -93,14 +93,14 @@ Event の出口。Relay が読んで SQS に送り、`relayed_at` を書く。�
 | `id` | bigint | NO | IDENTITY | 受信箱の `last_event_id`、通知の `event_id` |
 | `repo_id` | bigint | YES | | リポジトリに属さない Event は NULL |
 | `event_type` | text | NO | | `repository.refs_updated`・`issue.opened` など |
-| `ordering_key` | text | YES | | 順序が要る Event の束ね（`repo:<id>` など） |
-| `payload` | jsonb | NO | | ID と事象の時点の値。本文の写しは最小にする |
+| `ordering_key` | text | YES | | 順序が必要な Event の束ね（`repo:<id>` など） |
+| `payload` | jsonb | NO | | ID とイベントの時点の値。本文のコピーは最小にする |
 | `trace_context` | text | YES | | W3C の `traceparent` |
 | `created_at` | timestamptz | NO | now() | |
 | `relayed_at` | timestamptz | YES | | |
 
 - PK：`id`。索引：`(id) WHERE relayed_at IS NULL` — Relay の取り出し。`(relayed_at)` — 掃除。
-- `repository.refs_updated` の順序は payload の `version`、PR の Event は `pull_request_events.seq` が持つ。SQS は順序を保証せず、同じ Event が二度届くこともある。ref の写しを持つ受け手は、並べ直さずに Git の今の ref を読む（[git-protocols.md](../git-protocols.md) の 5.4 節）。ほかの受け手は、`seq` で並べ直す。
+- `repository.refs_updated` の順序は payload の `version`、PR の Event は `pull_request_events.seq` が持つ。SQS は順序を保証せず、同じ Event が二度届くこともある。ref のコピーを持つ受け手は、並べ直さずに Git の今の ref を読む（[git-protocols.md](../git-protocols.md) の 5.4 節）。ほかの受け手は、`seq` で並べ直す。
 
 ### `audit_events`
 
@@ -126,16 +126,16 @@ Organization・Enterprise の監査ログ。追記だけ。出典：[ADR-0029](.
 | `user_agent` | text | YES | | |
 | `request_id` | text | YES | | |
 | `metadata` | jsonb | NO | `'{}'` | 変更の前後。本文・秘密情報・トークンの値を入れない |
-| `chain_hash` | bytea | NO | | Organization ごとのハッシュの連鎖 |
+| `chain_hash` | bytea | NO | | Organization ごとのハッシュチェーン |
 
 - PK：`(id, occurred_at)`。
 - CHECK：`num_nonnulls(organization_id, enterprise_id) >= 1`。
-- 索引：`(organization_id, occurred_at DESC)` — Organization の監査ログの画面・API。`(repository_id, occurred_at DESC)`。`(token_id, occurred_at) WHERE token_id IS NOT NULL` — トークンの漏洩の影響の特定。
+- 索引：`(organization_id, occurred_at DESC)` — Organization の監査ログの画面・API。`(repository_id, occurred_at DESC)`。`(token_id, occurred_at) WHERE token_id IS NOT NULL` — トークン漏洩の影響の特定。
 - `app` のロールは INSERT と SELECT だけ。UPDATE・DELETE をトリガーでも拒否する。列名は ADR-0029 に合わせ、`repo_id` ではなく `repository_id` を使う（区分は O で、R の lint の対象外）。
 
 ### `platform_audit_events`
 
-どの Organization にも属さない記録（ログイン、個人の設定、運用者の操作と措置、アカウントの削除の完了）。本人の分をセキュリティログとして見せる。出典：同上、[security.md](../security.md) の 6 節。
+どの Organization にも属さない記録（ログイン、個人の設定、運用者の操作と措置、アカウントの削除完了）。本人の分をセキュリティログとして見せる。出典：同上、[security.md](../security.md) の 6 節。
 
 - 区分：U（本人のセキュリティログ）・P（運用者）／分割：`occurred_at` の月ごとの範囲／保持：90 日で `DROP`（S3 のアーカイブに 400 日）／S1：4,500 万行
 
@@ -163,7 +163,7 @@ Organization・Enterprise の監査ログ。追記だけ。出典：[ADR-0029](.
 
 `POST` の `Idempotency-Key`（本家にない追加）。同じキー・同じ主体・同じ本文なら 24 時間は最初の応答を返す。出典：[api-and-webhooks.md](../api-and-webhooks.md) の 3.3 節。
 
-- 区分：U／分割：なし／保持：24 時間の後に消す／S1：常時 200 万行
+- 区分：U／分割：なし／保持：24 時間後に消す／S1：常時 200 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -189,24 +189,24 @@ Organization・Enterprise の監査ログ。追記だけ。出典：[ADR-0029](.
 | `subject_type` | text | NO | | `repository`・`user`・`organization`・`issue`・`issue_comment`・`release` |
 | `subject_id` | bigint | NO | | |
 | `network_id` | bigint | YES | | リポジトリのとき |
-| `deleted_at` | timestamptz | NO | | 削除の操作の時刻。アカウントと Organization は、依頼の時刻 |
+| `deleted_at` | timestamptz | NO | | 削除の操作時刻。アカウントと Organization は、依頼の時刻 |
 | `requested_by_id` | bigint | YES | | アカウントと Organization の時、依頼した人。始める時に、今も権限があるかを見る |
-| `reminded_at` | timestamptz | YES | | アカウントと Organization の時、前の日の知らせを、メールの送信の事業者へ渡せた時刻 |
+| `reminded_at` | timestamptz | YES | | アカウントと Organization の時、前の日の通知を、メール送信の事業者へ渡せた時刻 |
 | `purge_after` | timestamptz | NO | | リポジトリは 90 日後、アカウントと Organization は 7 日後、Issue は翌日 |
 | `purge_state` | text | NO | `'scheduled'` | `scheduled`・`running`・`done`・`held`・`cancelled`（復元、依頼の取り消し） |
 | `purged_at` | timestamptz | YES | | |
 | `backup_expiry_at` | timestamptz | YES | | 消去＋35 日。バックアップの中から消える時刻 |
 
 - PK：`id`。UK：`(subject_type, subject_id) WHERE purge_state <> 'cancelled'`。
-- CHECK：アカウントと Organization は、`reminded_at` がなければ `running` と `done` にできない。知らせずに消し始めないためである（2026-12-24 に足した）。
-- 索引：`(purge_after) WHERE purge_state = 'scheduled'` — 消去のジョブの取り出し。
-- 消去のジョブは冪等にし、対象のテーブル・S3 の接頭辞・索引の一覧はスキーマの定義から得る。
+- CHECK：アカウントと Organization は、`reminded_at` がなければ `running` と `done` にできない。通知せずに消し始めないためである。
+- 索引：`(purge_after) WHERE purge_state = 'scheduled'` — 消去ジョブの取り出し。
+- 消去ジョブは冪等にし、対象のテーブル・S3 の接頭辞・索引の一覧はスキーマの定義から得る。
 
 ### `legal_holds`
 
-運用者が設定するリーガルホールド。消去のジョブに優先する。出典：同上。
+運用者が設定するリーガルホールド。消去ジョブに優先する。出典：同上。
 
-- 区分：P／分割：なし／保持：解除の後も 1 年残す／S1：数十行
+- 区分：P／分割：なし／保持：解除後も 1 年残す／S1：数十行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -218,7 +218,7 @@ Organization・Enterprise の監査ログ。追記だけ。出典：[ADR-0029](.
 | `created_at` | timestamptz | NO | now() | |
 | `released_at` | timestamptz | YES | | |
 
-- PK：`id`。索引：`(subject_type, subject_id) WHERE released_at IS NULL` — 消去の前の確認。
+- PK：`id`。索引：`(subject_type, subject_id) WHERE released_at IS NULL` — 消去前の確認。
 
 ### `enforcement_actions`
 

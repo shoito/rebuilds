@@ -1,10 +1,10 @@
 # Data model: 暗号資産の入金
 
-入金のアドレス、入金と遷移の事象、閾値、ETH の集め直し、例外の受け取り。振る舞いは [deposits.md](../deposits.md)、方針は [ADR-0009](../../decisions/0009-deposits-confirmations-and-own-nodes.md)・[ADR-0039](../../decisions/0039-deposit-state-machine-and-withdrawal-lock.md)・[ADR-0040](../../decisions/0040-deposit-address-issuance-and-verification.md)・[ADR-0041](../../decisions/0041-eth-deposit-detection-and-sweep.md)。
+入金アドレス、入金と遷移のイベント、閾値、ETH の集約、例外の受け取り。振る舞いは [deposits.md](../deposits.md)、方針は [ADR-0009](../../decisions/0009-deposits-confirmations-and-own-nodes.md)・[ADR-0039](../../decisions/0039-deposit-state-machine-and-withdrawal-lock.md)・[ADR-0040](../../decisions/0040-deposit-address-issuance-and-verification.md)・[ADR-0041](../../decisions/0041-eth-deposit-detection-and-sweep.md)。
 
-- どの表も core のクラスタにあり、`deposit-watcher`（`packages/deposits`）と `rebalancer` が書く。入金の遷移は `transitionDeposit()` だけが書き、遷移ごとに `deposit_events` に行を足す。
+- どの表も core のクラスタにあり、`deposit-watcher`（`packages/deposits`）と `rebalancer` が書く。入金の遷移は `transitionDeposit()` だけが書き、遷移ごとに `deposit_events` に行を追加する。
 - 記帳は ledger の `crypto_deposit`（冪等キー `deposit:<chain>:<txid>:<output_ref>`）。BTC は同じトランザクションで `withdrawal_restrictions`（`scope = account`、`deposit_maturity`）を立てる（[ledger-and-balances.md](ledger-and-balances.md) の 2.8 節）。
-- 入金のアドレスとチェーンの取引の ID は C の区分で、ログでは `account_id` と同じ行に書かない（`chain` のロググループ）。DB の行は両方を持つ。
+- 入金アドレスとチェーンの取引の ID は C の区分で、ログでは `account_id` と同じ行に書かない（`chain` のロググループ）。DB の行は両方を持つ。
 
 ## 1. ER 図
 
@@ -78,7 +78,7 @@ erDiagram
 
 ### 2.1 `deposit_addresses`
 
-利用者ごと・資産ごとの入金のアドレス。BTC は BIP84、ETH は BIP44 の形で、枝の xpub から `index` だけを導く。定義元：[deposits.md](../deposits.md) の 4・16 節、[ADR-0040](../../decisions/0040-deposit-address-issuance-and-verification.md)。
+利用者ごと・資産ごとの入金アドレス。BTC は BIP84、ETH は BIP44 の形で、枝の xpub から `index` だけを導く。定義元：[deposits.md](../deposits.md) の 4・16 節、[ADR-0040](../../decisions/0040-deposit-address-issuance-and-verification.md)。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -88,16 +88,16 @@ erDiagram
 | `address` | `text` | NOT NULL | |
 | `xpub_version` | `integer` | NOT NULL | 導いた枝の xpub のバージョン |
 | `derivation_index` | `integer` | NOT NULL | 連番 |
-| `status` | `text` | NOT NULL | `pending_verification`（境界の確かめの前。画面は「準備中」）・`active`・`retired` |
+| `status` | `text` | NOT NULL | `pending_verification`（境界の確認前。画面は「準備中」）・`active`・`retired` |
 | `issued_at` | `timestamptz` | NOT NULL | |
-| `verified_at` | `timestamptz` | NULL | `address-verifier` が導き直して一致を確かめた時刻 |
+| `verified_at` | `timestamptz` | NULL | `address-verifier` が導き直して一致を確認した時刻 |
 | `retired_at` | `timestamptz` | NULL | |
 
 - キー：PK `(address_id)`。UK `(asset, xpub_version, derivation_index)`、UK `(asset, address)` — 2 人に同じアドレスを出さない（PROP-DEP-007）。部分 UK `(account_id, asset) WHERE status = 'active'`。
 - CHECK：`(status = 'active') <= (verified_at IS NOT NULL)`。
-- 入れ替えは利用者の求め（月に 1 回まで）と侵害の疑い（2 人の承認）のときだけ。`retired` のアドレスも見張り、届いた入金を記帳する。
-- `address-verifier`（`custody` のアカウント）が毎日、全行を導き直して確かめる。食い違いは page。
-- RLS：本人。区分：C。保持：消さない（`retired` も見張る）。S1 の量：最大 60 万行（入れ替えを含めて 70 万を上限に作る）。
+- 入れ替えは利用者の依頼（月に 1 回まで）と侵害の疑い（2 人の承認）のときだけ。`retired` のアドレスも監視、届いた入金を記帳する。
+- `address-verifier`（`custody` のアカウント）が毎日、全行を導き直して確認する。食い違いは page。
+- RLS：本人。区分：C。保持：消さない（`retired` も監視する）。S1 の量：最大 60 万行（入れ替えを含めて 70 万を上限に作る）。
 
 ### 2.2 `deposits`
 
@@ -113,7 +113,7 @@ erDiagram
 | `output_ref` | `text` | NOT NULL | BTC は出力の番号、ETH は trace の位置か log の番号 |
 | `address_id` | `uuid` | NOT NULL | |
 | `amount` | `numeric(38,0)` | NOT NULL | |
-| `block_hash`・`block_height` | `text`・`bigint` | NULL | 今の合意の鎖での位置（`reorged` で NULL に戻す） |
+| `block_hash`・`block_height` | `text`・`bigint` | NULL | 現在の合意のチェーンでの位置（`reorged` で NULL に戻す） |
 | `state` | `text` | NOT NULL | `detected`・`confirming`・`review_hold`・`below_minimum`・`credited`・`withdrawable`・`reorged`・`frozen`・`reversed_suspense` |
 | `threshold_version` | `integer` | NULL | 記帳に使った `deposit_thresholds` |
 | `screening_result_id` | `uuid` | NULL | `screening_results` |
@@ -125,7 +125,7 @@ erDiagram
 
 - キー：PK `(deposit_id)`。UK `(chain, txid, output_ref)` — `reorged` から `detected` に戻るときも同じ行を使い直す。記帳は 2 度起きない（I7）。
 - CHECK：`amount > 0`。`state IN (...)`。`(state IN ('credited','withdrawable','reversed_suspense')) = (credit_journal_id IS NOT NULL)`。
-- 状態の更新：`UPDATE … WHERE deposit_id = $1 AND state = $from`（条件つき）。`frozen`（法務の L6）とその後の返却は、本システムの出金として [withdrawals.md](withdrawals.md) の流れを通す。
+- 状態の更新：`UPDATE … WHERE deposit_id = $1 AND state = $from`（条件付き）。`frozen`（法務の L6）とその後の返却は、本システムの出金として [withdrawals.md](withdrawals.md) の流れを通す。
 - 索引：`(state, block_height) WHERE state IN ('detected','confirming')` — 閾値の判定と照合の途中の項目。`(account_id, created_at DESC)` — 照会。`(account_id) WHERE state = 'credited'` — 出金の制限の待ちの表示。
 - `review_hold`・`below_minimum`・`frozen` は台帳に書かない。照合では「記帳していない既知の入金」として説明に使う。
 - RLS：本人（`frozen`・`review_hold` の理由は出さない。画面は「確認中」）。区分：F・C。保持：`legal.transaction_record_retention_days`。S1 の量：1 日 5,000 行。
@@ -162,25 +162,25 @@ erDiagram
 | `effective_at` | `timestamptz` | NOT NULL | |
 
 - キー：PK `(asset, version)`。CHECK：`(finality_rule = 'confirmations') = (credit_confirmations IS NOT NULL AND withdrawable_confirmations >= credit_confirmations)`。
-- 承認の数は 2 台の合意の頭から数える（[chain-nodes.md](chain-nodes.md) の `chain_agreements`）。
+- 承認数は 2 台の合意済みヘッドから数える（[chain-nodes.md](chain-nodes.md) の `chain_agreements`）。
 - RLS：なし（設定）。区分：M。保持：消さない。S1 の量：数行。
 
 ### 2.5 `eth_sweeps`
 
-ETH の入金のアドレスから利用者用のホットへの集め直し。ETH 本体はアドレス自身の残高から手数料を払う。定義元：同 7.1・16 節、[ADR-0041](../../decisions/0041-eth-deposit-detection-and-sweep.md)。
+ETH の入金アドレスから利用者用ホットへの集約。ETH 本体はアドレス自身の残高から手数料を支払う。定義元：同 7.1・16 節、[ADR-0041](../../decisions/0041-eth-deposit-detection-and-sweep.md)。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `sweep_id` | `uuid` | NOT NULL | |
 | `address_id` | `uuid` | NOT NULL | |
-| `to_wallet_id` | `uuid` | NOT NULL | その資産の利用者用のホット |
+| `to_wallet_id` | `uuid` | NOT NULL | その資産の利用者用ホット |
 | `amount` | `numeric(38,0)` | NOT NULL | 残高 − 21,000 gas × `max_fee_per_gas` |
 | `nonce` | `bigint` | NOT NULL | アドレスごとにノードから読む |
 | `tx_hash` | `text` | NULL | |
 | `max_fee_per_gas` | `numeric(38,0)` | NOT NULL | wei |
 | `fee_paid` | `numeric(38,0)` | NULL | `network_fee_expense:ETH` |
 | `state` | `text` | NOT NULL | 既定案：`requested`・`signing`・`broadcast`・`completed`・`failed` |
-| `journal_id` | `uuid` | NULL | 確定の時の振り替えの仕訳 |
+| `journal_id` | `uuid` | NULL | 確定時の振り替えの仕訳 |
 | `created_at`・`completed_at` | `timestamptz` | — | |
 
 - キー：PK `(sweep_id)`。部分 UK `(address_id) WHERE state NOT IN ('completed','failed')` — 1 つのアドレスに同時に 2 つ作らない。
@@ -200,7 +200,7 @@ ETH の入金のアドレスから利用者用のホットへの集め直し。E
 | `address` | `text` | NOT NULL | 受けたアドレス |
 | `asset_or_token` | `text` | NOT NULL | `ETH`・トークンの契約のアドレス |
 | `amount` | `numeric(38,0)` | NOT NULL | |
-| `status` | `text` | NOT NULL | `open`・`attributed`（持ち主を確かめて記帳した）・`closed` |
+| `status` | `text` | NOT NULL | `open`・`attributed`（持ち主を確認して記帳した）・`closed` |
 | `resolved_by` | `uuid[]` | NULL | 財務の 2 人（`unattributed_receipts` の記帳） |
 | `journal_id` | `uuid` | NULL | 記帳したとき |
 | `created_at` | `timestamptz` | NOT NULL | |
@@ -211,5 +211,5 @@ ETH の入金のアドレスから利用者用のホットへの集め直し。E
 
 ## 3. 段階ごとの変化
 
-- S2：銘柄の追加でトークンの入金を扱うと、`unsupported_receipts` の一部を記帳の対象に移し、`deposit_thresholds` と集め直しの手数料の経路（トークンのときだけ本システムが ETH を送る。ADR-0009 の注記）を足す。
+- S2：銘柄の追加でトークンの入金を扱うと、`unsupported_receipts` の一部を記帳の対象に移し、`deposit_thresholds` と集約の手数料の経路（トークンのときだけ本システムが ETH を送る。ADR-0009 の注記）を足す。
 - `chain_cursors` は [chain-nodes.md](chain-nodes.md) の 2.7 節。

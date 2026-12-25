@@ -1,8 +1,8 @@
 # Data model: 法令と運用
 
-`legal.*` の値、テナントの表明、照会と保全、国外への送り先、運用者の権限、リージョンの切り替え、outbox。`watch` と `lab` のアカウントの表も書く。振る舞いは [regulatory-and-privacy-japan.md](../regulatory-and-privacy-japan.md)、[security.md](../security.md) の 9 節、[infrastructure.md](../infrastructure.md)、[observability.md](../observability.md) の 7 節。法令の結論は書かない（**法務の確認待ち**）。
+`legal.*` の値、テナントの表明、照会と保全、国外への送信先、運用者の権限、リージョンの切り替え、outbox。`watch` と `lab` のアカウントの表も書く。振る舞いは [regulatory-and-privacy-japan.md](../regulatory-and-privacy-japan.md)、[security.md](../security.md) の 9 節、[infrastructure.md](../infrastructure.md)、[observability.md](../observability.md) の 7 節。法令の結論は書かない（**法務の確認待ち**）。
 
-表の保持・分割・量・見える範囲は [../data-model.md](../data-model.md) の 3.1 節にある。
+表の保持・パーティション・量・見える範囲は [../data-model.md](../data-model.md) の 3.1 節にある。
 
 - テナントの表が持つ `tenant_id uuid NOT NULL` は、列の表で省く。
 - 「可」は NULL を許す列。
@@ -105,7 +105,7 @@ erDiagram
 
 ### 2.2 `tenant_attestations`
 
-規程と周知を済ませたという、テナントの表明（L1）。確かめはしない。
+規程と周知を済ませたという、テナントの表明（L1）。確認はしない。
 
 主キーは `(tenant_id, kind, text_version)`。
 
@@ -125,7 +125,7 @@ erDiagram
 | `request_id` | `uuid` | — | 主キー |
 | `tenant_id`・`received_at` | `uuid`・`timestamptz` | — | 相手のテナントと受けた時刻 |
 | `state` | `text` | — | `received`・`held`・`exported`・`closed` |
-| `decision_ref`・`notice_decision` | `text` | 可 | 法務の判断の参照と、知らせるか（既定は `notify`） |
+| `decision_ref`・`notice_decision` | `text` | 可 | 法務の判断の参照と、通知するか（既定は `notify`） |
 | `exported_sha256`・`exported_by` | `bytea`・`text[]` | 可 | 取り出したもののハッシュと 2 人 |
 
 ### 2.4 `legal_holds`
@@ -141,11 +141,11 @@ erDiagram
 | `scope` | `jsonb` | — | 範囲 |
 | `expires_at`・`released_at` | `timestamptz` | 後だけ可 | 既定 90 日。延ばす時は承認し直す |
 | `approved_by` | `text[]` | — | 2 人 |
-| `manifest_object_key` | `text` | 可 | 範囲の記録だけを写したファイルの一覧（9 節の G5） |
+| `manifest_object_key` | `text` | 可 | 範囲の記録だけをコピーしたファイルの一覧（9 節の G5） |
 
 ### 2.5 `overseas_transfers`
 
-国外へ送る機能の台帳（L3）。ここにない送り先へは、出口が通さない。
+国外へ送る機能の台帳（L3）。ここにない送信先へは、出口が通さない。
 
 主キーは `(transfer_id)`。
 
@@ -167,7 +167,7 @@ erDiagram
 | `operator_ref`・`case_id` | `text` | — | 人と案件 |
 | `scope` | `text` | — | `prod_repair`・`tenant_records`。端末への命令という値はない |
 | `tenant_id`・`support_grant_id` | `uuid` | 可 | → `support_grants` |
-| `exception_kind`・`tenant_notified_at` | `text`・`timestamptz` | 可 | 許可のない閲覧（取り違えか侵害の疑い）と、72 時間以内の知らせ |
+| `exception_kind`・`tenant_notified_at` | `text`・`timestamptz` | 可 | 許可のない閲覧（取り違えか侵害の疑い）と、72 時間以内の通知 |
 | `approved_by`・`reason` | `text[]`・`text` | — | 別の 1 人。例外は 2 人 |
 | `granted_at`・`expires_at` | `timestamptz` | — | 4 時間まで |
 
@@ -186,7 +186,7 @@ erDiagram
 
 ### 2.8 `outbox`
 
-状態の変化を、同じトランザクションで外へ知らせるための行（[ADR-0001](../../decisions/0001-platform-and-stack.md)）。
+状態の変化を、同じトランザクションで外へ通知するための行（[ADR-0001](../../decisions/0001-platform-and-stack.md)）。
 
 主キーは `(outbox_id, created_at)`。
 
@@ -199,7 +199,7 @@ erDiagram
 
 ### 2.9 `watch_checks`
 
-見張りの結果。`watch` のアカウントに置き、`prod` から変えられない。
+監視の結果。`watch` のアカウントに置き、`prod` から変えられない。
 
 主キーは `(check_kind, site, ran_at)`。
 

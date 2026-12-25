@@ -103,7 +103,7 @@ erDiagram
     }
 ```
 
-- `auth_*` は `auth` スキーマの Better Auth の表（`auth.user` など）。列の名前は Better Auth の既定の camelCase。
+- `auth_*` は `auth` スキーマの Better Auth の表（`auth.user` など）。列名は Better Auth の既定の camelCase。
 - `users |o--|| auth_user` は、アカウント 1 つにつきテナントの利用者 1 人（[ADR-0035](../../decisions/0035-accounts-auth-library-and-credentials.md)）。`auth.user.userId` と `users.account_id` で両向きに引く。テナントをまたぐので外部キーは張らない。
 
 ### 1.2 組織のディレクトリと管理
@@ -206,47 +206,47 @@ erDiagram
 ```
 
 - `org_domains ||--o| sso_connections` は、1 つのドメインに IdP を 1 つ（`UNIQUE (tenant_id, domain)`）。
-- `tenants ||--o{ principal_directory` は論理の参照（RLS の外から中への外部キーは張らない）。
+- `tenants ||--o{ principal_directory` は論理参照（RLS の外から中への外部キーは張らない）。
 
 ## 2. テナントとアカウント
 
 ### 2.1 `ops.tenants`
 
-テナントの根（[ADR-0004](../../decisions/0004-tenancy-and-rls.md)）。組織 1 つ、個人のアカウント 1 人、システム 1 つ。
+テナントのルート（[ADR-0004](../../decisions/0004-tenancy-and-rls.md)）。組織 1 つ、個人のアカウント 1 人、システム 1 つ。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | テナントの ID。テナントの表の `tenant_id` |
 | `kind` | `text` | NOT NULL | — | `personal`・`org`・`system`（日本の祝日のカレンダーを持つ 1 つ。D-10） |
-| `name` | `text` | NULL | — | 組織の名前（個人は NULL。名前は `auth.user.name`） |
+| `name` | `text` | NULL | — | 組織名（個人は NULL。名前は `auth.user.name`） |
 | `region` | `text` | NOT NULL | `'ap-northeast-1'` | S3 でリージョンに固定するときの値 |
 | `status` | `text` | NOT NULL | `'active'` | `active`・`suspended`（解約の手続き、30 日の猶予）・`purging`（`tenant-purge` の実行中）・`moving`（S2 のクラスタの移動の間。書き込みを止める） |
 | `suspended_at` | `timestamptz` | NULL | — | |
 | `purge_after` | `timestamptz` | NULL | — | 猶予の終わり（組織 30 日、個人 7 日） |
-| `purge_reminded_at` | `timestamptz` | NULL | — | 消す 1 日前の知らせを、メールの事業者へ渡せた時刻。取り消した時と、大阪へ切り替えた時は空に戻す |
+| `purge_reminded_at` | `timestamptz` | NULL | — | 消す 1 日前の通知を、メールの事業者へ渡せた時刻。取り消した時と、大阪へ切り替えた時は空に戻す |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `id`。
 - 索引：`(status, purge_after) WHERE status = 'suspended'` — `tenant-purge` の対象。`purge_reminded_at` から 24 時間たっていない行と、`ops.writes_enabled` が偽の間は、進めない。`(kind) WHERE kind = 'org'` — 組織を順に回す保守のジョブ。
-- CHECK：`kind IN ('personal','org','system')`、`status IN ('active','suspended','purging','moving')`、`(kind = 'org') = (name IS NOT NULL)`、`status <> 'purging' OR purge_reminded_at IS NOT NULL`（知らせずに消し始めない）。
-- `status` は、行をロックしてから求める。`tenant-purge` が動いていれば `purging`、移動の間は `moving`、`suspended_at` があれば `suspended`、どれもなければ `active`。移動の終わりに、決め打ちで `active` と書かない（2026-12-24 に決めた。前は決めておらず、解約の手続きの間のテナントが移動の後に開き、期限が来ても消えない順番があった）。
+- CHECK：`kind IN ('personal','org','system')`、`status IN ('active','suspended','purging','moving')`、`(kind = 'org') = (name IS NOT NULL)`、`status <> 'purging' OR purge_reminded_at IS NOT NULL`（通知せずに消し始めない）。
+- `status` は、行をロックしてから求める。`tenant-purge` が動いていれば `purging`、移動の間は `moving`、`suspended_at` があれば `suspended`、どれもなければ `active`。移動の終わりに、決め打ちで `active` と書かない（2026-12-24 に決めた。前は決めておらず、解約の手続きの間のテナントが移動後に開き、期限が来ても消えない順番があった）。
 - RLS：なし（`ops`）。全ロールが読める（中身はテナントの属性だけ）。書くのは `auth`（作成）、`maintenance`（状態）、`tenant_move`。
 - 保持：`tenant-purge` の最後に行を消し、プラットフォームの監査に残す。S1 の量：約 30.3 万行。
 
 ### 2.2 `auth.user`
 
-ログインの主体（アカウント）。Better Auth の `user` の表に、追加の列を足す（[ADR-0035](../../decisions/0035-accounts-auth-library-and-credentials.md)、D-8）。
+ログインの主体（アカウント）。Better Auth の `user` の表に、追加の列を追加する（[ADR-0035](../../decisions/0035-accounts-auth-library-and-credentials.md)、D-8）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `generateId`（UUIDv7） | アカウントの ID。`users.account_id`、ACL の `scope_type = user` の値 |
 | `email` | `text` | NOT NULL | — | 主のメールアドレス（小文字に正規化） |
 | `emailVerified` | `boolean` | NOT NULL | `false` | |
-| `name` | `text` | NOT NULL | — | 表示の名前 |
+| `name` | `text` | NOT NULL | — | 表示名 |
 | `image` | `text` | NULL | — | |
 | `locale` | `text` | NOT NULL | `'ja'` | 追加の列 |
 | `status` | `text` | NOT NULL | `'active'` | 追加の列。`active`・`suspended`・`deleted` |
-| `loginLockedAt` | `timestamptz` | NULL | — | 追加の列。乗っ取りの疑いで、本人（知らせの「自分ではない」）かサポートが、ログインを止めた時刻。`status` とは別に持つ。NULL に戻すのは、サポートが本人と見直した後だけ（[security.md](../security.md) の 12 節） |
+| `loginLockedAt` | `timestamptz` | NULL | — | 追加の列。乗っ取りの疑いで、本人（通知の「自分ではない」）かサポートが、ログインを止めた時刻。`status` とは別に持つ。NULL に戻すのは、サポートが本人と見直した後だけ（[security.md](../security.md) の 12 節） |
 | `tenantId` | `uuid` | NOT NULL | — | 追加の列。属するテナント（セッションからテナントを決める） |
 | `userId` | `uuid` | NOT NULL | — | 追加の列。`users.id` |
 | `createdAt`・`updatedAt` | `timestamptz` | NOT NULL | `now()` | |
@@ -254,7 +254,7 @@ erDiagram
 - キー：PK `id`。UK `email`。
 - 索引：`(tenantId)` — テナントの解約で全アカウントを止める。
 - RLS：なし（`auth`）。読み書きは `auth` だけ。
-- 保持：テナントの削除・個人のアカウントの削除で消す。S1 の量：約 75 万行。
+- 保持：テナントの削除・個人アカウントの削除で消す。S1 の量：約 75 万行。
 
 ### 2.3 `auth.session`・`auth.account`・`auth.verification`・`auth.passkey`
 
@@ -262,8 +262,8 @@ Better Auth の既定の表。列は部品のバージョンの既定に従い�
 
 | 表 | 中身 | 本システムの規則 |
 | --- | --- | --- |
-| `auth.session` | `id`、`userId`、`token`、`expiresAt`、`ipAddress`、`userAgent`、`createdAt`、`updatedAt` | 使わないまま 30 日で切れる。組織の `session_max_idle_days` は、`expiresAt` に入れず、要求のたびに見る（[accounts-and-orgs.md](../accounts-and-orgs.md) の 5 節）。取り消しは行を消し、Valkey の取り消しの一覧に 30 日置く。`token` を平文で持たない設定は持ち越し（[data-model.md](../data-model.md) の 8 節） |
-| `auth.account` | 外部の提供者（Google、組織の OIDC）の結び付け：`id`、`userId`、`providerId`、`accountId`、`createdAt` | 提供者のアクセストークン・更新のトークンを保存しない（ログインだけに使う） |
+| `auth.session` | `id`、`userId`、`token`、`expiresAt`、`ipAddress`、`userAgent`、`createdAt`、`updatedAt` | 使わないまま 30 日で切れる。組織の `session_max_idle_days` は、`expiresAt` に入れず、リクエストのたびに見る（[accounts-and-orgs.md](../accounts-and-orgs.md) の 5 節）。取り消しは行を消し、Valkey の取り消しの一覧に 30 日置く。`token` を平文で持たない設定は持ち越し（[data-model.md](../data-model.md) の 8 節） |
+| `auth.account` | 外部の提供者（Google、組織の OIDC）の結び付け：`id`、`userId`、`providerId`、`accountId`、`createdAt` | 提供者のアクセストークン・リフレッシュトークンを保存しない（ログインだけに使う） |
 | `auth.verification` | メールのコード・リンク：`id`、`identifier`、`value`、`expiresAt` | 10 分。1 回限り |
 | `auth.passkey` | `id`、`userId`、`name`、`publicKey`、`credentialID`、`counter`、`deviceType`、`backedUp`、`transports`、`aaguid`、`createdAt` | 1 アカウント 10 まで |
 
@@ -271,7 +271,7 @@ Better Auth の既定の表。列は部品のバージョンの既定に従い�
 
 ### 2.4 `auth.app_passwords`
 
-CalDAV のアプリ用のパスワード（[accounts-and-orgs.md](../accounts-and-orgs.md) の 9 節）。
+CalDAV のアプリパスワード（[accounts-and-orgs.md](../accounts-and-orgs.md) の 9 節）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -294,36 +294,36 @@ CalDAV のアプリ用のパスワード（[accounts-and-orgs.md](../accounts-an
 
 ### 2.5 `users`
 
-テナントの中の人（[accounts-and-orgs.md](../accounts-and-orgs.md) の 4 節）。
+テナント内の人（[accounts-and-orgs.md](../accounts-and-orgs.md) の 4 節）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | CalDAV の URL（`/dav/principals/<user_id>/`）にも使う |
-| `account_id` | `uuid` | NOT NULL | — | → `auth.user.id`（論理の参照） |
+| `account_id` | `uuid` | NOT NULL | — | → `auth.user.id`（論理参照） |
 | `display_name` | `text` | NOT NULL | — | 200 文字まで |
 | `name_kana` | `text` | NULL | — | 名前の読み（ディレクトリの検索） |
 | `primary_email` | `text` | NOT NULL | — | 正規化した小文字 |
 | `email_aliases` | `text[]` | NOT NULL | `'{}'` | 別名。`principal_directory` にも入れる |
 | `department` | `text` | NULL | — | 部署の表示 |
-| `timezone` | `text` | NOT NULL | `'Asia/Tokyo'` | 利用者のタイムゾーン（毎朝の一覧、勤務の時間の既定） |
+| `timezone` | `text` | NOT NULL | `'Asia/Tokyo'` | 利用者のタイムゾーン（毎朝の一覧、勤務時間の既定） |
 | `locale` | `text` | NOT NULL | `'ja'` | |
 | `status` | `text` | NOT NULL | `'active'` | `active`・`pending`（SCIM で作り、個人のアカウントの移りを待つ）・`suspended`・`deleted`。`active` と `suspended` は、下の 2 つの時刻からトリガーが求める |
 | `scim_external_id` | `text` | NULL | — | |
-| `calendar_list_seq` | `bigint` | NOT NULL | `0` | カレンダーの一覧の項目の変更の番号（D-12） |
+| `calendar_list_seq` | `bigint` | NOT NULL | `0` | カレンダー一覧の項目の変更番号（D-12） |
 | `suspended_by_admin_at` | `timestamptz` | NULL | — | 管理者が止めた時刻。管理者だけが付けて消す |
 | `suspended_by_idp_at` | `timestamptz` | NULL | — | IdP が SCIM で止めた時刻。SCIM の受け口が付けて消す。SCIM をやめた後は、管理者が外せる |
 | `deleted_at` | `timestamptz` | NULL | — | 削除は 30 日の猶予の後に `lifecycle` が消す |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, id)`。UK `account_id`（テナントをまたいで一意。I-22）。UK `(tenant_id, primary_email)`。UK `(tenant_id, scim_external_id) WHERE scim_external_id IS NOT NULL`。
-- 索引：GIN `(display_name gin_bigm_ops)`・`(name_kana gin_bigm_ops)`・`(primary_email gin_bigm_ops)` — ディレクトリの検索（[accounts-and-orgs.md](../accounts-and-orgs.md) の 11 節）。`(tenant_id, status)` — 組織の利用者の一覧。
+- 索引：GIN `(display_name gin_bigm_ops)`・`(name_kana gin_bigm_ops)`・`(primary_email gin_bigm_ops)` — ディレクトリの検索（[accounts-and-orgs.md](../accounts-and-orgs.md) の 11 節）。`(tenant_id, status)` — 組織の利用者一覧。
 - CHECK：`status IN ('active','pending','suspended','deleted')`、`cardinality(email_aliases) <= 30`。
 - RLS：テナント。保持：削除の 30 日後に行を消す（予定の引き継ぎの後）。S1 の量：約 75 万行。
 
 ### 2.6 `user_preferences`
 
-Web の画面の表示の設定（[clients.md](../clients.md) の 6・8 節）。既定と違う利用者だけが行を持つ。
+Web の画面の表示設定（[clients.md](../clients.md) の 6・8 節）。既定と違う利用者だけが行を持つ。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -357,7 +357,7 @@ Web の画面の表示の設定（[clients.md](../clients.md) の 6・8 節）�
 | `description` | `text` | NULL | — | |
 | `source` | `text` | NOT NULL | `'manual'` | `manual`・`scim` |
 | `scim_external_id` | `text` | NULL | — | |
-| `version` | `bigint` | NOT NULL | `1` | メンバーの変化ごとに上げる。ACL のグループの展開の写しの鍵（[sharing-and-acl.md](../sharing-and-acl.md) の 4.3 節） |
+| `version` | `bigint` | NOT NULL | `1` | メンバーの変化ごとに上げる。ACL のグループの展開のコピーの鍵（[sharing-and-acl.md](../sharing-and-acl.md) の 4.3 節） |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, email)`。
@@ -376,7 +376,7 @@ Web の画面の表示の設定（[clients.md](../clients.md) の 6・8 節）�
 
 - キー：PK `(tenant_id, group_id, member_kind, member_id)`。FK `(tenant_id, group_id)` → `groups ON DELETE CASCADE`。
 - 索引：`(tenant_id, member_kind, member_id)` — 利用者が属するグループ（`can()` の入力、入れ子は 10 段まで）。
-- CHECK：`member_kind IN ('user','group')`、`NOT (member_kind = 'group' AND member_id = group_id)`。循環は `packages/directory` が書く時に拒む。
+- CHECK：`member_kind IN ('user','group')`、`NOT (member_kind = 'group' AND member_id = group_id)`。循環は `packages/directory` が書く時に拒否する。
 - RLS：テナント。保持：メンバーの削除で消す。変化は同じトランザクションで `group_membership_changes` に書く（[scheduling-and-itip.md](scheduling-and-itip.md) の 2.3 節）。S1 の量：約 300 万行。
 
 ### 3.3 `ops.principal_directory`
@@ -395,7 +395,7 @@ Web の画面の表示の設定（[clients.md](../clients.md) の 6・8 節）�
 - キー：PK `email_norm`。
 - 索引：`(tenant_id, kind, principal_id)` — 利用者・グループ・会議室・ドメインの削除と変更で行を直す。
 - CHECK：`kind IN ('user','group','room','domain')`、`(kind = 'domain') = (email_norm LIKE '@%')`。
-- RLS：なし（`ops`）。読むのは `auth`、`resolver`、`itip_delivery`、`freebusy`。書くのは `app`。テナントの書き込みのトランザクションの中で、自分のテナントの行だけを書く（`packages/writer` が確かめる）。
+- RLS：なし（`ops`）。読むのは `auth`、`resolver`、`itip_delivery`、`freebusy`。書くのは `app`。テナントの書き込みのトランザクションの中で、自分のテナントの行だけを書く（`packages/writer` が確認する）。
 - 保持：主体の削除で消す。S1 の量：約 110 万行（利用者と別名、グループ、会議室、ドメイン）。S2 は `account_directory` に置き換える（7 節）。
 
 ## 4. 組織の認証と設定
@@ -408,16 +408,16 @@ Web の画面の表示の設定（[clients.md](../clients.md) の 6・8 節）�
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `domain` | `text` | NOT NULL | — | 小文字の頂点のドメイン |
-| `token` | `text` | NOT NULL | — | TXT の値 `<brand>-domain-verification=<token>` の `token`（128 ビットの base32。DNS に公開する値で秘密ではない） |
+| `token` | `text` | NOT NULL | — | TXT の値 `<brand>-domain-verification=<token>` の `token`（128 ビットの base32。DNS に公開する値でシークレットではない） |
 | `status` | `text` | NOT NULL | `'pending'` | `pending`・`verified`・`at_risk`・`lapsed` |
 | `added_at` | `timestamptz` | NOT NULL | `now()` | |
 | `verified_at` | `timestamptz` | NULL | — | |
 | `last_checked_at` | `timestamptz` | NULL | — | |
-| `next_check_at` | `timestamptz` | NOT NULL | `now()` | 足した直後は 5 分ごと（14 日まで）、その後は毎日 |
+| `next_check_at` | `timestamptz` | NOT NULL | `now()` | 追加した直後は 5 分ごと（14 日まで）、その後は毎日 |
 | `missing_since` | `timestamptz` | NULL | — | TXT が見つからなくなった時刻（7 日で `lapsed`） |
 
 - キー：PK `(tenant_id, domain)`。UK `domain WHERE status IN ('verified','at_risk')`（I-23、D-23）。
-- 索引：`(next_check_at)` — 確かめのジョブ（組織のテナントを順に回す）。
+- 索引：`(next_check_at)` — 確認のジョブ（組織のテナントを順に回す）。
 - CHECK：`status IN ('pending','verified','at_risk','lapsed')`、`domain = lower(domain)`。
 - RLS：テナント。`verified` になったら同じトランザクションで `principal_directory` に `@<domain>` を書く。保持：`pending` のまま 14 日で消す。S1 の量：約 5,000 行。
 
@@ -436,8 +436,8 @@ Web の画面の表示の設定（[clients.md](../clients.md) の 6・8 節）�
 | `saml_certs` | `jsonb` | NULL | — | 証明書を 2 つまで（PEM と期限） |
 | `email_attribute` | `text` | NULL | — | 属性でメールアドレスを取るとき |
 | `oidc_issuer`・`oidc_client_id` | `text` | NULL | — | |
-| `oidc_client_secret_ciphertext` | `bytea` | NULL | — | 封筒の暗号化 |
-| `jwks_cache` | `jsonb` | NULL | — | JWKS の写し（1 時間ごと） |
+| `oidc_client_secret_ciphertext` | `bytea` | NULL | — | エンベロープ暗号化 |
+| `jwks_cache` | `jsonb` | NULL | — | JWKS のコピー（1 時間ごと） |
 | `jwks_fetched_at` | `timestamptz` | NULL | — | |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
@@ -488,7 +488,7 @@ Web の画面の表示の設定（[clients.md](../clients.md) の 6・8 節）�
 
 - キー：PK `tenant_id`。
 - CHECK：各列挙、`session_max_idle_days BETWEEN 1 AND 30`、`login_methods <@ '{email_otp,passkey,google,sso}'`、`NOT sso_required OR 'sso' = ANY(login_methods)`。
-- RLS：テナント（組織だけ）。変更は `tenant_audit_events` に書く。方針を狭めたら資格を 60 秒以内に効かなくする（Valkey の取り消しの一覧）。S1 の量：3,000 行以下。
+- RLS：テナント（組織だけ）。変更は `tenant_audit_events` に書く。方針を狭めたら資格情報を 60 秒以内に効かなくする（Valkey の取り消しの一覧）。S1 の量：3,000 行以下。
 
 ### 4.5 `admin_role_assignments`
 
@@ -500,12 +500,12 @@ Web の画面の表示の設定（[clients.md](../clients.md) の 6・8 節）�
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `user_id` | `uuid` | NOT NULL | — | |
 | `role` | `text` | NOT NULL | — | `super_admin`・`user_admin`・`calendar_admin`・`resource_admin`・`auditor`・`helpdesk`、能力 `admin_event_access`（D-25） |
-| `scope_group_id` | `uuid` | NULL | — | 委任の範囲のグループ。NULL は組織の全体 |
+| `scope_group_id` | `uuid` | NULL | — | 委任の範囲のグループ。NULL は組織全体 |
 | `granted_by` | `uuid` | NOT NULL | — | |
 | `granted_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, id)`。UK `NULLS NOT DISTINCT (tenant_id, user_id, role, scope_group_id)`。FK `(tenant_id, user_id)` → `users`、`(tenant_id, scope_group_id)` → `groups`。
-- 索引：`(tenant_id, role)` — 最後の `super_admin` の確かめ（I-24）、承認の担当の一覧。
+- 索引：`(tenant_id, role)` — 最後の `super_admin` の確認（I-24）、承認の担当の一覧。
 - CHECK：`role IN (...)`、`role <> 'super_admin' OR scope_group_id IS NULL`、`role <> 'admin_event_access' OR scope_group_id IS NULL`。
 - RLS：テナント。付与と取り消しは監査に書く。S1 の量：約 2 万行。
 
@@ -540,12 +540,12 @@ Web の画面の表示の設定（[clients.md](../clients.md) の 6・8 節）�
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
-| `user_id` | `uuid` | NOT NULL | — | 消した `users.id`。IdP が覚えている SCIM の `id` なので、要求をこの行に結べる |
+| `user_id` | `uuid` | NOT NULL | — | 消した `users.id`。IdP が覚えている SCIM の `id` なので、リクエストをこの行に結べる |
 | `email_hmac` | `bytea` | NOT NULL | — | 主のメールアドレスの HMAC（鍵は Secrets Manager） |
 | `idp_subject` | `text` | NULL | — | SSO の主体の ID（`NameID`・`sub`）。メールアドレスが変わっても見分ける |
 | `scim_external_id` | `text` | NULL | — | |
 | `suspended_by_idp_at` | `timestamptz` | NULL | — | IdP の印。SCIM の応答の `active` に使う |
-| `removed_at` | `timestamptz` | NOT NULL | — | 管理者が削除した時刻。`users.deleted_at` を写す。行を消した時刻にすると、削除の後に送った招待まで断ってしまう |
+| `removed_at` | `timestamptz` | NOT NULL | — | 管理者が削除した時刻。`users.deleted_at` をコピーする。行を消した時刻にすると、削除後に送った招待まで拒否してしまう |
 
 - キー：PK `(tenant_id, user_id)`。UK `(tenant_id, email_hmac)`。
 - 索引：`(tenant_id, idp_subject)`・`(tenant_id, scim_external_id)` — ログインと同期の引き当て。
@@ -560,7 +560,7 @@ Web の画面の表示の設定（[clients.md](../clients.md) の 6・8 節）�
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `email_norm` | `text` | NOT NULL | — | 送り先 |
+| `email_norm` | `text` | NOT NULL | — | 送信先 |
 | `token_hash` | `bytea` | NOT NULL | — | `<brand>_inv_…` の SHA-256 |
 | `invited_by` | `uuid` | NOT NULL | — | 招いた管理者の `users.id` |
 | `expires_at` | `timestamptz` | NOT NULL | `now() + 7 days` | |
@@ -572,7 +572,7 @@ Web の画面の表示の設定（[clients.md](../clients.md) の 6・8 節）�
 - 受け入れ：有効な行を 1 つの `UPDATE` で取り、同じトランザクションで `users` を書く。
 - RLS：テナント。保持：終わってから 90 日（期間は L5 の確認待ち）。S1 の量：数万行（見積もり）。
 
-## 5. 個人から組織への移り
+## 5. 個人から組織への移行
 
 ### 5.1 `tenant_moves`
 
@@ -582,7 +582,7 @@ Web の画面の表示の設定（[clients.md](../clients.md) の 6・8 節）�
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | 行き先の組織 |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `source_tenant_id` | `uuid` | NOT NULL | — | 元の個人のテナント |
+| `source_tenant_id` | `uuid` | NOT NULL | — | 元の個人テナント |
 | `account_id` | `uuid` | NOT NULL | — | |
 | `status` | `text` | NOT NULL | `'consented'` | `consented`・`running`・`done`・`failed`・`rolled_back` |
 | `calendars_total`・`calendars_done` | `integer` | NOT NULL | `0` | カレンダーごとのトランザクションの進み |
@@ -596,7 +596,7 @@ Web の画面の表示の設定（[clients.md](../clients.md) の 6・8 節）�
 
 ### 5.2 `ops.moved_event_objects`
 
-移した予定オブジェクトの古い参照（90 日）。他のテナントの参加者の写しから届く `REPLY` を新しいテナントへ回す。
+移した予定オブジェクトの古い参照（90 日）。他のテナントの参加者のコピーから届く `REPLY` を新しいテナントへ回す。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -612,15 +612,15 @@ Web の画面の表示の設定（[clients.md](../clients.md) の 6・8 節）�
 
 ## 6. 個人のテナントの作り方
 
-アカウントの作成と同じトランザクションで、`ops.tenants`（`personal`）、`auth.user`、`users`、主のカレンダー（[calendars-and-acl.md](calendars-and-acl.md)）、`principal_directory` を書く（[accounts-and-orgs.md](../accounts-and-orgs.md) の 4 節）。`org_settings`・`org_sharing_policies` の行は作らない（個人は方針を持たない）。`auth` のサービスは、新しいテナントの ID で `SET LOCAL app.tenant_id` してからテナントの表を書く（RLS の下で、`auth` のロールに `users`・`calendars`・`calendar_list_entries` の `INSERT` だけを許す）。テナントをまたがないので、ADR-0004 の経路を足さない。
+アカウントの作成と同じトランザクションで、`ops.tenants`（`personal`）、`auth.user`、`users`、メインカレンダー（[calendars-and-acl.md](calendars-and-acl.md)）、`principal_directory` を書く（[accounts-and-orgs.md](../accounts-and-orgs.md) の 4 節）。`org_settings`・`org_sharing_policies` の行は作らない（個人は方針を持たない）。`auth` のサービスは、新しいテナントの ID で `SET LOCAL app.tenant_id` してからテナントの表を書く（RLS の下で、`auth` のロールに `users`・`calendars`・`calendar_list_entries` の `INSERT` だけを許す）。テナントをまたがないので、ADR-0004 の経路を足さない。
 
 ## 7. S2 のディレクトリ
 
-S2 で、テナントをクラスタへ分けた後に、ディレクトリのクラスタに置く（[ADR-0045](../../decisions/0045-stage-up-criteria-tenant-sharding-and-cells.md)、[infrastructure.md](../infrastructure.md) の 11.1 節）。S1 では作らない。ADR-0004 の一覧への追加は S2 の着手の前（[data-model.md](../data-model.md) の 8 節）。
+S2 で、テナントをクラスタへ分けた後に、ディレクトリのクラスタに置く（[ADR-0045](../../decisions/0045-stage-up-criteria-tenant-sharding-and-cells.md)、[infrastructure.md](../infrastructure.md) の 11.1 節）。S1 では作らない。ADR-0004 の一覧への追加は S2 の着手前（[data-model.md](../data-model.md) の 8 節）。
 
 | 表 | 列 | キー | 説明 |
 | --- | --- | --- | --- |
-| `tenant_directory` | `tenant_id uuid`、`cluster_id text`、`region text`、`status text`（`active`・`moving`・`suspended`）、`updated_at timestamptz` | PK `tenant_id` | テナント → クラスタ。各サービスは 60 秒ごとの写しと、Valkey の変更の知らせで引く |
+| `tenant_directory` | `tenant_id uuid`、`cluster_id text`、`region text`、`status text`（`active`・`moving`・`suspended`）、`updated_at timestamptz` | PK `tenant_id` | テナント → クラスタ。各サービスは 60 秒ごとのキャッシュと、Valkey の変更の通知で引く |
 | `account_directory` | `email_hash bytea`、`account_id uuid`、`tenant_id uuid`、`kind text`、`principal_id uuid`、`updated_at timestamptz` | PK `email_hash` | メールアドレスのハッシュ → アカウント・テナント。`principal_directory` を置き換える |
 | `imip_address_directory` | [scheduling-and-itip.md](scheduling-and-itip.md) の 3.2 節と同じ | PK `token_hash` | S1 の `ops` の表を移す |
 

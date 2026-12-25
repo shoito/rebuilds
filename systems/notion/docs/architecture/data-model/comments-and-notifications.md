@@ -1,10 +1,10 @@
 # Data model: コメント・メンション・通知
 
-コメントとディスカッション、メンション、バックリンク、リマインダー、購読、受信箱、メールの送信待ち、ページの更新の欄。各シャード（`shardNNN`）に置く。アカウントの通知の設定と push の宛先は `global`（[global.md](global.md)）にある。
+コメントとディスカッション、メンション、バックリンク、リマインダー、購読、受信箱、メールの送信待ち、ページ更新の欄。各シャード（`shardNNN`）に置く。アカウントの通知設定と push の宛先は `global`（[global.md](global.md)）にある。
 
 - コメントはブロックにしない。権限は、コメントが付いたページで判定する（[comments-and-notifications.md](../comments-and-notifications.md) の 2.1 節、[ADR-0004](../../decisions/0004-inherited-page-permissions.md)）。
 - コメントの操作はページのトランザクションの操作で、ページの `seq` を消費する（同じ文書の 2.2 節）。`discussions`・`comments`・`comment_reactions` の ID はクライアントが作る（オフラインで書けるため）。
-- 通知の表（`inbox_items`・`notification_pending_emails`）は ID と種類だけを持ち、タイトルや本文の写しを持たない（同じ文書の 5.2 節）。
+- 通知の表（`inbox_items`・`notification_pending_emails`）は ID と種類だけを持ち、タイトルや本文のコピーを持たない（同じ文書の 5.2 節）。
 
 ## ER 図
 
@@ -83,7 +83,7 @@ erDiagram
     uuid workspace_id PK "テナント"
     uuid member_id PK "受け手"
     uuid id PK "UUIDv7"
-    timestamptz created_at PK "パーティションの鍵"
+    timestamptz created_at PK "パーティションキー"
     text kind "mention reply comment など"
     uuid page_id "ページ"
     uuid_array actor_ids "操作した人"
@@ -101,7 +101,7 @@ erDiagram
   page_activities {
     uuid workspace_id PK "テナント"
     uuid page_id PK "ページ"
-    timestamptz window_start PK "10 分の窓"
+    timestamptz window_start PK "10 分のウィンドウ"
     uuid actor_id PK "操作した人"
     text kind PK "edit comment resolve property"
     uuid_array block_ids "触れたブロック"
@@ -152,7 +152,7 @@ erDiagram
 | `workspace_id` | uuid | NO | | |
 | `id` | uuid | NO | | UUIDv7。クライアントが作る |
 | `discussion_id` | uuid | NO | | |
-| `page_id` | uuid | NO | | `discussions.page_id` の写し（権限の判定と削除） |
+| `page_id` | uuid | NO | | `discussions.page_id` のコピー（権限判定と削除） |
 | `author_id` | uuid | NO | | `members.id`（人か bot） |
 | `rich_text` | jsonb | NO | | [block-model.md](../block-model.md) の 4 節の形。削除で `[]` |
 | `attachments` | jsonb | NO | `'[]'` | `files.id` の配列。3 件まで |
@@ -208,7 +208,7 @@ erDiagram
 
 - 目的：ページのメンション・リンクのバックリンク。元のページを読める分だけを返す。
 - 正：[comments-and-notifications.md](../comments-and-notifications.md) の 3 節
-- 更新：メンションを含むブロックの変更のトランザクションで書く。
+- 更新：メンションを含むブロック変更のトランザクションで書く。
 - 規模（S1）：約 3,000 万行（見積もり）
 
 | 列 | 型 | NULL | 既定 | 説明 |
@@ -226,7 +226,7 @@ erDiagram
 
 - 目的：日付のメンション（`@remind`）と日付のプロパティのリマインダー。
 - 正：[comments-and-notifications.md](../comments-and-notifications.md) の 4 節
-- 発火：論理シャードごとのスケジューラーが、1 分ごとに `fire_at <= now()` の行を `FOR UPDATE SKIP LOCKED` で取る。ワークスペースをまたいで読むので、`sweeper` のロールで読む（[data-model.md](../data-model.md) の 1.4 節）。
+- 発火：論理シャードごとのスケジューラが、1 分ごとに `fire_at <= now()` の行を `FOR UPDATE SKIP LOCKED` で取る。ワークスペースをまたいで読むので、`sweeper` のロールで読む（[data-model.md](../data-model.md) の 1.4 節）。
 - 保持・削除：発火・取り消しの 30 日後に消す。
 - 規模（S1）：数百万行
 
@@ -236,11 +236,11 @@ erDiagram
 | `id` | uuid | NO | | UUIDv7 |
 | `source_kind` | text | NO | | `mention` / `property` |
 | `block_id` | uuid | YES | | `mention` のとき、メンションを含むブロック |
-| `page_id` | uuid | NO | | 権限の判定に使うページ（`property` のときは行） |
+| `page_id` | uuid | NO | | 権限判定に使うページ（`property` のときは行） |
 | `property_id` | text | YES | | `property` のとき |
 | `member_id` | uuid | NO | | 受け手 |
 | `fire_at` | timestamptz | NO | | UTC |
-| `tz` | text | NO | | 設定した時点の設定者のタイムゾーン。夏時間でも壁時計の時刻を保つ |
+| `tz` | text | NO | | 設定した時点の設定者のタイムゾーン。夏時間でも現地時刻を保つ |
 | `state` | text | NO | `'scheduled'` | `scheduled` / `fired` / `cancelled` |
 | `created_by` | uuid | NO | | |
 | `created_at` | timestamptz | NO | `now()` | |
@@ -251,7 +251,7 @@ erDiagram
 
 | 索引 | 用途のクエリ |
 | --- | --- |
-| `(fire_at) WHERE state = 'scheduled'` | スケジューラーの取り出し（`sweeper`。`workspace_id` を先頭にしない例外） |
+| `(fire_at) WHERE state = 'scheduled'` | スケジューラの取り出し（`sweeper`。`workspace_id` を先頭にしない例外） |
 | `(workspace_id, block_id) WHERE block_id IS NOT NULL` | ブロックの変更・削除での更新と取り消し |
 | `(workspace_id, page_id, property_id) WHERE property_id IS NOT NULL` | 日付のプロパティの変更 |
 
@@ -286,20 +286,20 @@ erDiagram
 | `workspace_id` | uuid | NO | | |
 | `member_id` | uuid | NO | | 受け手 |
 | `id` | uuid | NO | | UUIDv7 |
-| `created_at` | timestamptz | NO | `now()` | パーティションの鍵 |
+| `created_at` | timestamptz | NO | `now()` | パーティションキー |
 | `kind` | text | NO | | `mention` / `reply` / `comment` / `page_update` / `property_assigned` / `invitation` / `reminder` |
 | `page_id` | uuid | NO | | |
 | `block_id` | uuid | YES | | |
 | `discussion_id` | uuid | YES | | |
 | `comment_id` | uuid | YES | | |
-| `actor_ids` | uuid[] | NO | `'{}'` | 操作した人（まとめで足す） |
-| `group_key` | text | NO | | ページ・種類・時間の窓（ページの変更は 1 時間、コメントはディスカッションごと） |
+| `actor_ids` | uuid[] | NO | `'{}'` | 操作した人（まとめで追加する） |
+| `group_key` | text | NO | | ページ・種類・時間のウィンドウ（ページの変更は 1 時間、コメントはディスカッションごと） |
 | `updated_at` | timestamptz | NO | `now()` | まとめで更新 |
 | `read_at` | timestamptz | YES | | |
 | `archived_at` | timestamptz | YES | | |
 
-- PK `(workspace_id, member_id, id, created_at)`。FK は張らない（パーティションの表で、参照先の物理削除の順序を Worker が決めるため）。
-- 索引 `(workspace_id, member_id, created_at DESC) WHERE archived_at IS NULL`：受信箱の表示。`(workspace_id, member_id, group_key)`：まとめ先の検索（窓の中の最新だけ）。`(workspace_id, page_id)`：ページの物理削除での片付け。
+- PK `(workspace_id, member_id, id, created_at)`。FK は張らない（パーティション表で、参照先の物理削除順序を Worker が決めるため）。
+- 索引 `(workspace_id, member_id, created_at DESC) WHERE archived_at IS NULL`：受信箱の表示。`(workspace_id, member_id, group_key)`：まとめ先の検索（ウィンドウ内の最新だけ）。`(workspace_id, page_id)`：ページの物理削除での片付け。
 
 ## notification_pending_emails
 
@@ -325,7 +325,7 @@ erDiagram
 
 ## page_activities
 
-- 目的：ページの「更新」の欄の要約（人と 10 分の窓）。操作のログから Worker が作り、ログが消えた後も残す。
+- 目的：ページの「更新」の欄の要約（人と 10 分のウィンドウ）。操作ログから Worker が作り、ログが消えた後も残す。
 - 正：[comments-and-notifications.md](../comments-and-notifications.md) の 6.1 節
 - 保持・削除：ページの履歴と同じ日数（`workspace_settings.history_days`）。ページの物理削除で消す。
 - 規模（S1）：約 2 億行（見積もり）
@@ -334,10 +334,10 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `workspace_id` | uuid | NO | | |
 | `page_id` | uuid | NO | | |
-| `window_start` | timestamptz | NO | | 10 分の窓の始まり |
+| `window_start` | timestamptz | NO | | 10 分のウィンドウの始まり |
 | `actor_id` | uuid | NO | | |
 | `kind` | text | NO | | `edit` / `comment` / `resolve` / `property` |
-| `via` | text | NO | `'editor'` | `page_ops.via` の写し（「AI エージェント経由」の表示） |
+| `via` | text | NO | `'editor'` | `page_ops.via` のコピー（「AI エージェント経由」の表示） |
 | `block_ids` | uuid[] | NO | `'{}'` | 触れたブロック（上限 100） |
 | `counts` | jsonb | NO | `'{}'` | `{"edited": 3, "added": 1}` など |
 

@@ -16,11 +16,11 @@
 <meta property="og:site_name" content="rebuilds">
 <meta property="og:type" content="website">
 <meta property="og:title" content="UNIX 系 OS の前提知識 | rebuilds">
-<meta property="og:description" content="UNIX 系 OS の再構築の設計の文書を読む前に知っておくとよい、カーネルと EL0/EL1、起動とデバイスツリー、virtio、システムコール、仮想記憶とページテーブル、fork とコピーオンライト、inode とジャーナル、シグナルとジョブの制御、マルチコアとロック、正しさの確かめ方。">
+<meta property="og:description" content="UNIX 系 OS の再構築の設計文書を読む前に知っておくとよい、カーネルと EL0/EL1、起動とデバイスツリー、virtio、システムコール、仮想記憶とページテーブル、fork とコピーオンライト、inode とジャーナル、シグナルとジョブ制御、マルチコアとロック、正しさの確かめ方。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/unix-like/docs/primer/">
 <meta property="og:image" content="https://shoito.github.io/rebuilds/systems/unix-like/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="UNIX 系 OS の再構築の設計の文書を読む前に知っておくとよい、カーネルと EL0/EL1、起動とデバイスツリー、virtio、システムコール、仮想記憶とページテーブル、fork とコピーオンライト、inode とジャーナル、シグナルとジョブの制御、マルチコアとロック、正しさの確かめ方。">
+<meta name="description" content="UNIX 系 OS の再構築の設計文書を読む前に知っておくとよい、カーネルと EL0/EL1、起動とデバイスツリー、virtio、システムコール、仮想記憶とページテーブル、fork とコピーオンライト、inode とジャーナル、シグナルとジョブ制御、マルチコアとロック、正しさの確かめ方。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261223f">
@@ -32,21 +32,21 @@
     <h1>UNIX 系 OS の設計を読む前に</h1>
     <!-- generated:intro -->
     <p class="hook-q">電源が突然切れても、ファイルはなぜ壊れないのか</p>
-    <p class="meta"><span class="level">発展</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：C か Rust のポインタと、プロセスとファイルの基本（Linux のコマンドを使った経験）</p>
+    <p class="meta"><span class="level">発展</span><span class="sep"> · </span>約 30 分<span class="sep"> · </span>前提：C か Rust のポインタと、プロセスとファイルの基本（Linux のコマンドを使った経験）</p>
     <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
-    <p class="lead">カーネルとは何か、EL0 と EL1、起動とデバイスツリー、virtio、システムコール、仮想記憶とページテーブル、fork とコピーオンライト、inode とジャーナルと電源断、シグナルと端末とジョブの制御、マルチコアとロック、正しさの確かめ方を、Web のサービスを作ってきた人向けに、設計の文書の読み方とつなげて説明します。共通の前提知識（ADR、規模の段階、ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
+    <p class="lead">OS のカーネルの設計を、Web サービスを作ってきた人向けに説明します。起動、システムコール、仮想記憶、fork、ファイルシステムと電源断、シグナルと端末、マルチコアとロック、テストのしかたの順に、設計文書を読むのに必要な知識を押さえます。共通の前提知識（ADR、規模の段階、ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
-    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>ジャーナルに先に書くと、電源断の後に何が直るかを説明できる</li><li>fork の後にどのページを写すかを、参照の数から判断できる</li><li>ユーザーが渡した番地を、カーネルが直接読まない理由を説明できる</li></ul></div>
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>ジャーナルに先に書くと、電源断後に何が直るかを説明できる</li><li>fork の後にどのページをコピーするかを、参照カウントから判断できる</li><li>ユーザーが渡したアドレスを、カーネルが直接読まない理由を説明できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
-      <a href="#what"><strong>25 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
+      <a href="#what"><strong>30 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計判断の地図へ</span></a>
     </nav>
     <details class="before">
       <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
       <ul>
-        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>ADR-0001</strong> などは、設計判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
         <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
         <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
         <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
@@ -62,7 +62,7 @@
     <!-- generated:cover -->
     <p class="hook-q">電源が突然切れても、ファイルはなぜ壊れないのか</p>
     <!-- /generated:cover -->
-    <p class="lead">DB の下の層で、隔離と取引の仕組みを自分で作る。その設計を読むための基礎</p>
+    <p class="lead">DB の下の層で、隔離とトランザクションの仕組みを自分で作る。その設計を読むための基礎</p>
     <p class="hint">→ キーで進む · Esc で資料表示</p>
   </section>
 
@@ -71,56 +71,56 @@
     <h2>素朴に作ると、何が壊れるか</h2>
     <p>本家で起きたことではなく、いちばん素直な作り方を選んだと仮定した思考実験です。</p>
     <div class="compare scene">
-      <div class="bad"><span class="label">素朴に作ると</span><p>ファイルを作るとき、inode（ファイルの属性と中身の位置を持つ記録）の空きの表・inode・ディレクトリの 3 つのブロックを、そのまま本来の場所へ順に書く。</p></div>
+      <div class="bad"><span class="label">素朴に作ると</span><p>ファイルを作るとき、inode（ファイルの属性と中身の位置を持つ記録）の使用状況を表すビットマップ、inode、ディレクトリの 3 つのブロックを、ジャーナルを使わずに、本来の場所へ順に書いていく。</p></div>
     </div>
     <details class="reveal">
       <summary>何が壊れるか、考えてから開く</summary>
       <div class="compare scene">
-        <div class="bad"><span class="label">壊れる場面</span><p>書いている途中で電源が切れると、どこからも指されない inode や、空きの表では空きなのに使われているブロックが残る。</p></div>
-        <div class="good"><span class="label">この設計では</span><p>変えるメタデータをまずジャーナルに書き、確定のブロックが安定してから本来の場所に書く。次の起動で記録から再生する。DB が先にログ（WAL）へ書いてから表を更新するのと、同じ考え方をとる。</p><p><a href="#journal">仕組みを読む →</a></p></div>
+        <div class="bad"><span class="label">壊れる場面</span><p>書いている途中で電源が切れると、どこからも指されない inode や、ビットマップでは空きなのに使われているブロックが残る。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>変更するメタデータを、まずジャーナルに書く。コミットブロックがディスクに確実に届いてから、本来の場所に書く。途中で電源が切れたら、次の起動でジャーナルから再生する。DB が先にログ（WAL）へ書いてから表を更新するのと、同じ考え方である。</p><p><a href="#journal">仕組みを読む →</a></p></div>
       </div>
     </details>
   </section>
   
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
-    <p>UNIX 系 OS は、Rust で書いた自前のカーネルを、MacBook Pro の Virtualization.framework の VM と CI の QEMU で同じイメージのまま起動し、POSIX の選んだ範囲に沿わせる題材です。この設計は、6 つの価値のうち「プロセスが互いに守られる・落ちても壊れない・エージェントが自分で確かめられる」を中心に置きます。</p>
+    <p>UNIX 系 OS は、Rust で書いた自前のカーネルを、MacBook Pro の Virtualization.framework の VM でも CI の QEMU でも同じイメージで起動し、POSIX のうち選んだ範囲に準拠させる題材です。この設計は、6 つの価値のうち「プロセスが互いに守られる・落ちても壊れない・エージェントが自分で確かめられる」を中心に置きます。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 268" role="img" aria-label="開発者（人と AI エージェント）、OS の設計を学ぶ読み手、CI（GitHub Actions）が、本システム（&lt;os&gt;）を使う。本システム（&lt;os&gt;）は Virtualization.framework、QEMU の virt、Linux（固定したカーネル）、POSIX.1-2024 とつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="66" style="font-size:15px" text-anchor="middle">開発者（人と AI</text><text x="80" y="84" style="font-size:15px" text-anchor="middle">エージェント）</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">VM で動かして試す</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="130" style="font-size:15px" text-anchor="middle">OS の設計を学ぶ</text><text x="80" y="148" style="font-size:15px" text-anchor="middle">読み手</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="112" style="font-size:13px" text-anchor="middle" class="sm-label">文書を読み、VM</text><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">で試す</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="194" style="font-size:15px" text-anchor="middle">CI（GitHub</text><text x="80" y="212" style="font-size:15px" text-anchor="middle">Actions）</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="176" style="font-size:13px" text-anchor="middle" class="sm-label">PR ごと・夜ごと</text><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">の試験</text><rect x="640" y="12" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="34" style="font-size:15px" text-anchor="middle">Virtualization.f</text><text x="720" y="52" style="font-size:15px" text-anchor="middle">ramework</text><line x1="504" y1="38" x2="636" y2="38" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="31" style="font-size:13px" text-anchor="middle" class="sm-label">手元で VM を動かす</text><rect x="640" y="76" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="107" style="font-size:15px" text-anchor="middle">QEMU の virt</text><line x1="504" y1="102" x2="636" y2="102" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="95" style="font-size:13px" text-anchor="middle" class="sm-label">CI で同じイメージ</text><rect x="640" y="140" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="162" style="font-size:15px" text-anchor="middle">Linux（固定した</text><text x="720" y="180" style="font-size:15px" text-anchor="middle">カーネル）</text><line x1="504" y1="166" x2="636" y2="166" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="159" style="font-size:13px" text-anchor="middle" class="sm-label">差分の試験で比べる</text><rect x="640" y="204" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="235" style="font-size:15px" text-anchor="middle">POSIX.1-2024</text><line x1="504" y1="230" x2="636" y2="230" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="223" style="font-size:13px" text-anchor="middle" class="sm-label">振る舞いの正本</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">本システム（&lt;os&gt;）</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">システムコールの境界</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">ページテーブルと COW</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">ジャーナル付きの FS</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">ユーザーランドとシェル</text></svg>
+      <svg viewBox="0 0 800 268" role="img" aria-label="開発者（人と AI エージェント）、OS の設計を学ぶ読み手、CI（GitHub Actions）が、本システム（&lt;os&gt;）を使う。本システム（&lt;os&gt;）は手元の VM（macOS）、QEMU の virt、Linux（固定したカーネル）、POSIX.1-2024 とつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="66" style="font-size:15px" text-anchor="middle">開発者（人と AI</text><text x="80" y="84" style="font-size:15px" text-anchor="middle">エージェント）</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">VM で動かして試す</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="130" style="font-size:15px" text-anchor="middle">OS の設計を学ぶ</text><text x="80" y="148" style="font-size:15px" text-anchor="middle">読み手</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="112" style="font-size:13px" text-anchor="middle" class="sm-label">文書を読み、VM</text><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">で試す</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="194" style="font-size:15px" text-anchor="middle">CI（GitHub</text><text x="80" y="212" style="font-size:15px" text-anchor="middle">Actions）</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="176" style="font-size:13px" text-anchor="middle" class="sm-label">PR ごと・夜ごと</text><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">の試験</text><rect x="640" y="12" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="43" style="font-size:15px" text-anchor="middle">手元の VM（macOS）</text><line x1="504" y1="38" x2="636" y2="38" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="31" style="font-size:13px" text-anchor="middle" class="sm-label">手元で VM を動かす</text><rect x="640" y="76" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="107" style="font-size:15px" text-anchor="middle">QEMU の virt</text><line x1="504" y1="102" x2="636" y2="102" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="95" style="font-size:13px" text-anchor="middle" class="sm-label">CI で同じイメージ</text><rect x="640" y="140" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="162" style="font-size:15px" text-anchor="middle">Linux（固定した</text><text x="720" y="180" style="font-size:15px" text-anchor="middle">カーネル）</text><line x1="504" y1="166" x2="636" y2="166" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="159" style="font-size:13px" text-anchor="middle" class="sm-label">差分テストで比べる</text><rect x="640" y="204" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="235" style="font-size:15px" text-anchor="middle">POSIX.1-2024</text><line x1="504" y1="230" x2="636" y2="230" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="223" style="font-size:13px" text-anchor="middle" class="sm-label">振る舞いの正本</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">本システム（&lt;os&gt;）</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">システムコールの境界</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">ページテーブルと COW</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">ジャーナル付きの FS</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">ユーザーランドとシェル</text></svg>
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>ユーザーの番地は 1 か所でだけ読む</h3><p>システムコールの引数で渡されたポインタ（ユーザーの番地、address）は、決まった型（UserPtr）と copy_from_user などの関数だけで読み書きします。範囲を検査し、途中でページがなくて例外（フォルト）が起きても、エラー（EFAULT）を返して戻ります。</p><p><a href="#syscalls">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>fork はページを写さない</h3><p>fork（自分の複製を作るシステムコール）は、書けるページを親と子の両方で読み出し専用にして共有し、どちらかが書いたときに初めて 1 ページずつ写します（コピーオンライト）。新しく渡すページは必ず 0 で埋めます。</p><p><a href="#cow">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>確定の順序とフラッシュで fsync を守る</h3><p>ファイルの属性などのメタデータは、先に書く記録（ジャーナル）の取引の中でだけ書きます。データ、記録、確定のブロックを、装置に書き切らせる命令（フラッシュ）を挟んだ順に書くので、どこで電源が切れても再生の後に整合します。</p><p><a href="#journal">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>ユーザーのアドレスは決まった関数だけで読む</h3><p>システムコールの引数で渡されたポインタ（ユーザー空間のアドレス）は、決まった型（UserPtr）と copy_from_user などの関数だけで読み書きします。範囲を検査し、途中でページがなくて例外（フォルト）が起きても、エラー（EFAULT）を返して戻ります。</p><p><a href="#syscalls">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>fork はページをコピーしない</h3><p>fork（自分の複製を作るシステムコール）は、書けるページを親と子の両方で読み出し専用にして共有し、どちらかが書いたときに初めて 1 ページずつコピーします（コピーオンライト）。新しく渡すページは必ず 0 で埋めます。</p><p><a href="#cow">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>コミットの順序とフラッシュで fsync を守る</h3><p>ファイルの属性などのメタデータは、先に書く記録（ジャーナル）のトランザクションの中でだけ書きます。データと記録、コミットブロックの順に書き、その間にディスクへ確実に書き込ませる命令（フラッシュ）を挟むので、どこで電源が切れても、再生すれば整合した状態に戻ります。</p><p><a href="#journal">詳しく →</a></p></div>
     </div>
-    <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：自前のディスクの形にメタデータのジャーナルと順序つきのデータの書き込みを付け、カーネル・mkfs・fsck・電源断の注入の試験が同じ crate を使う。電源をどこで切っても不整合 0、fsync の後の消失 0 という約束を、ホストで夜ごと 10 万回の注入で確かめられるようにするためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0008-own-filesystem-with-metadata-journal.md">ADR-0008</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
+    <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：自前のディスク形式に、メタデータのジャーナルと「データを先に書く」順序を持たせ、カーネル・mkfs・fsck・電源断の注入試験で同じ crate を使う。電源をどこで切っても不整合 0、fsync の後の消失 0 という約束を、ホストで夜ごと 10 万回の注入で確かめられるようにするためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0008-own-filesystem-with-metadata-journal.md">ADR-0008</a>）</p></div>
+    <p class="hint">続きは、次の節から順に読みます。設計判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
 
   <section class="s" id="what">
     <h2>この題材は何を作るか</h2>
-    <p>本家は特定の製品ではなく、POSIX に沿う UNIX 系 OS 一般です。MacBook Pro（Apple Silicon）の上の VM で起動し、シェルが動き、POSIX の選んだ範囲の試験に合格する、小さな OS を作ります。規模の目安は、MIT の教育用の OS の xv6（約 1 万行。二次の資料）です。</p>
+    <p>本家は特定の製品ではなく、POSIX に沿う UNIX 系 OS 一般です。MacBook Pro（Apple Silicon）の上の VM で起動し、シェルが動き、POSIX の選んだ範囲の試験に合格する、小さな OS を作ります。規模の目安は、MIT の教育用の OS の xv6（約 1 万行。二次資料）です。</p>
     <table>
       <tr><th>6 つの価値</th><th>S1 の目標</th></tr>
-      <tr><td>起動する</td><td>起動器の開始からシェルのプロンプトまで p95 2 秒（NFR-001）。QEMU でも同じイメージが起動する（NFR-012）</td></tr>
+      <tr><td>起動する</td><td>ランチャーの開始からシェルのプロンプトまで p95 2 秒（NFR-001）。QEMU でも同じイメージが起動する（NFR-012）</td></tr>
       <tr><td>プロセスが互いに守られる</td><td>別のプロセスとカーネルのメモリを読み書きできる経路 0（NFR-005）</td></tr>
       <tr><td>落ちても壊れない</td><td>電源断の注入 10 万回で、不整合 0、<code>fsync</code> の後の消失 0（NFR-003）</td></tr>
-      <tr><td>POSIX に沿う</td><td>対象の表の適合の試験の合格率 100%（NFR-002）</td></tr>
-      <tr><td>長く動いても止まらない</td><td>24 時間の負荷の試験で、パニック 0、空きページの減り続け 0（NFR-004）</td></tr>
-      <tr><td>エージェントが自分で確かめられる</td><td>変更ごとの試験 10 分以内、落ちた場所が記録から分かる（NFR-010・011）</td></tr>
+      <tr><td>POSIX に沿う</td><td>対象の表の適合試験の合格率 100%（NFR-002）</td></tr>
+      <tr><td>長く動いても止まらない</td><td>24 時間の負荷試験で、パニックが起きず、空きページが減り続けない（NFR-004）</td></tr>
+      <tr><td>エージェントが自分で確かめられる</td><td>変更ごとの試験 10 分以内、どこで失敗したかがログから分かる（NFR-010・011）</td></tr>
     </table>
-    <p>規模は利用者の数でなく、ハードウェアと機能の広さで分けます。S1 は 1〜4 コア・128 MiB〜2 GiB、S2 はネットワーク・スレッド・動的リンク、S3 はコアごとの待ち行列・スワップ・EFI での起動です。</p>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/intent.md">intent.md</a> の価値と成功の基準、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/README.md">architecture/README.md</a> の 2 節（規模の段階）と 3 節（非機能要件）。</small></p>
+    <p>規模は利用者数でなく、ハードウェアと機能の広さで分けます。S1 は 1〜4 コア・128 MiB〜2 GiB、S2 はネットワーク・スレッド・動的リンク、S3 はコアごとの待ち行列・スワップ・EFI での起動です。</p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/intent.md">intent.md</a> の価値と成功基準、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/README.md">architecture/README.md</a> の 2 節（規模の段階）と 3 節（非機能要件）。</small></p>
   </section>
 
   <section class="s" id="kernel">
     <h2>カーネルとは何か：EL0 と EL1</h2>
-    <p><a class="t" href="#g-kernel">カーネル</a>は、CPU・メモリ・ディスクを、互いに信用しない複数のプログラムに分けて貸す、唯一の特権のプログラムです。Web にたとえると、全部のリクエストを通す API ゲートウェイと、テナントを分ける RLS を、ハードウェアの権限で強制する層です。</p>
-    <p>AArch64 の CPU は、権限の段（<a class="t" href="#g-el">EL</a>）を持ちます。ユーザーのプロセスは EL0、カーネルは EL1 で動きます。EL0 のプログラムは、カーネルのメモリにも装置にも直接触れません。頼みごとは <code>svc #0</code> の命令で EL1 へ移る<a class="t" href="#g-syscall">システムコール</a>だけです。</p>
+    <p><a class="t" href="#g-kernel">カーネル</a>は、CPU・メモリ・ディスクを、互いに信用しない複数のプログラムに分けて貸す、唯一の特権のプログラムです。Web にたとえると、すべてのリクエストを通す API ゲートウェイと、テナントを分ける RLS を、ハードウェアの権限で強制する層です。</p>
+    <p>AArch64 の CPU には、権限レベル（<a class="t" href="#g-el">EL</a>）があります。ユーザーのプロセスは EL0、カーネルは EL1 で動きます。EL0 のプログラムは、カーネルのメモリにも装置にも直接触れません。カーネルに処理を頼む方法は、<code>svc #0</code> 命令で EL1 へ移る<a class="t" href="#g-syscall">システムコール</a>だけです。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 260" role="img" aria-label="EL0 と EL1 の 2 つの権限の段。上の EL0 にシェル、ls、試験の道具が並ぶ。シェルは svc #0 で EL1 の例外のベクタと syscall_table に移り、カーネルは eret で戻り値を x0 に入れて戻る。EL0 から EL1 のページテーブルなどのカーネルのメモリへは直接触れない">
+      <svg class="viz" viewBox="0 0 800 260" role="img" aria-label="EL0 と EL1 の 2 つの権限レベル。上の EL0 にシェル、ls、テストツールが並ぶ。シェルは svc #0 で EL1 の例外のベクタと syscall_table に移り、カーネルは eret で戻り値を x0 に入れて戻る。EL0 から EL1 のページテーブルなどのカーネルのメモリへは直接触れない">
         <rect x="20" y="20" width="760" height="90" rx="8" class="v-zone"/>
         <text x="40" y="44" class="v-strong">EL0：ユーザーの権限</text>
         <rect x="170" y="50" width="140" height="44" rx="6" class="v-box"/>
@@ -128,7 +128,7 @@
         <rect x="330" y="50" width="100" height="44" rx="6" class="v-box"/>
         <text x="380" y="77" class="v-mid v-mono">ls</text>
         <rect x="450" y="50" width="140" height="44" rx="6" class="v-box"/>
-        <text x="520" y="77" class="v-mid">試験の道具</text>
+        <text x="520" y="77" class="v-mid">テストツール</text>
         <rect x="20" y="150" width="760" height="90" rx="8" class="v-zone"/>
         <text x="40" y="174" class="v-strong">EL1：カーネルの権限</text>
         <rect x="170" y="180" width="260" height="44" rx="6" class="v-box v-accent"/>
@@ -146,29 +146,29 @@
       <figcaption>ユーザーのプロセスがカーネルに入る入口は、svc の例外だけ。戻るときは eret で EL0 に降りる</figcaption>
     </figure>
     <ul>
-      <li data-frag>割り込みやページの不在（フォルト）も、同じく<a class="t" href="#g-exception">例外</a>として EL1 に入ります。</li>
-      <li data-frag>カーネルは Rust の安定版で <code>no_std</code> にし、<code>unsafe</code> はハードウェアに触る決めた層に閉じ込めます。</li>
+      <li data-frag>割り込みやページフォルト（ページがメモリにないこと）も、同じく<a class="t" href="#g-exception">例外</a>として EL1 に入ります。</li>
+      <li data-frag>カーネルは Rust の安定版で <code>no_std</code> にし、<code>unsafe</code> は、ハードウェアを触る決まった層だけに閉じ込めます。</li>
     </ul>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/README.md">architecture/README.md</a> の 1.2 節（部品の図）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0001-rust-aarch64-and-crate-boundaries.md">ADR-0001</a>（Rust と crate の境）。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/README.md">architecture/README.md</a> の 1.2 節（部品の図）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0001-rust-aarch64-and-crate-boundaries.md">ADR-0001</a>（Rust と crate の境界）。</small></p>
   </section>
 
   <section class="s" id="boot">
     <h2>起動：何も知らない所から始める</h2>
-    <div class="callout key"><p>起動は、設定ファイルを読む前のサーバーの起動処理に近いものです。カーネルはメモリや装置の場所を知らないので、VM から渡される一覧（<a class="t" href="#g-dtb">デバイスツリー</a>）を読んで自分を組み立てます。決まった段の順に進め、シェルのプロンプトが出るまでを 2 秒（p95）に収めるのが目標です。</p></div>
-    <p>手がかりは、VM がレジスタ x0 に入れて渡す、デバイスツリーの番地（address）だけです。</p>
+    <div class="callout key"><p>起動は、設定ファイルを読む前のサーバーの起動処理に近いものです。カーネルはメモリや装置の場所を知らないので、VM から渡される一覧（<a class="t" href="#g-dtb">デバイスツリー</a>）を読んで自分を組み立てます。決まった段階の順に進め、シェルのプロンプトが出るまでを 2 秒（p95）に収めるのが目標です。</p></div>
+    <p>手がかりは、VM がレジスタ x0 に入れて渡す、デバイスツリーのアドレスだけです。</p>
     <details>
-    <summary>詳しく：イメージの形と、起動の段</summary>
-    <p>カーネルのイメージは Linux の arm64 の形（先頭 64 バイトの見出し、印 <code>0x644d5241</code>）にし、<code>VZLinuxBootLoader</code> と QEMU の <code>-kernel</code> の両方で読み込ませます。</p>
+    <summary>詳しく：イメージの形と、起動の段階</summary>
+    <p>カーネルのイメージは Linux の arm64 の形式（先頭 64 バイトのヘッダー、マジックナンバー <code>0x644d5241</code>）にし、<code>VZLinuxBootLoader</code> と QEMU の <code>-kernel</code> の両方で読み込ませます。</p>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="起動の段。起動器が VM を作り、VM がイメージを置いて x0 にデバイスツリーの番地を入れる。段 0〜3 で EL を確かめ最初の MMU を入れる。段 4 でデバイスツリーを検査し、段 5〜8 でメモリと装置と割り込みを準備する。段 9 でファイルシステムを再生して検査し、段 10 で副のコアを起こし、段 11 で init がシェルのプロンプトを出す。目標は p95 2 秒">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="起動の段階。ランチャーが VM を作り、VM がイメージを置いて x0 にデバイスツリーのアドレスを入れる。段 0〜3 で EL を確かめ最初の MMU を入れる。段 4 でデバイスツリーを検査し、段 5〜8 でメモリと装置と割り込みを準備する。段 9 でファイルシステムを再生して検査し、段 10 でセカンダリコアを起こし、段 11 で init がシェルのプロンプトを出す。目標は p95 2 秒">
         <g data-step="1">
           <rect x="20" y="30" width="240" height="56" rx="6" class="v-box"/>
-          <text x="140" y="54" class="v-mid">起動器 &lt;os&gt;-vm</text>
-          <text x="140" y="74" class="v-mid v-small">CPU 4・512 MiB・起動の引数</text>
+          <text x="140" y="54" class="v-mid">ランチャー &lt;os&gt;-vm</text>
+          <text x="140" y="74" class="v-mid v-small">CPU 4・512 MiB・起動引数</text>
           <path d="M260,58 H276" class="v-line" marker-end="url(#v-arrow)"/>
           <rect x="280" y="30" width="240" height="56" rx="6" class="v-box"/>
           <text x="400" y="54" class="v-mid">VM がイメージを置く</text>
-          <text x="400" y="74" class="v-mid v-small">x0 = デバイスツリーの番地</text>
+          <text x="400" y="74" class="v-mid v-small">x0 = デバイスツリーのアドレス</text>
         </g>
         <g data-step="2">
           <path d="M520,58 H536" class="v-line" marker-end="url(#v-arrow)"/>
@@ -186,18 +186,18 @@
           <path d="M540,158 H524" class="v-line" marker-end="url(#v-arrow)"/>
           <rect x="280" y="130" width="240" height="56" rx="6" class="v-box v-accent"/>
           <text x="400" y="154" class="v-mid">段 5〜8：メモリと装置</text>
-          <text x="400" y="174" class="v-mid v-small">直接の写像・PCI・virtio・GICv3</text>
+          <text x="400" y="174" class="v-mid v-small">ダイレクトマップ・PCI・virtio・GICv3</text>
         </g>
         <g data-step="5">
           <path d="M280,158 H264" class="v-line" marker-end="url(#v-arrow)"/>
           <rect x="20" y="130" width="240" height="56" rx="6" class="v-box v-accent"/>
           <text x="140" y="154" class="v-mid">段 9：ファイルシステム</text>
-          <text x="140" y="174" class="v-mid v-small">ジャーナルの再生と軽い検査</text>
+          <text x="140" y="174" class="v-mid v-small">ジャーナルの再生と簡易検査</text>
         </g>
         <g data-step="6">
           <path d="M140,186 V226" class="v-line" marker-end="url(#v-arrow)"/>
           <rect x="20" y="230" width="240" height="56" rx="6" class="v-box v-accent"/>
-          <text x="140" y="254" class="v-mid">段 10：副のコア</text>
+          <text x="140" y="254" class="v-mid">段 10：セカンダリコア</text>
           <text x="140" y="274" class="v-mid v-small">PSCI の CPU_ON、1 つ 500 ms まで</text>
           <path d="M260,258 H276" class="v-line" marker-end="url(#v-arrow)"/>
           <rect x="280" y="230" width="240" height="56" rx="6" class="v-box v-accent"/>
@@ -210,55 +210,55 @@
         </g>
       </svg>
       <ol class="viz-cap">
-        <li>起動器が CPU の数・メモリ・ディスク・起動の引数で VM を作る。VM はイメージを 2 MiB の境に置き、x0 にデバイスツリーの番地を入れて飛ぶ。</li>
-        <li>段 0〜3：x0〜x3 を検査し、<code>CurrentEL</code> を読む。EL2 で来たら設定してから <code>eret</code> で EL1 に降りる。2 MiB のブロックだけの最初のページテーブルで MMU を入れ、カーネルの高い番地 <code>0xffff_ffff_8000_0000</code> へ移る。</li>
-        <li>段 4：デバイスツリーを写さず（copy せず）に読む。大きさ 2 MiB・深さ 32・ノード 4,096 などの上限を超えたら、止めて理由を記録する。必須のノード（メモリ、CPU、GICv3、タイマー）が欠けても止める。</li>
-        <li>段 5〜8：物理メモリの地図をページの割り当てに渡し、直接の写像（direct map）を作る。PCI を列挙して virtio のコンソールを使い始め、GICv3 と仮想タイマーを準備して割り込みを許す。</li>
-        <li>段 9：ルートのファイルシステムのジャーナルを再生し、軽い整合の検査をする。食い違えば読み出し専用で上げる。</li>
-        <li>段 10〜11：副のコアを PSCI の <code>CPU_ON</code> で 1 つずつ起こし、500 ms 来なければ外して続ける。最初のプロセスが <code>/sbin/init</code> を exec し、シェルがプロンプトを出す。ここまで p95 2 秒が目標。</li>
+        <li>ランチャーが CPU の数・メモリ・ディスク・起動引数で VM を作る。VM はイメージを 2 MiB 境界に置き、x0 にデバイスツリーのアドレスを入れて、カーネルにジャンプする。</li>
+        <li>段 0〜3：x0〜x3 を検査し、<code>CurrentEL</code> を読む。EL2 で来たら設定してから <code>eret</code> で EL1 に降りる。2 MiB のブロックだけの最初のページテーブルで MMU を入れ、カーネルの高いアドレス <code>0xffff_ffff_8000_0000</code> へ移る。</li>
+        <li>段 4：デバイスツリーをコピーせずに読む。大きさ 2 MiB・深さ 32・ノード 4,096 などの上限を超えたら、止めて理由を記録する。必須のノード（メモリ、CPU、GICv3、タイマー）が欠けても止める。</li>
+        <li>段 5〜8：物理メモリマップをページアロケーターに渡し、ダイレクトマップ（direct map）を作る。PCI を列挙して virtio のコンソールを使い始め、GICv3 と仮想タイマーを準備して割り込みを許す。</li>
+        <li>段 9：ルートのファイルシステムのジャーナルを再生し、軽い整合性検査をする。食い違えば読み出し専用でマウントする。</li>
+        <li>段 10〜11：セカンダリコアを PSCI の <code>CPU_ON</code> で 1 つずつ起こし、500 ms 来なければ外して続ける。最初のプロセスが <code>/sbin/init</code> を exec し、シェルがプロンプトを出す。ここまで p95 2 秒が目標。</li>
       </ol>
-      <figcaption>起動は 1 本の決まった段の順に進み、各段の始まりと終わりを時刻つきで記録のリングに書く</figcaption>
+      <figcaption>起動は 1 本の決まった段階の順に進み、各段階の始まりと終わりを時刻付きでログのリングバッファに書く</figcaption>
     </figure>
     </details>
     <div class="callout warn"><span class="label">未検証</span>Virtualization.framework の VM の装置の形（GICv3、PSCI は HVC、仮想タイマーの割り込みの番号 27、RAM は <code>0x7000_0000</code> から、UART なし）は第三者の報告だけです。E1 の最初の <code>vz-devicetree-poc</code> で確かめます。</div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/boot-and-platform.md">boot-and-platform.md</a> の 4 節（段の表）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0002-boot-via-linux-arm64-image-protocol.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0020-early-boot-el-and-first-mmu.md">ADR-0020</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0021-devicetree-parsing-and-limits.md">ADR-0021</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0023-secondary-cpu-bringup-and-power-off.md">ADR-0023</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/boot-and-platform.md">boot-and-platform.md</a> の 4 節（段の表）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0002-boot-via-linux-arm64-image-protocol.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0020-early-boot-el-and-first-mmu.md">ADR-0020</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0021-devicetree-parsing-and-limits.md">ADR-0021</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0023-secondary-cpu-bringup-and-power-off.md">ADR-0023</a>。</small></p>
   </section>
 
   <section class="s" id="devices">
     <h2>装置と virtio</h2>
-    <div class="callout key"><p>装置とのやり取りは、Web で言えば、別のサービスと共有のキューで仕事を受け渡すのに近いものです。カーネル（ドライバ）は要求を共有メモリの輪に置いて知らせ、VM の側（装置）は処理した結果を別の輪に返します。この設計は、VM のための標準の装置の仕様（virtio）だけを使います。</p></div>
+    <div class="callout key"><p>装置とのやり取りは、Web で言えば、別のサービスと共有のキューで仕事を受け渡すのに近いものです。カーネル（ドライバ）はリクエストを共有メモリのリングバッファに置いて知らせ、VM の側（装置）は処理した結果を別のリングバッファに返します。この設計は、VM のための標準の装置の仕様（virtio）だけを使います。</p></div>
     <p>装置は、PCI の上の <a class="t" href="#g-virtio">virtio</a> だけにします。virtio は、VM のための標準の装置の仕様で、Virtualization.framework と QEMU の両方にあります。2 つの場の共通の部分に絞るため、最初のコンソールも virtio にし、UART を使いません（ADR-0003）。</p>
-    <p>ドライバと装置は、共有メモリの<a class="t" href="#g-virtqueue">仮想キュー</a>でやり取りします。ドライバが記述子（descriptor）を「利用可能の輪」（available ring）に置いて通知し、装置が処理して「使用済みの輪」（used ring）に返し、割り込みを上げます。返ってきた番号と長さは、出した要求の表と照らし、合わなければ装置を壊れたものとして止めます。</p>
+    <p>ドライバと装置は、共有メモリの<a class="t" href="#g-virtqueue">仮想キュー</a>でやり取りします。ドライバが記述子（descriptor）を available リングに置いて通知すると、装置が処理して used リングに返し、割り込みを上げます。返ってきた番号と長さは、出したリクエストの表と照合、合わなければ装置を壊れたものとして止めます。</p>
     <details>
     <summary>詳しく：列挙・交渉・書き込み・完了・フラッシュの 5 段</summary>
     <div class="stepper"><ol>
-      <li>列挙：デバイスツリーの PCI のホストの橋から ECAM の窓を読み、装置を見つける。BAR はカーネルが自分で割り当てる。</li>
+      <li>列挙：デバイスツリーにある PCI のホストブリッジから ECAM の領域を読み、装置を見つける。BAR はカーネルが自分で割り当てる。</li>
       <li>交渉：<code>VIRTIO_F_VERSION_1</code>（必須）と、ブロックなら <code>VIRTIO_BLK_F_FLUSH</code> を受ける。フラッシュがない装置は読み出し専用で使う。</li>
-      <li>書き込み：見出し・中身 4 KiB・状態の 3 つの記述子を組み、利用可能の輪に足して通知する。</li>
-      <li>完了：割り込み（PCI の INTx を SPI に写したもの）で使用済みの輪を集め、番号と長さを照らして待ち手を起こす。</li>
-      <li>フラッシュ：それより前の書き込みが全部完了してから <code>FLUSH</code> を出す。これで中身が装置の持続の記憶に届く。1 つの要求の時間の上限は 30 秒。</li>
+      <li>書き込み：ヘッダー・データ 4 KiB・ステータスの 3 つの記述子をつなぎ、available リングに足して通知する。</li>
+      <li>完了：割り込み（PCI の INTx を SPI に割り当てたもの）が来たら used リングを読み、番号と長さを照合して、待っているスレッドを起こす。</li>
+      <li>フラッシュ：それより前の書き込みが全部完了してから <code>FLUSH</code> を出す。これでデータがディスクに確実に残る。1 つのリクエストのタイムアウトは 30 秒。</li>
     </ol></div>
     </details>
-    <p>割り込みを許す前（起動の段 7〜8）とパニックのときは、割り込みを使わずに使用済みの輪を回って待ちます（待ち合わせの方式）。</p>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/devices-and-drivers.md">devices-and-drivers.md</a> の 5〜7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0003-device-model-virtio-over-pci.md">ADR-0003</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0082-virtio-transport-and-virtqueue-validation.md">ADR-0082</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0083-virtio-blk-flush-and-request-ordering.md">ADR-0083</a>。</small></p>
+    <p>割り込みを許す前（起動の段 7〜8）とパニックのときは、割り込みを使わずに、used リングを繰り返し確認して待ちます（ポーリング）。</p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/devices-and-drivers.md">devices-and-drivers.md</a> の 5〜7 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0003-device-model-virtio-over-pci.md">ADR-0003</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0082-virtio-transport-and-virtqueue-validation.md">ADR-0082</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0083-virtio-blk-flush-and-request-ordering.md">ADR-0083</a>。</small></p>
   </section>
 
   <section class="s" id="targets">
     <h2>2 つの実行の場</h2>
-    <p>開発の主な場は、手元の MacBook Pro の Virtualization.framework です。ところが GitHub の Apple Silicon の macOS の実行環境はそれ自体が VM で、入れ子の仮想化ができません。そこで CI は Linux の実行環境の QEMU の <code>virt</code> で動かします（ADR-0004）。</p>
+    <p>開発の主な場は、手元の MacBook Pro の Virtualization.framework です。ところが GitHub の Apple Silicon の macOS ランナーはそれ自体が VM で、入れ子の仮想化ができません。そこで CI では、Linux ランナーで QEMU の <code>virt</code> を動かします（ADR-0004）。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="2 つの実行の場。左は手元の MacBook Pro で、Swift の起動器が Virtualization.framework を呼び、VM で kernel.img と rootfs.img を動かす。リリースの前に全部の適合の試験と起動の時間と 24 時間の負荷の試験を動かす。右は CI の GitHub Actions の Linux で、QEMU の virt（gic-version=3）を TCG か KVM で動かし、同じイメージを動かす。PR ごとに 10 分以内、夜ごとに差分と電源断の注入">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="2 つの実行の場。左は手元の MacBook Pro で、Swift のランチャーが Virtualization.framework を呼び、VM で kernel.img と rootfs.img を動かす。リリース前にすべての適合試験と起動時間と 24 時間の負荷試験を動かす。右は CI の GitHub Actions の Linux で、QEMU の virt（gic-version=3）を TCG か KVM で動かし、同じイメージを動かす。PR ごとに 10 分以内、夜ごとに差分と電源断の注入">
         <rect x="20" y="20" width="370" height="260" rx="8" class="v-zone"/>
         <text x="205" y="44" class="v-mid v-strong">手元：MacBook Pro</text>
         <rect x="40" y="60" width="330" height="44" rx="6" class="v-box"/>
-        <text x="205" y="87" class="v-mid">起動器 &lt;os&gt;-vm（Swift）</text>
+        <text x="205" y="87" class="v-mid">ランチャー &lt;os&gt;-vm（Swift）</text>
         <path d="M205,104 V120" class="v-line" marker-end="url(#v-arrow)"/>
         <rect x="40" y="124" width="330" height="44" rx="6" class="v-box"/>
         <text x="205" y="151" class="v-mid">Virtualization.framework</text>
         <path d="M205,168 V184" class="v-line" marker-end="url(#v-arrow)"/>
         <rect x="40" y="188" width="330" height="44" rx="6" class="v-box v-accent"/>
         <text x="205" y="215" class="v-mid">VM：同じ kernel.img・rootfs.img</text>
-        <text x="205" y="260" class="v-mid v-small">リリースの前：全部の適合・起動の時間・24 時間</text>
+        <text x="205" y="260" class="v-mid v-small">リリース前：すべての適合・起動時間・24 時間</text>
         <rect x="410" y="20" width="370" height="260" rx="8" class="v-zone"/>
         <text x="595" y="44" class="v-mid v-strong">CI：GitHub Actions の Linux</text>
         <rect x="430" y="60" width="330" height="44" rx="6" class="v-box"/>
@@ -279,55 +279,55 @@
       <tr><td>UART</td><td>ない</td><td>PL011 がある。カーネルは結び付けない</td></tr>
       <tr><td>速さ</td><td>実機に近い</td><td>TCG は数倍〜数十倍遅い（KVM なら近い）</td></tr>
     </table>
-    <p>エミュレーションでは時間の進みが不規則なので、試験は実時間の長さでなく、出来事の順序で判定します。</p>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0004-two-execution-targets-vz-and-qemu.md">ADR-0004</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0012-host-launcher-on-virtualization-framework.md">ADR-0012</a>（起動器）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/delivery.md">delivery.md</a> の 7 節（設定のファイルと差の表）。</small></p>
+    <p>エミュレーションでは時間の進捗が不規則なので、試験は実時間の長さでなく、イベントの順序で判定します。</p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0004-two-execution-targets-vz-and-qemu.md">ADR-0004</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0012-host-launcher-on-virtualization-framework.md">ADR-0012</a>（ランチャー）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/delivery.md">delivery.md</a> の 7 節（設定のファイルと差の表）。</small></p>
   </section>
 
   <section class="s" id="syscalls">
-    <h2>システムコールと、ユーザーの番地の扱い</h2>
+    <h2>システムコールと、ユーザーのアドレスの扱い</h2>
     <p>呼び出しの形は Linux の AArch64 の <a class="t" href="#g-abi">ABI</a> の一部に合わせます。番号は x8、引数は x0〜x5、戻り値は x0 で、失敗は <code>-errno</code> です。これで、<a class="t" href="#g-musl">musl</a> で静的にリンクした試験の ELF を、Linux と本システムの両方でそのまま動かせます（ADR-0005）。</p>
     <ul>
-      <li data-frag><strong>入口は 1 つの表</strong>：番号から処理への対応は <code>syscall_table</code> にだけ書きます。表にない番号は <code>ENOSYS</code>、知らない旗（flag）のビットは黙って無視せず <code>EINVAL</code> です。</li>
-      <li data-frag><strong>ユーザーの番地を信じない</strong>：引数のポインタは、<a class="t" href="#g-userptr">UserPtr</a> と <code>copy_from_user</code> などの関数だけで読み書きします。番地 + 長さが 2^48 を超えれば、写す（copy する）前に <code>EFAULT</code> です。</li>
-      <li data-frag><strong>途中のフォルトから戻る</strong>：写しの途中でページが写っていなければ、まずページの不在の処理を試し、だめなら回復の表で戻ります。1 バイトでも写せたら写した数を、写せなければ <code>EFAULT</code> を返します。</li>
+      <li data-frag><strong>入口は 1 つの表</strong>：番号から処理への対応は <code>syscall_table</code> にだけ書きます。表にない番号は <code>ENOSYS</code>、知らないフラグのビットは黙って無視せず <code>EINVAL</code> です。</li>
+      <li data-frag><strong>ユーザーのアドレスを信じない</strong>：引数のポインタは、<a class="t" href="#g-userptr">UserPtr</a> と <code>copy_from_user</code> などの関数だけで読み書きします。アドレス + 長さが 2^48 を超えれば、コピーする前に <code>EFAULT</code> を返します。</li>
+      <li data-frag><strong>途中のフォルトから戻る</strong>：コピーの途中でページがマップされていなければ、まずページフォルトとして処理し、だめなら、あらかじめ表に登録しておいた復帰先に戻ります。1 バイトでもコピーできたらその数を、できなければ <code>EFAULT</code> を返します。</li>
     </ul>
     <div class="quiz" data-answer="3">
-      <p class="q"><code>cat</code> が <code>openat</code> の x1（パスの番地）に、カーネルの番地 <code>0xffff_0000_4000_0000</code> を渡しました。何が起きますか？</p>
+      <p class="q"><code>cat</code> が <code>openat</code> の x1（パスのアドレス）に、カーネルのアドレス <code>0xffff_0000_4000_0000</code> を渡しました。何が起きますか？</p>
       <div class="opts">
-        <button data-why="ユーザーが渡した番地は、カーネルの範囲を指していれば読みません。範囲の検査で、写す前に弾きます。">カーネルはその番地の文字列をパスとして読む</button>
+        <button data-why="ユーザーが渡したアドレスは、カーネルの範囲を指していれば読みません。範囲の検査で、コピーする前に弾きます。">カーネルはそのアドレスの文字列をパスとして読む</button>
         <button>カーネルがパニックし、クラッシュを記録する</button>
-        <button>写す前に範囲の検査で弾き、<code>EFAULT</code> を返す</button>
+        <button>コピーする前に範囲の検査で弾き、<code>EFAULT</code> を返す</button>
       </div>
-      <p class="why">2^48 以上の番地は範囲の検査で先に弾かれ、<code>KError::Errno(EFAULT)</code> が境界で -14（x0）に写されます（ログは出さず、数の計測だけを増やします。syscalls-and-abi.md の 4.7 節）。カーネルの中の番地なら読めると考えがちですが、ユーザーの番地は <code>UserPtr</code> の関数でしか読まず、カーネルの範囲は通しません。</p>
+      <p class="why">2^48 以上のアドレスは範囲の検査で先に弾かれ、<code>KError::Errno(EFAULT)</code> が境界で -14（x0）に変換されます（ログは出さず、カウンターだけを増やします。syscalls-and-abi.md の 4.7 節）。カーネルの中のアドレスなら読めると考えがちですが、ユーザーのアドレスは <code>UserPtr</code> の関数でしか読まず、カーネルの範囲は通しません。</p>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/syscalls-and-abi.md">syscalls-and-abi.md</a> の 4 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0005-linux-aarch64-syscall-abi-subset.md">ADR-0005</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0011-user-memory-access-boundary.md">ADR-0011</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0050-syscall-table-row-shape.md">ADR-0050</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0053-partial-copy-results.md">ADR-0053</a>。番号は記憶によるもので、L2 の結論の後に確かめます。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/syscalls-and-abi.md">syscalls-and-abi.md</a> の 4 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0005-linux-aarch64-syscall-abi-subset.md">ADR-0005</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0011-user-memory-access-boundary.md">ADR-0011</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0050-syscall-table-row-shape.md">ADR-0050</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0053-partial-copy-results.md">ADR-0053</a>。システムコールの番号は未検証で、L2（法務の確認）の結論が出てから確かめます。</small></p>
   </section>
 
   <section class="s" id="vm">
     <h2>仮想記憶とページテーブル</h2>
-    <p>プロセスが使う番地は<a class="t" href="#g-vaddr">仮想の番地</a>（virtual address）です。CPU の MMU が、<a class="t" href="#g-page-table">ページテーブル</a>を引いて、4 KiB の<a class="t" href="#g-page">ページ</a>ごとに物理の番地へ変えます。表は 4 段の木で、番地は 48 ビットです。AArch64 は、上位の番地を <a class="t" href="#g-ttbr">TTBR1</a> の表で、下位を TTBR0 の表で引きます。</p>
+    <p>プロセスが使うアドレスは<a class="t" href="#g-vaddr">仮想アドレス</a>です。CPU の MMU が、<a class="t" href="#g-page-table">ページテーブル</a>を引いて、4 KiB の<a class="t" href="#g-page">ページ</a>ごとに物理アドレスへ変換します。表は 4 段の木で、アドレスは 48 ビットです。AArch64 は、上位のアドレスを <a class="t" href="#g-ttbr">TTBR1</a> の表で、下位を TTBR0 の表で引きます。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 520" role="img" aria-label="仮想の番地の空間の形。上位は TTBR1 の表で引くカーネルの空間で、全プロセスで共通。上から、0xffff_ffff_8000_0000 のカーネルのイメージ、0xffff_7800_0000_0000 の装置の窓、0xffff_7000_0000_0000 のカーネルのスタック、0xffff_0000_0000_0000 の直接の写像。間は使わない。下位は TTBR0 の表で引くユーザーの空間で、プロセスごとに替え ASID が付く。上から、スタック 8 MiB、mmap の無名の領域、ヒープ、ELF のセグメント、写さない先頭 64 KiB">
+      <svg class="viz" viewBox="0 0 800 520" role="img" aria-label="仮想アドレス空間の配置。上位は TTBR1 の表で引くカーネルの空間で、全プロセスで共通。上から、0xffff_ffff_8000_0000 のカーネルのイメージ、0xffff_7800_0000_0000 のデバイスの領域、0xffff_7000_0000_0000 のカーネルのスタック、0xffff_0000_0000_0000 のダイレクトマップ。間は使わない。下位は TTBR0 の表で引くユーザー空間で、プロセスごとに替え ASID が付く。上から、スタック 8 MiB、mmap の無名の領域、ヒープ、ELF のセグメント、マップしない先頭 64 KiB">
         <rect x="20" y="20" width="760" height="200" rx="8" class="v-zone"/>
-        <text x="40" y="44" class="v-strong">TTBR1（上位）：カーネル。全プロセスで共通の大域の写し</text>
+        <text x="40" y="44" class="v-strong">TTBR1（上位）：カーネル。全プロセスで共通</text>
         <text x="250" y="77" class="v-end v-mono">0xffff_ffff_8000_0000</text>
         <rect x="262" y="54" width="500" height="36" rx="6" class="v-box v-accent"/>
         <text x="512" y="77" class="v-mid">カーネルのイメージ（コードは読み出しと実行。W^X）</text>
         <text x="250" y="117" class="v-end v-mono">0xffff_7800_0000_0000</text>
         <rect x="262" y="94" width="500" height="36" rx="6" class="v-box"/>
-        <text x="512" y="117" class="v-mid">装置の窓（PCI の ECAM と BAR、GIC）</text>
+        <text x="512" y="117" class="v-mid">デバイスの領域（PCI の ECAM と BAR、GIC）</text>
         <text x="250" y="157" class="v-end v-mono">0xffff_7000_0000_0000</text>
         <rect x="262" y="134" width="500" height="36" rx="6" class="v-box"/>
-        <text x="512" y="157" class="v-mid">カーネルのスタック（16 KiB と守りのページ）</text>
+        <text x="512" y="157" class="v-mid">カーネルのスタック（16 KiB とガードページ）</text>
         <text x="250" y="197" class="v-end v-mono">0xffff_0000_0000_0000</text>
         <rect x="262" y="174" width="500" height="36" rx="6" class="v-box"/>
-        <text x="512" y="197" class="v-mid">直接の写像（物理メモリの全体。実行不可）</text>
-        <text x="400" y="245" class="v-mid v-small">間は使わない。どちらの表にもない番地に触れると変換のフォルト</text>
+        <text x="512" y="197" class="v-mid">ダイレクトマップ（物理メモリの全体。実行不可）</text>
+        <text x="400" y="245" class="v-mid v-small">間は使わない。どちらの表にもないアドレスに触れると変換のフォルト</text>
         <rect x="20" y="262" width="760" height="238" rx="8" class="v-zone"/>
         <text x="40" y="286" class="v-strong">TTBR0（下位）：ユーザー。プロセスごとに替え、ASID が付く</text>
         <text x="250" y="319" class="v-end v-mono">0x0000_ffff_f000_0000</text>
         <rect x="262" y="296" width="500" height="36" rx="6" class="v-box v-ok"/>
-        <text x="512" y="319" class="v-mid">スタック 8 MiB（下へ。下の端に守りのページ）</text>
+        <text x="512" y="319" class="v-mid">スタック 8 MiB（下へ。下の端にガードページ）</text>
         <text x="250" y="359" class="v-end v-mono">0x0000_ffff_e000_0000</text>
         <rect x="262" y="336" width="500" height="36" rx="6" class="v-box v-ok"/>
         <text x="512" y="359" class="v-mid">mmap の無名の領域（上から下へ詰める）</text>
@@ -336,37 +336,37 @@
         <text x="512" y="399" class="v-mid">ヒープ（brk）</text>
         <text x="250" y="439" class="v-end v-mono">0x0000_0000_0040_0000</text>
         <rect x="262" y="416" width="500" height="36" rx="6" class="v-box v-ok"/>
-        <text x="512" y="439" class="v-mid">ELF のセグメント（例。リンクの番地のとおり）</text>
+        <text x="512" y="439" class="v-mid">ELF のセグメント（例。リンクのアドレスのとおり）</text>
         <text x="250" y="479" class="v-end v-mono">0x0000_0000_0000_0000</text>
         <rect x="262" y="456" width="500" height="36" rx="6" class="v-box v-muted"/>
-        <text x="512" y="479" class="v-mid">先頭 64 KiB は写さない（NULL の参照を止める）</text>
+        <text x="512" y="479" class="v-mid">先頭 64 KiB はマップしない（NULL 参照を止める）</text>
       </svg>
       <figcaption>プロセスを切り替えるときは TTBR0 だけを替える。カーネルの半分はどのプロセスから見ても同じ</figcaption>
     </figure>
     <ul>
-      <li data-frag><strong>ASID と TLB</strong>：変換の結果は <a class="t" href="#g-tlb">TLB</a> に溜まります。ユーザーの写しには <a class="t" href="#g-asid">ASID</a> の印が付くので、切り替えのたびに TLB を全部消さずに済みます。</li>
-      <li data-frag><strong>要求時の割り当て</strong>：領域を作るときはページを割り当てず、最初に触れたときのフォルトで、0 で埋めたページを写します（ページテーブルに map します）。新しく渡すページは必ず 0 で埋めます。</li>
+      <li data-frag><strong>ASID と TLB</strong>：変換の結果は <a class="t" href="#g-tlb">TLB</a> にたまります。ユーザーのページの変換結果には <a class="t" href="#g-asid">ASID</a> が付くので、切り替えのたびに TLB を全部消さずに済みます。</li>
+      <li data-frag><strong>デマンドページング</strong>：領域を作るときはページを割り当てず、最初に触れたときのフォルトで、0 で埋めたページをマップします（ページテーブルに登録します）。新しく渡すページは必ず 0 で埋めます。</li>
       <li data-frag><strong>権限</strong>：カーネルのページは EL0 から触れず、ユーザーのページはカーネルが実行できません（PXN）。PAN を使える CPU では有効にします。</li>
     </ul>
     <table class="doc-only">
       <tr><th>フォルトの場合（DT-MEM-001 の抜き書き）</th><th>振る舞い</th></tr>
-      <tr><td>領域がない・スタックの守りのページ</td><td><code>SIGSEGV</code>（<code>SEGV_MAPERR</code>）。境界の関数の中なら <code>EFAULT</code></td></tr>
+      <tr><td>領域がない・スタックのガードページ</td><td><code>SIGSEGV</code>（<code>SEGV_MAPERR</code>）。境界の関数の中なら <code>EFAULT</code></td></tr>
       <tr><td>領域の権限にないアクセス</td><td><code>SIGSEGV</code>（<code>SEGV_ACCERR</code>）</td></tr>
-      <tr><td>変換のフォルトで、権限の内</td><td>0 で埋めたページを割り当てて写す</td></tr>
-      <tr><td>書き込みの権限のフォルトで、参照の数 1 / 2 以上</td><td>書ける形に変える / 新しいページに写して替える（次の節）</td></tr>
-      <tr><td>葉のページを割り当てられない</td><td>そのプロセスに <code>SIGKILL</code>、記録に「メモリ不足」</td></tr>
-      <tr><td>カーネルの番地で、境界の関数の外</td><td>カーネルのパニック</td></tr>
+      <tr><td>変換のフォルトで、権限の内</td><td>0 で埋めたページを割り当ててマップする</td></tr>
+      <tr><td>書き込み権限のフォルトで、参照カウント 1 / 2 以上</td><td>書き込み可に変える / 新しいページにコピーして差し替える（次の節）</td></tr>
+      <tr><td>データ用のページを割り当てられない</td><td>そのプロセスに <code>SIGKILL</code>、記録に「メモリ不足」</td></tr>
+      <tr><td>カーネルのアドレスで、境界の関数の外</td><td>カーネルのパニック</td></tr>
     </table>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/memory.md">memory.md</a> の 4.1 節（空間の形）と 4.4 節（DT-MEM-001）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0006-virtual-memory-layout-and-cow.md">ADR-0006</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0033-asid-pool-allocation.md">ADR-0033</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0120-s1-hardening-baseline.md">ADR-0120</a>（W^X・PAN・先頭 64 KiB）。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/memory.md">memory.md</a> の 4.1 節（空間の配置）と 4.4 節（DT-MEM-001）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0006-virtual-memory-layout-and-cow.md">ADR-0006</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0033-asid-pool-allocation.md">ADR-0033</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0120-s1-hardening-baseline.md">ADR-0120</a>（W^X・PAN・先頭 64 KiB）。</small></p>
   </section>
 
   <section class="s" id="process">
     <h2>プロセスとスケジューリング</h2>
-    <p><a class="t" href="#g-process">プロセス</a>は、アドレスの空間・開いたファイルの表・シグナルの設定を持つ「まとまり」と、レジスタとカーネルのスタックを持つ「実行の流れ」の組です。S1 は 1 つのまとまりに 1 本の流れで、スレッドは S2 です（ADR-0007）。</p>
+    <p><a class="t" href="#g-process">プロセス</a>は、アドレス空間・開いたファイルの表・シグナルの設定を持つ「まとまり」と、レジスタとカーネルのスタックを持つ「実行の流れ」を組み合わせたものです。S1 は 1 つのまとまりに 1 本の流れで、スレッドは S2 です（ADR-0007）。</p>
     <div class="tabs">
-      <div data-tab="状態"><p>状態は <code>Runnable</code>・<code>Running</code>・<code>Sleeping</code>・<code>Stopped</code>・<code>Zombie</code> の 5 つです。遷移は 1 つの関数 <code>transition</code> だけが決定表 DT-PROC-001 で行い、表にない組はカーネルの誤りとして止めます。終わったプロセスは、親が <code>wait4</code> で回収するまで<a class="t" href="#g-zombie">ゾンビ</a>として残ります。</p></div>
-      <div data-tab="スケジューラ"><p>全体で 1 つの待ち行列で、時間の割り当ては 10 ms です。タイマーの割り込みは <code>need_resched</code> の印を立てるだけで、切り替えはユーザーへ戻る時点か、カーネルが眠る時点で行います。カーネルの中では横取りしません。</p></div>
-      <div data-tab="execve"><p>ELF を検査して全部読み、新しいアドレスの空間を作り終えるまで古い空間を残します。そこまでの失敗は <code>-errno</code> で、元のプログラムのまま動き続けます。「戻れない点」で古い空間を捨て、その後の失敗だけを <code>SIGKILL</code> にします。動的リンクの ELF（<code>PT_INTERP</code>）は S2 まで <code>ENOEXEC</code> です。</p></div>
+      <div data-tab="状態"><p>状態は <code>Runnable</code>・<code>Running</code>・<code>Sleeping</code>・<code>Stopped</code>・<code>Zombie</code> の 5 つです。遷移は 1 つの関数 <code>transition</code> だけが決定表 DT-PROC-001 で行い、表にない組み合わせはカーネルのバグとして止めます。終わったプロセスは、親が <code>wait4</code> で回収するまで<a class="t" href="#g-zombie">ゾンビ</a>として残ります。</p></div>
+      <div data-tab="スケジューラ"><p>全体で 1 つの待ち行列で、時間の割り当ては 10 ms です。タイマーの割り込みは <code>need_resched</code> フラグを立てるだけで、切り替えはユーザーへ戻る時点か、カーネルが眠る時点で行います。カーネルの中ではプリエンプションしません。</p></div>
+      <div data-tab="execve"><p>ELF を検査して全部読み、新しいアドレス空間を作り終えるまで古い空間を残します。そこまでの失敗は <code>-errno</code> で、元のプログラムのまま動き続けます。ここが「引き返せない地点」で、古い空間を捨て、その後の失敗だけを <code>SIGKILL</code> にします。動的リンクの ELF（<code>PT_INTERP</code>）は S2 まで <code>ENOEXEC</code> です。</p></div>
     </div>
     <pre class="mermaid">stateDiagram-v2
     [*] --> Runnable: fork の完了
@@ -378,21 +378,21 @@
     Stopped --> Runnable: SIGCONT・SIGKILL
     Running --> Zombie: exit
     Zombie --> [*]: reap</pre>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/processes-and-scheduling.md">processes-and-scheduling.md</a> の 4 節（4.8 節に <code>ls | wc -l</code> の例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0007-process-model-and-scheduler.md">ADR-0007</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0040-process-state-decision-table.md">ADR-0040</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0042-elf-loading-and-exec-commit-point.md">ADR-0042</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/processes-and-scheduling.md">processes-and-scheduling.md</a> の 4 節（4.8 節に <code>ls | wc -l</code> の例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0007-process-model-and-scheduler.md">ADR-0007</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0040-process-state-decision-table.md">ADR-0040</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0042-elf-loading-and-exec-commit-point.md">ADR-0042</a>。</small></p>
   </section>
 
   <section class="s" id="cow">
     <h2>fork とコピーオンライト</h2>
-    <p>UNIX では、新しいプログラムを fork（自分の複製を作る）と execve（中身を入れ替える）の 2 段で動かします。シェルは fork の直後に exec するので、親のメモリを全部写すのは無駄です。<a class="t" href="#g-cow">コピーオンライト</a>は、ページを共有したまま読み出し専用にし、書いたページだけを写します。</p>
+    <p>UNIX では、新しいプログラムを fork（自分の複製を作る）と execve（中身を入れ替える）の 2 段階で動かします。シェルは fork の直後に exec するので、親のメモリを全部コピーするのは無駄です。<a class="t" href="#g-cow">コピーオンライト</a>は、ページを共有したまま読み出し専用にし、書いたページだけをコピーします。</p>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="コピーオンライトの fork。親のシェルのヒープの 1 ページが物理のページ 0x71234000 を指す。fork で子も同じページを指し、両方の項目を読み出し専用にして参照の数を 2 にする。子が書くと権限のフォルトになり、参照の数が 2 以上なので新しいページ 0x73456000 に写して替え、TLB を消す。後で親が書くと、参照の数が 1 なので写さずに書ける形に変える">
+      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="コピーオンライトの fork。親のシェルのヒープの 1 ページが物理ページ 0x71234000 を指す。fork で子も同じページを指し、両方の項目を読み出し専用にして参照カウントを 2 にする。子が書くと権限のフォルトになり、参照カウントが 2 以上なので新しいページ 0x73456000 にコピーして差し替え、TLB を消す。後で親が書くと、参照カウントが 1 なので、コピーせずに書き込み可へ変える">
         <g data-step="1">
           <rect x="20" y="30" width="220" height="56" rx="6" class="v-box"/>
           <text x="130" y="54" class="v-mid">親：シェル（PID 7）</text>
-          <text x="130" y="74" class="v-mid v-small">ヒープの番地 0x423000</text>
+          <text x="130" y="74" class="v-mid v-small">ヒープのアドレス 0x423000</text>
           <path d="M130,86 L296,136" class="v-line" marker-end="url(#v-arrow)"/>
           <rect x="300" y="120" width="200" height="56" rx="6" class="v-box v-accent"/>
-          <text x="400" y="144" class="v-mid">物理のページ</text>
+          <text x="400" y="144" class="v-mid">物理ページ</text>
           <text x="400" y="164" class="v-mid v-small v-mono">0x71234000</text>
         </g>
         <g data-step="2">
@@ -414,43 +414,43 @@
           <text x="680" y="144" class="v-mid">新しいページ</text>
           <text x="680" y="164" class="v-mid v-small v-mono">0x73456000</text>
           <rect x="420" y="270" width="360" height="44" rx="6" class="v-box v-ok"/>
-          <text x="600" y="297" class="v-mid">写して替え、TLBI VAE1IS（ASID 12）</text>
+          <text x="600" y="297" class="v-mid">差し替えて TLBI VAE1IS（ASID 12）</text>
         </g>
         <g data-step="5">
           <rect x="20" y="270" width="360" height="44" rx="6" class="v-box v-ok"/>
-          <text x="200" y="297" class="v-mid">親が書く：refcount=1 なので写さない</text>
+          <text x="200" y="297" class="v-mid">親が書く：refcount=1 なのでコピーしない</text>
         </g>
       </svg>
       <ol class="viz-cap">
-        <li>シェル（PID 7）のヒープの番地 <code>0x423000</code> は、物理のページ <code>0x7123_4000</code> に書ける形で写っている。参照の数は 1。</li>
-        <li>fork：領域の表を写し、書けるページ（この例では 37 枚）の項目を親子の両方で読み出し専用にする。参照の数は 2。親の ASID の TLB を消す。</li>
-        <li>子が同じページに書くと、書き込みの権限のフォルトになる。決定表の DT-MEM-001-08 の行（参照の数が 2 以上）に当たる。</li>
-        <li>新しいページに 4096 バイトを写し、子の項目を一度無効にして TLB を消してから（break-before-make）、書ける形で替える。古いページの参照の数は 1 に戻る。</li>
-        <li>後で親が書くと、参照の数が 1 なので写さず、項目を書ける形に変えるだけ（DT-MEM-001-07）。</li>
+        <li>シェル（PID 7）のヒープのアドレス <code>0x423000</code> は、物理ページ <code>0x7123_4000</code> に、書き込み可でマップされている。参照カウントは 1。</li>
+        <li>fork：領域の表をコピーし、書けるページ（この例では 37 枚）の項目を親子の両方で読み出し専用にする。参照カウントは 2。親の ASID の TLB を消す。</li>
+        <li>子が同じページに書くと、書き込み権限のフォルトになる。決定表の DT-MEM-001-08 の行（参照カウントが 2 以上）に当たる。</li>
+        <li>新しいページに 4096 バイトをコピーする。子の項目を一度無効にして TLB を消してから（break-before-make）、書き込み可の新しい項目に差し替える。古いページの参照カウントは 1 に戻る。</li>
+        <li>後で親が書くと、参照カウントが 1 なのでコピーせず、項目を書き込み可に変えるだけ（DT-MEM-001-07）。</li>
       </ol>
-      <figcaption>写すのは、実際に書かれたページだけ。参照の数が、写すかどうかを決める</figcaption>
+      <figcaption>コピーするのは、実際に書かれたページだけ。コピーするかどうかは、参照カウントで決まる</figcaption>
     </figure>
     <div class="quiz" data-answer="2">
-      <p class="q">シェルが fork し、書けるページ 37 枚を親子で共有しました。子はヒープの 1 ページに書いてから、すぐ <code>execve("/bin/ls")</code> しました。この間に写したページは？</p>
+      <p class="q">シェルが fork し、書けるページ 37 枚を親子で共有しました。子はヒープの 1 ページに書いてから、すぐ <code>execve("/bin/ls")</code> しました。この間にコピーしたページは？</p>
       <div class="opts">
-        <button>37 枚（148 KiB）。fork の時点で全部を写す</button>
+        <button>37 枚（148 KiB）。fork の時点で全部をコピーする</button>
         <button>1 枚（4 KiB）。子が書いたページだけ</button>
-        <button data-why="子は exec の前にヒープへ書いたので、その 1 枚は書き込みのフォルトで写しています。">0 枚。exec が古い空間を捨てるので写さない</button>
+        <button data-why="子は exec の前にヒープへ書いたので、その 1 枚は書き込みのフォルトでコピーしています。">0 枚。exec が古い空間を捨てるのでコピーしない</button>
       </div>
-      <p class="why">書き込みのフォルトで子が書いた 1 枚だけを写し、exec で古い空間を捨てると、残り 36 枚の参照の数は 1 に戻ります（memory.md の 4.9 節の例）。fork の時点で全部を写すと考えがちですが、それは全部を写す方式の場合で、37 枚・148 KiB になります。</p>
+      <p class="why">書き込みのフォルトで子が書いた 1 枚だけをコピーし、exec で古い空間を捨てると、残り 36 枚の参照カウントは 1 に戻ります（memory.md の 4.9 節の例）。fork の時点で全部をコピーすると考えがちですが、それは全部をコピーする方式の場合で、37 枚・148 KiB になります。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../dropbox/docs/primer/index.html#gc">Dropbox</a>：多くのリビジョンが共有するブロックの参照を数え、0 になっても 7 日の猶予の後にロックの下で確かめ直してから消す</li>
-      <li><a href="../../../dropbox/docs/primer/index.html#cas">Dropbox</a>：ブロックは中身のハッシュを番地にして書き換えない。変わったら別の番地の新しいブロックになる</li>
+      <li><a href="../../../dropbox/docs/primer/index.html#cas">Dropbox</a>：ブロックはコンテンツハッシュをアドレスにして、書き換えない。中身が変わったら、別のアドレスの新しいブロックになる</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/memory.md">memory.md</a> の 4.5 節・4.9 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0030-buddy-page-allocator-and-page-info.md">ADR-0030</a>（ページごとの参照の数）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0032-region-table-and-fault-decision-table.md">ADR-0032</a>。break-before-make の手順は Arm の手引きでの照合が未検証です。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/memory.md">memory.md</a> の 4.5 節・4.9 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0030-buddy-page-allocator-and-page-info.md">ADR-0030</a>（ページごとの参照カウント）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0032-region-table-and-fault-decision-table.md">ADR-0032</a>。break-before-make の手順は Arm の手引きでの照合が未検証です。</small></p>
   </section>
 
   <section class="s" id="fs">
-    <h2>ファイル、inode、ディスクの形</h2>
+    <h2>ファイル、inode、ディスク上の形式</h2>
     <p>ファイルの中身と属性は <a class="t" href="#g-inode">inode</a> が持ち、名前はディレクトリの項目（名前 → inode の番号）が持ちます。1 つの inode に名前が 2 つあれば、それがハードリンクです。ディスクは 4 KiB のブロックの並びで、先頭の<a class="t" href="#g-superblock">スーパーブロック</a>が全体の地図を持ちます。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 230" role="img" aria-label="256 MiB のディスクのイメージの区画の並び。ブロック 0 は予約、1 はスーパーブロック、2〜1025 はジャーナル、1026 は inode の空きの表、1027〜1028 はデータの空きの表、1029〜2052 は inode の表、2053〜65535 はデータの区画。ジャーナルの区画の中は、記述のブロック、確定のブロック、記録のブロックの順">
+      <svg class="viz" viewBox="0 0 800 230" role="img" aria-label="256 MiB のディスクイメージの区画の並び。ブロック 0 は予約、1 はスーパーブロック、2〜1025 はジャーナル、1026 は inode のビットマップ、1027〜1028 はデータのビットマップ、1029〜2052 は inode の表、2053〜65535 はデータの区画。ジャーナルの区画の中は、記述のブロック、コミットブロック、記録のブロックの順">
         <rect x="20" y="30" width="60" height="56" rx="4" class="v-box v-muted"/>
         <text x="50" y="63" class="v-mid">予約</text>
         <rect x="80" y="30" width="90" height="56" rx="4" class="v-box"/>
@@ -476,50 +476,50 @@
         <text x="20" y="140" class="v-strong">ジャーナルの区画の中（ADR-0071）</text>
         <rect x="20" y="152" width="230" height="56" rx="6" class="v-box"/>
         <text x="135" y="176" class="v-mid">記述のブロック</text>
-        <text x="135" y="196" class="v-mid v-small">取引の番号・本来の場所の並び</text>
+        <text x="135" y="196" class="v-mid v-small">トランザクション番号・本来の場所の並び</text>
         <rect x="265" y="152" width="200" height="56" rx="6" class="v-box v-accent"/>
-        <text x="365" y="176" class="v-mid">確定のブロック</text>
+        <text x="365" y="176" class="v-mid">コミットブロック</text>
         <text x="365" y="196" class="v-mid v-small">番号・n・CRC32C</text>
         <rect x="480" y="152" width="300" height="56" rx="6" class="v-box"/>
         <text x="630" y="176" class="v-mid">記録のブロック</text>
-        <text x="630" y="196" class="v-mid v-small">変えたメタデータの写し（この例で最大 1016）</text>
+        <text x="630" y="196" class="v-mid v-small">変えたメタデータ（この例で最大 1016）</text>
       </svg>
       <figcaption>256 MiB のイメージ（65536 ブロック）の例。ジャーナルは既定 1024 ブロック（4 MiB）</figcaption>
     </figure>
     <ul>
-      <li data-frag>inode は 256 バイトで、直接のブロック 12、一重の間接 1、二重の間接 1 を持ちます。ファイルの大きさの上限は約 4 GiB で、超える書き込みは <code>EFBIG</code> です（エクステントは S3）。</li>
-      <li data-frag>VFS は、プロセスごとの記述子の表、全体の開いたファイル、全体の inode のキャッシュの 3 つの表を持ちます。<code>dup</code> と <code>fork</code> は開いたファイルとオフセットを共有します。</li>
+      <li data-frag>inode は 256 バイトで、直接のブロック 12、一重間接 1、二重間接 1 を持ちます。ファイルの大きさの上限は約 4 GiB で、超える書き込みは <code>EFBIG</code> です（エクステントは S3）。</li>
+      <li data-frag>VFS は、プロセスごとのディスクリプタテーブル、全体の開いたファイル、全体の inode のキャッシュの 3 つの表を持ちます。<code>dup</code> と <code>fork</code> は開いたファイルとオフセットを共有します。</li>
       <li data-frag>マウントは起動のときに決めた <code>/</code>・<code>/dev</code>・<code>/proc</code> の 3 つだけで、<code>mount(2)</code> は <code>EPERM</code> です。</li>
     </ul>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/filesystem.md">filesystem.md</a> の 4 節（VFS）と 5 節（ディスクの形）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0070-on-disk-layout-and-format-version.md">ADR-0070</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0074-vfs-objects-mounts-and-pipes.md">ADR-0074</a>。inode の数の既定は <code>fs-journal-poc</code> で確かめます。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/filesystem.md">filesystem.md</a> の 4 節（VFS）と 5 節（ディスク上の形式）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0070-on-disk-layout-and-format-version.md">ADR-0070</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0074-vfs-objects-mounts-and-pipes.md">ADR-0074</a>。inode の数の既定は <code>fs-journal-poc</code> で確かめます。</small></p>
   </section>
 
   <section class="s" id="journal">
     <h2>ジャーナル：電源がいつ切れても整合する</h2>
-    <p>ファイルを 1 つ作るだけで、inode の空きの表、inode、ディレクトリの 3 つのブロックが変わります。途中で電源が切れると「どこからも指されない inode」や「空きの表では空きなのに使われているブロック」が残ります。DB の取引と同じ問題を、DB の下で解く必要があります。</p>
-    <p><a class="t" href="#g-journal">ジャーナル</a>は先に書く記録（WAL）です。変えるメタデータのブロックを、まずジャーナルに書き、<a class="t" href="#g-commit">確定</a>の印を書いてから本来の場所に書きます。データは、それを指すメタデータの確定より前に本来の場所に書きます（順序つきの方式）。順序を守らせるのが<a class="t" href="#g-flush">フラッシュ</a>です。</p>
+    <p>ファイルを 1 つ作るだけで、inode のビットマップ、inode、ディレクトリの 3 つのブロックが変わります。途中で電源が切れると「どこからも指されない inode」や「ビットマップでは空きなのに使われているブロック」が残ります。DB のトランザクションと同じ問題を、DB の下で解く必要があります。</p>
+    <p><a class="t" href="#g-journal">ジャーナル</a>は、DB の WAL と同じ「先に書く記録」です。変更するメタデータのブロックを、まずジャーナルに書き、<a class="t" href="#g-commit">コミット</a>ブロックを書いてから、本来の場所に書きます。データは、それを指すメタデータのコミットより前に、本来の場所に書きます（ordered モード）。この順序を守らせるのが<a class="t" href="#g-flush">フラッシュ</a>です。</p>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 440" role="img" aria-label="/a.txt を作って 10000 バイト書き fsync したときの、ディスクへの書き込みの順と、各時点で電源が切れたら再生の後に何が残るか。1 でデータと記述と記録のブロックを書き、2 でフラッシュする。2 の前に切れたら /a.txt はない。3 で確定のブロックを書く。2〜4 の間に切れたら、確定のブロックが途中までなら捨て、全部届いていれば再生する。4 のフラッシュで fsync が 0 を返し、約束が成り立つ。5 で本来の場所に書いてフラッシュする。4 の後 5 の途中で切れたら再生して /a.txt は 10000 バイト。6 で確定のブロックを 0 で上書きしてフラッシュする。5〜6 の途中で切れたらもう一度再生しても同じ">
+      <svg class="viz" viewBox="0 0 800 440" role="img" aria-label="/a.txt を作って 10000 バイト書き fsync したときの、ディスクへの書き込みの順と、各時点で電源が切れたら再生後に何が残るか。1 でデータと記述と記録のブロックを書き、2 でフラッシュする。2 の前に切れたら /a.txt はない。3 でコミットブロックを書く。2〜4 の間に切れたら、コミットブロックが途中までなら捨て、全部届いていれば再生する。4 のフラッシュで fsync が 0 を返し、約束が成り立つ。5 で本来の場所に書いてフラッシュする。4 の後 5 の途中で切れたら再生して /a.txt は 10000 バイト。6 でコミットブロックを 0 で上書きしてフラッシュする。5〜6 の途中で切れたらもう一度再生しても同じ">
         <g data-step="1">
           <text x="210" y="34" class="v-mid v-strong">ディスクへの書き込み（順）</text>
-          <text x="600" y="34" class="v-mid v-strong">ここで電源が切れたら（再生の後）</text>
+          <text x="600" y="34" class="v-mid v-strong">ここで電源が切れたら（再生後）</text>
           <rect x="20" y="50" width="380" height="56" rx="6" class="v-box"/>
           <text x="210" y="74" class="v-mid">1. データ・記述・記録を書く</text>
           <text x="210" y="94" class="v-mid v-small">データ 2100〜2102、ジャーナル 2・4〜8</text>
           <rect x="20" y="114" width="380" height="56" rx="6" class="v-box v-accent"/>
           <text x="210" y="138" class="v-mid">2. フラッシュ</text>
-          <text x="210" y="158" class="v-mid v-small">ここまでを装置の持続の記憶に届ける</text>
+          <text x="210" y="158" class="v-mid v-small">ここまでをディスクに確実に残す</text>
           <rect x="420" y="50" width="360" height="56" rx="6" class="v-box v-muted"/>
           <text x="600" y="74" class="v-mid">2 の前に切れた</text>
           <text x="600" y="94" class="v-mid v-small">/a.txt はない。fsync は返っていない</text>
         </g>
         <g data-step="2">
           <rect x="20" y="178" width="380" height="56" rx="6" class="v-box"/>
-          <text x="210" y="202" class="v-mid">3. 確定のブロックを書く</text>
-          <text x="210" y="222" class="v-mid v-small">取引 41、n = 5、CRC32C</text>
+          <text x="210" y="202" class="v-mid">3. コミットブロックを書く</text>
+          <text x="210" y="222" class="v-mid v-small">トランザクション 41、n = 5、CRC32C</text>
           <rect x="420" y="178" width="360" height="56" rx="6" class="v-box v-ng"/>
           <text x="600" y="202" class="v-mid">2〜4 の間に切れた</text>
-          <text x="600" y="222" class="v-mid v-small">確定が途中までなら捨てる。全部届けば再生</text>
+          <text x="600" y="222" class="v-mid v-small">コミットが途中までなら捨てる。全部届けば再生</text>
         </g>
         <g data-step="3">
           <rect x="20" y="242" width="380" height="56" rx="6" class="v-box v-accent v-strong"/>
@@ -535,11 +535,11 @@
           <text x="210" y="350" class="v-mid v-small">ブロック 1・1026・1027・1029・2053</text>
           <rect x="420" y="306" width="360" height="56" rx="6" class="v-box v-ok"/>
           <text x="600" y="330" class="v-mid">4 の後・5 の途中で切れた</text>
-          <text x="600" y="350" class="v-mid v-small">確定が有効なので再生。/a.txt は 10000 バイト</text>
+          <text x="600" y="350" class="v-mid v-small">コミットが有効なので再生。/a.txt は 10000 バイト</text>
         </g>
         <g data-step="5">
           <rect x="20" y="370" width="380" height="56" rx="6" class="v-box"/>
-          <text x="210" y="394" class="v-mid">6. 確定のブロックを 0 に・フラッシュ</text>
+          <text x="210" y="394" class="v-mid">6. コミットブロックを 0 に・フラッシュ</text>
           <text x="210" y="414" class="v-mid v-small">取り置いた解放のブロックを空きに返す</text>
           <rect x="420" y="370" width="360" height="56" rx="6" class="v-box v-ok"/>
           <text x="600" y="394" class="v-mid">5〜6 の途中で切れた</text>
@@ -547,64 +547,64 @@
         </g>
       </svg>
       <ol class="viz-cap">
-        <li>256 MiB のイメージで、シェルが <code>/a.txt</code> を作り 10000 バイト書いて <code>fsync</code> する（取引 41）。まずデータのブロックと、ジャーナルの記述・記録のブロックを書き、フラッシュする。この前に切れても、ファイルはないだけで整合している。</li>
-        <li>確定のブロックを書く。4 KiB のブロックは、書いている途中で切れることがある。その場合は自分の CRC32C が合わず、取引ごと捨てる。全部届いていれば再生する。</li>
+        <li>256 MiB のイメージで、シェルが <code>/a.txt</code> を作り 10000 バイト書いて <code>fsync</code> する（トランザクション 41）。まずデータのブロックと、ジャーナルの記述・記録のブロックを書き、フラッシュする。この前に切れても、ファイルはないだけで整合している。</li>
+        <li>コミットブロックを書く。4 KiB のブロックは、書いている途中で切れることがある。その場合は自分の CRC32C が合わず、トランザクションごと捨てる。全部届いていれば再生する。</li>
         <li>2 回目のフラッシュが終わった時点で、<code>fsync</code> が 0 を返す。ここまでフラッシュ 2 回（1 回 0.3 ms とすれば約 1 ms。計測は capacity の領域）。</li>
-        <li>記録したメタデータを本来の場所に書き、フラッシュする。この途中で切れると、ディスクの形を書いたスーパーブロック（ブロック 1）まで、半分だけ新しくなることがある。それでも、確定のブロックが有効なので、次の起動で記録から再生する。</li>
-        <li>確定のブロックを 0 で上書きしてフラッシュし、ジャーナルを空にする。この取引で解放したブロックは、ここまで使い回さない。再生は冪等なので、何度切れても同じ結果になる。</li>
+        <li>記録したメタデータを本来の場所に書き、フラッシュする。この途中で切れると、ディスクの構成を書いたスーパーブロック（ブロック 1）まで、半分だけ新しくなることがある。それでも、コミットブロックが有効なので、次の起動で記録から再生する。</li>
+        <li>コミットブロックを 0 で上書きしてフラッシュし、ジャーナルを空にする。このトランザクションで解放したブロックは、ここまで使い回さない。再生は冪等なので、何度切れても同じ結果になる。</li>
       </ol>
-      <figcaption>確定のブロックが安定する前は「なかったこと」、安定した後は「全部あったこと」になる。半分だけは残らない</figcaption>
+      <figcaption>コミットブロックが安定する前は「なかったこと」、安定した後は「全部あったこと」になる。半分だけは残らない</figcaption>
     </figure>
     <ul>
-      <li data-frag>複数のシステムコールの変更を 1 つの取引にまとめて確定します（グループの確定）。確定のきっかけは <code>fsync</code>・記録の数が上限の 3/4 を超えた（既定の大きさで 762）・最初の操作から 5 秒、などの早いほうです。</li>
-      <li data-frag><code>fsync</code> しなければ、電源断で最大 5 秒分の変更を失います。<code>fsync</code> は、ジャーナルが 1 本なので、そのファイルに限らず、それまでの変更の全部が確定するのを待ちます。</li>
+      <li data-frag>複数のシステムコールの変更を 1 つのトランザクションにまとめてコミットします（グループコミット）。コミットするのは、<code>fsync</code> が呼ばれた、記録の数が上限の 3/4 を超えた（既定の大きさで 762）、最初の操作から 5 秒たった、などのうち、いちばん早いときです。</li>
+      <li data-frag><code>fsync</code> しなければ、電源断で最大 5 秒分の変更を失います。<code>fsync</code> は、ジャーナルが 1 本なので、そのファイルに限らず、それまでの変更がすべてコミットされるのを待ちます。</li>
     </ul>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
-      <li><a href="../../../figma/docs/primer/index.html#durability">Figma</a>：S3 のファイル全体のチェックポイントに、その後に確定した変更のジャーナルの残りを当ててファイルを開く</li>
+      <li><a href="../../../figma/docs/primer/index.html#durability">Figma</a>：S3 のファイル全体のチェックポイントに、その後に確定した変更のジャーナルの残りを適用してファイルを開く</li>
       <li><a href="../../../github/docs/primer/index.html#replication">GitHub</a>：ディスクを持つノードを使い捨てにし、別々の AZ の 3 つの複製の過半数に書けたときだけ成功を返す</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/filesystem.md">filesystem.md</a> の 7 節と 8 節（この例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0008-own-filesystem-with-metadata-journal.md">ADR-0008</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0071-journal-format-and-commit-protocol.md">ADR-0071</a>。5 の後のフラッシュは ADR-0071 が足したもので、ADR-0008 にも注記しました。追記の記録と再生の考え方は Datadog と Dropbox の題材にもあります。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/filesystem.md">filesystem.md</a> の 7 節と 8 節（この例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0008-own-filesystem-with-metadata-journal.md">ADR-0008</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0071-journal-format-and-commit-protocol.md">ADR-0071</a>。5 の後のフラッシュは ADR-0071 が足したもので、ADR-0008 にも注記しました。追記の記録と再生の考え方は Datadog と Dropbox の題材にもあります。</small></p>
   </section>
 
   <section class="s" id="replay">
-    <h2>起動のときの再生と、読み出し専用での上げ</h2>
-    <p>起動の段 9 で、まずジャーナルを見ます。確定のブロックが有効なら記録を本来の場所に写し（<a class="t" href="#g-replay">再生</a>）、無効なら捨てます。スーパーブロックを先に調べてはいけません。半分だけ新しくなっていることがあり、直すための写しはジャーナルの中にあるからです（<a href="../../lab/index.html">順番を選んで試せます</a>）。その後に軽い整合の検査（空きの数と空きの表、根のディレクトリ、孤児の一覧が輪にならないか）をします。</p>
+    <h2>起動時の再生と、読み出し専用でのマウント</h2>
+    <p>起動の段 9 で、まずジャーナルを見ます。コミットブロックが有効なら記録を本来の場所にコピーし（<a class="t" href="#g-replay">再生</a>）、無効なら捨てます。スーパーブロックを先に調べてはいけません。半分だけ新しくなっていることがあり、直すためのデータはジャーナルの中にあるからです（<a href="../../lab/index.html">順番を選んで試せます</a>）。その後に軽い整合性検査（空きの数とビットマップ、ルートディレクトリ、孤児リストが循環していないか）をします。</p>
     <table>
-      <tr><th>状態（DT-FS-001 の抜き書き）</th><th>上げ方</th></tr>
-      <tr><td>スーパーブロックの検査の値が合わない、知らない「互換でない」機能の印</td><td>上げない</td></tr>
-      <tr><td>確定が有効、再生の後の検査が通る</td><td>再生してから読み書きで上げる</td></tr>
-      <tr><td>確定が有効、再生の後の検査が通らない</td><td>再生してから読み出し専用</td></tr>
-      <tr><td>確定が無効（0・CRC32C が合わない）、検査が通る</td><td>再生せずに読み書きで上げる</td></tr>
-      <tr><td>前に食い違いを見つけた印（状態 <code>error</code>）</td><td>有効な取引があれば再生してから、読み出し専用。ホストの <code>fsck</code> を促す</td></tr>
+      <tr><th>状態（DT-FS-001 の抜き書き）</th><th>マウントのしかた</th></tr>
+      <tr><td>スーパーブロックのチェックサムが合わない、知らない「互換でない」機能のフラグ</td><td>マウントしない</td></tr>
+      <tr><td>コミットが有効、再生後の検査が通る</td><td>再生してから読み書き可でマウントする</td></tr>
+      <tr><td>コミットが有効、再生後の検査が通らない</td><td>再生してから読み出し専用</td></tr>
+      <tr><td>コミットが無効（0・CRC32C が合わない）、検査が通る</td><td>再生せずに読み書き可でマウントする</td></tr>
+      <tr><td>前に食い違いが見つかっている（状態 <code>error</code>）</td><td>有効なトランザクションがあれば再生してから、読み出し専用。ホストの <code>fsck</code> を促す</td></tr>
     </table>
-    <p>食い違いを黙って直して上げることはしません。直すのはホストの <code>fsck --repair</code> だけです。名前を消したファイルと大きな切り詰めは、領域を返し終えるまでスーパーブロックの<a class="t" href="#g-orphan">孤児の一覧</a>に載せ、再生の後にたどって終わらせます。</p>
+    <p>食い違いを黙って直してマウントすることはしません。直すのはホストの <code>fsck --repair</code> だけです。名前を消したファイルと大きな切り詰めは、領域を返し終えるまでスーパーブロックの<a class="t" href="#g-orphan">孤児リスト</a>に載せ、再生後にたどって終わらせます。</p>
     <div class="quiz" data-answer="1">
-      <p class="q"><code>/a.txt</code> を書いて <code>fsync</code> を呼びました。確定のブロックが途中までしかディスクに届かないうちに電源が切れました。次の起動の後は？</p>
+      <p class="q"><code>/a.txt</code> を書いて <code>fsync</code> を呼びました。コミットブロックが途中までしかディスクに届かないうちに電源が切れました。次の起動後は？</p>
       <div class="opts">
-        <button><code>/a.txt</code> はない。確定のブロックが不完全なので、その取引を捨てる</button>
-        <button data-why="記録のブロックがあっても、確定のブロックの CRC32C が合わない取引は再生しません。"><code>/a.txt</code> は 10000 バイトで残る。記録のブロックはもう書いてあるので再生する</button>
-        <button>ファイルシステムが壊れ、<code>fsck --repair</code> を手で動かすまで上がらない</button>
+        <button><code>/a.txt</code> はない。コミットブロックが不完全なので、そのトランザクションを捨てる</button>
+        <button data-why="記録のブロックがあっても、コミットブロックの CRC32C が合わないトランザクションは再生しません。"><code>/a.txt</code> は 10000 バイトで残る。記録のブロックはもう書いてあるので再生する</button>
+        <button>ファイルシステムが壊れ、<code>fsck --repair</code> を手で動かすまで起動しない</button>
       </div>
-      <p class="why">確定のブロックの CRC32C が合わない取引は再生しないので、整合を保ったまま、取引の前の状態で上がります（PROP-FS-004）。記録のブロックがあるから再生すると考えがちですが、確定していない取引は捨て、<code>fsync</code> もまだ返っていないので約束は破れていません。</p>
+      <p class="why">コミットブロックの CRC32C が合わないトランザクションは再生しないので、整合を保ったまま、トランザクションの前の状態で起動します（PROP-FS-004）。記録のブロックがあるから再生すると考えがちですが、コミットしていないトランザクションは捨て、<code>fsync</code> もまだ返っていないので約束は破れていません。</p>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/filesystem.md">filesystem.md</a> の 7.3・7.4 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0072-orphan-list-and-chunked-truncation.md">ADR-0072</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0073-mount-time-replay-and-read-only-fallback.md">ADR-0073</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/runbooks/disaster-recovery.md">disaster-recovery.md</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/filesystem.md">filesystem.md</a> の 7.3・7.4 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0072-orphan-list-and-chunked-truncation.md">ADR-0072</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0073-mount-time-replay-and-read-only-fallback.md">ADR-0073</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/runbooks/disaster-recovery.md">disaster-recovery.md</a>。</small></p>
   </section>
 
   <section class="s" id="signals">
     <h2>シグナル：プロセスへの非同期の知らせ</h2>
-    <p><a class="t" href="#g-signal">シグナル</a>は、プロセスに届く小さな番号の知らせです（<code>SIGINT</code> = 2、<code>SIGKILL</code> = 9 など）。各シグナルには既定の動作（終わる・止まる・続ける・無視する）があり、プロセスは<a class="t" href="#g-handler">ハンドラ</a>を登録して置き換えられます。シグナルは「保留」に記され、「止める集合」にあれば届くのを待ちます。</p>
+    <p><a class="t" href="#g-signal">シグナル</a>は、プロセスに届く小さな番号の通知です（<code>SIGINT</code> = 2、<code>SIGKILL</code> = 9 など）。各シグナルには既定の動作（終わる・止まる・続ける・無視する）があり、プロセスは<a class="t" href="#g-handler">ハンドラ</a>を登録して置き換えられます。届く前のシグナルは「保留」として記録され、「シグナルマスク」で止められている間は届きません。</p>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 380" role="img" aria-label="シェルの前面の sleep 10 に ^C を押したときのシグナルの道筋。利用者の ^C がコンソールの割り込みで届き、行の規律が ISIG と VINTR から前面のグループ 42 に SIGINT を送る。シグナルの層は保留に記し、中断できる眠りなので起こす。EL0 へ戻る直前に配達し、既定の動作で終わらせる。シェルは wait4 で 42 と状態 0x0002 を受け取り、tcsetpgrp で前面を自分に戻してプロンプトを出す">
+      <svg class="viz" viewBox="0 0 800 380" role="img" aria-label="シェルのフォアグラウンドの sleep 10 に ^C を押したときのシグナルの経路。利用者の ^C がコンソールの割り込みで届き、ラインディシプリンが ISIG と VINTR からフォアグラウンドのグループ 42 に SIGINT を送る。シグナルの層は保留に記し、中断できるスリープ中なので起こす。EL0 へ戻る直前に配達し、既定の動作で終わらせる。シェルは wait4 で 42 と状態 0x0002 を受け取り、tcsetpgrp でフォアグラウンドを自分に戻してプロンプトを出す">
         <g data-step="1">
           <rect x="20" y="30" width="170" height="56" rx="6" class="v-box"/>
           <text x="105" y="54" class="v-mid">利用者が ^C</text>
           <text x="105" y="74" class="v-mid v-small">コンソールの割り込み</text>
           <rect x="220" y="30" width="190" height="56" rx="6" class="v-box"/>
-          <text x="315" y="54" class="v-mid">行の規律（tty）</text>
+          <text x="315" y="54" class="v-mid">ラインディシプリン（tty）</text>
           <text x="315" y="74" class="v-mid v-small">ISIG・VINTR → SIGINT</text>
           <rect x="470" y="30" width="310" height="56" rx="6" class="v-box v-muted"/>
-          <text x="625" y="54" class="v-mid">前面のグループ 42：sleep 10</text>
-          <text x="625" y="74" class="v-mid v-small">nanosleep の中断できる眠り</text>
+          <text x="625" y="54" class="v-mid">フォアグラウンドのグループ 42：sleep 10</text>
+          <text x="625" y="74" class="v-mid v-small">nanosleep で中断できるスリープ</text>
         </g>
         <g data-step="2">
           <path d="M190,58 H216" class="v-line" marker-end="url(#v-arrow)"/>
@@ -630,21 +630,21 @@
         <g data-step="5">
           <path d="M290,286 V306" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
           <rect x="150" y="310" width="280" height="56" rx="6" class="v-box v-ok"/>
-          <text x="290" y="334" class="v-mid">前面をシェルに戻す</text>
+          <text x="290" y="334" class="v-mid">フォアグラウンドをシェルに戻す</text>
           <text x="290" y="354" class="v-mid v-small">tcsetpgrp(0, 40)、プロンプト</text>
         </g>
       </svg>
       <ol class="viz-cap">
-        <li>シェル（PID 40）が <code>sleep 10</code>（PID 42、グループ 42）を前面で動かしている。<code>sleep</code> は <code>nanosleep</code> の中断できる眠りにいる。</li>
-        <li>3.0 秒の時点で <code>^C</code>（0x03）が届く。行の規律は割り込みの中で、端末のスピンロックだけを持って、前面のグループに <code>SIGINT</code> を送る。シグナルの層は保留に記し、PID 42 を起こす。</li>
+        <li>シェル（PID 40）が <code>sleep 10</code>（PID 42、グループ 42）をフォアグラウンドで動かしている。<code>sleep</code> は <code>nanosleep</code> の中で、中断できるスリープ状態にある。</li>
+        <li>3.0 秒の時点で <code>^C</code>（0x03）が届く。ラインディシプリンは割り込みの中で、端末のスピンロックだけを持って、フォアグラウンドのグループに <code>SIGINT</code> を送る。シグナルの層は保留に記し、PID 42 を起こす。</li>
         <li>シグナルを届けるのは、EL0 へ戻る直前だけ。<code>SIGINT</code> は既定の動作 T（終わる）なので、PID 42 は <code>Zombie</code> になる。</li>
         <li>シェルの <code>wait4</code> が起き、PID 42 と状態 0x0002（シグナル 2 で終わった）を返す。<code>SIGCHLD</code> は既定の動作が無視なので捨てられる。</li>
-        <li>シェルは <code>tcsetpgrp</code> で前面を自分のグループ 40 に戻し、改行とプロンプトを出す。</li>
+        <li>シェルは <code>tcsetpgrp</code> でフォアグラウンドを自分のグループ 40 に戻し、改行とプロンプトを出す。</li>
       </ol>
       <figcaption>シグナルは「生成」と「配達」の 2 段。配達は EL0 へ戻る直前の 1 か所でだけ行う</figcaption>
     </figure>
     <ul class="doc-only">
-      <li>ハンドラを呼ぶときは、レジスタと止める集合をユーザーのスタックのフレームに保存し、戻りの台から <code>rt_sigreturn</code>（139）で戻します。<code>rt_sigreturn</code> は <code>pstate</code> を EL0 の値に限り、<code>SIGKILL</code>・<code>SIGSTOP</code> を止める集合から外します（ADR-0060）。</li>
+      <li>ハンドラを呼ぶときは、レジスタとシグナルマスクをユーザーのスタックのフレームに保存し、トランポリン（戻るための短いコード）から <code>rt_sigreturn</code>（139）で戻します。<code>rt_sigreturn</code> は <code>pstate</code> を EL0 の値に限り、<code>SIGKILL</code>・<code>SIGSTOP</code> をシグナルマスクから外します（ADR-0060）。</li>
       <li>眠っていたシステムコールが中断されたときは、<code>SA_RESTART</code> のハンドラならやり直し、なければ <code>EINTR</code> を返します（DT-SIG-003）。</li>
       <li>既定の動作 A（<code>SIGSEGV</code> など）でも、コアのファイルは書きません（ADR-0061）。</li>
     </ul>
@@ -655,71 +655,71 @@
         <button>プロセスが既定の動作で終わる</button>
         <button>-1 を返し、<code>errno</code> は <code>EINTR</code></button>
       </div>
-      <p class="why"><code>read</code> は再開の印 <code>RestartIfSaRestart</code> で戻り、ハンドラに <code>SA_RESTART</code> がないので x0 を <code>-EINTR</code> にします（DT-SIG-003 の 2 行目）。自動でやり直すと考えがちですが、<code>svc</code> の命令からやり直すのは <code>SA_RESTART</code> があるときだけです。</p>
+      <p class="why"><code>read</code> は、再開が必要なことを示す値 <code>RestartIfSaRestart</code> で戻り、ハンドラに <code>SA_RESTART</code> がないので x0 を <code>-EINTR</code> にします（DT-SIG-003 の 2 行目）。自動でやり直すと考えがちですが、<code>svc</code> の命令からやり直すのは <code>SA_RESTART</code> があるときだけです。</p>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/signals.md">signals.md</a> の 4 節（4.9 節にこの例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0060-signal-frame-and-sigreturn-checks.md">ADR-0060</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0061-signal-delivery-point-and-order.md">ADR-0061</a>。状態 0x0002 の形が Linux と同じかは未検証で、差分の試験で確かめます。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/signals.md">signals.md</a> の 4 節（4.9 節にこの例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0060-signal-frame-and-sigreturn-checks.md">ADR-0060</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0061-signal-delivery-point-and-order.md">ADR-0061</a>。状態 0x0002 の形が Linux と同じかは未検証で、差分テストで確かめます。</small></p>
   </section>
 
   <section class="s" id="jobs">
-    <h2>端末とジョブの制御</h2>
-    <p>端末は、キーボードの 1 文字ずつの入力を行にまとめる<a class="t" href="#g-tty">行の規律</a>を持ちます（カノニカルの入力）。DEL で 1 文字消す、<code>^U</code> で行を消す、<code>^D</code> で終わり、といった編集は、プログラムでなくカーネルが行います。<code>^C</code>・<code>^Z</code>・<code>^\</code> は文字でなく、<code>SIGINT</code>・<code>SIGTSTP</code>・<code>SIGQUIT</code> になります。</p>
-    <p>シグナルを送る相手は、端末の「前面の<a class="t" href="#g-pgid">プロセスグループ</a>」です。シェルはパイプラインごとにグループを作り、どれを前面にするかを <code>tcsetpgrp</code> で切り替えます。これが<a class="t" href="#g-job">ジョブの制御</a>です。</p>
+    <h2>端末とジョブ制御</h2>
+    <p>端末は、キーボードの 1 文字ずつの入力を行にまとめる<a class="t" href="#g-tty">ラインディシプリン</a>という層を持ちます（カノニカルモード）。DEL で 1 文字消す、<code>^U</code> で行を消す、<code>^D</code> で終わり、といった編集は、プログラムでなくカーネルが行います。<code>^C</code>・<code>^Z</code>・<code>^\</code> は文字でなく、<code>SIGINT</code>・<code>SIGTSTP</code>・<code>SIGQUIT</code> になります。</p>
+    <p>シグナルを送る相手は、端末の「フォアグラウンドの<a class="t" href="#g-pgid">プロセスグループ</a>」です。シェルはパイプラインごとにグループを作り、どれをフォアグラウンドにするかを <code>tcsetpgrp</code> で切り替えます。これが<a class="t" href="#g-job">ジョブ制御</a>です。</p>
     <div class="stepper"><ol>
-      <li>シェル（PID 40）が <code>cat | grep x</code> を動かす。<code>cat</code>（51）と <code>grep</code>（52）を同じグループ 51 にし、前面にする。</li>
-      <li>利用者が <code>^Z</code> を押す。行の規律がグループ 51 に <code>SIGTSTP</code> を送り、両方が止まる。</li>
-      <li>シェルの <code>waitpid(-51, WUNTRACED)</code> が戻る。ジョブの <code>termios</code> を保存し、前面を 40 に戻し、<code>[1]+ Stopped</code> と出す。</li>
-      <li>利用者が <code>fg</code> と打つ。シェルは前面を 51 にし、<code>kill(-51, SIGCONT)</code> で続けさせる。</li>
-      <li><code>cat</code> の中断していた <code>read</code> がやり直され、今度は前面なので読める。</li>
+      <li>シェル（PID 40）が <code>cat | grep x</code> を動かす。<code>cat</code>（51）と <code>grep</code>（52）を同じグループ 51 にし、フォアグラウンドにする。</li>
+      <li>利用者が <code>^Z</code> を押す。ラインディシプリンがグループ 51 に <code>SIGTSTP</code> を送り、両方が止まる。</li>
+      <li>シェルの <code>waitpid(-51, WUNTRACED)</code> が戻る。ジョブの <code>termios</code> を保存し、フォアグラウンドを 40 に戻し、<code>[1]+ Stopped</code> と出す。</li>
+      <li>利用者が <code>fg</code> と打つ。シェルはフォアグラウンドを 51 にし、<code>kill(-51, SIGCONT)</code> で続けさせる。</li>
+      <li><code>cat</code> の中断していた <code>read</code> がやり直され、今度はフォアグラウンドなので読める。</li>
     </ol></div>
-    <p>背面のグループが端末を読もうとすると <code>SIGTTIN</code> で止まります。S1 の端末は virtio のコンソール 1 つ（<code>/dev/console</code>）だけで、疑似端末は S2 です（P2）。</p>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/terminals-and-shell.md">terminals-and-shell.md</a> の 4 節（4.9 節にこの例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0062-process-groups-sessions-and-orphans.md">ADR-0062</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0090-single-console-tty-and-no-pty-in-s1.md">ADR-0090</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0091-line-discipline-in-interrupt-context.md">ADR-0091</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0093-shell-grammar-subset-and-job-control.md">ADR-0093</a>。</small></p>
+    <p>バックグラウンドのグループが端末を読もうとすると <code>SIGTTIN</code> で止まります。S1 の端末は virtio のコンソール 1 つ（<code>/dev/console</code>）だけで、疑似端末は S2 です（P2）。</p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/terminals-and-shell.md">terminals-and-shell.md</a> の 4 節（4.9 節にこの例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0062-process-groups-sessions-and-orphans.md">ADR-0062</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0090-single-console-tty-and-no-pty-in-s1.md">ADR-0090</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0091-line-discipline-in-interrupt-context.md">ADR-0091</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0093-shell-grammar-subset-and-job-control.md">ADR-0093</a>。</small></p>
   </section>
 
   <section class="s" id="smp">
     <h2>マルチコアとロック</h2>
-    <p>4 つのコアが同じデータを同時に触り、割り込みはいつでも来ます。Web のサーバーなら DB の行ロックに任せる所を、カーネルは自分のロックで守ります。誤りは、まれにしか起きないデッドロックやデータの破損として、後から現れます。</p>
+    <p>4 つのコアが同じデータを同時に触り、割り込みはいつでも来ます。Web のサーバーなら DB の行ロックに任せるところを、カーネルは自分のロックで守ります。ロックの使い方を誤ると、まれにしか起きないデッドロックやデータの破損として、後から現れます。</p>
     <div class="cards">
-      <div class="card"><h3>2 種類のロック</h3><p><a class="t" href="#g-spinlock">スピンロック</a>は割り込みを止めて回って待ち、持ったまま眠れません。眠るロックは、取れなければ眠ります。データはロックの中に置き、ロックなしに触れない型にします。</p></div>
-      <div class="card"><h3>順序の表</h3><p>ロックの種類ごとの順位を <a class="t" href="#g-lock-order">lock_order</a> の 1 つの表に書きます（<code>inode</code> 110、<code>tty</code> 210、<code>runqueue</code> 410、<code>klog</code> 900 など）。小さい順にだけ取り、デバッグのビルドで反した取得を止めます。</p></div>
-      <div class="card"><h3>型で止める</h3><p>眠る関数は <code>&amp;mut TaskCx</code> を取り、スピンロックのガードはその借用を持ち続けます。スピンロックの間に眠る関数を呼ぶと、コンパイルで止まります。</p></div>
+      <div class="card"><h3>2 種類のロック</h3><p><a class="t" href="#g-spinlock">スピンロック</a>は、割り込みを止めてループしながら待ち、持ったままスリープできません。スリープロックは、取れなければスリープします。データはロックの中に置き、ロックを取らないと触れない型にします。</p></div>
+      <div class="card"><h3>順序の表</h3><p>ロックの種類ごとの順位を <a class="t" href="#g-lock-order">lock_order</a> の 1 つの表に書きます（<code>inode</code> 110、<code>tty</code> 210、<code>runqueue</code> 410、<code>klog</code> 900 など）。小さい順にだけ取り、デバッグビルドで反した取得を止めます。</p></div>
+      <div class="card"><h3>型で止める</h3><p>スリープする関数は引数に <code>&amp;mut TaskCx</code> を取り、スピンロックのガードはその借用を持ち続けます。スピンロックを持ったままスリープする関数を呼ぶと、コンパイルエラーになります。</p></div>
     </div>
     <ul>
-      <li data-frag><strong>起こしの取りこぼし</strong>：条件のロックを持ったまま待ち行列の桶のロックを取ってから、条件のロックを外して眠ります（ADR-0041）。</li>
-      <li data-frag><strong>他のコアの TLB</strong>：ページを外したら、放送の <code>TLBI ...IS</code> と <code>DSB ISH</code> で全部のコアの TLB を消し、完了を待ってからページを空きに戻します。IPI は使いません（ADR-0101）。</li>
-      <li data-frag><strong>横取りしない</strong>：カーネルの中は、眠る点・譲りの点・割り込みでしか交ざりません。だから loom の模型で全部の交ざり方を試せます（ADR-0102）。</li>
+      <li data-frag><strong>ウェイクアップの取りこぼし</strong>：条件のロックを持ったまま待ち行列のバケットのロックを取り、それから条件のロックを外してスリープします（ADR-0041）。</li>
+      <li data-frag><strong>他のコアの TLB</strong>：ページを外したら、ブロードキャストの <code>TLBI ...IS</code> と <code>DSB ISH</code> ですべてのコアの TLB を消し、完了を待ってからページを空きに戻します。IPI は使いません（ADR-0101）。</li>
+      <li data-frag><strong>プリエンプションしない</strong>：カーネルの中で処理が切り替わるのは、スリープする所、自分から yield する所、割り込みの 3 つだけです。だから loom のモデルで、切り替わり方をすべて試せます（ADR-0102）。</li>
     </ul>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
-      <li><a href="../../../shopify/docs/primer/index.html#hot-rows">Shopify</a>：DB の行のロックが 1 行に集まる熱い在庫を、複数の枠の行に分けて、1 つのロックを待つ人を減らす</li>
+      <li><a href="../../../shopify/docs/primer/index.html#hot-rows">Shopify</a>：DB の行ロックが 1 行に集まるホットな在庫を、複数の枠の行に分けて、1 つのロックを待つ人を減らす</li>
       <li><a href="../../../slack/docs/primer/index.html#ordering">Slack</a>：採番のたびにチャンネルの行をロックして連番を振る。書き込みが集中するチャンネルの待ちは負荷試験で確かめる</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/concurrency-and-smp.md">concurrency-and-smp.md</a> の 4 節（4.4 節が <code>lock_order</code> の表の正本）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0009-locking-rules-and-lock-order.md">ADR-0009</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0100-sleepable-context-token-and-lock-checks.md">ADR-0100</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0101-tlb-shootdown-by-broadcast-tlbi.md">ADR-0101</a>。放送の消去の完了の保証の範囲は未検証で、E9-S4 の試験で確かめます。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/concurrency-and-smp.md">concurrency-and-smp.md</a> の 4 節（4.4 節が <code>lock_order</code> の表の正本）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0009-locking-rules-and-lock-order.md">ADR-0009</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0100-sleepable-context-token-and-lock-checks.md">ADR-0100</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0101-tlb-shootdown-by-broadcast-tlbi.md">ADR-0101</a>。ブロードキャストの消去の完了の保証の範囲は未検証で、E9-S4 の試験で確かめます。</small></p>
   </section>
 
   <section class="s" id="verify">
     <h2>正しさをどう確かめるか</h2>
-    <p>「POSIX に沿う」「落ちても壊れない」は、試験で示さないと言えません。正しさの基準を実装の外（POSIX の文、Linux の結果、確定の境の見本）に置き、4 つの層で確かめます（ADR-0010）。</p>
+    <p>「POSIX に沿う」「落ちても壊れない」は、試験で示さないと言えません。正しさの基準を実装の外（POSIX の文、Linux の結果、コミットの区切りごとに期待する状態）に置き、4 つの層で確かめます（ADR-0010）。</p>
     <table>
       <tr><th>層</th><th>何を</th><th>いつ</th></tr>
-      <tr><td>ホストの試験</td><td>ハードウェアに依存しない crate の単体・性質ベース・loom の模型</td><td>PR ごと</td></tr>
+      <tr><td>ホストの試験</td><td>ハードウェアに依存しない crate の単体テスト・プロパティベーステスト・loom のモデル</td><td>PR ごと</td></tr>
       <tr><td>VM のシステムコールの試験</td><td>Rust の試験のプログラムが QEMU の中で呼んで確かめる</td><td>PR ごと</td></tr>
-      <tr><td>適合と差分</td><td>POSIX の文から書く試験と Open POSIX Test Suite。同じ ELF の Linux との比べ</td><td>速い部分は PR ごと、全部は夜ごと</td></tr>
-      <tr><td>電源断の注入・ファジング・長い負荷</td><td>10 万回の注入、システムコールのファジング、24 時間の負荷</td><td>夜ごと、リリースの前</td></tr>
+      <tr><td>適合と差分</td><td>POSIX の文から書く試験と Open POSIX Test Suite。同じ ELF を Linux でも動かして比較する</td><td>速い部分は PR ごと、全部は夜ごと</td></tr>
+      <tr><td>電源断の注入・ファジング・長時間の負荷</td><td>10 万回の注入、システムコールのファジング、24 時間の負荷</td><td>夜ごと、リリース前</td></tr>
     </table>
     <ul>
-      <li data-frag><strong><a class="t" href="#g-power-cut">電源断の注入</a></strong>：ホストでファイルシステムの crate に操作の列を流し、書き込みとフラッシュの記録から、切れた時点のディスクの像を作ります。フラッシュの後の書き込みは部分集合だけ残し、10% は 512 バイトで切ります。</li>
-      <li data-frag><strong><a class="t" href="#g-diff">差分の試験</a></strong>：PID や inode の番号はそのまま出さず、関係にして比べます。表にない差は、Linux に合わせるのでなく POSIX の文で判断します。</li>
-      <li data-frag><strong>結果の受け渡し</strong>：客はコンソールに <code>@@test</code> の行を書き、起動器が終了の符号に写します（0 合格、1 失敗、2 起動の失敗、3 結果がない、4 パニック、124 時間切れ）。</li>
+      <li data-frag><strong><a class="t" href="#g-power-cut">電源断の注入</a></strong>：ホストでファイルシステムの crate に操作の列を流し、書き込みとフラッシュの記録から、切れた時点のディスクイメージを作ります。フラッシュの後の書き込みは部分集合だけ残し、10% は 512 バイトで切ります。</li>
+      <li data-frag><strong><a class="t" href="#g-diff">差分テスト</a></strong>：PID や inode の番号はそのまま出さず、関係にして比べます。表にない差は、Linux に合わせるのでなく POSIX の文で判断します。</li>
+      <li data-frag><strong>結果の受け渡し</strong>：ゲスト（VM の中）はコンソールに <code>@@test</code> の行を書き、ランチャーがそれを終了コードに変換します（0 合格、1 失敗、2 起動の失敗、3 結果がない、4 パニック、124 時間切れ）。</li>
     </ul>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
-      <li><a href="../../../linear/docs/primer/index.html#learn">Linear</a>：本物の同期のコードを決定的なシミュレーターで PR ごとに 2,000、夜間に 20 万の列で回し、失敗した種を回帰に残す</li>
-      <li><a href="../../../workday/docs/primer/index.html#determinism">Workday</a>：給与の計算を純粋な関数にし、夜間に確定した結果の 1% を記録したエンジンで計算し直す。1 円でも違えば SEV1 にする</li>
+      <li><a href="../../../linear/docs/primer/index.html#learn">Linear</a>：本物の同期のコードを決定的なシミュレーターで PR ごとに 2,000、夜間に 20 万の列で回し、失敗したシードを回帰テストに残す</li>
+      <li><a href="../../../workday/docs/primer/index.html#determinism">Workday</a>：給与計算を純粋な関数にし、夜間に確定した結果の 1% を記録したエンジンで計算し直す。1 円でも違えば SEV1 にする</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/conformance-and-testing.md">conformance-and-testing.md</a>（11 節に「ある夜の実行」の例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/quality.md">quality.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0010-verification-strategy.md">ADR-0010</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0164-syscall-fuzzing-harness-and-oracles.md">ADR-0164</a>。決定的に大量に動かす考え方は Linear の題材、実装と独立した正解は Workday の題材から引き継ぎました。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/conformance-and-testing.md">conformance-and-testing.md</a>（11 節に「ある夜の実行」の例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/quality.md">quality.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0010-verification-strategy.md">ADR-0010</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0164-syscall-fuzzing-harness-and-oracles.md">ADR-0164</a>。決定的に大量に動かす考え方は Linear の題材、実装と独立した正解は Workday の題材から引き継ぎました。</small></p>
   </section>
 
   <section class="s" id="data-model">
     <h2>データモデルの読み方</h2>
-    <p>ほかの題材の「データモデル」に当たるものは、ディスクの上のファイルシステムの形と、カーネルのメモリの中の表です。ディスクの形だけが永続し、残りは起動のたびに作り直します。下の図は、カーネルの表の主な関係です。</p>
+    <p>ほかの題材の「データモデル」に当たるのは、ディスク上のファイルシステムの形式と、カーネルがメモリに持つ表です。電源を切っても残るのはディスク上の形式だけで、残りは起動のたびに作り直します。下の図は、カーネルの表の主な関係です。</p>
     <pre class="mermaid">erDiagram
   process ||--|| address_space : "owns"
   address_space ||--|{ region : "sorted by start"
@@ -752,39 +752,39 @@
   }</pre>
     <ul>
       <li><code>page_info</code> の <code>refcount</code> は、そのページを指すページテーブルの項目の数とカーネルの保持の数の和です。コピーオンライトの判断と、空きに戻す判断の両方に使います。</li>
-      <li>ディスクの上は、スーパーブロック・空きの表 2 つ・inode・ディレクトリの項目・ジャーナルの区画です（ファイルとジャーナルの節の図）。</li>
+      <li>ディスクにあるのは、スーパーブロック・ビットマップ 2 つ・inode・ディレクトリの項目・ジャーナルの区画です（ファイルとジャーナルの節の図）。</li>
     </ul>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/data-model.md">data-model.md</a> と、その下の領域ごとの文書（<code>data-model/</code>）。図は主な表と列だけで、名前は data-model の文書から取りました。振る舞いの正本は各領域の文書です。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/data-model.md">data-model.md</a> と、その下の領域ごとの文書（<code>data-model/</code>）。図は主な表と列だけで、名前は data-model の文書から取りました。振る舞いの正本は各領域の文書です。</small></p>
   </section>
 
   <section class="s" id="learn">
     <h2>この題材から学べること</h2>
-    <p>ほかの 22 の題材は「DB を正本にし、API とワーカーで動かす」型の中にあります。この題材は、その DB やプロセスの隔離を下で支える層を作ります。守るものは、アドレスの空間の境界と、電源断の後のディスクの整合です。</p>
+    <p>ほかの題材の多くは、「DB を正本にし、API とワーカーで動かす」形をしています。この題材は、その DB やプロセスの隔離を下で支える層を作ります。守るものは、アドレス空間の境界と、電源断後のディスクの整合です。</p>
     <div class="cards">
       <div class="card"><h3>PM</h3><ul>
         <li>法務の問い L1（「UNIX」「POSIX」の名前の使い方）・L2（GPL のコードを読む範囲、ABI の書き起こし方）・L3（配るイメージのライセンス）は結論を出さず、関係する spec の承認を止めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/intent.md">intent.md</a>）</li>
-        <li>範囲の判断 P1〜P9（S1 の権限の範囲、疑似端末、シェルの制御の構文など）を、推奨つきで受け持ちます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/intent.md">intent.md</a>）</li>
-        <li>規模の段階 S1〜S3 を、利用者の数ではなく、CPU とメモリと機能の広さで分けます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/README.md">architecture/README.md</a> の 2 節）</li>
+        <li>範囲の判断 P1〜P9（S1 の権限の範囲、疑似端末、シェルの制御の構文など）を、推奨付きで受け持ちます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/intent.md">intent.md</a>）</li>
+        <li>規模の段階 S1〜S3 を、利用者数ではなく、CPU とメモリと機能の広さで分けます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/README.md">architecture/README.md</a> の 2 節）</li>
       </ul></div>
       <div class="card"><h3>Dev</h3><ul>
-        <li>ユーザーの番地は <code>UserPtr</code> と <code>copy_from_user</code> などだけで読み書きし、途中のフォルトから <code>EFAULT</code> に戻ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0011-user-memory-access-boundary.md">ADR-0011</a>）</li>
-        <li>fork はコピーオンライトで、ページの不在の処理を決定表 DT-MEM-001 にします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0006-virtual-memory-layout-and-cow.md">ADR-0006</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0032-region-table-and-fault-decision-table.md">0032</a>）</li>
-        <li>メタデータはジャーナルの取引の中でだけ書き、確定の 6 段とフラッシュの順序で <code>fsync</code> の約束を守ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0008-own-filesystem-with-metadata-journal.md">ADR-0008</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0071-journal-format-and-commit-protocol.md">0071</a>）</li>
+        <li>ユーザーのアドレスは <code>UserPtr</code> と <code>copy_from_user</code> などだけで読み書きし、途中のフォルトから <code>EFAULT</code> に戻ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0011-user-memory-access-boundary.md">ADR-0011</a>）</li>
+        <li>fork はコピーオンライトで、ページフォルトの処理を決定表 DT-MEM-001 にします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0006-virtual-memory-layout-and-cow.md">ADR-0006</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0032-region-table-and-fault-decision-table.md">0032</a>）</li>
+        <li>メタデータはジャーナルのトランザクションの中でだけ書き、コミットの 6 段階とフラッシュの順序で <code>fsync</code> の約束を守ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0008-own-filesystem-with-metadata-journal.md">ADR-0008</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0071-journal-format-and-commit-protocol.md">0071</a>）</li>
       </ul></div>
       <div class="card"><h3>QA</h3><ul>
-        <li>電源断の注入を夜ごと 10 万回動かし、再生の後の木が、確定の境の見本の木のどれかに一致するかで判定します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0162-power-failure-injection-model-and-oracle.md">ADR-0162</a>）</li>
+        <li>電源断の注入を夜ごと 10 万回動かし、再生した後のファイルの木が、コミットの区切りごとに期待する状態のどれかに一致するかで判定します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0162-power-failure-injection-model-and-oracle.md">ADR-0162</a>）</li>
         <li>同じ ELF を固定した Linux と本システムで動かし、「説明のある差」の表にない差を失敗にします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0161-differential-testing-and-explained-diffs.md">ADR-0161</a>）</li>
-        <li>試験の結果は <code>@@test</code> で始まる 1 行の JSON で渡し、起動器の終了の符号に写します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0163-test-result-protocol-and-exit-codes.md">ADR-0163</a>）</li>
+        <li>試験結果は <code>@@test</code> で始まる 1 行の JSON で渡し、ランチャーの終了コードに変換します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0163-test-result-protocol-and-exit-codes.md">ADR-0163</a>）</li>
       </ul></div>
       <div class="card"><h3>Ops</h3><ul>
         <li>本番のサービスはありません。運用は、リリースを作ること、夜ごとの試験の監視、パニックとディスクの破損の報告への対応です（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/runbooks/README.md">runbooks</a>）</li>
-        <li>リリースの前に、手元の Virtualization.framework で 2 つの場の試験と 24 時間の負荷の試験を動かし、記録を添えます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/runbooks/deploy-and-rollback.md">deploy-and-rollback.md</a>）</li>
-        <li>起動のときの整合の検査で食い違えば、黙って直さず、読み出し専用で上げて知らせます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/runbooks/disaster-recovery.md">disaster-recovery.md</a>）</li>
+        <li>リリース前に、手元の Virtualization.framework で 2 つの場の試験と 24 時間の負荷試験を動かし、記録を添えます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/runbooks/deploy-and-rollback.md">deploy-and-rollback.md</a>）</li>
+        <li>起動のときの整合性検査で食い違えば、黙って直さず、読み出し専用でマウントして知らせます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/runbooks/disaster-recovery.md">disaster-recovery.md</a>）</li>
       </ul></div>
       <div class="card"><h3>AI エージェント</h3><ul>
-        <li><code>unsafe</code>、<code>lock_order</code> の表、ジャーナルの確定の順序、<code>UserPtr</code> と回復の表、<code>rt_sigreturn</code> の検査の変更は任せず、人がレビューします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/roadmap.md">roadmap.md</a>）</li>
+        <li><code>unsafe</code>、<code>lock_order</code> の表、ジャーナルのコミットの順序、<code>UserPtr</code> とフォルトからの復帰先の表、<code>rt_sigreturn</code> の検査の変更は任せず、人がレビューします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/roadmap.md">roadmap.md</a>）</li>
         <li>「説明のある差」の表への行の追加は任せません。エージェントは草案を書き、QA が承認します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/conformance-and-testing.md">conformance-and-testing.md</a> の 6.3 節）</li>
-        <li>確認ループは、ホストの試験 → QEMU の起動 → 適合の試験の速い部分の順です。PR ごと 10 分以内、失敗した試験を再試行で隠しません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/quality.md">quality.md</a> の 2.3 節）</li>
+        <li>確認ループは、ホストの試験 → QEMU の起動 → 適合試験の速い部分の順です。PR ごと 10 分以内、失敗した試験を再試行で隠しません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/quality.md">quality.md</a> の 2.3 節）</li>
       </ul></div>
     </div>
   </section>
@@ -792,17 +792,17 @@
   <!-- generated:decisions -->
   <section class="s" id="choose">
     <h2>あなたなら、どれを選ぶか</h2>
-    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
-    <div class="quiz choice" data-answer="3"><p class="q">カーネルを何の言語で書くか</p><p class="ctx">前提：割り込みやページテーブルの操作の間に、言語の実行時の仕組みが動いてはいけない</p><div class="opts"><button>C の freestanding で書く</button><button>Go のランタイムごと書く</button><button>Rust の no_std で書く</button></div><div class="why"><p>この設計は「Rust の no_std で書く」を選びました。Rust の安定版、no_std。unsafe を決めた層に閉じ込め、ハードウェアに依存しない論理を crate に分けてホストで試験する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0001-rust-aarch64-and-crate-boundaries.md">ADR-0001</a>）</p><p class="cost">引き受けたコスト：割り込みやページテーブルは借用の検査とぶつかり、決めた層で unsafe を使う。ツールチェーンのバージョンを固定して保つ</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>C の freestanding で書く</strong>：既存の C の資産を使い、メモリの誤りを試験とレビューで見つける体制があるとき</li><li><strong>Go のランタイムごと書く</strong>：止まる時間を読めなくてもよい、試作や学習のためのカーネルを作るとき</li></ul></div></div>
-    <div class="quiz choice" data-answer="1"><p class="q">どこで動かし、どこで試験するか</p><p class="ctx">前提：手元は MacBook Pro。GitHub の Mac の実行環境は、入れ子の仮想化ができない</p><div class="opts"><button>手元と CI で場を分ける</button><button>CI も自前の Mac で動かす</button><button>QEMU だけで開発する</button></div><div class="why"><p>この設計は「手元と CI で場を分ける」を選びました。手元は Virtualization.framework、CI は QEMU の virt。同じイメージで装置の形をそろえ、リリースの前に手元で全部を試験する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0004-two-execution-targets-vz-and-qemu.md">ADR-0004</a>）</p><p class="cost">引き受けたコスト：Virtualization.framework でしか起きない不具合を、リリースの前まで見つけられないことがある。CI のエミュレーションは遅い</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>CI も自前の Mac で動かす</strong>：自前の Mac の実行環境を保守でき、CI の速さと手元との一致を優先するとき</li><li><strong>QEMU だけで開発する</strong>：Virtualization.framework でしか起きない不具合を、気にしなくてよいとき</li></ul></div></div>
-    <div class="quiz choice" data-answer="2"><p class="q">システムコールの ABI をどうするか</p><p class="ctx">前提：POSIX は関数の振る舞いを決めるが、ABI は決めない。適合の試験の多くは C で書かれている</p><div class="opts"><button>自前の ABI と自前の libc にする</button><button>Linux の ABI の一部に合わせる</button><button>自前の ABI に musl を移植する</button></div><div class="why"><p>この設計は「Linux の ABI の一部に合わせる」を選びました。Linux の AArch64 の一部に合わせ、musl で静的にリンクした試験の ELF を動かし、同じ ELF を Linux と比べる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0005-linux-aarch64-syscall-abi-subset.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：POSIX が決めない Linux の細部に引っ張られる。差は「説明のある差」の表で、POSIX を正として管理する</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>自前の ABI と自前の libc にする</strong>：既存の C の試験の道具に頼らず、ABI を自由に設計したいとき</li><li><strong>自前の ABI に musl を移植する</strong>：ABI は自分で決めたいが、libc を一から書く手間は避けたいとき</li></ul></div></div>
+    <p>設計判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="3"><p class="q">カーネルを何の言語で書くか</p><p class="ctx">前提：割り込みやページテーブルの操作の間に、言語のランタイムが動いてはいけない</p><div class="opts"><button>C の freestanding で書く</button><button>Go のランタイムごと書く</button><button>Rust の no_std で書く</button></div><div class="why"><p>この設計は「Rust の no_std で書く」を選びました。Rust の安定版、no_std。unsafe を決めた層に閉じ込め、ハードウェアに依存しない論理を crate に分けてホストで試験する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0001-rust-aarch64-and-crate-boundaries.md">ADR-0001</a>）</p><p class="cost">引き受けたコスト：割り込みやページテーブルの操作は借用チェックと相性が悪く、決めた層で unsafe を使う。ツールチェーンのバージョンを固定して保つ</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>C の freestanding で書く</strong>：既存の C の資産を使い、メモリの誤りを試験とレビューで見つける体制があるとき</li><li><strong>Go のランタイムごと書く</strong>：止まる時間を読めなくてもよい、試作や学習のためのカーネルを作るとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="1"><p class="q">どこで動かし、どこで試験するか</p><p class="ctx">前提：手元は MacBook Pro。GitHub の Mac ランナーでは、入れ子の仮想化ができない</p><div class="opts"><button>手元と CI で環境を分ける</button><button>CI も自前の Mac で動かす</button><button>QEMU だけで開発する</button></div><div class="why"><p>この設計は「手元と CI で環境を分ける」を選びました。手元は Virtualization.framework、CI は QEMU の virt。同じイメージで装置の形をそろえ、リリース前に手元で全部を試験する（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0004-two-execution-targets-vz-and-qemu.md">ADR-0004</a>）</p><p class="cost">引き受けたコスト：Virtualization.framework でしか起きない不具合を、リリース前まで見つけられないことがある。CI のエミュレーションは遅い</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>CI も自前の Mac で動かす</strong>：自前の Mac ランナーを保守でき、CI の速さと手元との一致を優先するとき</li><li><strong>QEMU だけで開発する</strong>：Virtualization.framework でしか起きない不具合を、気にしなくてよいとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="2"><p class="q">システムコールの ABI をどうするか</p><p class="ctx">前提：POSIX は関数の振る舞いを決めるが、ABI は決めない。適合試験の多くは C で書かれている</p><div class="opts"><button>自前の ABI と自前の libc にする</button><button>Linux の ABI の一部に合わせる</button><button>自前の ABI に musl を移植する</button></div><div class="why"><p>この設計は「Linux の ABI の一部に合わせる」を選びました。Linux の AArch64 の一部に合わせ、musl で静的にリンクした試験の ELF を動かし、同じ ELF を Linux と比べる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0005-linux-aarch64-syscall-abi-subset.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：POSIX が決めない Linux の細部に引っ張られる。差は「説明のある差」の表で、POSIX を正として管理する</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>自前の ABI と自前の libc にする</strong>：既存の C のテストツールに頼らず、ABI を自由に設計したいとき</li><li><strong>自前の ABI に musl を移植する</strong>：ABI は自分で決めたいが、libc を一から書く手間は避けたいとき</li></ul></div></div>
   </section>
   
   <section class="s" id="decisions">
-    <h2>設計の判断の地図</h2>
+    <h2>設計判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 1142" role="img" aria-label="カーネルを何の言語で書くか：Rust の安定版、no_std。unsafe を決めた層に閉じ込め、ハードウェアに依存しない論理を crate に分けてホストで試験する。どこで動かし、どこで試験するか：手元は Virtualization.framework、CI は QEMU の virt。同じイメージで装置の形をそろえ、リリースの前に手元で全部を試験する。システムコールの ABI をどうするか：Linux の AArch64 の一部に合わせ、musl で静的にリンクした試験の ELF を動かし、同じ ELF を Linux と比べる。メモリをどう分け、fork をどう作るか：4 KiB の粒度、上位をカーネル・下位をユーザー。要求時の割り当てとコピーオンライトの fork。新しいページは 0 で埋める。電源断に耐えるファイルシステムをどう作るか：自前のディスクの形に、メタデータのジャーナルと順序つきのデータの書き込みを付ける。mkfs・fsck・電源断の注入が同じ crate を使う。ロックの誤りをどう止めるか：スピンロックと眠るロックの 2 種類に限り、順位を lock_order の 1 つの表で決め、デバッグのビルドで検査する" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">カーネルを何の言語で</text><text x="4" y="92" style="font-size:15px" class="dm-q">書くか</text><rect x="186" y="56" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">Rust の安定版、no_std。unsafe を</text><text x="198" y="98" style="font-size:15px">決めた層に閉じ込め、ハードウェアに依存</text><text x="198" y="118" style="font-size:15px">しない論理を crate に分けてホストで</text><text x="198" y="138" style="font-size:15px">試験する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0001-rust-aarch64-and-crate-boundaries.md"><text x="494" y="164" text-anchor="end" class="dm-adr">ADR-0001 →</text></a><text x="190" y="194" style="font-size:13px" class="dm-rej">× C（C17、freestanding）</text><text x="190" y="211" style="font-size:13px" class="dm-rej">× Go（ランタイムをカーネルの中に移す）</text><rect x="520" y="56" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">割り込みやページテーブルは借用の検査</text><text x="532" y="97" style="font-size:14px">とぶつかり、決めた層で unsafe を</text><text x="532" y="116" style="font-size:14px">使う。ツールチェーンのバージョンを</text><text x="532" y="135" style="font-size:14px">固定して保つ</text><line x1="0" y1="228" x2="800" y2="228" class="dm-rule"/><text x="4" y="256" style="font-size:15px" class="dm-q">どこで動かし、どこで</text><text x="4" y="276" style="font-size:15px" class="dm-q">試験するか</text><rect x="186" y="240" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="262" style="font-size:15px">手元は Virtualization.framework、</text><text x="198" y="282" style="font-size:15px">CI は QEMU の virt。同じイメージで</text><text x="198" y="302" style="font-size:15px">装置の形をそろえ、リリースの前に手元で</text><text x="198" y="322" style="font-size:15px">全部を試験する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0004-two-execution-targets-vz-and-qemu.md"><text x="494" y="348" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="378" style="font-size:13px" class="dm-rej">× CI も自前の Apple Silicon の Mac で</text><text x="190" y="395" style="font-size:13px" class="dm-rej">動かす</text><text x="190" y="412" style="font-size:13px" class="dm-rej">× QEMU だけで開発する</text><rect x="520" y="240" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="262" style="font-size:14px">Virtualization.framework でしか</text><text x="532" y="281" style="font-size:14px">起きない不具合を、リリースの前まで見</text><text x="532" y="300" style="font-size:14px">つけられないことがある。CI の</text><text x="532" y="319" style="font-size:14px">エミュレーションは遅い</text><line x1="0" y1="429" x2="800" y2="429" class="dm-rule"/><text x="4" y="457" style="font-size:15px" class="dm-q">システムコールの ABI</text><text x="4" y="477" style="font-size:15px" class="dm-q">をどうするか</text><rect x="186" y="441" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="463" style="font-size:15px">Linux の AArch64 の一部に合わせ、</text><text x="198" y="483" style="font-size:15px">musl で静的にリンクした試験の ELF を</text><text x="198" y="503" style="font-size:15px">動かし、同じ ELF を Linux と比べる</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0005-linux-aarch64-syscall-abi-subset.md"><text x="494" y="529" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="559" style="font-size:13px" class="dm-rej">× 自前の ABI と、Rust で書く自前の libc</text><text x="190" y="576" style="font-size:13px" class="dm-rej">× 自前の ABI と、musl の移植</text><rect x="520" y="441" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="463" style="font-size:14px">POSIX が決めない Linux の細部に</text><text x="532" y="482" style="font-size:14px">引っ張られる。差は「説明のある差」の</text><text x="532" y="501" style="font-size:14px">表で、POSIX を正として管理する</text><line x1="0" y1="593" x2="800" y2="593" class="dm-rule"/><text x="4" y="621" style="font-size:15px" class="dm-q">メモリをどう分け、</text><text x="4" y="641" style="font-size:15px" class="dm-q">fork をどう作るか</text><rect x="186" y="605" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="627" style="font-size:15px">4 KiB の粒度、上位をカーネル・下位を</text><text x="198" y="647" style="font-size:15px">ユーザー。要求時の割り当てと</text><text x="198" y="667" style="font-size:15px">コピーオンライトの fork。新しいページ</text><text x="198" y="687" style="font-size:15px">は 0 で埋める</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0006-virtual-memory-layout-and-cow.md"><text x="494" y="713" text-anchor="end" class="dm-adr">ADR-0006 →</text></a><text x="190" y="743" style="font-size:13px" class="dm-rej">× 16 KiB の粒度</text><text x="190" y="760" style="font-size:13px" class="dm-rej">× 1 つのページテーブルを共有し、fork で全部の</text><text x="190" y="777" style="font-size:13px" class="dm-rej">ページを写す</text><rect x="520" y="605" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="627" style="font-size:14px">参照の数と、他のコアの TLB の消去</text><text x="532" y="646" style="font-size:14px">の正しさを、性質ベーステストと決めた</text><text x="532" y="665" style="font-size:14px">手順で確かめ続ける</text><line x1="0" y1="794" x2="800" y2="794" class="dm-rule"/><text x="4" y="822" style="font-size:15px" class="dm-q">電源断に耐える</text><text x="4" y="842" style="font-size:15px" class="dm-q">ファイルシステムを</text><text x="4" y="862" style="font-size:15px" class="dm-q">どう作るか</text><rect x="186" y="806" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="828" style="font-size:15px">自前のディスクの形に、メタデータの</text><text x="198" y="848" style="font-size:15px">ジャーナルと順序つきのデータの書き込み</text><text x="198" y="868" style="font-size:15px">を付ける。mkfs・fsck・電源断の注入が</text><text x="198" y="888" style="font-size:15px">同じ crate を使う</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0008-own-filesystem-with-metadata-journal.md"><text x="494" y="914" text-anchor="end" class="dm-adr">ADR-0008 →</text></a><text x="190" y="944" style="font-size:13px" class="dm-rej">× ext2 の形でジャーナルなし（fsck で直す）</text><text x="190" y="961" style="font-size:13px" class="dm-rej">× 自前のコピーオンライトの形</text><rect x="520" y="806" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="828" style="font-size:14px">メタデータを 2 回書く。1 つの取引の</text><text x="532" y="847" style="font-size:14px">大きさに上限がある。mkfs と fsck</text><text x="532" y="866" style="font-size:14px">を自前で作る</text><line x1="0" y1="978" x2="800" y2="978" class="dm-rule"/><text x="4" y="1006" style="font-size:15px" class="dm-q">ロックの誤りをどう</text><text x="4" y="1026" style="font-size:15px" class="dm-q">止めるか</text><rect x="186" y="990" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="1012" style="font-size:15px">スピンロックと眠るロックの 2 種類に</text><text x="198" y="1032" style="font-size:15px">限り、順位を lock_order の 1 つの表</text><text x="198" y="1052" style="font-size:15px">で決め、デバッグのビルドで検査する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0009-locking-rules-and-lock-order.md"><text x="494" y="1078" text-anchor="end" class="dm-adr">ADR-0009 →</text></a><text x="190" y="1108" style="font-size:13px" class="dm-rej">× ロックの種類を自由にし、レビューで確かめる</text><text x="190" y="1125" style="font-size:13px" class="dm-rej">× ロックを使わない方式を中心にする</text><rect x="520" y="990" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="1012" style="font-size:14px">順序の表の保守が要る。デバッグの</text><text x="532" y="1031" style="font-size:14px">ビルドの検査の分だけ遅くなる</text></svg>
+      <svg viewBox="0 0 800 1162" role="img" aria-label="カーネルを何の言語で書くか：Rust の安定版、no_std。unsafe を決めた層に閉じ込め、ハードウェアに依存しない論理を crate に分けてホストで試験する。どこで動かし、どこで試験するか：手元は Virtualization.framework、CI は QEMU の virt。同じイメージで装置の形をそろえ、リリース前に手元で全部を試験する。システムコールの ABI をどうするか：Linux の AArch64 の一部に合わせ、musl で静的にリンクした試験の ELF を動かし、同じ ELF を Linux と比べる。メモリをどう分け、fork をどう作るか：4 KiB の粒度、上位をカーネル・下位をユーザー。デマンドページングとコピーオンライトの fork。新しいページは 0 で埋める。電源断に耐えるファイルシステムをどう作るか：自前のディスク形式に、メタデータのジャーナルと「データを先に書く」順序を持たせる。mkfs・fsck・電源断の注入が同じ crate を使う。ロックの誤りをどう止めるか：スピンロックとスリープロックの 2 種類に限り、取る順番を lock_order という 1 つの表で決め、デバッグビルドで検査する" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">カーネルを何の言語で</text><text x="4" y="92" style="font-size:15px" class="dm-q">書くか</text><rect x="186" y="56" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">Rust の安定版、no_std。unsafe を</text><text x="198" y="98" style="font-size:15px">決めた層に閉じ込め、ハードウェアに依存</text><text x="198" y="118" style="font-size:15px">しない論理を crate に分けてホストで</text><text x="198" y="138" style="font-size:15px">試験する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0001-rust-aarch64-and-crate-boundaries.md"><text x="494" y="164" text-anchor="end" class="dm-adr">ADR-0001 →</text></a><text x="190" y="194" style="font-size:13px" class="dm-rej">× C（C17、freestanding）</text><text x="190" y="211" style="font-size:13px" class="dm-rej">× Go（ランタイムをカーネルの中に移す）</text><rect x="520" y="56" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">割り込みやページテーブルの操作は借用</text><text x="532" y="97" style="font-size:14px">チェックと相性が悪く、決めた層で</text><text x="532" y="116" style="font-size:14px">unsafe を使う。ツールチェーンの</text><text x="532" y="135" style="font-size:14px">バージョンを固定して保つ</text><line x1="0" y1="228" x2="800" y2="228" class="dm-rule"/><text x="4" y="256" style="font-size:15px" class="dm-q">どこで動かし、どこで</text><text x="4" y="276" style="font-size:15px" class="dm-q">試験するか</text><rect x="186" y="240" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="262" style="font-size:15px">手元は Virtualization.framework、</text><text x="198" y="282" style="font-size:15px">CI は QEMU の virt。同じイメージで</text><text x="198" y="302" style="font-size:15px">装置の形をそろえ、リリース前に手元で</text><text x="198" y="322" style="font-size:15px">全部を試験する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0004-two-execution-targets-vz-and-qemu.md"><text x="494" y="348" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="378" style="font-size:13px" class="dm-rej">× CI も自前の Apple Silicon の Mac で</text><text x="190" y="395" style="font-size:13px" class="dm-rej">動かす</text><text x="190" y="412" style="font-size:13px" class="dm-rej">× QEMU だけで開発する</text><rect x="520" y="240" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="262" style="font-size:14px">Virtualization.framework でしか</text><text x="532" y="281" style="font-size:14px">起きない不具合を、リリース前まで見</text><text x="532" y="300" style="font-size:14px">つけられないことがある。CI の</text><text x="532" y="319" style="font-size:14px">エミュレーションは遅い</text><line x1="0" y1="429" x2="800" y2="429" class="dm-rule"/><text x="4" y="457" style="font-size:15px" class="dm-q">システムコールの ABI</text><text x="4" y="477" style="font-size:15px" class="dm-q">をどうするか</text><rect x="186" y="441" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="463" style="font-size:15px">Linux の AArch64 の一部に合わせ、</text><text x="198" y="483" style="font-size:15px">musl で静的にリンクした試験の ELF を</text><text x="198" y="503" style="font-size:15px">動かし、同じ ELF を Linux と比べる</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0005-linux-aarch64-syscall-abi-subset.md"><text x="494" y="529" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="559" style="font-size:13px" class="dm-rej">× 自前の ABI と、Rust で書く自前の libc</text><text x="190" y="576" style="font-size:13px" class="dm-rej">× 自前の ABI と、musl の移植</text><rect x="520" y="441" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="463" style="font-size:14px">POSIX が決めない Linux の細部に</text><text x="532" y="482" style="font-size:14px">引っ張られる。差は「説明のある差」の</text><text x="532" y="501" style="font-size:14px">表で、POSIX を正として管理する</text><line x1="0" y1="593" x2="800" y2="593" class="dm-rule"/><text x="4" y="621" style="font-size:15px" class="dm-q">メモリをどう分け、</text><text x="4" y="641" style="font-size:15px" class="dm-q">fork をどう作るか</text><rect x="186" y="605" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="627" style="font-size:15px">4 KiB の粒度、上位をカーネル・下位を</text><text x="198" y="647" style="font-size:15px">ユーザー。デマンドページングと</text><text x="198" y="667" style="font-size:15px">コピーオンライトの fork。新しいページ</text><text x="198" y="687" style="font-size:15px">は 0 で埋める</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0006-virtual-memory-layout-and-cow.md"><text x="494" y="713" text-anchor="end" class="dm-adr">ADR-0006 →</text></a><text x="190" y="743" style="font-size:13px" class="dm-rej">× 16 KiB の粒度</text><text x="190" y="760" style="font-size:13px" class="dm-rej">× 1 つのページテーブルを共有し、fork ですべて</text><text x="190" y="777" style="font-size:13px" class="dm-rej">のページをコピーする</text><rect x="520" y="605" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="627" style="font-size:14px">参照カウントと、他のコアの TLB の</text><text x="532" y="646" style="font-size:14px">消去の正しさを、</text><text x="532" y="665" style="font-size:14px">プロパティベーステストと決めた手順で</text><text x="532" y="684" style="font-size:14px">確かめ続ける</text><line x1="0" y1="794" x2="800" y2="794" class="dm-rule"/><text x="4" y="822" style="font-size:15px" class="dm-q">電源断に耐える</text><text x="4" y="842" style="font-size:15px" class="dm-q">ファイルシステムを</text><text x="4" y="862" style="font-size:15px" class="dm-q">どう作るか</text><rect x="186" y="806" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="828" style="font-size:15px">自前のディスク形式に、メタデータの</text><text x="198" y="848" style="font-size:15px">ジャーナルと「データを先に書く」順序を</text><text x="198" y="868" style="font-size:15px">持たせる。mkfs・fsck・電源断の注入が</text><text x="198" y="888" style="font-size:15px">同じ crate を使う</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0008-own-filesystem-with-metadata-journal.md"><text x="494" y="914" text-anchor="end" class="dm-adr">ADR-0008 →</text></a><text x="190" y="944" style="font-size:13px" class="dm-rej">× ext2 形式でジャーナルなし（fsck で直す）</text><text x="190" y="961" style="font-size:13px" class="dm-rej">× 自前のコピーオンライト形式</text><rect x="520" y="806" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="828" style="font-size:14px">メタデータを 2 回書く。1 つの</text><text x="532" y="847" style="font-size:14px">トランザクションの大きさに上限がある。</text><text x="532" y="866" style="font-size:14px">mkfs と fsck を自前で作る</text><line x1="0" y1="978" x2="800" y2="978" class="dm-rule"/><text x="4" y="1006" style="font-size:15px" class="dm-q">ロックの誤りをどう</text><text x="4" y="1026" style="font-size:15px" class="dm-q">止めるか</text><rect x="186" y="990" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="1012" style="font-size:15px">スピンロックとスリープロックの 2</text><text x="198" y="1032" style="font-size:15px">種類に限り、取る順番を lock_order</text><text x="198" y="1052" style="font-size:15px">という 1 つの表で決め、</text><text x="198" y="1072" style="font-size:15px">デバッグビルドで検査する</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/decisions/0009-locking-rules-and-lock-order.md"><text x="494" y="1098" text-anchor="end" class="dm-adr">ADR-0009 →</text></a><text x="190" y="1128" style="font-size:13px" class="dm-rej">× ロックの種類を自由にし、レビューで確かめる</text><text x="190" y="1145" style="font-size:13px" class="dm-rej">× ロックを使わない方式を中心にする</text><rect x="520" y="990" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="1012" style="font-size:14px">順序の表の保守が必要である。検査を</text><text x="532" y="1031" style="font-size:14px">入れた分、デバッグビルドは遅くなる</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
   </section>
@@ -813,9 +813,9 @@
     <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
     <details class="reveal">
       <summary>この設計の答えと、確かめたいこと</summary>
-      <p>変えるメタデータをまずジャーナルに書き、確定のブロックが安定してから本来の場所に書く。次の起動で記録から再生する。DB が先にログ（WAL）へ書いてから表を更新するのと、同じ考え方をとる。</p>
+      <p>変更するメタデータを、まずジャーナルに書く。コミットブロックがディスクに確実に届いてから、本来の場所に書く。途中で電源が切れたら、次の起動でジャーナルから再生する。DB が先にログ（WAL）へ書いてから表を更新するのと、同じ考え方である。</p>
       <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
-      <ul class="goals"><li>ジャーナルに先に書くと、電源断の後に何が直るかを説明できる</li><li>fork の後にどのページを写すかを、参照の数から判断できる</li><li>ユーザーが渡した番地を、カーネルが直接読まない理由を説明できる</li></ul>
+      <ul class="goals"><li>ジャーナルに先に書くと、電源断後に何が直るかを説明できる</li><li>fork の後にどのページをコピーするかを、参照カウントから判断できる</li><li>ユーザーが渡したアドレスを、カーネルが直接読まない理由を説明できる</li></ul>
       <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
     </details>
   </section>
@@ -823,60 +823,60 @@
 
   <section class="s" id="naming">
     <h2>本家と違うところ・名前の置き換え</h2>
-    <p>既存の OS のコードは、カーネルにも依存にも使いません。振る舞いは POSIX の規格と公開の仕様書から書き、Linux は差分の試験で動かして比べるだけです。「UNIX」は The Open Group の登録商標、「POSIX」は IEEE の商標とされ、文書や <code>uname</code> での使い方は法務の確認待ち（L1）です。</p>
+    <p>既存の OS のコードは、カーネルにも依存にも使いません。振る舞いは POSIX の規格と公開の仕様書から書き、Linux は差分テストで動かして比べるだけです。「UNIX」は The Open Group の登録商標、「POSIX」は IEEE の商標とされ、文書や <code>uname</code> での使い方は法務の確認待ち（L1）です。</p>
     <table>
       <tr><th>項目</th><th>一般の UNIX 系 OS</th><th>この設計</th></tr>
-      <tr><td>名前</td><td>OS の名前を <code>uname</code> などに出す</td><td><code>&lt;os&gt;</code>、起動器は <code>&lt;os&gt;-vm</code>、プロンプトは <code>&lt;os&gt;$ </code></td></tr>
+      <tr><td>名前</td><td>OS の名前を <code>uname</code> などに出す</td><td><code>&lt;os&gt;</code>、ランチャーは <code>&lt;os&gt;-vm</code>、プロンプトは <code>&lt;os&gt;$ </code></td></tr>
       <tr><td>システムコールの ABI</td><td>POSIX は決めない。OS ごとに違う</td><td>Linux の AArch64 の一部</td></tr>
-      <tr><td>知らない旗のビット</td><td>Linux は一部で無視するとされる（未検証）</td><td><code>EINVAL</code></td></tr>
-      <tr><td>コアのファイル</td><td>多くの OS は書く</td><td>書かない。終了の状態の印も立てない</td></tr>
+      <tr><td>知らないフラグのビット</td><td>Linux は一部で無視するとされる（未検証）</td><td><code>EINVAL</code></td></tr>
+      <tr><td>コアのファイル</td><td>多くの OS は書く</td><td>書かない。終了状態のコアダンプのフラグも立てない</td></tr>
       <tr><td>端末</td><td>複数の端末と疑似端末</td><td>S1 は virtio のコンソール 1 つ</td></tr>
-      <tr><td>atime</td><td>POSIX は読むたびに更新の印</td><td>Linux の relatime と同じ規則</td></tr>
-      <tr><td>ファイルの大きさ</td><td>ext4 などは TiB の単位</td><td>約 4 GiB（二重の間接まで）</td></tr>
+      <tr><td>atime</td><td>POSIX では、読むたびに更新の対象にする</td><td>Linux の relatime と同じ規則</td></tr>
+      <tr><td>ファイルの大きさ</td><td>ext4 などは TiB 単位</td><td>約 4 GiB（二重間接まで）</td></tr>
     </table>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/README.md">architecture/README.md</a> の 1.4 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/intent.md">intent.md</a> の L1〜L3、<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0006-brand-neutral-identifiers.md">リポジトリ共通の ADR-0006</a>・<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0007-no-reuse-of-original-implementation.md">ADR-0007</a>。この資料は名前の扱いの枠組みの紹介で、法的な判断ではありません。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/README.md">architecture/README.md</a> の 1.4 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/intent.md">intent.md</a> の L1〜L3、<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0006-brand-neutral-identifiers.md">リポジトリ共通の ADR-0006</a>・<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0007-no-reuse-of-original-implementation.md">ADR-0007</a>。この資料は名前の扱いの枠組みの紹介で、法的な判断ではありません。</small></p>
   </section>
 
   <section class="s" id="glossary">
     <h2>用語集</h2>
     <dl class="glossary">
       <dt id="g-kernel">カーネル</dt><dd>CPU・メモリ・装置を管理し、プロセスに分けて貸す、特権で動く OS の中心のプログラム。</dd>
-      <dt id="g-el">EL</dt><dd>Exception Level。AArch64 の権限の段。ユーザーは EL0、カーネルは EL1、仮想化の監視者は EL2。</dd>
+      <dt id="g-el">EL</dt><dd>Exception Level。AArch64 の権限レベル。ユーザーは EL0、カーネルは EL1、ハイパーバイザーは EL2。</dd>
       <dt id="g-syscall">システムコール</dt><dd>ユーザーのプロセスがカーネルに処理を頼む入口。AArch64 では <code>svc #0</code> の命令で EL1 に移る。</dd>
       <dt id="g-exception">例外（exception）</dt><dd>システムコール・割り込み・フォルトなどで、CPU が実行を中断して EL1 の決まった入口（例外のベクタ）へ移ること。</dd>
-      <dt id="g-dtb">デバイスツリー（devicetree）</dt><dd>メモリの範囲、CPU、割り込みのコントローラ、装置の場所を記した木の形のデータ。起動のときに VM が渡す。</dd>
-      <dt id="g-psci">PSCI</dt><dd>Arm の電源の操作の決まり。副のコアを起こす <code>CPU_ON</code>、電源を切る <code>SYSTEM_OFF</code> などを持つ。</dd>
+      <dt id="g-dtb">デバイスツリー（devicetree）</dt><dd>メモリの範囲、CPU、割り込みのコントローラ、装置の場所を記した木構造のデータ。起動のときに VM が渡す。</dd>
+      <dt id="g-psci">PSCI</dt><dd>Arm の電源の操作の決まり。セカンダリコアを起こす <code>CPU_ON</code>、電源を切る <code>SYSTEM_OFF</code> などを持つ。</dd>
       <dt id="g-gic">GICv3</dt><dd>Arm の割り込みのコントローラ。装置やタイマーの割り込みを、番号と優先度でコアに届ける。</dd>
       <dt id="g-virtio">virtio</dt><dd>VM のための標準の装置の仕様。コンソール・ブロック・乱数などを共通の仕組みで扱う。</dd>
-      <dt id="g-virtqueue">仮想キュー（virtqueue）</dt><dd>virtio のドライバと装置が共有メモリでやり取りする輪。記述子の表（descriptor table）、利用可能の輪（available ring）、使用済みの輪（used ring）からなる。</dd>
-      <dt id="g-abi">ABI</dt><dd>機械語の水準の取り決め。システムコールの番号、引数のレジスタ、構造体の形、エラーの番号など。</dd>
-      <dt id="g-musl">musl</dt><dd>C の標準ライブラリの 1 つ。試験の道具を静的にリンクするのに使う。</dd>
-      <dt id="g-userptr">UserPtr</dt><dd>ユーザーの番地を表す型。読み書きは範囲の検査とフォルトからの回復を持つ決まった関数でだけ行う。</dd>
-      <dt id="g-vaddr">仮想の番地（virtual address）</dt><dd>プロセスが見る番地。MMU がページテーブルを引いて物理の番地に変える。</dd>
+      <dt id="g-virtqueue">仮想キュー（virtqueue）</dt><dd>virtio のドライバと装置が共有メモリでやり取りするリングバッファ。ディスクリプタテーブル（descriptor table）、available リング、used リングからなる。</dd>
+      <dt id="g-abi">ABI</dt><dd>機械語の水準の取り決め。システムコールの番号、引数のレジスタ、構造体の構造、エラーの番号など。</dd>
+      <dt id="g-musl">musl</dt><dd>C の標準ライブラリの 1 つ。テストツールを静的にリンクするのに使う。</dd>
+      <dt id="g-userptr">UserPtr</dt><dd>ユーザーのアドレスを表す型。読み書きは範囲の検査とフォルトからの回復を持つ決まった関数でだけ行う。</dd>
+      <dt id="g-vaddr">仮想アドレス（virtual address）</dt><dd>プロセスが見るアドレス。MMU がページテーブルを引いて物理アドレスに変える。</dd>
       <dt id="g-page">ページ</dt><dd>仮想記憶の管理の単位。この設計では 4 KiB。</dd>
-      <dt id="g-page-table">ページテーブル</dt><dd>仮想のページと物理のページの対応と権限を持つ表。AArch64 の 4 KiB の粒度では 4 段の木。</dd>
-      <dt id="g-ttbr">TTBR0・TTBR1</dt><dd>ページテーブルの根を指すレジスタ。TTBR1 が上位の番地（カーネル）、TTBR0 が下位の番地（ユーザー）を引く。</dd>
-      <dt id="g-tlb">TLB</dt><dd>番地（address）の変換の結果を溜める CPU の中のキャッシュ。写し（mapping）を外したら消す必要がある。</dd>
-      <dt id="g-asid">ASID</dt><dd>アドレスの空間の番号。TLB の項目に付け、切り替えのたびに TLB を全部消さずに済ませる。</dd>
-      <dt id="g-cow">コピーオンライト（copy-on-write）</dt><dd>fork でページを写さず（copy せず）に共有し、どちらかが書いたときに初めて写す方式。</dd>
-      <dt id="g-process">プロセス</dt><dd>実行中のプログラム。アドレスの空間、開いたファイル、シグナルの設定と、実行の流れを持つ。</dd>
+      <dt id="g-page-table">ページテーブル</dt><dd>仮想ページと物理ページの対応と権限を持つ表。AArch64 の 4 KiB の粒度では 4 段の木。</dd>
+      <dt id="g-ttbr">TTBR0・TTBR1</dt><dd>ページテーブルのルートを指すレジスタ。TTBR1 が上位のアドレス（カーネル）、TTBR0 が下位のアドレス（ユーザー）を引く。</dd>
+      <dt id="g-tlb">TLB</dt><dd>アドレス変換の結果をためる、CPU の中のキャッシュ。マッピングを外したら消す必要がある。</dd>
+      <dt id="g-asid">ASID</dt><dd>アドレス空間の番号。TLB の項目に付け、切り替えのたびに TLB を全部消さずに済ませる。</dd>
+      <dt id="g-cow">コピーオンライト（copy-on-write）</dt><dd>fork でページをコピーせずに共有し、どちらかが書いたときに初めてコピーする方式。</dd>
+      <dt id="g-process">プロセス</dt><dd>実行中のプログラム。アドレス空間、開いたファイル、シグナルの設定と、実行の流れを持つ。</dd>
       <dt id="g-zombie">ゾンビ</dt><dd>終わったが、親がまだ終わりの状態を回収していないプロセス。</dd>
-      <dt id="g-inode">inode</dt><dd>ファイルの種類・大きさ・権限・データのブロックの位置を持つ、ディスクの上の記録。名前は持たない。</dd>
-      <dt id="g-superblock">スーパーブロック</dt><dd>ファイルシステムの全体の地図（区画の位置、空きの数、状態、形のバージョン）を持つブロック。</dd>
-      <dt id="g-journal">ジャーナル</dt><dd>本来の場所に書く前に、変更を先に書いておく区画。電源断の後に再生して整合を取り戻す。</dd>
-      <dt id="g-commit">確定（commit）</dt><dd>取引の変更が全部ジャーナルに書けたことを示す確定のブロックを書くこと。これが安定した取引だけを再生する。</dd>
-      <dt id="g-flush">フラッシュ</dt><dd>装置に、それまでの書き込みを持続の記憶に届けさせる命令。書き込みの順序の保証に使う。</dd>
-      <dt id="g-replay">再生（replay）</dt><dd>起動のときに、確定したジャーナルの記録を本来の場所に写すこと。何度行っても同じ結果になる。</dd>
-      <dt id="g-orphan">孤児の一覧（orphan list）</dt><dd>名前を消したのに領域をまだ返し終えていないファイルや、途中の切り詰めを記す一覧。再生の後にたどって後始末を終わらせる。</dd>
-      <dt id="g-signal">シグナル</dt><dd>プロセスに届く番号つきの非同期の知らせ。既定の動作は、終わる・止まる・続ける・無視するのどれか。</dd>
+      <dt id="g-inode">inode</dt><dd>ファイルの種類・大きさ・権限・データのブロックの位置を持つ、ディスク上の記録。名前は持たない。</dd>
+      <dt id="g-superblock">スーパーブロック</dt><dd>ファイルシステム全体の地図（区画の位置、空きの数、状態、形式のバージョン）を持つブロック。</dd>
+      <dt id="g-journal">ジャーナル</dt><dd>本来の場所に書く前に、変更を先に書いておく区画。電源断後に再生して整合を取り戻す。</dd>
+      <dt id="g-commit">コミット（commit）</dt><dd>トランザクションの変更が全部ジャーナルに書けたことを示す、コミットブロックを書くこと。コミットブロックがディスクに届いているトランザクションだけを再生する。</dd>
+      <dt id="g-flush">フラッシュ</dt><dd>装置に、それまでの書き込みをディスクに確実に残させる命令。書き込みの順序の保証に使う。</dd>
+      <dt id="g-replay">再生（replay）</dt><dd>起動のときに、コミット済みのジャーナルの記録を本来の場所にコピーすること。何度行っても同じ結果になる。</dd>
+      <dt id="g-orphan">孤児リスト（orphan list）</dt><dd>名前を消したのに領域をまだ返し終えていないファイルや、途中の切り詰めを記す一覧。再生後にたどって後始末を終わらせる。</dd>
+      <dt id="g-signal">シグナル</dt><dd>プロセスに届く番号付きの非同期の通知。既定の動作は、終わる・止まる・続ける・無視するのどれか。</dd>
       <dt id="g-handler">ハンドラ</dt><dd>シグナルが届いたときに呼ばれる、プロセスが登録した関数。</dd>
-      <dt id="g-tty">行の規律（line discipline）</dt><dd>端末の入力を行にまとめ、行の編集・エコー・<code>^C</code> などのシグナルへの変換を行うカーネルの層。</dd>
+      <dt id="g-tty">ラインディシプリン（line discipline）</dt><dd>端末の入力を行にまとめ、行の編集・エコー・<code>^C</code> などのシグナルへの変換を行うカーネルの層。</dd>
       <dt id="g-pgid">プロセスグループ</dt><dd>シグナルをまとめて送る単位。シェルはパイプラインごとに 1 つ作る。グループはセッションに属する。</dd>
-      <dt id="g-job">ジョブの制御（job control）</dt><dd>シェルが、プロセスグループを止める・続ける・前面と背面を切り替える仕組み（<code>^Z</code>・<code>fg</code>・<code>bg</code>）。</dd>
+      <dt id="g-job">ジョブ制御（job control）</dt><dd>シェルが、プロセスグループを止める・続ける・フォアグラウンドとバックグラウンドを切り替える仕組み（<code>^Z</code>・<code>fg</code>・<code>bg</code>）。</dd>
       <dt id="g-spinlock">スピンロック</dt><dd>取れるまで回って待つロック。この設計では割り込みを止め、持ったまま眠らない。</dd>
       <dt id="g-lock-order">lock_order</dt><dd>ロックの種類ごとの順位の表。小さい順にだけ取ることで、デッドロックを防ぐ。</dd>
-      <dt id="g-power-cut">電源断の注入（power-failure injection）</dt><dd>書き込みの記録から、途中で電源が切れたディスクの像を作り、再生の後の整合を確かめる試験。</dd>
-      <dt id="g-diff">差分の試験（differential testing）</dt><dd>同じ試験の ELF を Linux と本システムで動かし、結果を比べる試験。許す差は「説明のある差」の表に書く。</dd>
+      <dt id="g-power-cut">電源断の注入（power-failure injection）</dt><dd>書き込みの記録から、途中で電源が切れたディスクの像を作り、再生後の整合を確かめる試験。</dd>
+      <dt id="g-diff">差分テスト（differential testing）</dt><dd>同じ試験の ELF を Linux と本システムで動かし、結果を比べる試験。許す差は「説明のある差」の表に書く。</dd>
     </dl>
   </section>
 
@@ -888,14 +888,14 @@
       <ol>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/intent.md">intent.md</a> <span>— 何を作るか、6 つの価値、守るべき振る舞い、法務の確認待ちと PM の決定</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/README.md">architecture/README.md</a> <span>— 全体構成、主要な流れ、本家と違う振る舞い、規模の段階、非機能要件</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/boot-and-platform.md">boot-and-platform.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/devices-and-drivers.md">devices-and-drivers.md</a> <span>— 起動の段、デバイスツリー、virtio</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/memory.md">memory.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/syscalls-and-abi.md">syscalls-and-abi.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/processes-and-scheduling.md">processes-and-scheduling.md</a> <span>— 空間の形、フォルト、コピーオンライト、境界、プロセス</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/filesystem.md">filesystem.md</a> <span>— VFS、ディスクの形、ジャーナル、再生と整合の検査</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/boot-and-platform.md">boot-and-platform.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/devices-and-drivers.md">devices-and-drivers.md</a> <span>— 起動の段階、デバイスツリー、virtio</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/memory.md">memory.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/syscalls-and-abi.md">syscalls-and-abi.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/processes-and-scheduling.md">processes-and-scheduling.md</a> <span>— 空間の配置、フォルト、コピーオンライト、境界、プロセス</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/filesystem.md">filesystem.md</a> <span>— VFS、ディスク上の形式、ジャーナル、再生と整合性検査</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/signals.md">signals.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/terminals-and-shell.md">terminals-and-shell.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/concurrency-and-smp.md">concurrency-and-smp.md</a> <span>— シグナル、端末とジョブ、ロックと TLB</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/conformance-and-testing.md">conformance-and-testing.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/quality.md">quality.md</a> <span>— 適合、差分、電源断の注入、ファジング、確認ループ</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/tree/main/systems/unix-like/docs/decisions">decisions/</a> <span>— 特に 0004（2 つの場）、0005（ABI）、0006（仮想記憶）、0008（ジャーナル）、0009（ロック）、0010（確かめ方）、0011（ユーザーの番地）</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/data-model.md">data-model.md</a> <span>— ディスクの形とカーネルの表の正本</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/design-log.md">architecture/design-log.md</a> <span>— 決めた経緯。既定案と、統合の工程で解いた食い違い</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/tree/main/systems/unix-like/docs/decisions">decisions/</a> <span>— 特に 0004（2 つの場）、0005（ABI）、0006（仮想記憶）、0008（ジャーナル）、0009（ロック）、0010（確かめ方）、0011（ユーザーのアドレス）</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/data-model.md">data-model.md</a> <span>— ディスク上の形式とカーネルの表の正本</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/architecture/design-log.md">architecture/design-log.md</a> <span>— 決めた経緯。既定案と、統合工程で解いた食い違い</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/roadmap.md">roadmap.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/unix-like/docs/runbooks/README.md">runbooks/</a> <span>— Epic とエージェントに任せないこと、SLO と運用</span></li>
       </ol>
     </div>

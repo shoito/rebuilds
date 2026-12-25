@@ -10,7 +10,7 @@
 | --- | --- |
 | 何のためか | ワークスペースのデータを、アプリや外部のシステムから、互換性の約束のもとで読み書きできるようにする |
 | 内部の API との関係 | 内部の API（`/api/workspaces/{ws}/...`、Hono RPC。[ADR-0008](../decisions/0008-hono-rpc-for-api-contract.md)）は Web クライアントのためのもので、外部への互換性を約束しない。公開 API は別の面として持ち、同じドメイン層（サービス関数）を呼ぶ |
-| MCP との関係 | MCP（[mcp.md](mcp.md)）は、AI エージェント向けに絞った面のまま残す。MCP のツールと公開 API のハンドラーは、同じサービス関数の上に作る（7 節） |
+| MCP との関係 | MCP（[mcp.md](mcp.md)）は、AI エージェント向けに絞った面のまま残す。MCP のツールと公開 API のハンドラは、同じサービス関数の上に作る（7 節） |
 | 誰の権限で動くか | ボットのトークンはボットのメンバーの権限、ユーザーのトークンは同意したメンバーの権限。どちらも、その上にスコープを上限として重ねる（[identity-and-access.md](identity-and-access.md) の 6.5 節） |
 | 互換性 | `/v1` の中では、追加だけを行う。互換性を壊す変更は `/v2` として出す（8 節） |
 
@@ -20,13 +20,13 @@
 外部のクライアント（アプリ、スクリプト）
    │ HTTPS  Authorization: Bearer <token>
    ▼
-CloudFront + WAF ─▶ ALB（public-api 専用のターゲットグループ）
+CloudFront + WAF ─▶ ALB（public-api 専用ターゲットグループ）
    ▼
 public-api サービス（ECS Fargate、OpenAPIHono）
    │ 1. トークンの種類を判別して検証（4 節）
    │ 2. メンバーを解決 → BEGIN; SET LOCAL app.workspace_id, app.member_id
    │ 3. レート制限（rate-limiting.md の tier）
-   │ 4. ハンドラー → ドメイン層のサービス関数 → authorization.ts（ADR-0005）
+   │ 4. ハンドラ → ドメイン層のサービス関数 → authorization.ts（ADR-0005）
    ▼
 PostgreSQL（RLS。ADR-0009）
 ```
@@ -92,12 +92,12 @@ https://api.<domain>/v1/workspaces/{workspace_id}/<リソース>
 - 表の `...` は `/v1/workspaces/{workspace_id}` を表す。
 - 大量のデータの取り出し（エクスポート）は、公開 API では提供しない。[ADR-0019](../decisions/0019-data-retention-and-deletion.md) のエクスポートの仕組みを使う。提供するときは `concurrency-bulk` を掛ける。
 - **公開 API でも使えないもの**（v1）：@everyone、ワークスペースの設定・ロール・SSO の変更、メンバーの招待と無効化、他人のメッセージの編集。メンバーの作成・無効化は SCIM（[identity-and-access.md](identity-and-access.md) の 5.4 節）で行い、`admin:*` の管理の API は出さない（15 節の決定）。
-- 差分取得（`GET .../events?after_seq`）は公開しない。イベントの封筒（[realtime.md](realtime.md) の 4 節）は内部の形であり、アプリには Events API（[apps.md](apps.md) の 7 節）の形で届ける。
+- 差分取得（`GET .../events?after_seq`）は公開しない。イベントのエンベロープ（[realtime.md](realtime.md) の 4 節）は内部の形であり、アプリには Events API（[apps.md](apps.md) の 7 節）の形で届ける。
 
 ### 3.3 レート制限
 
 - 各エンドポイントに、[rate-limiting.md](rate-limiting.md) の tier を 1 つ割り当てる。値はそちらが正本で、この文書は数値を持たない。
-- OpenAPI の各操作に拡張の属性 `x-rate-limit-tier` を付け、文書と SDK に出す。
+- OpenAPI の各操作に拡張属性 `x-rate-limit-tier` を付け、文書と SDK に出す。
 - すべての応答に `RateLimit-Policy`・`RateLimit` を付け、超えたら 429 と `Retry-After` を返す（[rate-limiting.md](rate-limiting.md) の方針）。`RateLimit` と `RateLimit-Policy` は IETF の Internet-Draft（draft-ietf-httpapi-ratelimit-headers-11、2026 年 5 月）で、まだ RFC ではない。書式が変わりうるので、文書では「draft-11 の書式」と明記し、`Retry-After` を正とするようクライアントに勧める。
 - 制限の単位は、トークン（ボットならインストール）ごとと、ワークスペースごとの両方。1 つのアプリが、ワークスペースの投稿の枠を使い切らないようにする。
 
@@ -110,26 +110,26 @@ https://api.<domain>/v1/workspaces/{workspace_id}/<リソース>
 | Incoming Webhook の URL | `https://hooks.<domain>/v1/{webhook_id}/{secret}` | インストールのボット | インストール時、または管理画面 | 取り消すまで | 1 つのチャンネルへの投稿だけ（[apps.md](apps.md) の 11 節） |
 
 - **アプリ単位のトークン（本家の app-level token）は、E12 の初版では持たない。** 本家では主に Socket Mode の接続に使う。Socket Mode は E12 の後半で提供すると決めた（[apps.md](apps.md) の 21 節）ので、そのときに Socket Mode の接続の用途に限って加える。
-- **ユーザーのトークンは、ボットのトークンより危険が大きい。** メンバーが読めるもの（DM を含む）すべてに届くため。そのため、ユーザーのスコープはワークスペースの管理者の承認の対象にし（[apps.md](apps.md) の 6 節）、entitlement（`feature.api_user_tokens`）で提供の可否を分ける。
-- 個人が自分用に使う「個人のアクセストークン」は提供しない。スクリプトも、単一のワークスペースのアプリ（[apps.md](apps.md) の 4 節）を作って使う。
+- **ユーザーのトークンは、ボットのトークンより危険が大きい。** メンバーが読めるもの（DM を含む）すべてに届くため。そのため、ユーザーのスコープはワークスペースの管理者の承認対象にし（[apps.md](apps.md) の 6 節）、entitlement（`feature.api_user_tokens`）で提供の可否を分ける。
+- 個人が自分用に使う「個人のアクセストークン」は提供しない。スクリプトも、単一ワークスペースのアプリ（[apps.md](apps.md) の 4 節）を作って使う。
 - トークンの判別は接頭辞で行う。`slk_bot_` は `auth_resolve_api_token`（[identity-and-access.md](identity-and-access.md) の 9 節）、それ以外の Bearer は Better Auth の JWT の検証に回す。どちらでもなければ 401。
 
-### 4.1 ユーザーのトークンの検証
+### 4.1 ユーザーのトークン検証
 
 MCP のトークン（[mcp.md](mcp.md) の 3.4 節）と同じ手順にする。
 
-1. 署名、期限、`aud` が公開 API であることを確かめる。`aud` が MCP のトークンは受け付けない（逆も同じ）。
-2. 同意（アカウント、アプリ、ワークスペース）が取り消されていないか、インストールが有効か、運用者がアプリを止めていないか、アカウントのログインを止めていないか、止めたことがあれば、トークンの発行の時刻が、最後に開けた時刻より後か（[identity-and-access.md](identity-and-access.md) の 12.1 節）、メンバーが無効になっていないかを確かめる。結果は 30 秒だけキャッシュする。JWT のアクセストークンはサーバー側で個別に取り消せない（Better Auth の文書で確認）ので、この検査で取り消しを反映する。
+1. 署名、期限、`aud` が公開 API であることを確認する。`aud` が MCP のトークンは受け付けない（逆も同じ）。
+2. 同意（アカウント、アプリ、ワークスペース）が取り消されていないか、インストールが有効か、運用者がアプリを止めていないか、アカウントのログインを止めていないか、止めたことがあれば、トークンの発行時刻が、最後に開けた時刻より後か（[identity-and-access.md](identity-and-access.md) の 12.1 節）、メンバーが無効になっていないかを確認する。結果は 30 秒だけキャッシュする。JWT のアクセストークンはサーバー側で個別に取り消せない（Better Auth の文書で確認）ので、この検査で取り消しを反映する。
 3. `workspace_id` と `member_id` でテナントのコンテキストを設定する。
 
-Better Auth の oauth-provider プラグインについて、2026-09-26 に文書（`better-auth/better-auth` の `docs/content/docs/plugins/oauth-provider.mdx`）で確かめたこと：
+Better Auth の oauth-provider プラグインについて、2026-09-26 に文書（`better-auth/better-auth` の `docs/content/docs/plugins/oauth-provider.mdx`）で確認したこと：
 
 | 必要なもの | 結果 |
 | --- | --- |
 | 機密クライアント（`client_secret_basic` / `client_secret_post` / `private_key_jwt`） | 対応。管理者が登録するクライアントを作れる。DCR は無効のままにする |
-| `client_secret` の入れ替え | 対応（`/oauth2/client/rotate-secret`）。**旧い秘密は即座に無効になる**。重なりの期間を持てないので、アプリの側の切り替えと同時に行う必要がある（[apps.md](apps.md) の 14.3 節） |
-| リフレッシュトークンの入れ替え | 対応。更新のたびに新しいリフレッシュトークンを出す。`refreshTokenReuseInterval` で、再試行のための短い猶予を設定できる。既定は 0 で、使用済みのトークンが届くとすぐに再使用とみなす。応答が通信の途中で失われただけで連携が切れるので、60 秒にする。猶予の中の再送には、最初と同じ応答が返る（[OAuth 2.1 Provider](https://better-auth.com/docs/plugins/oauth-provider)、2026-12-25 に確認。2026-12-25 に追加） |
-| ワークスペースへの結び付け | `postLogin`（ログイン後・同意前の選択の画面）と `consentReferenceId` で、同意に参照 ID を結び付けられる。文書の例は organization プラグインの `activeOrganizationId` を使うが、`consentReferenceId` は `{ user, session, scopes }` を受け取って参照 ID を返す非同期の関数で、organization プラグインには依らない（[`types/index.ts`](https://github.com/better-auth/better-auth/blob/main/packages/oauth-provider/src/types/index.ts)、2026-09-26 に確認）。本システムは、postLogin の画面で選んだワークスペースを、セッション ID をキーにした短命の行（10 分）に置き、`consentReferenceId` でそれを引いて `workspace_id` を返す。選ばれていなければ例外を投げる（mcp.md も同じ） |
+| `client_secret` の入れ替え | 対応（`/oauth2/client/rotate-secret`）。**旧いシークレットは即座に無効になる**。重なりの期間を持てないので、アプリ側の切り替えと同時に行う必要がある（[apps.md](apps.md) の 14.3 節） |
+| リフレッシュトークンの入れ替え | 対応。更新のたびに新しいリフレッシュトークンを出す。`refreshTokenReuseInterval` で、再試行のための短い猶予を設定できる。既定は 0 で、使用済みのトークンが届くとすぐに再使用とみなす。応答が通信の途中で失われただけで連携が切れるので、60 秒にする。猶予の中の再送には、最初と同じ応答が返る（[OAuth 2.1 Provider](https://better-auth.com/docs/plugins/oauth-provider)、2026-12-25 に確認） |
+| ワークスペースへの結び付け | `postLogin`（ログイン後・同意前の選択画面）と `consentReferenceId` で、同意に参照 ID を結び付けられる。文書の例は organization プラグインの `activeOrganizationId` を使うが、`consentReferenceId` は `{ user, session, scopes }` を受け取って参照 ID を返す非同期の関数で、organization プラグインには依らない（[`types/index.ts`](https://github.com/better-auth/better-auth/blob/main/packages/oauth-provider/src/types/index.ts)、2026-09-26 に確認）。本システムは、postLogin の画面で選んだワークスペースを、セッション ID をキーにした短命の行（10 分）に置き、`consentReferenceId` でそれを引いて `workspace_id` を返す。選ばれていなければ例外を投げる（mcp.md も同じ） |
 | アクセストークンに `workspace_id`・`member_id` を載せる | `customAccessTokenClaims` が `referenceId` を受け取り、戻り値は `Awaitable`（非同期でよい）なので、ここで DB を引いて `member_id` を解決できる。メンバーでなくなっていれば例外を投げて発行を止められる（[oauth-provider の文書](https://www.better-auth.com/docs/plugins/oauth-provider)、型定義、2026-09-26 に確認） |
 | 取り消しとイントロスペクション | RFC 7009 の取り消し、RFC 7662 のイントロスペクションに対応。JWT のアクセストークンは取り消せず、リフレッシュトークンは取り消せる |
 | `resource` ごとのスコープの上限とアクセストークンの期間 | `resources` の設定で指定できる |
@@ -167,7 +167,7 @@ RFC 9457（Problem Details）の形で返す。`Content-Type: application/proble
 
 - `code` は安定した識別子で、クライアントはこれで分岐する。`title`・`detail` の文面は変わりうる。
 - `code` の一覧は `packages/contract/public/v1` に列挙型として置き、OpenAPI に出す。追加は互換性のある変更、削除と意味の変更は互換性を壊す変更とみなす。
-- ステータスの使い分けは内部と同じ（[identity-and-access.md](identity-and-access.md) の 6 節）。存在を知らせてはいけない相手には 404、知ってよい相手の権限不足には 403。
+- ステータスの使い分けは内部と同じ（[identity-and-access.md](identity-and-access.md) の 6 節）。存在を通知してはいけない相手には 404、知ってよい相手の権限不足には 403。
 
 | ステータス | 主な `code` |
 | --- | --- |
@@ -187,7 +187,7 @@ RFC 9457（Problem Details）の形で返す。`Content-Type: application/proble
 - メッセージの投稿では、キーを `client_msg_id` に変換して使う（キーから UUIDv5 を作る）。既存の一意制約（`messages` の `(workspace_id, channel_id, member_id, client_msg_id)`）がそのまま効き、同じ投稿を 2 回作らない（REQ-MSG-002 と同じ性質）。
 - それ以外の `POST` は、テナントテーブル `api_idempotency_keys (workspace_id, principal_id, key, request_hash, status, response_status, response_body, created_at, PRIMARY KEY (workspace_id, principal_id, key))` で扱う。`principal_id` はボットならインストール、ユーザーのトークンならメンバー。24 時間で消す。
 
-| # | 同じキーの記録 | 要求の中身（ハッシュ） | 結果 |
+| # | 同じキーの記録 | リクエストの中身（ハッシュ） | 結果 |
 | --- | --- | --- | --- |
 | 1 | なし | - | 処理し、結果を記録する |
 | 2 | 処理中 | - | 409（`idempotency_key_in_use`） |
@@ -209,9 +209,9 @@ RFC 9457（Problem Details）の形で返す。`Content-Type: application/proble
 
 - ルートは `@hono/zod-openapi` の `OpenAPIHono` と `createRoute` で定義する。ADR-0008 が「外部公開 API が必要になったときに移る」とした形である。スキーマは `packages/contract/public/v1` の Zod スキーマ（`.openapi()` でメタデータを付ける）を使う。
 - OpenAPI の文書（3.1）を生成し、`packages/contract/public/v1/openapi.json` としてコミットする。CI で再生成し、差分があるのに契約の変更の承認がなければ失敗させる（ADR-0008 の Confirmation と同じ考え方）。`@hono/zod-openapi` は `getOpenAPI31Document`（エンドポイントなら `doc31`）で 3.1 の文書を出せる（[README](https://github.com/honojs/middleware/blob/main/packages/zod-openapi/README.md)）。Events API は `app.openAPIRegistry.registerWebhook`（`@asteasolutions/zod-to-openapi` の `OpenAPIRegistry`。[README](https://github.com/asteasolutions/zod-to-openapi#defining-routes--webhooks)）で登録すれば、3.1 の生成器が `webhooks` の節に出す（2026-09-26 にソースで確認）。
-- 互換性を壊す変更の検知に、OpenAPI の差分の検査の道具（例：oasdiff）を CI に入れる。フィールドの削除・型の変更・必須化・列挙値の削除・ステータスの削除を、`/v1` の中では失敗させる。
-- 公開用のスキーマは、内部のスキーマを直接 import しない。内部の項目（`body_format`、`content_seq` など）が、うっかり公開の契約に入らないようにするため。lint で `packages/contract/public` から内部のスキーマへの import を禁止する。
-- `public-api` のハンドラーも、`c.json()` にステータスを明示する規則を守る（AGENTS.md）。
+- 互換性を壊す変更の検知に、OpenAPI の差分の検査ツール（例：oasdiff）を CI に入れる。フィールドの削除・型の変更・必須化・列挙値の削除・ステータスの削除を `/v1` の中では失敗させる。
+- 公開用スキーマは、内部のスキーマを直接 import しない。内部の項目（`body_format`、`content_seq` など）が、うっかり公開の契約に入らないようにするため。lint で `packages/contract/public` から内部のスキーマへの import を禁止する。
+- `public-api` のハンドラも、`c.json()` にステータスを明示する規則を守る（AGENTS.md）。
 
 ## 7. MCP・内部 API との関係
 
@@ -222,11 +222,11 @@ Web ─▶ api（Hono RPC, /api/...）─┤ postMessage, listHistory, search, a
 AI ─▶ mcp（MCP ツール）─────────┘                                                  │
 ```
 
-- **3 つの面は、同じサービス関数を呼ぶ。** 権限の判定（ADR-0005）、テナントのコンテキスト（ADR-0009）、冪等性、監査はサービス関数の側にあり、面ごとに書き直さない。
-- 面が持つのは、認証、入出力の形の変換、スコープの確認、レート制限だけにする。
+- **3 つの面は、同じサービス関数を呼ぶ。** 権限判定（ADR-0005）、テナントのコンテキスト（ADR-0009）、冪等性、監査はサービス関数側にあり、面ごとに書き直さない。
+- 面が持つのは、認証、入出力形式の変換、スコープの確認、レート制限だけにする。
 - **面どうしで HTTP を呼び合わない。** MCP が公開 API を呼ぶと、トークンの横流し（MCP の仕様で禁止）になり、レート制限も二重になる。
 - スコープの語彙は MCP と共通にする（[apps.md](apps.md) の 6 節）。MCP のトークンと公開 API のトークンは `aud` で分け、互いに使えない。
-- MCP のツールの入出力は、今後、公開 API のリソースの形に寄せる（例：`read_channel_history` の結果のメッセージを、公開のメッセージの形の部分集合にする）。MCP 側の変更は mcp.md の方針（新しいツール名で出す）に従う。
+- MCP のツールの入出力は、今後、公開 API のリソースの形式に寄せる（例：`read_channel_history` の結果のメッセージを、公開のメッセージの形式の部分集合にする）。MCP 側の変更は mcp.md の方針（新しいツール名で出す）に従う。
 
 ## 8. バージョンと廃止
 
@@ -246,7 +246,7 @@ AI ─▶ mcp（MCP ツール）─────────┘                  
 
 ### 8.2 バージョンの上げ方
 
-- **大きなバージョンは URL に持つ（`/v1`、`/v2`）。** 日付のバージョンをヘッダーで選ぶ方式（Stripe 型）は、1 つのコードで多くのバージョンを保つ変換の層が要り、今の規模に合わない。
+- **大きなバージョンは URL に持つ（`/v1`、`/v2`）。** 日付のバージョンをヘッダーで選ぶ方式（Stripe 型）は、1 つのコードで多くのバージョンを保つ変換の層が要り、現在の規模に合わない。
 - 新しいバージョンを出したら、古いバージョンは **最低 12 か月** 動かし続ける。
 - バージョンの中で個別のエンドポイント・項目を廃止するときは、代わりを先に出し、**最低 6 か月** の告知の後に止める。止めるのは次の大きなバージョンを出すときに限る（`/v1` の中では止めない。告知だけ行う）。
 - 例外：セキュリティ上の理由で、すぐに止める必要があるもの。告知と同時に止めてよい。判断は Dev（テックリード）と PM が行い、記録を残す。
@@ -269,24 +269,24 @@ AI ─▶ mcp（MCP ツール）─────────┘                  
 
 - メトリクスに `app_id` と `endpoint`（ルートの型）のラベルを付ける。`app_id` のカーディナリティは、上位 N 件＋「その他」に丸める（[observability.md](observability.md) の 3 節と同じ規則）。`workspace_id` も同じ。
 - アプリの所有者は、開発者コンソールで、自分のアプリの呼び出し数、エラー率（`code` ごと）、429 の件数、遅延、廃止予定の操作の呼び出し数を見られる。値はワークスペースをまたいだ集計だけにし、メッセージの中身や他のアプリの情報を含めない。
-- リクエストのログには、パス（ID のみ）、`code`、トークンの `token_id`、`app_id`、`installation_id` を残す。本文、検索語、トークンの秘密は残さない。Incoming Webhook の URL は秘密を含むので、パスを伏せて記録する。
+- リクエストログには、パス（ID のみ）、`code`、トークンの `token_id`、`app_id`、`installation_id` を残す。本文、検索語、トークンのシークレットは残さない。Incoming Webhook の URL はシークレットを含むので、パスをマスクして記録する。
 - 監査ログ（[ADR-0018](../decisions/0018-audit-log.md)）：管理に関わる操作（チャンネルの作成・アーカイブ、他人のチャンネルへの招待）と、トークンの発行・入れ替え・取り消しを、行為者の種類 `bot` として残す。通常の投稿と読み取りは残さない（ADR-0018 の方針）。
 - 合成監視（[observability.md](observability.md)）に、公開 API での「投稿 → 履歴で取得」を加える。
 
 ## 10. SDK と文書
 
 - **公式の SDK は TypeScript の 1 つだけ** を作る。OpenAPI から型と薄いクライアントを生成し、手で書く部分は次に限る：ページングの反復、429 と `Retry-After` に従う再試行、`Idempotency-Key` の自動付与、Events API とインタラクティブ機能の署名の検証（[apps.md](apps.md) の 8 節）。
-- 他の言語は、OpenAPI からの生成に任せる。署名の検証の手順は、言語に依らない形で文書に書き、テスト用のベクター（入力と期待する署名）を公開する。
+- 他の言語は、OpenAPI からの生成に任せる。署名の検証手順は、言語によらない形で文書に書き、テスト用ベクター（入力と期待する署名）を公開する。
 - 本家の Bolt のような、アプリを作るためのフレームワークは作らない（需要を見て判断する）。
 - 文書は OpenAPI から生成した参照と、手で書く手引き（認証、ページング、エラー、バージョンと廃止、アプリの作り方）からなる。
 
-## 11. 開発用のワークスペース
+## 11. 開発用ワークスペース
 
-- 開発者は、無料の **開発用のワークスペース**（`workspaces.kind = 'developer'`）を作れる。本番と同じ環境の中の、通常のワークスペースである。専用のサンドボックスの環境（別の URL）は持たない。環境を分けると、本番との挙動の差が問題の源になるため。
-- 開発用のワークスペースの制限（メンバー数、保存容量、保持期間）は、開発用の区分の entitlement（[ADR-0032](../decisions/0032-plans-and-entitlements.md) の `limit.*`）で持つ。値は 15 節の決定のとおり、本家の開発用のサンドボックスに合わせる。
-- 配布型のアプリは、審査を受けていなくても、開発用のワークスペースと通常のワークスペースの両方にインストールできる（[ADR-0033](../decisions/0033-slack-aligned-platform-and-plan-decisions.md) の 4）。未審査のアプリには、読み取りの厳しい上限と「未審査」の表示がつく（[apps.md](apps.md) の 4 節）。
+- 開発者は、無料の **開発用ワークスペース**（`workspaces.kind = 'developer'`）を作れる。本番と同じ環境の中の、通常のワークスペースである。専用サンドボックスの環境（別の URL）は持たない。環境を分けると、本番との挙動の差が問題の源になるため。
+- 開発用ワークスペースの制限（メンバー数、保存容量、保持期間）は、開発用区分の entitlement（[ADR-0032](../decisions/0032-plans-and-entitlements.md) の `limit.*`）で持つ。値は 15 節の決定のとおり、本家の開発用サンドボックスに合わせる。
+- 配布型のアプリは、審査を受けていなくても、開発用ワークスペースと通常のワークスペースの両方にインストールできる（[ADR-0033](../decisions/0033-slack-aligned-platform-and-plan-decisions.md) の 4）。未審査のアプリには、読み取りの厳しい上限と「未審査」の表示がつく（[apps.md](apps.md) の 4 節）。
 - レート制限の tier は、本番と同じにする。開発中に上限に当たる経験を、本番の前にしてもらうため。
-- テストデータは、開発用のワークスペースを作るときに選べるひな形（ダミーのメンバー 7 人、チャンネル、スレッド、リアクション）で入れる。ダミーのメンバーはボットと同じく `account_id IS NULL` で（`members.kind = 'sample'`。[data-model/identity.md](data-model/identity.md)）、ログインできず、上限の人数に数えない。作るための公開の API は持たない（15 節の決定）。
+- テストデータは、開発用ワークスペースを作るときに選べるひな形（ダミーのメンバー 7 人、チャンネル、スレッド、リアクション）で入れる。ダミーのメンバーはボットと同じく `account_id IS NULL` で（`members.kind = 'sample'`。[data-model/identity.md](data-model/identity.md)）、ログインできず、上限の人数に数えない。作るための公開の API は持たない（15 節の決定）。
 
 ## 12. プランとエンタイトルメント
 
@@ -299,36 +299,36 @@ AI ─▶ mcp（MCP ツール）─────────┘                  
 | `feature.api_user_tokens` | ユーザーのトークンを使うアプリを許すか | 全プランで有効。ユーザーの機微なスコープ（`messages:read` など）は、ワークスペースの方針にかかわらず管理者の承認を要する（[apps.md](apps.md) の 6.1 節） |
 | `feature.apps_admin_policy` | 管理者の承認・許可リストの設定（[apps.md](apps.md) の 6.3 節） | 全プランで有効。本家もアプリの承認を全プランで提供する（[Manage app approval for your workspace](https://slack.com/help/articles/222386767-Manage-app-approval-for-your-workspace)）。既定の方針は 6.3 節のとおり |
 
-- entitlement は権限の判定を置き換えない。entitlement で許されていても、ADR-0005 の判定とスコープは必ず通す。
+- entitlement は権限判定を置き換えない。entitlement で許されていても、ADR-0005 の判定とスコープは必ず通す。
 
 ## 13. 段階ごとの変化
 
 | 段階 | 内容 |
 | --- | --- |
-| S1 | 公開 API は E12 で、release フラグ（`release.public_api_v1`）の裏から段階的に出す。社内のアプリ → 開発用のワークスペース → 一般 |
+| S1 | 公開 API は E12 で、release フラグ（`release.public_api_v1`）の裏から段階的に出す。社内のアプリ → 開発用ワークスペース → 一般 |
 | S2 | 呼び出しが増えたら `public-api` のタスクを増やす。読み取りは reader を増やして受ける。重い一覧（`tier-read-heavy`）の比率を見て、キャッシュを検討する |
-| S3 | `public-api` はセルごとに置き、パスの `workspace_id` でセルへ振り分ける。ユーザーのトークンの認可サーバー（Better Auth）はセルの外（アイデンティティ面）に置く。ボットのトークンの検証はセルの中で行う（`api_tokens` はテナントテーブル） |
+| S3 | `public-api` はセルごとに置き、パスの `workspace_id` でセルへ振り分ける。ユーザーのトークンの認可サーバー（Better Auth）はセルの外（アイデンティティ面）に置く。ボットのトークン検証はセルの中で行う（`api_tokens` はテナントテーブル） |
 
 ## 14. テスト
 
 - 契約：OpenAPI のスナップショットと、互換性を壊す変更の検査。
-- 性質ベーステスト：任意のトークンと操作について、公開 API が返すデータは、同じメンバーが内部の API で読めるデータの部分集合であり、スコープが許す範囲に収まる（MCP の性質と同じ形）。
+- プロパティベーステスト：任意のトークンと操作について、公開 API が返すデータは、同じメンバーが内部の API で読めるデータの部分集合であり、スコープが許す範囲に収まる（MCP の性質と同じ形）。
 - 表駆動テスト：4 節のトークンの判別と、[identity-and-access.md](identity-and-access.md) の 6.5 節のスコープの表。
-- 冪等性：5.3 節の決定表。同じ `Idempotency-Key` での並行の要求で、作られる行が 1 つだけ。
+- 冪等性：5.3 節の決定表。同じ `Idempotency-Key` での並行のリクエストで、作られる行が 1 つだけ。
 - 別のワークスペースのトークン、`aud` が MCP のトークン、取り消し済みのトークンを拒否する。
 
 ## 15. 未解決の問い
 
 - 管理の API（`admin:*`）をどこまで、いつ出すか。SCIM（[identity-and-access.md](identity-and-access.md) の 5.4 節）との重なりの整理。
-- 差分取得に相当する公開のイベントの読み出し（Events API の取りこぼしを、アプリが自分で埋める手段）を出すか。
+- 差分取得に相当する公開イベントの読み出し（Events API の取りこぼしを、アプリが自分で埋める手段）を出すか。
 - ボットのトークンを、短命のアクセストークンと入れ替えのためのトークンの組（本家のトークンのローテーション）にするか。今は無期限＋入れ替えの API。
 - 公開 API の `ETag` と条件付きの更新。
-- 開発用のワークスペースの制限の値と、ダミーのメンバーの作成。
+- 開発用ワークスペースの制限の値と、ダミーのメンバーの作成。
 
 ### 決定（2026-09-26、既定案）
 
 - **`admin:*` の管理の API は出さない。** 本家の `admin.*` の API は Enterprise の組織向けで、Enterprise Grid は範囲外（[intent.md](../intent.md) の Non-goals）。メンバーの作成・更新・無効化は SCIM（Business+ 以上、E8）に一本化する。監査ログの読み出しは、本家の Audit Logs API（Enterprise だけ、`auditlogs:read`、組織の owner がインストールする）に倣い、Enterprise だけの `auditlogs:read` として後のバージョンで出す（roadmap の E12 `audit-logs-api`）（[Audit Logs API](https://docs.slack.dev/admins/audit-logs-api/)、2026-09-26 に確認）。
-- **公開のイベントの読み出し（取りこぼしの再取得）は出さない。** 本家の Events API も、再送（3 回まで、すぐ・1 分後・5 分後）はするが、取りこぼしたイベントを読み直す API は持たない。アプリは履歴の API（`GET .../channels/{id}/messages` の `after_seq`）で埋める。本システムの再試行の予定は [apps.md](apps.md) の 7.4 節のまま（[The Events API](https://docs.slack.dev/apis/events-api/)、2026-09-26 に確認）。
+- **公開イベントの読み出し（取りこぼしの再取得）は出さない。** 本家の Events API も、再送（3 回まで、すぐ・1 分後・5 分後）はするが、取りこぼしたイベントを読み直す API は持たない。アプリは履歴の API（`GET .../channels/{id}/messages` の `after_seq`）で埋める。本システムの再試行予定は [apps.md](apps.md) の 7.4 節のまま（[The Events API](https://docs.slack.dev/apis/events-api/)、2026-09-26 に確認）。
 - **ボットのトークンのローテーションは、アプリごとに選べるようにする。** 本家と同じく、アプリの設定で有効にすると、アクセストークンは 12 時間で失効し、リフレッシュトークンで更新する。一度有効にしたら戻せない。再送と再使用の扱いは [apps.md](apps.md) の 5.3 節に書いた。既定は今のとおり無期限＋入れ替えの API（[Using token rotation](https://docs.slack.dev/authentication/using-token-rotation/)、2026-09-26 に確認）。roadmap の E12 に `bot-token-rotation` を加えた。
 - **`ETag` と条件付きの更新は、v1 では出さない。** 本家の Web API にもない。後から加えても互換性を壊さない（8.1 節）ので、需要が出たら加える。
-- **開発用のワークスペースは、本家の開発用のサンドボックスに合わせる。** メンバーは 8 人まで（owner・admin を含み、ボットとダミーのメンバーを除く）、ゲストは 2 人まで。1 人が同時に持てるのは 2 つまで、30 日で 10 個まで作れる。有効期間は 6 か月で、延長できる。保存容量・履歴などは Free と同じ（ADR-0033）。作るときに、ダミーのメンバー 7 人とチャンネル・スレッドを含むひな形を選べる。本家のサンドボックスは 1 つに 5 つのワークスペースを持てるが、Enterprise Grid は範囲外なので、1 つの開発用のワークスペースを単位にする（[Developer sandboxes](https://docs.slack.dev/tools/developer-sandboxes/)、2026-09-26 に確認）。
+- **開発用ワークスペースは、本家の開発用サンドボックスに合わせる。** メンバーは 8 人まで（owner・admin を含み、ボットとダミーのメンバーを除く）、ゲストは 2 人まで。1 人が同時に持てるのは 2 つまで、30 日で 10 個まで作れる。有効期間は 6 か月で、延長できる。保存容量・履歴などは Free と同じ（ADR-0033）。作るときに、ダミーのメンバー 7 人とチャンネル・スレッドを含むひな形を選べる。本家のサンドボックスは 1 つに 5 つのワークスペースを持てるが、Enterprise Grid は範囲外なので、1 つの開発用ワークスペースを単位にする（[Developer sandboxes](https://docs.slack.dev/tools/developer-sandboxes/)、2026-09-26 に確認）。

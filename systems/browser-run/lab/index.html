@@ -13,11 +13,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI に渡したブラウザが悪いページに乗っ取られたら、何を守れるか | rebuilds</title>
-<meta name="description" content="次に起こることを選んで、被害がブラウザの外に広がる順番を見つけてください。AI に貸すブラウザは乗っ取られると決めた設計を、自分の手で壊して確かめるページです。">
+<meta name="description" content="次に起こることを選んで、被害がブラウザの外に広がる順番を見つけてください。AI に貸すブラウザは乗っ取られるものと考えた設計を、自分の手で壊して確かめるページです。">
 <meta property="og:site_name" content="rebuilds">
 <meta property="og:type" content="article">
 <meta property="og:title" content="AI に渡したブラウザが悪いページに乗っ取られたら、何を守れるか">
-<meta property="og:description" content="次に起こることを選んで、被害がブラウザの外に広がる順番を見つけてください。AI に貸すブラウザは乗っ取られると決めた設計を、自分の手で壊して確かめるページです。">
+<meta property="og:description" content="次に起こることを選んで、被害がブラウザの外に広がる順番を見つけてください。AI に貸すブラウザは乗っ取られるものと考えた設計を、自分の手で壊して確かめるページです。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/browser-run/lab/">
 <meta property="og:image" content="https://shoito.github.io/rebuilds/systems/browser-run/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -71,42 +71,42 @@
 <header class="top"><a href="../../../index.html">rebuilds</a><span aria-hidden="true">/</span><span>Browser Run</span></header>
 <main>
   <h1>AI に渡したブラウザが悪いページに乗っ取られたら、何を守れるか</h1>
-  <p class="lead">A 社は、クラウドのブラウザを借りて、AI に使わせます。悪いページに乗っ取られたら、その中は守れません。<strong>次に起こることを選んで、被害がその外に広がる順番を見つけてください。</strong></p>
+  <p class="lead">A 社は、クラウドのブラウザを借りて、AI に使わせます。悪いページに乗っ取られたら、ブラウザの中は守れません。<strong>次に起こることを選んで、被害がブラウザの外に広がる順番を見つけてください。</strong></p>
 
   <section id="play" aria-labelledby="name">
-    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#stages">Browser Run の設計の資料</a>で読めます。</p></noscript>
+    <noscript><p>動かすには JavaScript が必要です。答えだけなら、<a href="../docs/primer/index.html#stages">Browser Run の設計の資料</a>で読めます。</p></noscript>
   </section>
 
   <section>
-    <h2>起こりうる順番を、全部試す</h2>
-    <p>上では、あなたが順番を選びました。実際には、どの順番で起こるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <h2>起こりうる順番を全部試す</h2>
+    <p>上では自分で順番を選びましたが、実際にはどの順番で起こるか分かりません。そこで、同じ規則のまま、起こりうる順番をすべて試しました。</p>
     <div id="orders"></div>
     <div class="found">
-      <p><strong>工夫 3 の穴は、この題材の設計の文書に、2026 年 12 月 23 日までありました。</strong>外の門も、1 回で捨てることも、許す相手を 1 つに決めることも、書いてありました。けれど、「貸した」と書くのが渡す前か後かを、どこにも決めていませんでした。後に書くと、悪いページがなくても、プログラムが一度止まるだけで、A 社のブラウザが B 社に渡ります。</p>
-      <p>プログラムが止まることは、文書も考えていました。その間もブラウザは動き続け、動き直したプログラムが、控えを読んで引き継ぐ手順です。貸した直後は、その控えが古いままだということを、見落としていました。同じ形の穴は、もう 1 つありました。人が画面を引き取ると、返すまで、AI の操作は届かない決まりです。けれど、控えに書くのが、「引き取りました」と人に見せる前か後かを、決めていませんでした。後に書くと、その間に、操作を取り次ぐプログラムが止まった時、人の引き取った画面に、AI のクリックが届きます。どちらも、12 月 24 日に、先に書く手順へ直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/isolation.md">ブラウザを貸して捨てるまでの設計</a>の 4.5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/live-view-and-handoff.md">人が画面を引き取る設計</a>の 4.3 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+      <p><strong>工夫 3 の問題は、この題材の設計文書に、2026 年 12 月 23 日まで残っていました。</strong>外のゲートも、1 回で捨てることも、許可する相手を 1 つに決めることも、書いてありました。しかし、「貸した」と書くのが渡す前か後かは、どこにも決めていませんでした。後に書くと、悪いページがなくても、プログラムが一度止まるだけで、A 社のブラウザが B 社に渡ります。</p>
+      <p>プログラムが止まる場合のことは、文書でも考えてありました。その間もブラウザは動き続け、再起動したプログラムが控えを読んで引き継ぎます。しかし、貸した直後はその控えが古いままだということを、見落としていました。同じ形の問題が、もう 1 つありました。人が AI と操作を代わると、返すまでの間、AI の操作は届かない決まりです。ところが、代わったことを控えに書くのが、「代わりました」と人に見せる前か後かを、決めていませんでした。後に書くと、その間に操作を中継するプログラムが止まった時、人が操作している画面に、AI のクリックが届いてしまいます。どちらも、12 月 24 日に、先に書く手順へ直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/isolation.md">ブラウザを貸して捨てるまでの設計</a>の 4.5 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/live-view-and-handoff.md">人が操作を代わる設計</a>の 4.3 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/design-log.md">見直しの記録</a>）。</p>
     </div>
   </section>
 
   <section>
     <h2>自分の設計で確かめる 3 つのこと</h2>
-    <p>AI に貸すブラウザに限りません。お客さんのプログラムを動かす、送られてきたファイルを開くなど、信じきれない物を動かす所なら、どこでも同じです。</p>
+    <p>AI に貸すブラウザに限らず、お客さんのプログラムを動かす、送られてきたファイルを開くなど、信用しきれない物を扱う仕組みには、同じことが言えます。</p>
     <ul class="plain">
-      <li><strong>止める係は、疑っている物の外にいるか。</strong>中にいれば、一緒に乗っ取られます。「掃除しました」「終わりました」という返事も、疑っている物から来たのなら、確かめたことになりません。</li>
-      <li><strong>許しは、何に結びついているか。</strong>「次の 1 回」という許しは、先に来たものが使います。相手や、渡す物まで決めて許し、止める係がそれと照らし合わせます。</li>
-      <li><strong>渡す前に、書いているか。</strong>渡してから書くと、その間に止まった時、渡したことを忘れます。部屋の鍵や座席のように、同じ物を 2 人に渡してはいけないなら、先に書きます。</li>
+      <li><strong>止める仕組みは、疑っている物の外にあるか。</strong>中にあれば、一緒に乗っ取られます。「掃除しました」「終わりました」という返事も、疑っている物から届いたのなら、確かめたことになりません。</li>
+      <li><strong>許可は、何に結び付いているか。</strong>「次の 1 回」という許可は、先に来たものが使ってしまいます。相手や渡す物まで決めて許可し、止める仕組みがそれと照合します。</li>
+      <li><strong>渡す前に、書いているか。</strong>渡してから書くと、その間に止まった時、渡したことが分からなくなります。部屋の鍵や座席のように、同じ物を 2 人に渡してはいけないなら、先に書きます。</li>
     </ul>
   </section>
 
   <section id="limits">
     <h2>このプログラムで分からないこと</h2>
     <ul class="plain">
-      <li><strong>乗っ取られたブラウザの中は、どうなるか。</strong>工夫 4 でも、守れません。開いている画面は見られ、ログインしたままのサイトも使われます。門が見るのは送り先だけなので、一覧にあるサイトや、人が許した相手へは、見た物を送ることもできます。守れるのは、その外です。ほかの会社のブラウザには広がらず、許していない相手への通信は、門が止めます。ただし、一覧にあるサイトと同じ配信の会社（CDN）を使う別のサイトは、門が見分けきれないことがあります。</li>
-      <li><strong>ブラウザが、どうやって乗っ取られるか。</strong>ここでは、いつ起きてもよい 1 つの出来事として扱い、方法は説明しません。どのくらい起きるかも分かりません。ブラウザは無事で、AI のほうがページの文にだまされることもあります。その時も、門が止めるのは、許していない相手への通信だけです。一覧にあるサイトでの、間違った操作は止まりません。</li>
-      <li><strong>貸す機械まで乗っ取られたら。</strong>ここの機械は、止まることはあっても、うそはつきません。機械まで乗っ取られると、文書の設計でも、同じ機械で動く最大 150 のブラウザは守れません。</li>
-      <li><strong>貸す機械への線が切れたら。</strong>「このブラウザを終わらせて」と伝えても、線が切れていると届きません。別の小さなモデルで試すと、終えたはずのブラウザが、外とつながったまま動き続ける順番がありました。文書では、返事がない時は、外の門の側で通信を切るように直しました。</li>
-      <li><strong>プログラムが、どのくらい止まるか。</strong>文書の計画では、5 秒で動き直します。まだ作っていないので、測っていません。貸した直後にちょうど止まることが、どのくらいあるかも分かりません。</li>
-      <li><strong>短くした所。</strong>B 社に渡す時は、渡すことと書くことを、1 つの動きにしました。人の許しは、1 回使うと終わります。文書では、許した相手へなら、10 分の間は何度でも通ります。この 2 つを文書のとおりに変えて試しても、工夫 4 は、どの順番でも失敗しませんでした。</li>
-      <li><strong>ここに書いていない動き。</strong>パスワードを AI に見せない仕組み、操作の記録、人が画面を引き取る動きは、別の小さなモデルで順番を試し、見つけた穴を文書で直しました。穴のうち 2 つは、12 月 24 日に、直し方を決めました。大阪へ切り替えた時は、それより前に作ったキーを、持ち主の会社が確かめるまで使えなくします。会社のログインを必須にした会社では、辞めた人が前に許した AI は、その人の最後のログインから、およそ 7 日で止まります。もう 1 つは、人の判断を待っています。切り離されただけで動いている東京と、切り替えた先の大阪が、両方とも貸し続けることです（<a href="https://github.com/shoito/rebuilds/blob/main/docs/open-decisions.md">未決の一覧</a>）。</li>
+      <li><strong>乗っ取られたブラウザの中は、どうなるか。</strong>工夫 4 でも、守れません。開いている画面は見られ、ログインしたままのサイトも使われます。ゲートが見るのは送信先だけなので、一覧にあるサイトや、人が許した相手へは、見た物を送ることもできます。守れるのは、その外です。ほかの会社のブラウザには広がらず、許していない相手への通信は、ゲートが止めます。ただし、一覧にあるサイトと同じ配信の会社（CDN）を使う別のサイトは、ゲートが見分けきれないことがあります。</li>
+      <li><strong>ブラウザが、どうやって乗っ取られるか。</strong>ここでは、いつ起きてもよい 1 つのイベントとして扱い、方法は説明しません。どのくらい起きるかも分かりません。ブラウザは無事で、AI のほうがページの文にだまされることもあります。その時も、ゲートが止めるのは、許していない相手への通信だけです。一覧にあるサイトでの、間違った操作は止まりません。</li>
+      <li><strong>貸し出しサーバーまで乗っ取られたら。</strong>ここの貸し出しサーバーは、止まることはあっても、うその答えは返しません。サーバーまで乗っ取られると、文書の設計でも、同じサーバーで動く最大 150 のブラウザは守れません。</li>
+      <li><strong>貸し出しサーバーとの通信が切れたら。</strong>「このブラウザを終わらせて」と伝えても、通信が切れていると届きません。別の小さなモデルで試すと、終えたはずのブラウザが、外とつながったまま動き続ける順番がありました。文書では、返事がない時は、外のゲート側で通信を切るように直しました。</li>
+      <li><strong>プログラムが、どのくらい止まるか。</strong>文書の計画では、5 秒で再起動します。まだ作っていないので、測っていません。貸した直後にちょうど止まることが、どのくらいあるかも分かりません。</li>
+      <li><strong>簡単にした所。</strong>B 社に渡す時は、渡すことと書くことを、1 つの動きにまとめました。人の許可は、1 回使うと終わります。文書では、許可した相手へなら、10 分間は何度でも通ります。この 2 つを文書のとおりに変えて試しても、工夫 4 は、どの順番でも失敗しませんでした。</li>
+      <li><strong>ここに書いていない動き。</strong>パスワードを AI に見せない仕組み、操作の記録、人が操作を代わる動きは、別の小さなモデルで順番を試し、見つけた問題を文書で直しました。そのうち 2 つは、12 月 24 日に直し方を決めました。大阪へ切り替えた時は、それより前に作ったキーを、持ち主の会社が確かめるまで使えなくします。会社のログインを必須にした会社では、辞めた人が前に許可した AI は、その人の最後のログインから、およそ 7 日で止まります。もう 1 つは、人の判断を待っています。東京が、止まったのではなく切り離されただけの時に、切り替えた先の大阪と両方で貸し続けてしまう問題です（<a href="https://github.com/shoito/rebuilds/blob/main/docs/open-decisions.md">未決の一覧</a>）。</li>
     </ul>
   </section>
 
@@ -116,13 +116,13 @@
       <li>似た問い：<a href="../../bitwarden/lab/index.html">サーバーが丸ごと盗まれたら、パスワードはどこまで守れるか</a>（Bitwarden）。こちらも、破られることを前提に、その時に何が残るかを決めておく話です。</li>
       <!-- generated:next -->
       <li>次の問い：<a href="../../gmail/lab/index.html">迷惑メールを、なぜその場で突き返さないのか</a>（Gmail）</li>
-      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k8">残る前に、先へ進む</a>、<a href="../../../docs/breaking/index.html#k14">どれのことかを、言わない</a></li>
+      <li>同じ壊れ方を、ほかの題材で見る：<a href="../../../docs/breaking/index.html#k8">保存する前に先へ進む</a>、<a href="../../../docs/breaking/index.html#k14">どれを指しているかを伝えない</a></li>
       <!-- /generated:next -->
-      <li><a href="../docs/primer/index.html">Browser Run の設計の資料</a>（約 30 分）。どこまで破られたら何を守れるかの表、AI にパスワードを教えない入力のしかた、人が画面を引き取る流れ、事故の後に信じてよい記録まで広げて読めます。</li>
+      <li><a href="../docs/primer/index.html">Browser Run の設計の資料</a>（約 30 分）。どこまで破られたら何を守れるかの表、AI にパスワードを教えない入力のしかた、人が操作を代わる流れ、事故の後に信じてよい記録まで広げて読めます。</li>
       <li><a href="model.js">このページの規則</a>（約 90 行のプログラム）。</li>
-      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0002-microvm-isolation-and-threat-model.md">ブラウザは破られると決め、守る部品を外に置く決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0003-single-use-vms-and-warm-pool.md">1 回で捨て、次の分を温めておく決定</a>。文書では、ブラウザを 1 つずつ入れる仮想マシンを microVM、貸す機械をホスト、その上のプログラムを <code>host-agent</code>、外の門を <code>egress-proxy</code>、控えの「空き」と「貸した」を <code>warm</code> と <code>in_use</code> と呼んでいます。</li>
+      <li>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0002-microvm-isolation-and-threat-model.md">ブラウザは破られるものと考え、守る部品を外に置く決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0003-single-use-vms-and-warm-pool.md">1 回で捨て、次の分を用意しておく決定</a>。文書では、ブラウザを 1 つずつ入れる仮想マシンを microVM、貸し出しサーバーをホスト、その上のプログラムを <code>host-agent</code>、外のゲートを <code>egress-proxy</code>、控えの「空き」と「貸した」を <code>warm</code> と <code>in_use</code> と呼んでいます。</li>
     </ul>
-    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Browser Run の運営会社とは関係がなく、実際の Browser Run の作りとも異なります。</p>
+    <p class="small">設計もこのページも、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Browser Run の運営会社とは関係がなく、実際の Browser Run の作りとも異なります。</p>
   </section>
 </main>
 <script type="module">

@@ -1,6 +1,6 @@
 # Data model: 運用（outbox・削除・監査・濫用・上限・マイグレーション）
 
-配信とジョブのイベント、削除のジョブ、監査ログ、濫用の通報、上限の上書き、マイグレーションの記録、Relay のリース。`relay_leases` 以外は各シャード（`shardNNN`）に置く。
+配信とジョブのイベント、削除ジョブ、監査ログ、濫用の通報、上限の上書き、マイグレーションの記録、Relay のリース。`relay_leases` 以外は各シャード（`shardNNN`）に置く。
 
 ## ER 図
 
@@ -15,8 +15,8 @@ erDiagram
   schema_migrations ||--o{ migration_ledger : "global へ集約"
 
   outbox {
-    bigint id PK "シャードの中の連番"
-    timestamptz created_at PK "パーティションの鍵"
+    bigint id PK "シャード内の連番"
+    timestamptz created_at PK "パーティションキー"
     uuid workspace_id "テナント"
     uuid page_id "ページのイベントのとき"
     text event_type "page.committed など"
@@ -39,10 +39,10 @@ erDiagram
   audit_events {
     uuid workspace_id PK "テナント"
     uuid id PK "UUIDv7"
-    timestamptz occurred_at PK "パーティションの鍵"
+    timestamptz occurred_at PK "パーティションキー"
     uuid actor_member_id FK "操作した人"
     text action "操作"
-    bytea hash "ハッシュの連鎖"
+    bytea hash "ハッシュチェーン"
   }
   abuse_reports {
     uuid workspace_id PK "テナント"
@@ -61,7 +61,7 @@ erDiagram
   }
   schema_migrations {
     text version PK "マイグレーションの番号"
-    timestamptz applied_at "当てた日時"
+    timestamptz applied_at "適用した日時"
   }
   migration_ledger {
     int logical_shard PK "global"
@@ -99,7 +99,7 @@ erDiagram
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `id` | bigint | NO | シーケンス | シャードのスキーマごとのシーケンス。再シャーディングの切り替えの前に、移動先のシーケンスを進める（[ADR-0028](../../decisions/0028-zero-downtime-resharding.md)） |
+| `id` | bigint | NO | シーケンス | シャードのスキーマごとのシーケンス。再シャーディングの切り替え前に、移動先のシーケンスを進める（[ADR-0028](../../decisions/0028-zero-downtime-resharding.md)） |
 | `created_at` | timestamptz | NO | `now()` | |
 | `workspace_id` | uuid | NO | | |
 | `page_id` | uuid | YES | | ページのイベントのとき |
@@ -110,9 +110,9 @@ erDiagram
 - PK `(id, created_at)`。索引は PK だけ（Relay は、残っている行を `id` の順に読む）。
 - `workspace_id` を先頭にしない（1 節の例外。Relay がワークスペースをまたいで読む）。
 
-イベントと送り先：
+イベントと送信先：
 
-| `event_type` | `payload` | 送り先 |
+| `event_type` | `payload` | 送信先 |
 | --- | --- | --- |
 | `page.committed` | `{ page_id, seq, acl_version, tx_id, actor_id, device_id, tx_counter, via, records: [{ type, id, version }], ops }`（`ops` は `page_ops.ops` と同じ。`acl_version` は、上げたなら、上げた後の値） | Valkey `ws:{w}:pg:{page_id}`（行のページなら、データソースの `page_id` のチャンネルにも）、SQS `search-index`・`notify-events`・`db-recompute` |
 | `acl.changed` | `{ acl_version, root_page_id? }`（変更ごとに 1 行。`root_page_id` はページか `database` の ID） | Valkey `ws:{w}:acl`、SQS `search-acl` |
@@ -122,14 +122,14 @@ erDiagram
 | `site.changed` | `{ site_id, page_id, action: published / unpublished / suspended }` | CDN の無効化の Worker（SQS `notify-events` の一種として） |
 
 - Relay は、Valkey へは `payload` をそのまま送り、SQS へは `ops` を除いて送る（SQS の 256KB の上限と、Worker が DB から読み直すため）。読める接続にだけ送るのは、Gateway の購読の判定で守る（[collaboration.md](../collaboration.md) の 7.2 節）。
-- Webhook は、通知の計画（`notify-events`）が購読を選び、30 秒の窓でまとめて `webhook_deliveries` を作り、`webhook-delivery` のキューへ入れる。
-- `db-recompute`（ロールアップと行をまたぐ数式の計算し直し）と `directory-sync` は、2026-09-28 に足したキュー（[capacity.md](../capacity.md) の 2.6 節）。
+- Webhook は、通知の計画（`notify-events`）が購読を選び、30 秒のウィンドウでまとめて `webhook_deliveries` を作り、`webhook-delivery` のキューへ入れる。
+- `db-recompute`（ロールアップと行をまたぐ数式の再計算）と `directory-sync` は、2026-09-28 に追加したキュー（[capacity.md](../capacity.md) の 2.6 節）。
 
 ## relay_leases（`cluster_local` スキーマ）
 
 - 目的：論理シャードごとの Relay のリース。物理クラスタの中に持ち、`global` に置かない（[collaboration.md](../collaboration.md) の 7.3 節）。
 - 置き場所：各物理クラスタのスキーマ `cluster_local`（2026-09-28 に名前を決めた）。論理レプリケーションの対象にしない。
-- 規模：物理クラスタが持つ論理シャードの数（S1 は 480 行）
+- 規模：物理クラスタが持つ論理シャード数（S1 は 480 行）
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -154,11 +154,11 @@ erDiagram
 | `workspace_id` | uuid | NO | | |
 | `id` | uuid | NO | | UUIDv7 |
 | `kind` | text | NO | | `page_purge` / `workspace_delete` / `history_expire` |
-| `target_id` | uuid | NO | | ゴミ箱の根のブロック、またはワークスペース |
+| `target_id` | uuid | NO | | ゴミ箱のルートのブロック、またはワークスペース |
 | `state` | text | NO | `'scheduled'` | `scheduled` / `running` / `done` / `failed` |
 | `scheduled_at` | timestamptz | NO | | `purged_at` の 30 日後など |
 | `attempts` | int | NO | `0` | |
-| `progress` | jsonb | NO | `'{}'` | 消した段（行・ファイル・スナップショット・操作のログ・索引・コメント・通知）。途中からやり直す |
+| `progress` | jsonb | NO | `'{}'` | 消した段（行・ファイル・スナップショット・操作ログ・索引・コメント・通知）。途中からやり直す |
 | `last_error` | text | YES | | |
 | `completed_at` | timestamptz | YES | | |
 
@@ -168,7 +168,7 @@ erDiagram
 
 ## audit_events
 
-- 目的：ワークスペースの監査ログ。操作と同じトランザクションで追記し、ハッシュの連鎖を付けて Object Lock の S3 へ送る。ワークスペースに属さない記録は `global.platform_audit_events`。
+- 目的：ワークスペースの監査ログ。操作と同じトランザクションで追記し、ハッシュチェーンを付けて Object Lock の S3 へ送る。ワークスペースに属さない記録は `global.platform_audit_events`。
 - 正：[security.md](../security.md) の 6 節
 - DB ロール：`app` には `INSERT` だけを許し、`UPDATE`・`DELETE` を許さない。
 - パーティション：`occurred_at` の月ごと。365 日を過ぎたパーティションを `DROP` する。アーカイブは 2 年。
@@ -188,7 +188,7 @@ erDiagram
 | `ip` | inet | YES | | |
 | `user_agent` | text | YES | | |
 | `details` | jsonb | NO | `'{}'` | ID だけ。本文を含めない |
-| `prev_hash` | bytea | NO | | ワークスペースの中の直前の行のハッシュ |
+| `prev_hash` | bytea | NO | | ワークスペース内の直前の行のハッシュ |
 | `hash` | bytea | NO | | |
 
 - PK `(workspace_id, id, occurred_at)`。CHECK `actor_kind IN (...)`、`actor_kind = 'operator' OR actor_member_id IS NOT NULL`。
@@ -196,9 +196,9 @@ erDiagram
 
 ## abuse_reports
 
-- 目的：公開サイトの通報と自動の検査の結果、確認の状態。
+- 目的：公開サイトの通報と自動検査結果、確認の状態。
 - 正：[security.md](../security.md) の 8 節
-- 読み手：運用の道具が `sweeper` のロールで各シャードの未処理の行を集める。
+- 読み手：運用ツールが `sweeper` のロールで各シャードの未処理の行を集める。
 - 保持・削除：決着の 1 年後に消す（法務の確認待ちの L3 に従って見直す）。`stopping` の行は、ページがある間は消さない。消すと、止めたページが開く。
 - 規模（S1）：数万行
 
@@ -211,9 +211,9 @@ erDiagram
 | `source` | text | NO | | `user_report` / `auto_scan` |
 | `reporter_email` | text | YES | | 任意 |
 | `reason` | text | NO | | `phishing` / `malware` / `spam` / `other` |
-| `score` | numeric | YES | | 自動の検査の点数 |
+| `score` | numeric | YES | | 自動検査の点数 |
 | `state` | text | NO | `'open'` | `open` / `reviewing` / `actioned` / `dismissed` |
-| `stopping` | boolean | NO | `false` | この通報で公開を止めている。自動の検査が保留にした時と、運用者が取り下げを決めた時に真、公開を許すと決めた時に偽にする |
+| `stopping` | boolean | NO | `false` | この通報で公開を止めている。自動検査が保留にした時と、運用者が取り下げを決めた時に真、公開を許すと決めた時に偽にする |
 | `reviewed_by` | text | YES | | 運用者 |
 | `created_at` | timestamptz | NO | `now()` | |
 | `resolved_at` | timestamptz | YES | | |
@@ -245,13 +245,13 @@ erDiagram
 
 ## schema_migrations
 
-- 目的：このシャードのスキーマに当てたマイグレーション。`global.migration_ledger` に集める（[ADR-0031](../../decisions/0031-migration-rollout-by-shard-groups.md)）。
+- 目的：このシャードのスキーマに適用したマイグレーション。`global.migration_ledger` に集める（[ADR-0031](../../decisions/0031-migration-rollout-by-shard-groups.md)）。
 - 例外：テナントのデータではないので `workspace_id` と RLS を持たない。`migrator` だけが読み書きする。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `version` | text | NO | | マイグレーションの番号 |
-| `checksum` | text | NO | | 内容のハッシュ（別の内容の再適用を止める） |
+| `checksum` | text | NO | | コンテンツハッシュ（別の内容の再適用を止める） |
 | `applied_at` | timestamptz | NO | `now()` | |
 | `duration_ms` | int | NO | | |
 

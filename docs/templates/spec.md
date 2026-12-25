@@ -10,7 +10,7 @@ status: draft | approved | in-progress | done
 <!--
 正本（specs/<capability>/spec.md）では、見出し「Requirements」の下に要件を並べ、frontmatter は capability だけにする。
 差分（changes/YYMMDD-<slug>/spec.md）では、ADDED / MODIFIED / REMOVED の見出しの下に並べる。
-MODIFIED と REMOVED には、正本から写した「変更前」の本文を必ず書く。アーカイブ時に CI が正本と照合する（process.md「衝突の防止」）。
+MODIFIED と REMOVED には、正本からコピーした「変更前」の本文を必ず書く。アーカイブ時に CI が正本と照合する（process.md「衝突の防止」）。
 決定表・性質も、変更するときは同じ形で書く。
 -->
 
@@ -22,7 +22,7 @@ MODIFIED と REMOVED には、正本から写した「変更前」の本文を�
 
 ### REQ-<CAP>-001: <要件名>
 
-〈事象〉とき、システムは〈振る舞い〉しなければならない。
+〈イベント〉とき、システムは〈振る舞い〉しなければならない。
 
 #### Scenario: <シナリオ名>
 
@@ -36,7 +36,7 @@ MODIFIED と REMOVED には、正本から写した「変更前」の本文を�
 
 #### Before
 
-<正本の本文とシナリオを、そのまま写す>
+<正本の本文とシナリオを、そのままコピーする>
 
 #### After
 
@@ -50,7 +50,7 @@ MODIFIED と REMOVED には、正本から写した「変更前」の本文を�
 
 #### Before
 
-<正本の本文とシナリオを、そのまま写す>
+<正本の本文とシナリオを、そのままコピーする>
 
 ## Decision Tables
 

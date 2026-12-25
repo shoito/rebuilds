@@ -1,8 +1,8 @@
 # Data model: 照合と信託
 
-照合の実行と項目、本システムの持ち分の精算のバッチ、日本円の信託の額の計算、分別管理の日次の報告、仮勘定の案件。振る舞いは [segregation-and-reconciliation.md](../segregation-and-reconciliation.md)、方針は [ADR-0031](../../decisions/0031-point-in-time-reconciliation-with-in-flight.md)・[ADR-0032](../../decisions/0032-house-share-settlement.md)・[ADR-0033](../../decisions/0033-trust-amount-method-and-daily-top-up.md)。照合の一般の形は Stripe の [ADR-0017](../../../../stripe/docs/decisions/0017-three-way-reconciliation-with-suspense.md)。
+照合の実行と項目、本システムの持ち分の精算のバッチ、日本円の信託の額の計算、分別管理の日次報告、仮勘定の案件。振る舞いは [segregation-and-reconciliation.md](../segregation-and-reconciliation.md)、方針は [ADR-0031](../../decisions/0031-point-in-time-reconciliation-with-in-flight.md)・[ADR-0032](../../decisions/0032-house-share-settlement.md)・[ADR-0033](../../decisions/0033-trust-amount-method-and-daily-top-up.md)。照合の一般の形は Stripe の [ADR-0017](../../../../stripe/docs/decisions/0017-three-way-reconciliation-with-suspense.md)。
 
-- どの表も ledger のクラスタにあり、`packages/ledger` の照合の関数（`reconcilers`）が書く（[ADR-0001](../../decisions/0001-platform-and-stack.md) の ledger の「照合の結果」）。
+- どの表も ledger のクラスタにあり、`packages/ledger` の照合の関数（`reconcilers`）が書く（[ADR-0001](../../decisions/0001-platform-and-stack.md) の ledger の「照合結果」）。
 - 結果の行は書き換えない。取り直しは新しい実行の行にする。
 - 仮勘定への出し入れは、ここの案件の行と、`suspense_in`・`suspense_out` の仕訳（財務の 2 人の承認）の組で行う。
 
@@ -68,7 +68,7 @@ erDiagram
     }
 ```
 
-- `trust_instructions` は core（[fiat-banking.md](fiat-banking.md)）で、論理の参照である。
+- `trust_instructions` は core（[fiat-banking.md](fiat-banking.md)）で、論理参照である。
 
 ## 2. 表
 
@@ -81,7 +81,7 @@ erDiagram
 | `run_id` | `uuid` | NOT NULL | |
 | `kind` | `text` | NOT NULL | `REC-HOLD`・`REC-TRADE`・`REC-CHAIN-HOT`・`REC-CHAIN-DEPOSIT`（DOC-029）・`REC-CHAIN-COLD`・`REC-HOUSE`・`REC-BANK`・`REC-TRUST`・`REC-SEG` |
 | `asset` | `text` | NULL | |
-| `tier` | `text` | NULL | チェーンの照合の段 |
+| `tier` | `text` | NULL | チェーンの照合の段階 |
 | `block_height`・`block_hash` | `bigint`・`text` | NULL | 2 台が同じブロックを返した高さ h |
 | `as_of` | `timestamptz` | NOT NULL | 台帳を読んだ時点 |
 | `status` | `text` | NOT NULL | `matched`・`diff_retrying`（h をずらして取り直す）・`diff`・`failed` |
@@ -104,14 +104,14 @@ erDiagram
 | `item_no` | `integer` | NOT NULL | |
 | `item_kind` | `text` | NOT NULL | `pending_deposit`・`held_deposit`（記帳を止めた入金。理由を `note_code` に）・`unconfirmed_withdrawal`・`transfer_in_flight`・`sweep_in_flight`・`reversed_deposit`・`unexplained` |
 | `note_code` | `text` | NULL | 止めた理由（スクリーニングの待ち、ERC-20、2 台の食い違い）など |
-| `source_type`・`source_id` | `text`・`uuid` | NULL | 入金、出金、移し替え、集め直し |
+| `source_type`・`source_id` | `text`・`uuid` | NULL | 入金、出金、移し替え、集約 |
 | `included_height` | `bigint` | NULL | 項目が含まれたブロック。h より後は数えない |
-| `amount` | `numeric(38,0)` | NOT NULL | 期待する残高への足し方の符号つき |
+| `amount` | `numeric(38,0)` | NOT NULL | 期待する残高への足し方の符号付き |
 | `explained` | `boolean` | NOT NULL | |
 | `suspense_case_id` | `uuid` | NULL | 説明がつかず、仮勘定に置いた |
 
 - キー：PK `(run_id, item_no)`。CHECK：`(item_kind = 'unexplained') = (NOT explained)`。
-- 区分：F。保持：同上。S1 の量：1 日 数千行（記帳を待つ入金と放送の後の出金の数ほど）。
+- 区分：F。保持：同上。S1 の量：1 日 数千行（記帳を待つ入金とブロードキャストの後の出金の数ほど）。
 
 ### 2.3 `settlement_batches`
 
@@ -128,9 +128,9 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | |
 | `completed_at` | `timestamptz` | NULL | |
 
-- 暗号資産の `to_user` のバッチは、移し替えの経路が決まるまで作らない（[ADR-0037](../../decisions/0037-transfer-routes-and-warm-target.md) の仮の扱い。DOC-026）。
+- 暗号資産の `to_user` のバッチは、移し替えの経路が決まるまで作らない（[ADR-0037](../../decisions/0037-transfer-routes-and-warm-target.md) の暫定の扱い。DOC-026）。
 - キー：PK `(batch_id)`。CHECK：`amount > 0`。`direction IN ('to_user','to_house')`。
-- 不足の額と時間は分別管理の日次の報告に出す（閾値と頻度は法務の L2・L3 で見直す）。区分：F。保持：取引の記録と同じ。S1 の量：1 日 約 70 行（3 資産 × 24 回）。
+- 不足の額と時間は分別管理の日次報告に出す（閾値と頻度は法務の L2・L3 で見直す）。区分：F。保持：取引の記録と同じ。S1 の量：1 日 約 70 行（3 資産 × 24 回）。
 
 ### 2.4 `trust_calculations`
 
@@ -156,18 +156,18 @@ erDiagram
 
 ### 2.5 `segregation_reports`
 
-分別管理の日次の報告。締めの時点の照合の結果から作り、書き換えない。定義元：同 9・18 節。
+分別管理の日次報告。締めの時点の照合結果から作り、書き換えない。定義元：同 9・18 節。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `report_id` | `uuid` | NOT NULL | |
 | `business_date` | `date` | NOT NULL | |
 | `content_ref` | `text` | NOT NULL | S3 の本文（資産ごとの利用者の財産、置き場所ごとの額、精算の待ち、ネットワークにつながる額の割合、仮勘定の残高と年齢） |
-| `digest` | `bytea` | NOT NULL | 内容のハッシュ |
+| `digest` | `bytea` | NOT NULL | コンテンツハッシュ |
 | `approved_by` | `uuid` | NULL | 財務 |
 | `approved_at` | `timestamptz` | NULL | |
 
-- キー：PK `(report_id)`。UK `(business_date)`。様式と提出は法務の L2・L3・L9。区分：F。保持：報告の出力と同じ（1,826 日の仮の値）。S1 の量：1 日 1 行。
+- キー：PK `(report_id)`。UK `(business_date)`。様式と提出は法務の L2・L3・L9。区分：F。保持：報告の出力と同じ（1,826 日の暫定値）。S1 の量：1 日 1 行。
 
 ### 2.6 `suspense_cases`
 
@@ -192,4 +192,4 @@ erDiagram
 
 ## 3. 段階ごとの変化
 
-- S2：資産と板が増え、`reconciliation_runs` は資産 × 段の数で増える。形は変わらない。
+- S2：資産と板が増え、`reconciliation_runs` は資産 × 段数で増える。形は変わらない。

@@ -1,11 +1,11 @@
 # Data model: リリース
 
-[data-model.md](../data-model.md) の一部。リリースは領域の文書を持たない。次の記述から、最小の形で定めた。
+[data-model.md](../data-model.md) の一部。リリースは領域の文書を持たない。次の記述から最小構成で定めた。
 
 - ロールの表の「リリースの作成・編集」（write 以上。[identity-and-permissions.md](../identity-and-permissions.md) の 5.3 節）
 - 2FA の必須の対象の「リリースの作成者」（同 3.1 節）
 - Webhook の `release`（[api-and-webhooks.md](../api-and-webhooks.md) の 9.1 節）、通知のスレッドの種類（[notifications.md](../notifications.md) の 1 節）
-- 復元で戻すもの・消去で消す S3 の成果物（[ADR-0030](../../decisions/0030-data-retention-and-deletion.md)）、成果物のマルウェアのハッシュの照合（[security.md](../security.md) の 6 節）
+- 復元で戻すもの・消去で消す S3 の成果物（[ADR-0030](../../decisions/0030-data-retention-and-deletion.md)）、成果物のマルウェアのハッシュ照合（[security.md](../security.md) の 6 節）
 
 Packages（パッケージのレジストリ）は MVP の外なので、テーブルを持たない（[intent.md](../../intent.md) の Non-goals）。
 
@@ -46,7 +46,7 @@ erDiagram
 
 タグに付くリリース。タグそのものは Git の ref（`refs/tags/*`）が正本。
 
-- 区分：R（`contents:read`。下書きは write 以上だけ）／分割：なし／保持：論理削除の後、日次の消去。リポジトリの消去で消す／S1：500 万行
+- 区分：R（`contents:read`。下書きは write 以上だけ）／分割：なし／保持：論理削除後、日次の消去。リポジトリの消去で消す／S1：500 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -85,7 +85,7 @@ erDiagram
 | `label` | text | YES | | |
 | `content_type` | text | NO | | |
 | `size_bytes` | bigint | NO | | 2 GiB まで |
-| `digest_sha256` | bytea | YES | | アップロードの完了で書く。マルウェアのハッシュの照合に使う |
+| `digest_sha256` | bytea | YES | | アップロードの完了で書く。マルウェアのハッシュ照合に使う |
 | `s3_key` | text | NO | | `releases/{repo_id}/{release_id}/{asset_id}` |
 | `state` | text | NO | `'starter'` | `starter`（アップロード中）・`uploaded`・`quarantined` |
 | `download_count` | bigint | NO | 0 | 間引いて加算する |

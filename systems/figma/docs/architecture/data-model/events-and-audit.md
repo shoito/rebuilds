@@ -1,4 +1,4 @@
-# Data model: 出来事・無効化・監査
+# Data model: イベント・無効化・監査
 
 [data-model.md](../data-model.md) の一部。規約は、そちらの 2 節に従う。振る舞いは [comments-and-notifications.md](../comments-and-notifications.md) の 5 節、[security.md](../security.md) の 6・7 節、[ADR-0028](../../decisions/0028-realtime-metadata-subscriptions.md)、[ADR-0031](../../decisions/0031-org-acl-version-and-connection-revalidation.md)、[ADR-0045](../../decisions/0045-audit-log-and-data-lifecycle.md) を正とする。
 
@@ -10,7 +10,7 @@
 | `audit_events` | `app` | 内（追記だけ。`audit_exporter` は全行） | `app` が書く |
 | `operator_audit_events` | `global` | 外（追記だけ） | 運用者の画面が書く |
 | `audit_export_checkpoints` | `global` | 外 | `audit_exporter` |
-| `legal_holds` | `app` | 内 | 運用者の画面（組織の文脈で） |
+| `legal_holds` | `app` | 内 | 運用者の画面（組織のコンテキストで） |
 
 ## 1. ER 図
 
@@ -91,13 +91,13 @@ README の「transactional outbox → SQS」（[architecture/README.md](../READM
 ```
 業務のトランザクション ── INSERT outbox ──▶ COMMIT
 Relay（relay ロール）：SELECT … ORDER BY id LIMIT 500 FOR UPDATE SKIP LOCKED
-  ├─ 制御の出来事 → Valkey の pub/sub（ctl:org:{org_id}・ctl:acct:{account_id}・ctl:global）→ Gateway・Realtime
-  ├─ 仕事の出来事 → SQS（notify・search-index・webhook-delivery など）→ Worker
+  ├─ 制御のイベント → Valkey の pub/sub（ctl:org:{org_id}・ctl:acct:{account_id}・ctl:global）→ Gateway・Realtime
+  ├─ 仕事のイベント → SQS（notify・search-index・webhook-delivery など）→ Worker
   └─ 送れたら DELETE
 ```
 
 - 配送は少なくとも 1 回。受け手は `(event_type, payload の ID)` で重複を除く。
-- 出来事の種類と中身、どこへ送るかは [stores.md](stores.md) の 5 節。
+- イベントの種類と中身、どこへ送るかは [stores.md](stores.md) の 5 節。
 
 ### outbox
 
@@ -119,7 +119,7 @@ Relay（relay ロール）：SELECT … ORDER BY id LIMIT 500 FOR UPDATE SKIP LO
 
 ### global_outbox
 
-組織に属さない出来事（`session.revoked`、`plugin.blocklisted`、`account.anonymized`）。形は `outbox` から `org_id` を除いたもの。
+組織に属さないイベント（`session.revoked`、`plugin.blocklisted`、`account.anonymized`）。形は `outbox` から `org_id` を除いたもの。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -176,7 +176,7 @@ Realtime の無効化の outbox（ADR-0028）。購読の対象の表の AFTER I
 - 主キー：`(org_id, id)`。
 - 分割：`RANGE (id)`、1 か月（UUIDv7 の時刻の範囲）。1 年を過ぎたパーティションを落とす。
 - 追記だけ：`app` には INSERT だけを与える。UPDATE・DELETE をトリガーでも拒否する。
-- 索引：`(org_id, id DESC)`（組織の管理者の画面と CSV）、`(org_id, resource_type, resource_id, id DESC)`（資源ごとの履歴）。
+- 索引：`(org_id, id DESC)`（組織の管理者の画面と CSV）、`(org_id, resource_type, resource_id, id DESC)`（リソースごとの履歴）。
 - アーカイブ：この表自身を outbox として読む（data-model.md の 9.1 節の D-11）。`audit_exporter` が `id` の順に読み、log-archive の S3（Object Lock）へ送り、位置を `audit_export_checkpoints` に書く。
 - 間引き：`file.opened` は利用者・ファイルごとに 1 時間に 1 回（Valkey の印で間引く）。
 - S1 の規模：1 日約 50 万行、1 年で約 1.8 億行（仮定）。
@@ -205,13 +205,13 @@ Realtime の無効化の outbox（ADR-0028）。購読の対象の表の AFTER I
 
 ### audit_export_checkpoints
 
-監査のアーカイブの送り出しの位置。
+監査のアーカイブのデータ転送の位置。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `stream` | `text` | NO | | `audit_events`・`operator_audit_events` |
 | `last_id` | `uuid` | NO | | 送った最後の `id` |
-| `last_batch_sha256` | `bytea` | YES | | 前のバッチのハッシュ（アーカイブの鎖） |
+| `last_batch_sha256` | `bytea` | YES | | 前のバッチのハッシュ（アーカイブのチェーン） |
 | `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(stream)`。S1 の規模：2 行。
@@ -219,19 +219,19 @@ Realtime の無効化の outbox（ADR-0028）。購読の対象の表の AFTER I
 
 ### legal_holds
 
-リーガルホールド。印のある組織・ファイルは、掃除と削除のジョブが飛ばす（[security.md](../security.md) の 7 節）。使う条件は法務の確認待ち。
+リーガルホールド。印のある組織・ファイルは、掃除と削除ジョブが飛ばす（[security.md](../security.md) の 7 節）。使う条件は法務の確認待ち。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `org_id`・`id` | `uuid` | NO | | 主キー |
 | `scope` | `text` | NO | | `org`・`file` |
 | `resource_id` | `uuid` | NO | | `org` なら `org_id`、`file` なら `file_id` |
-| `reason` | `text` | NO | | 内部の分類と依頼の番号。ファイルの中身を書かない |
+| `reason` | `text` | NO | | 内部の分類と依頼番号。ファイルの中身を書かない |
 | `created_by` | `text` | NO | | 運用者の ID |
 | `created_at` | `timestamptz` | NO | `now()` | |
 | `released_at`・`released_by` | `timestamptz`・`text` | YES | | |
 
 - 主キー：`(org_id, id)`。
 - CHECK：`scope IN ('org','file')`、`scope <> 'org' OR resource_id = org_id`。
-- 索引：`(org_id, scope, resource_id) WHERE released_at IS NULL`（削除・掃除のジョブが最初に確かめる）。
+- 索引：`(org_id, scope, resource_id) WHERE released_at IS NULL`（削除・掃除ジョブが最初に確認する）。
 - S1 の規模：数十行。

@@ -7,8 +7,8 @@ date: 2026-10-10
 
 ## Context
 
-- [ADR-0008](0008-fingerprinting-and-match-engine.md) は、一致ごとに参照の方針（地域ごとのブロック・収益化・追跡）を当て、複数の一致を決定表で 1 つにする（ブロックが最も強い）と決めた。[architecture/design-log.md](../architecture/design-log.md) の「2026-10-10：既定案」は、収益化の一致が複数あれば区間の長さで分けると決めた。
-- 本家の方針は国・地域ごとに変えられる（[How Content ID works](https://support.google.com/youtube/answer/2797370)、2026-10-10 に確認）。重なりの分け方と異議の間の収益の扱いは公式の資料で確かめられなかった（**未検証**）。
+- [ADR-0008](0008-fingerprinting-and-match-engine.md) は、一致ごとに参照の方針（地域ごとのブロック・収益化・追跡）を適用し、複数の一致を決定表で 1 つにする（ブロックが最も強い）と決めた。[architecture/design-log.md](../architecture/design-log.md) の「2026-10-10：既定案」は、収益化の一致が複数あれば区間の長さで分けると決めた。
+- 本家の方針は国・地域ごとに変えられる（[How Content ID works](https://support.google.com/youtube/answer/2797370)、2026-10-10 に確認）。重なりの分け方と異議の間の収益の扱いは公式資料で確認できなかった（**未検証**）。
 - 録音の権利者と楽曲の権利者が、同じ区間に重なって申し立てることがある。
 - 異議の結末が出るまで、どちらの収益か決まらない。
 
@@ -18,31 +18,31 @@ date: 2026-10-10
 
 1. **1 秒ごとに、その秒を覆う権利者で等しく分け、覆われない秒は創作者**
 2. 申し立てごとの区間の長さの比で分ける（重なりを数え直さない）
-3. 1 つでも収益化の申し立てがあれば全部を権利者へ
+3. 1 つでも収益化の申し立てがあればすべてを権利者へ
 
 異議の間：
 
 - a. **権利者の分け前を預かりに入れ、結末で移す**
-- b. 異議の間も権利者に払う
+- b. 異議の間も権利者に支払う
 
 ## Decision
 
 1 と a を採用する。詳細は [copyright-claims-and-disputes.md](../architecture/copyright-claims-and-disputes.md) の 4・6 節。
 
-- 方針：`{territories, kinds, min_match_s, min_share} → action` の規則の列。地域ごとに上から最初に当たった規則。当たらなければ `track`。許可のチャンネルの一覧を持てる。
+- 方針：`{territories, kinds, min_match_s, min_share} → action` の規則の列。地域ごとに上から最初に当たった規則。当たらなければ `track`。許可のチャンネル一覧を持てる。
 - 申し立ては `(video_id, asset_id)` ごとに 1 つにまとめる。
 - 決定表（DT-CLM-001）：申し立てなし → `none`、`block`（衝突・許可でない）→ `block`、`monetize`（同）→ `monetize`、他 → `track`。
-- `publish_gate`：配信する全部の地域で `block` なら `block`。一部の地域だけなら `publish` にして `playable()` の入力で止める。
+- `publish_gate`：配信するすべての地域で `block` なら `block`。一部の地域だけなら `publish` にして `playable()` の入力で止める。
 - 分け方：秒 `t` を覆う収益化の申し立ての集合 `C(t)` で等しく分ける。重みの和は動画の秒の数。日ごとに重みを作る。端数は最大剰余。
-- 預かり：`disputed`・`reinstated`・`appealed`・`takedown_requested` の間、その権利者の分け前を `claim_escrow:{claim_id}` に入れ、権利者の勝ちなら権利者へ、外れなら創作者へ移す。移すのは毎日の作業で、終わった申し立ての残りがなくなるまで続ける。
+- 預かり：`disputed`・`reinstated`・`appealed`・`takedown_requested` の間、その権利者の分け前を `claim_escrow:{claim_id}` に入れ、権利者の勝ちなら権利者へ、外れなら創作者へ移す。移すのは日次ジョブで、終わった申し立ての残りがなくなるまで続ける。
 
-> 2026-12-24 の注記：前は、結末の時に 1 回だけ移していた。収益の計上は 3 日後なので、結末の後に入った分が預かりに残り、だれにも支払われなかった（使い捨てのモデルで確かめた。[copyright-claims-and-disputes.md](../architecture/copyright-claims-and-disputes.md) の 6.3 節）。
+> 2026-12-24 の注記：前は、結末の時に 1 回だけ移していた。収益の計上は 3 日後なので、結末の後に入った分が預かりに残り、誰にも支払われなかった（使い捨てのモデルで確認した。[copyright-claims-and-disputes.md](../architecture/copyright-claims-and-disputes.md) の 6.3 節）。
 
 ### 他の案を選ばなかった理由
 
 - **2（区間の比）**：重なった区間を 2 回数え、創作者の分が負になりうる。
-- **3（全部を権利者へ）**：10 秒の一致で 1 時間の動画の収益を全部取ることになり、創作者に不公平。
-- **b（異議の間も払う）**：異議で取り消された申し立ての収益を取り戻す手続きが要る。
+- **3（すべてを権利者へ）**：10 秒の一致で 1 時間の動画の収益をすべて取ることになり、創作者に不公平。
+- **b（異議の間も支払う）**：異議で取り消された申し立ての収益を取り戻す手続きが必要である。
 
 ## Consequences
 
@@ -51,9 +51,9 @@ date: 2026-10-10
   - 異議の結末に従って、収益が正しい相手に届く。
 - 引き受けるコスト：
   - 動画ごと・日ごとの重みの表を持つ。
-  - 預かりの勘定が増え、台帳の照合の対象になる。
+  - 預かりの勘定が増え、台帳の照合対象になる。
 
 ## Confirmation
 
 - PROP-CLM-001・002・005、DT-CLM-001・003。
-- 6.2 節の例を、収益の分配の参照の実装（[monetization-and-payouts.md](../architecture/monetization-and-payouts.md)）と同じ試験のベクトルにする。
+- 6.2 節の例を、収益の分配の参照実装（[monetization-and-payouts.md](../architecture/monetization-and-payouts.md)）と同じテストベクトルにする。

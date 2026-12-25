@@ -26,7 +26,7 @@ export function play({ subject, designs, model, stages, moves, wrongs, fine, car
     <div id="why"></div>
     <div class="turn">
       <div><h3 id="ask"></h3><div id="choices"></div><div class="undo"><button type="button" id="back">1 つ戻す</button><button type="button" id="reset">はじめから</button></div></div>
-      <div class="actions"><button type="button" id="sweep">全部の順番を試す</button><button type="button" id="next"></button></div>
+      <div class="actions"><button type="button" id="sweep">すべての順番を試す</button><button type="button" id="next"></button></div>
       <div><h3>ここまでに起きたこと</h3><ol id="log"></ol></div>
     </div>`);
 

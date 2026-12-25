@@ -173,7 +173,7 @@ erDiagram
     }
 ```
 
-## 2. テナントの外の表
+## 2. テナント外の表
 
 RLS を持たない。開発者コンソールのモジュールと、配送・認可のサービス関数だけが触れる。テナントのデータ（本文など）を持たない。S3 ではセルの外（アイデンティティ面）に置き、各セルへ読み取り専用で複製する（[apps.md](../apps.md) の 18.2 節）。
 
@@ -211,15 +211,15 @@ RLS を持たない。開発者コンソールのモジュールと、配送・�
 
 ### app_credentials
 
-アプリの秘密。KMS の `apps` キーでエンベロープ暗号化する（ADR-0017 の 2026-09-28 の注記）。
+アプリシークレット。KMS の `apps` キーでエンベロープ暗号化する（ADR-0017 の 2026-09-28 の注記）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `app_id` | `uuid` | NO | | 主キー |
-| `signing_secret_enc` | `bytea` | NO | | 署名の秘密（`whsec_` の形、24〜64 バイト） |
-| `previous_signing_secret_enc` | `bytea` | YES | | 入れ替え中の旧い秘密。両方で署名する |
+| `signing_secret_enc` | `bytea` | NO | | 署名シークレット（`whsec_` の形、24〜64 バイト） |
+| `previous_signing_secret_enc` | `bytea` | YES | | 入れ替え中の旧いシークレット。両方で署名する |
 | `previous_signing_secret_expires_at` | `timestamptz` | YES | | 24 時間後 |
-| `previous_client_secret_hash` | `bytea` | YES | | 旧い `client_secret` のハッシュ。トークンのエンドポイントを包むハンドラーが照合する（[apps.md](../apps.md) の 14.3 節） |
+| `previous_client_secret_hash` | `bytea` | YES | | 旧い `client_secret` のハッシュ。トークンのエンドポイントをラップするハンドラが照合する（[apps.md](../apps.md) の 14.3 節） |
 | `previous_client_secret_expires_at` | `timestamptz` | YES | | 24 時間後 |
 | `updated_at` | `timestamptz` | NO | `now()` | |
 
@@ -270,11 +270,11 @@ RLS を持たない。開発者コンソールのモジュールと、配送・�
 
 ### app_delivery_attempts
 
-開発者コンソールに見せる、配送のメタデータ。本文を持たない（ADR-0033 の 5）。
+開発者コンソールに表示する、配送のメタデータ。本文を持たない（ADR-0033 の 5）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `id` | `uuid` | NO | `uuidv7()` | 分割キー |
+| `id` | `uuid` | NO | `uuidv7()` | パーティションキー |
 | `app_id` | `uuid` | NO | | |
 | `installation_id` | `uuid` | NO | | 他のテナントの ID だが、中身を持たない |
 | `event_id` | `uuid` | NO | | |
@@ -288,7 +288,7 @@ RLS を持たない。開発者コンソールのモジュールと、配送・�
 - 分割：`RANGE (id)`、1 日。7 日を過ぎたパーティションを落とす。
 - S1 の規模：1 日約 500 万行、常に約 3,500 万行。
 
-## 3. テナントの中の表
+## 3. テナント内の表
 
 ### app_installations
 
@@ -307,7 +307,7 @@ RLS を持たない。開発者コンソールのモジュールと、配送・�
 
 - 主キー：`(workspace_id, id)`。一意：`UNIQUE (workspace_id, app_id)`（I-20）、`UNIQUE (workspace_id, bot_member_id)`。
 - 外部キー：`app_id` → `apps`、`(app_id, manifest_version)` → `app_manifest_versions`、`(workspace_id, bot_member_id)` → `members`（`members.installation_id` と循環するので `DEFERRABLE INITIALLY DEFERRED`）。
-- 索引：`(app_id) WHERE state = 'active'`（運用者がアプリを止めた時に、各ワークスペースの管理者へ知らせる。ワークスペースをまたぐので、ジョブが `app_list_active_installations(app_id)` で引く）。
+- 索引：`(app_id) WHERE state = 'active'`（運用者がアプリを止めた時に、各ワークスペースの管理者へ通知する。ワークスペースをまたぐので、ジョブが `app_list_active_installations(app_id)` で引く）。
 - アンインストールしても行は残す（`uninstalled`）。ワークスペースの消去で消える。
 - S1 の規模：数万行。
 
@@ -388,7 +388,7 @@ RLS を持たない。開発者コンソールのモジュールと、配送・�
 | `workspace_id` | `uuid` | NO | | |
 | `command` | `text` | NO | | `/` から始まる小文字 |
 | `installation_id` | `uuid` | NO | | 割り当てたインストール |
-| `description`、`usage_hint` | `text` | YES | | マニフェストから写す |
+| `description`、`usage_hint` | `text` | YES | | マニフェストからコピーする |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, command)`（I-19）。同じ名前を持つアプリが後から入っても、割り当ては変えない（管理者が選ぶ）。
@@ -403,7 +403,7 @@ RLS を持たない。開発者コンソールのモジュールと、配送・�
 | `installation_id` | `uuid` | NO | | |
 | `channel_id` | `uuid` | NO | | 投稿先 |
 | `secret_hash` | `bytea` | NO | | |
-| `previous_secret_hash` | `bytea` | YES | | 入れ替え中の旧い秘密 |
+| `previous_secret_hash` | `bytea` | YES | | 入れ替え中の旧いシークレット |
 | `previous_secret_expires_at` | `timestamptz` | YES | | 1 時間後 |
 | `created_by_member_id` | `uuid` | NO | | |
 | `created_at` | `timestamptz` | NO | `now()` | |
@@ -444,7 +444,7 @@ Events API の配送（[apps.md](../apps.md) の 7.3 節）。
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `workspace_id`、`installation_id` | `uuid` | NO | | |
-| `event_id` | `uuid` | NO | | 配送の ID（アプリに送る `event_id`）。分割キー |
+| `event_id` | `uuid` | NO | | 配送の ID（アプリに送る `event_id`）。パーティションキー |
 | `event_type` | `text` | NO | | |
 | `channel_id` | `uuid` | YES | | |
 | `seq` | `bigint` | YES | | |
@@ -470,7 +470,7 @@ Events API の配送（[apps.md](../apps.md) の 7.3 節）。
 | `workspace_id` | `uuid` | NO | | |
 | `principal_id` | `uuid` | NO | | ボットならインストール、ユーザーのトークンならメンバー |
 | `key` | `text` | NO | | 255 文字まで |
-| `request_hash` | `bytea` | NO | | 要求の中身のハッシュ |
+| `request_hash` | `bytea` | NO | | リクエストのコンテンツハッシュ |
 | `status` | `text` | NO | `'processing'` | `processing` / `completed` |
 | `response_status` | `smallint` | YES | | |
 | `response_body` | `jsonb` | YES | | |

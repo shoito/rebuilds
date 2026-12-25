@@ -227,7 +227,7 @@ erDiagram
 | `email` | `text` | NO | | 小文字に正規化 |
 | `roles` | `uuid[]` | NO | `'{}'` | `organization_roles.id` |
 | `connection_id` | `uuid` | YES | | |
-| `client_id` | `text` | NO | | 招待のリンクのアプリ |
+| `client_id` | `text` | NO | | 招待リンクのアプリ |
 | `ticket_hash` | `bytea` | NO | | SHA-256 |
 | `inviter` | `text` | NO | | 招待した人の表示名 |
 | `expires_at` | `timestamptz` | NO | | 既定 7 日、最大 30 日 |
@@ -277,8 +277,8 @@ erDiagram
 | `id` | `uuid` | NO | `uuidv7()` | |
 | `action_id` | `uuid` | NO | | |
 | `number` | `integer` | NO | | Action の中の 1, 2, 3 … |
-| `code` | `text` | NO | | テナントのコード（秘密を入れない。ビルドの成果物にも入れない） |
-| `dependencies` | `jsonb` | NO | `'[]'` | 解決した具体のバージョン（10 個まで） |
+| `code` | `text` | NO | | テナントのコード（シークレットを入れない。ビルドの成果物にも入れない） |
+| `dependencies` | `jsonb` | NO | `'[]'` | 解決した具体的なバージョン（10 個まで） |
 | `status` | `text` | NO | `'draft'` | `draft`・`built`・`deployed`・`failed` |
 | `bundle_s3_key` | `text` | YES | | actions のアカウントの S3 |
 | `bundle_sha256` | `bytea` | YES | | |
@@ -303,7 +303,7 @@ erDiagram
 
 - 主キー：`(tenant_id, action_id, name)`。Action に 30 まで。読み取りの API は名前だけを返す。
 
-> 2026-09-28 の統合：extensibility の 14 節の列に `data_key_version` がなかった。復号に要るので足した。
+> 2026-09-28 の統合：extensibility の 14 節の列に `data_key_version` がなかった。復号に必要なので追加した。
 
 ### trigger_bindings
 
@@ -330,8 +330,8 @@ erDiagram
 | `tenant_id` | `uuid` | NO | | |
 | `id` | `uuid` | NO | `uuidv7()` | |
 | `trigger` | `text` | NO | | |
-| `results` | `jsonb` | NO | | Action ごとの時間・エラー・256 文字のログ（秘密の値は伏せる） |
+| `results` | `jsonb` | NO | | Action ごとの時間・エラー・256 文字のログ（シークレットの値はマスクする） |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(tenant_id, id)`。分割：`RANGE (id)` で 1 日ごと。10 日を過ぎたパーティションを `DROP`。
-- 認証のイベントのログの `details.execution_id` から引く。
+- 認証イベントログの `details.execution_id` から引く。

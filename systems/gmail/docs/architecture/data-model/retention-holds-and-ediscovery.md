@@ -7,10 +7,10 @@
 | `retention_rules` | directory `public` | `admin-api` |
 | `matters`・`matter_members`・`matter_scope`・`holds`・`matter_searches`・`exports` | directory `public` | `admin-api`（X7 のロール）、`ediscovery-exporter` |
 | `legal_preservations` | directory `public` | `lawful-access`（X10。**法務の L4 まで無効**） |
-| `preserved_messages` | メールボックスのシャード `public` | `mailstore`（消す時の移し、評価し直し） |
+| `preserved_messages` | メールボックスのシャード `public` | `mailstore`（消す時の移行、再評価） |
 
 - 保留を掛けても、メールボックスの行には触れない。効くのは消す時だけ（[ADR-0053](../../decisions/0053-retention-rules-holds-and-preservation.md)）。
-- 保全の行・`archived` のアカウント・保留のある案件がある間は、TRK と包んだ鍵の残る KEK を破棄しない（`tenants.state = 'erasure_blocked'`）。
+- 保全の行・`archived` のアカウント・保留のある案件がある間は、TRK とラップした鍵の残る KEK を破棄しない（`tenants.state = 'erasure_blocked'`）。
 - 案件・保留・検索・閲覧・書き出しの操作は、`audit_events`（`tenant_ediscovery`）に先に書き、書けなければ操作しない。
 
 ## 1. ER 図
@@ -104,7 +104,7 @@ erDiagram
 ```
 
 - `holds }o--o{ preserved_messages`：保全の行は当たる保留の ID を `hold_ids` に持つ（配列。外部キーを張らない）。保留を外すと評価し直しで配列から外し、空で規則にも当たらなければ行を消す。
-- `matter_searches ||--o{ exports`：書き出しは 1 つの検索の結果から作る（`search_id` は任意。範囲全体の書き出しは NULL）。
+- `matter_searches ||--o{ exports`：書き出しは 1 つの検索結果から作る（`search_id` は任意。範囲全体の書き出しは NULL）。
 
 ## 2. 表
 
@@ -123,7 +123,7 @@ erDiagram
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, rule_id)`。UK `(tenant_id) WHERE is_default`（既定は 1 つ）。
-- CHECK：`days BETWEEN 1 AND 36500`、`after IN (…)`、`NOT is_default OR (scope->>'kind' = 'org' AND label_cond = 'any')`。個別の規則は 100 まで（トリガー）。個人のテナントには置かない（`admin-api` が拒む）。
+- CHECK：`days BETWEEN 1 AND 36500`、`after IN (…)`、`NOT is_default OR (scope->>'kind' = 'org' AND label_cond = 'any')`。個別の規則は 100 まで（トリガー）。個人のテナントには置かない（`admin-api` が拒否する）。
 - 評価は `retention_decision(message, holds, rules, now)` の 1 つの関数（DT-RET-001）。S1 の量：約 2 万行。
 
 ### 2.2 `matters`・`matter_members`・`matter_scope`
@@ -160,7 +160,7 @@ erDiagram
 | `target_kind` | `text` | NOT NULL | — | `account`・`ou`（OU の部分木。今と将来のメンバー） |
 | `target_id` | `uuid` | NOT NULL | — | |
 
-- キー：PK `(tenant_id, matter_id, target_kind, target_id)`。範囲の外のアカウントは検索に出さない。S1 の量：3 表あわせて数万行。
+- キー：PK `(tenant_id, matter_id, target_kind, target_id)`。範囲外のアカウントは検索に出さない。S1 の量：3 表あわせて数万行。
 
 ### 2.3 `holds`
 
@@ -170,20 +170,20 @@ erDiagram
 | `matter_id` | `uuid` | NOT NULL | — | |
 | `scope` | `jsonb` | NOT NULL | — | アカウントの一覧か OU の部分木 |
 | `date_from`・`date_to` | `timestamptz` | NULL | — | 受け付けの日付の範囲 |
-| `ir_enc` | `bytea` | NULL | — | 条件の IR（`SearchIr` v1）を案件の鍵で暗号化。NULL は条件なし（アカウントの全部） |
+| `ir_enc` | `bytea` | NULL | — | 条件の IR（`SearchIr` v1）を案件の鍵で暗号化。NULL は条件なし（アカウントのすべて） |
 | `notify_custodian` | `boolean` | NOT NULL | `false` | 枠だけ（法務の L4・L6・L7） |
-| `effective_at` | `timestamptz` | NOT NULL | `now() + interval '60 seconds'` | 効き始め（キャッシュの 30 秒の後） |
+| `effective_at` | `timestamptz` | NOT NULL | `now() + interval '60 seconds'` | 効き始め（キャッシュの 30 秒後） |
 | `state` | `text` | NOT NULL | `'active'` | `active`・`released` |
 | `version` | `bigint` | NOT NULL | — | 組織の保留のバージョン（outbox `holds.changed`） |
 | `created_by` | `uuid` | NOT NULL | — | |
 | `created_at`・`released_at` | `timestamptz` | | | |
 
 - キー：PK `(tenant_id, hold_id)`。FK → `matters`。
-- 索引：`(tenant_id, state)` — シャードの `mailstore` の保留のキャッシュ（組織の `active` の保留の全部）。
+- 索引：`(tenant_id, state)` — シャードの `mailstore` の保留のキャッシュ（組織の `active` の保留のすべて）。
 - CHECK：`state IN (…)`、`date_to IS NULL OR date_from IS NULL OR date_from < date_to`。案件の `closed` で `released` にする。
 - directory が止まって保留が読めないときは消さない（[ADR-0053](../../decisions/0053-retention-rules-holds-and-preservation.md)）。S1 の量：数千行。
 
-### 2.4 `matter_searches`（この工程で足した。D-13）
+### 2.4 `matter_searches`（この工程で追加した。D-13）
 
 eDiscovery の検索の記録。結果の本体は S3 `ediscovery/<tenant_id>/<matter_id>/results/<search_id>`（`message_id` の一覧。[stores.md](stores.md) の 3.7 節）。
 
@@ -214,8 +214,8 @@ eDiscovery の検索の記録。結果の本体は S3 `ediscovery/<tenant_id>/<m
 | `state` | `text` | NOT NULL | `'requested'` | `requested`・`approved`・`rejected`・`running`・`ready`・`failed`・`expired`（[retention-and-ediscovery.md](../retention-and-ediscovery.md) の 7.3 節） |
 | `failure_code` | `text` | NULL | — | |
 | `message_count`・`total_bytes` | `bigint` | NULL | — | 1 回 100 万通・100 GB まで |
-| `key_shown_at` | `timestamptz` | NULL | — | 書き出しの鍵を担当に 1 回だけ見せた時刻（鍵は持たない） |
-| `manifest_sha256` | `bytea` | NULL | — | 目録の SHA-256（証拠の連続性） |
+| `key_shown_at` | `timestamptz` | NULL | — | 書き出しの鍵を担当に 1 回だけ表示した時刻（鍵は持たない） |
+| `manifest_sha256` | `bytea` | NULL | — | カタログの SHA-256（証拠の連続性） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `ready_at`・`expires_at` | `timestamptz` | NULL | — | 準備から 15 日 |
 
@@ -231,7 +231,7 @@ eDiscovery の検索の記録。結果の本体は S3 `ediscovery/<tenant_id>/<m
 | --- | --- | --- | --- | --- |
 | `tenant_id`・`account_id`・`message_id` | `uuid` | NOT NULL | — | 元のメッセージの行の ID |
 | `blob_id` | `uuid` | NOT NULL | — | `hold:<tenant_id>:<message_id>` の参照で残す |
-| `prefix_headers` | `bytea` | NOT NULL | — | 前置き（area の `prefix`） |
+| `prefix_headers` | `bytea` | NOT NULL | — | プレフィックス（area の `prefix`） |
 | `view_edits` | `bytea` | NULL | — | 書き出しに編集の表を添える |
 | `part_tree` | `bytea` | NOT NULL | — | 保留の IR の評価と表示 |
 | `subject`・`from_addr` | `text` | | — | C3（eDiscovery のヘッダーの要約） |
@@ -260,8 +260,8 @@ eDiscovery の検索の記録。結果の本体は S3 `ediscovery/<tenant_id>/<m
 | --- | --- | --- | --- | --- |
 | `tenant_id`・`preservation_id` | `uuid` | NOT NULL | `preservation_id` は `uuidv7()` | |
 | `account_id` | `uuid` | NOT NULL | — | 1 つのアカウントだけ |
-| `request_ref` | `text` | NOT NULL | — | 法務の請求の番号 |
-| `approvals` | `jsonb` | NOT NULL | — | 法務と Ops の 2 人の承認の記録の ID |
+| `request_ref` | `text` | NOT NULL | — | 法務の請求番号 |
+| `approvals` | `jsonb` | NOT NULL | — | 法務と Ops の 2 人の承認記録の ID |
 | `date_from`・`date_to` | `timestamptz` | NULL | — | |
 | `state` | `text` | NOT NULL | `'active'` | `active`・`released` |
 | `created_at`・`released_at` | `timestamptz` | | | |

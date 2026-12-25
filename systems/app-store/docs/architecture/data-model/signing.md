@@ -2,9 +2,9 @@
 
 開発者の証明書、署名の記録、署名者の名簿。振る舞いは [signing-and-keys.md](../signing-and-keys.md)。鍵そのものは表に置かない（HSM の中だけ）。
 
-- `signing-prod` の 2 つの表は、`prod` のどの役割からも書けない。`signing-service` は `catalog` を専用のビューで読むだけである（DT-OPS-001 の経路 5）。
-- 2 つの表は、`signing-prod` の中の専用の小さな Aurora PostgreSQL に置く。`prod` と共有しない。大阪に Global Database の二次を置き、1 分ごとに両方の地域の消せない S3 に写す（2026-12-23 に決めた。DOC-066）。S3 だけでは連番と一意を守れず、DynamoDB では制約をアプリの側で持つことになる。
-- 二次も S3 も遅れて写る。大阪に切り替えた時に失った行は、KMS の使用の記録と、配った一覧・目録から補う。
+- `signing-prod` の 2 つの表は、`prod` のどの役割からも書けない。`signing-service` は `catalog` を専用ビューで読むだけである（DT-OPS-001 の経路 5）。
+- 2 つの表は、`signing-prod` の中の専用の小さな Aurora PostgreSQL に置く。`prod` と共有しない。大阪に Global Database のセカンダリを置き、1 分ごとに両方の地域の消せない S3 にコピーする（2026-12-23 に決めた。DOC-066）。S3 だけでは連番と一意を守れず、DynamoDB では制約をアプリ側で持つことになる。
+- 二次も S3 も遅れて複製される。大阪に切り替えた時に失った行は、KMS の使用の記録と、配った一覧・マニフェストから補う。
 
 ## 1. ER 図
 
@@ -69,13 +69,13 @@ erDiagram
 
 ## 2. 表
 
-見出しの下の行は、置き場所、書く者、区分（[data-model.md](../data-model.md) の 3.5 節）、量（S1、想定）、保持である。`created_at` は全部の表にあり、下の表では省く。
+見出しの下の行は、置き場所、書き込み元、区分（[data-model.md](../data-model.md) の 3.5 節）、量（S1、想定）、保持である。`created_at` はすべての表にあり、下の表では省く。
 
 ### 2.1 `developer_certificates`
 
 開発者の証明書。
 
-- 置き場所：`catalog`。書く者：`developer-portal`。区分：public。
+- 置き場所：`catalog`。書き込み元：`developer-portal`。区分：public。
 - 量：約 10 万行。保持：失効から 7 年。
 
 | 列 | 型 | NULL | 説明 |
@@ -96,14 +96,14 @@ erDiagram
 
 ### 2.2 `signing_ledger`
 
-署名の記録。**署名の前に**書く。書けなければ署名しない。
+署名の記録。**署名前に**書く。書けなければ署名しない。
 
-- 置き場所：`signing-prod` のアカウント。書く者：`signing-service`。区分：audit。
-- 量：約 1.3 万行/日（目録 1.2 万、停止の頭の 1 時間ごとの出し直し、証明書など）。領収と権利の証明を除く。保持：7 年。大阪の二次と、東京と大阪の S3 に写す。
+- 置き場所：`signing-prod` のアカウント。書き込み元：`signing-service`。区分：audit。
+- 量：約 1.3 万行/日（マニフェスト 1.2 万、停止のヘッドの 1 時間ごとの出し直し、証明書など）。領収と権利の証明を除く。保持：7 年。大阪の二次と、東京と大阪の S3 にコピーする。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
-| `signing_seq` | `bigint` | 不可 | 主キー。連番。欠けは照合で見つける。`failover` の行に書いた範囲の欠けだけは、切り替えによるもの（[ADR-0098](../../decisions/0098-osaka-recovery-with-stop-path-first.md)） |
+| `signing_seq` | `bigint` | 不可 | 主キー。連番。欠落は照合で見つける。`failover` の行に書いた範囲の欠落だけは、切り替えによるもの（[ADR-0098](../../decisions/0098-osaka-recovery-with-stop-path-first.md)） |
 | `purpose` | `text` | 不可 | `manifest`・`stoplist`・`developer_cert`・`store_registry`・`trust_bundle`・`failover` |
 | `subject_ref` | `text` | 不可 | 提出、`(epoch, seq)`、証明書の ID など |
 | `evidence_hash` | `bytea` | 不可 | 承認の署名と記録を正規化したハッシュ |
@@ -114,7 +114,7 @@ erDiagram
 | `skipped_from`・`skipped_to` | `bigint` | 可 | `failover` の行だけ。飛ばした番号の範囲 |
 | `refusal_code` | `text` | 可 | DT-KEY-003 のどの証拠が欠けたか |
 | `signature_object_key` | `text` | 可 | 署名した結果。同じ依頼には同じ結果を返す |
-| `prev_hash`・`row_hash` | `bytea` | 不可 | 鎖 |
+| `prev_hash`・`row_hash` | `bytea` | 不可 | チェーン |
 
 - 一意：`(purpose, statement_hash) WHERE result='signed'`。
 - 追記だけ。
@@ -124,28 +124,28 @@ erDiagram
 
 署名してよい人の名簿。
 
-- 置き場所：`signing-prod` のアカウント。書く者：`signing-service`。区分：audit。
+- 置き場所：`signing-prod` のアカウント。書き込み元：`signing-service`。区分：audit。
 - 量：約 200 行。保持：7 年。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `signer_id` | `text` | 不可 | 主キー |
 | `role` | `text` | 不可 | 主キー。`reviewer`・`trust_safety`・`security`・`business`・`store_registry_approver` |
-| `valid_from` | `timestamptz` | 不可 | 主キー。足してから 24 時間後 |
+| `valid_from` | `timestamptz` | 不可 | 主キー。追加してから 24 時間後 |
 | `public_key` | `bytea` | 不可 | パスキーの公開鍵 |
 | `removed_at` | `timestamptz` | 可 | 外すのはすぐ効く |
 | `approved_by` | `text[]` | 不可 | セキュリティの 2 人 |
 
-- 追記と `removed_at` の更新だけ。`catalog` の名簿の写しを、署名の確かめに使わない。
+- 追記と `removed_at` の更新だけ。`catalog` の名簿のコピーを署名の検証に使わない。
 
-## 3. 署名の境界の外の状態
+## 3. 署名の境界外の状態
 
-| 置き場所 | 中身 | 書く者 |
+| 置き場所 | 中身 | 書き込み元 |
 | --- | --- | --- |
-| HSM（`signing-prod`） | 目録・停止の一覧・領収・開発者の証明書・認可の一覧の、用途ごとの中間の鍵 | 鍵の式 |
-| 根の鍵の保管 | 根の鍵（オンラインにしない） | 根の式の立会人 |
-| S3 と CDN `trust/<bundle_no>` | 信頼のバンドル。番号、中間の鍵、方式の組 | `signing-service` |
+| HSM（`signing-prod`） | マニフェスト・停止リスト・領収・開発者の証明書・認可の一覧の、用途ごとの中間の鍵 | キーセレモニー |
+| ルート鍵の保管 | ルート鍵（オンラインにしない） | ルート鍵のセレモニーの立会人 |
+| S3 と CDN `trust/<bundle_no>` | 信頼バンドル。番号、中間の鍵、方式の組 | `signing-service` |
 
 ## 4. 決めたこと
 
-- `signing_ledger` の連番の列を `signing_seq` と呼ぶ。停止の一覧の `seq`、監査ログの `seq` と混ざるのを防ぐためである。
+- `signing_ledger` の連番の列を `signing_seq` と呼ぶ。停止リストの `seq`、監査ログの `seq` と混ざるのを防ぐためである。

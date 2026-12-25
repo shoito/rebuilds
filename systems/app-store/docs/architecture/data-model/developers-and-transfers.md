@@ -2,8 +2,8 @@
 
 開発者の登録と確認、組織の利用者と役割、契約への同意、制限、アプリの持ち主の期間と譲渡。振る舞いは [developer-accounts.md](../developer-accounts.md)、証明書は [signing.md](signing.md)、異議は [review.md](review.md) の `appeals` にある。
 
-- 正本はすべて `catalog` にある。`commerce` と `ledger` は、持ち主の期間の写しだけを持つ（[data-model.md](../data-model.md) の 3.4 節）。
-- 能力（`submit`・`publish`・`maintain`・`sell`・`payout`）は、下の表から計算する（DT-DEV-001）。列に持たない。`sell` と `payout` に要る税の区分は `ledger` にあるので、`ledger-service` の API で引く。引けなければ閉じる。
+- 正本はすべて `catalog` にある。`commerce` と `ledger` は、持ち主の期間のコピーだけを持つ（[data-model.md](../data-model.md) の 3.4 節）。
+- 能力（`submit`・`publish`・`maintain`・`sell`・`payout`）は、下の表から計算する（DT-DEV-001）。列に持たない。`sell` と `payout` に必要な税区分は `ledger` にあるので、`ledger-service` の API で引く。引けなければ閉じる。
 
 ## 1. ER 図
 
@@ -101,13 +101,13 @@ erDiagram
 
 ## 2. 表
 
-見出しの下の行は、置き場所、書く者、区分（[data-model.md](../data-model.md) の 3.5 節）、量（S1、想定）、保持である。`created_at` は全部の表にあり、下の表では省く。
+見出しの下の行は、置き場所、書き込み元、区分（[data-model.md](../data-model.md) の 3.5 節）、量（S1、想定）、保持である。`created_at` はすべての表にあり、下の表では省く。
 
 ### 2.1 `developers`
 
 開発者（個人か組織）。1 行が 1 つの組織で、ほかの文書の「組織」と同じ。
 
-- 置き場所：`catalog`。書く者：`developer-portal`。区分：public・vault。
+- 置き場所：`catalog`。書き込み元：`developer-portal`。区分：public・vault。
 - 量：約 5 万行（公開アプリと同じ桁。想定）。保持：契約の終わりから `legal.retention`。
 
 | 列 | 型 | NULL | 説明 |
@@ -122,14 +122,14 @@ erDiagram
 | `state` | `text` | 不可 | `started`・`verifying`・`needs_input`・`manual_review`・`verified`・`refused` |
 | `row_version` | `bigint` | 不可 | 同時の更新を 1 つにする |
 
-- 索引：`(state, created_at)`（確認の待ち行列）。
+- 索引：`(state, created_at)`（確認待ち行列）。
 - RLS：自分の組織の行だけ。
 
 ### 2.2 `developer_verifications`
 
 本人と組織の確認の 1 回分。書類の画像は持たない。
 
-- 置き場所：`catalog`。書く者：`developer-portal`。区分：vault。
+- 置き場所：`catalog`。書き込み元：`developer-portal`。区分：vault。
 - 量：約 1.5 万行/年（新規 100 件/日のうち確認まで進むものと、年 1 回の再確認）。保持：`developers` と同じ。
 
 | 列 | 型 | NULL | 説明 |
@@ -141,14 +141,14 @@ erDiagram
 | `verified_at` | `timestamptz` | 可 |  |
 | `next_due_at` | `timestamptz` | 可 | 次の確認の期日。既定は 1 年後 |
 
-- 追記だけ。最新の行を今の結果とする。
+- 追記だけ。最新の行を現在の結果とする。
 - 索引：`(next_due_at)`。
 
 ### 2.3 `identity_links`
 
 同じ人・会社・口座・鍵を見つけるためのハッシュ。
 
-- 置き場所：`catalog`。書く者：`developer-portal`。区分：vault。
+- 置き場所：`catalog`。書き込み元：`developer-portal`。区分：vault。
 - 量：約 20 万行。保持：`developers` と同じ。止めた開発者の行は残す。
 
 | 列 | 型 | NULL | 説明 |
@@ -159,13 +159,13 @@ erDiagram
 | `key_version` | `integer` | 不可 | HMAC の鍵のバージョン |
 
 - 読めるのは確認の担当の役割だけ。開発者の画面と API の役割には `SELECT` を与えない。
-- 重なりだけで登録を拒まない（人の待ち行列に入れる）。
+- 重なりだけで登録を拒否しない（人の待ち行列に入れる）。
 
 ### 2.4 `portal_users`
 
 開発者の画面に入る人。買い手のアカウント（`accounts`）とは別の表。パスキー、セッション、復旧は [sign-in.md](sign-in.md) の `portal_*` の 5 表にある。
 
-- 置き場所：`catalog`。書く者：`developer-portal`。区分：vault。
+- 置き場所：`catalog`。書き込み元：`developer-portal`。区分：vault。
 - 量：約 10 万行。保持：最後の所属が終わってから 1 年（想定）。
 
 | 列 | 型 | NULL | 説明 |
@@ -177,9 +177,9 @@ erDiagram
 
 ### 2.5 `developer_members`
 
-組織の中の役割。
+組織内の役割。
 
-- 置き場所：`catalog`。書く者：`developer-portal`。区分：vault。
+- 置き場所：`catalog`。書き込み元：`developer-portal`。区分：vault。
 - 量：約 15 万行。保持：外れてから 18 か月。
 
 | 列 | 型 | NULL | 説明 |
@@ -187,7 +187,7 @@ erDiagram
 | `developer_id` | `uuid` | 不可 | 主キー。外部キー |
 | `user_id` | `uuid` | 不可 | 主キー。外部キー |
 | `role` | `text` | 不可 | `owner`・`admin`・`developer`・`finance`・`support` |
-| `app_scope` | `uuid[]` | 可 | NULL は全部のアプリ |
+| `app_scope` | `uuid[]` | 可 | NULL はすべてのアプリ |
 | `last_used_at` | `timestamptz` | 可 |  |
 | `removed_at` | `timestamptz` | 可 | これより前に作った招待では戻れない |
 
@@ -198,12 +198,12 @@ erDiagram
 
 契約のバージョン。
 
-- 置き場所：`catalog`。書く者：`developer-portal`。区分：public。
+- 置き場所：`catalog`。書き込み元：`developer-portal`。区分：public。
 - 量：年に数行。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
-| `agreement_kind` | `text` | 不可 | 主キー。配布・有料・別の道の 3 種類 |
+| `agreement_kind` | `text` | 不可 | 主キー。配布・有料・別の経路の 3 種類 |
 | `version` | `integer` | 不可 | 主キー |
 | `body_hash` | `bytea` | 不可 | 本文（S3）のハッシュ |
 | `effective_at`・`consent_due_at` | `timestamptz` | 不可 | 効く日時と、同意の期日（既定は 60 日後） |
@@ -212,7 +212,7 @@ erDiagram
 
 契約への同意。
 
-- 置き場所：`catalog`。書く者：`developer-portal`。区分：vault。
+- 置き場所：`catalog`。書き込み元：`developer-portal`。区分：vault。
 - 量：約 5 万行/年。保持：契約の終わりから `legal.retention`。
 
 | 列 | 型 | NULL | 説明 |
@@ -227,9 +227,9 @@ erDiagram
 
 ### 2.8 `developer_restrictions`
 
-アカウントの制限。効かせる行と外す行を足していく。
+アカウントの制限。適用する行と外す行を追加していく。
 
-- 置き場所：`catalog`。書く者：`developer-portal`。区分：submission。
+- 置き場所：`catalog`。書き込み元：`developer-portal`。区分：submission。
 - 量：年に数百行。保持：消さない（決定の記録）。
 
 | 列 | 型 | NULL | 説明 |
@@ -241,25 +241,25 @@ erDiagram
 | `lifts_restriction_id` | `uuid` | 可 | 外部キー。`lift` のとき、外す行 |
 | `reason_code` | `text` | 不可 | 理由の区分 |
 | `evidence_ref` | `text` | 不可 | 案件・所見・届け出の参照 |
-| `decided_by` | `text[]` | 不可 | 運用者の ID。段ごとに 1・2・3 人以上 |
+| `decided_by` | `text[]` | 不可 | 運用者の ID。段階ごとに 1・2・3 人以上 |
 | `starts_at`・`ends_at` | `timestamptz` | 可 | `ends_at` は `submission_hold` で必須になることがある |
 | `automatic` | `boolean` | 不可 | 規則が置いた 72 時間の `submission_hold` |
 
-- CHECK：`cardinality(decided_by)` が段の人数以上（`automatic` は 0 人）。`automatic` なら `level='submission_hold'` で `ends_at <= starts_at + 72 時間`。
+- CHECK：`cardinality(decided_by)` が段階の人数以上（`automatic` は 0 人）。`automatic` なら `level='submission_hold'` で `ends_at <= starts_at + 72 時間`。
 - 追記だけ。効いている制限は、`apply` で `lift` がなく、期限の前の行。
 
 ### 2.9 `developer_api_keys`
 
 開発者のサーバーが履歴と取引を引く鍵。
 
-- 置き場所：`catalog`。書く者：`developer-portal`。区分：secret。
+- 置き場所：`catalog`。書き込み元：`developer-portal`。区分：secret。
 - 量：約 1 万行。保持：失効から 1 年。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `key_id` | `uuid` | 不可 | 主キー |
 | `developer_id` | `uuid` | 不可 | 外部キー |
-| `secret_hash` | `bytea` | 不可 | 鍵の値は発行の時だけ見せ、ハッシュを置く |
+| `secret_hash` | `bytea` | 不可 | 鍵の値は発行時だけ表示し、ハッシュを置く |
 | `environment` | `text` | 不可 | `production`・`sandbox` |
 | `issued_by` | `uuid` | 不可 | 外部キー。`portal_users` |
 | `expires_at` | `timestamptz` | 不可 | 発行から 1 年 |
@@ -269,9 +269,9 @@ erDiagram
 
 ### 2.10 `developer_org_events`
 
-組織の監査ログ。役割の変更、重い操作、CI の資格の発行。
+組織の監査ログ。役割の変更、重い操作、CI の資格情報の発行。
 
-- 置き場所：`catalog`。書く者：`developer-portal`。区分：audit。
+- 置き場所：`catalog`。書き込み元：`developer-portal`。区分：audit。
 - 量：約 200 万行/年。保持：18 か月（想定）。
 
 | 列 | 型 | NULL | 説明 |
@@ -282,7 +282,7 @@ erDiagram
 | `user_id` | `uuid` | 不可 | 外部キー |
 | `operation` | `text` | 不可 |  |
 | `target_ref` | `text` | 不可 | 相手の ID |
-| `reauthenticated` | `boolean` | 不可 | パスキーの追加の確かめをしたか |
+| `reauthenticated` | `boolean` | 不可 | パスキーの追加確認をしたか |
 
 - 追記だけ。月ごとに分ける。`owner` と `admin` だけが読む。ストアの運用者の記録（`audit_events`）とは別の表。
 
@@ -290,7 +290,7 @@ erDiagram
 
 アプリの持ち主の期間。**持ち主の正本**。
 
-- 置き場所：`catalog`。書く者：`developer-portal`。区分：public。
+- 置き場所：`catalog`。書き込み元：`developer-portal`。区分：public。
 - 量：約 6 万行。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
@@ -300,16 +300,16 @@ erDiagram
 | `valid_to` | `timestamptz` | 可 | NULL は続いている |
 | `developer_id` | `uuid` | 不可 | 外部キー |
 | `transfer_id` | `uuid` | 可 | 外部キー。譲渡で始まった期間 |
-| `source_version` | `bigint` | 不可 | 写しの順番。アプリごとに 1 ずつ増える |
+| `source_version` | `bigint` | 不可 | コピーの順番。アプリごとに 1 ずつ増える |
 
-- 排他の制約：`EXCLUDE USING gist (app_id WITH =, tstzrange(valid_from, valid_to) WITH &&)`。すき間がないことは、期間を閉じる行と始める行を同じトランザクションで書く関数と、毎日の検査で守る。
+- 排他制約：`EXCLUDE USING gist (app_id WITH =, tstzrange(valid_from, valid_to) WITH &&)`。すき間がないことは、期間を閉じる行と始める行を同じトランザクションで書く関数と、毎日の検査で守る。
 - `valid_to` を入れる更新だけを許す。
 
 ### 2.12 `app_transfers`
 
 アプリの譲渡。
 
-- 置き場所：`catalog`。書く者：`developer-portal`。区分：submission。
+- 置き場所：`catalog`。書き込み元：`developer-portal`。区分：submission。
 - 量：年に数百行。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
@@ -321,7 +321,7 @@ erDiagram
 | `submission_id` | `uuid` | 可 | 外部キー。譲渡の提出（種類 `transfer`） |
 | `decision_id` | `uuid` | 可 | 外部キー。審査の決定 |
 | `effective_at` | `timestamptz` | 可 | `scheduled` で必須。承認から 24 時間以上先 |
-| `commerce_ack_at`・`ledger_ack_at` | `timestamptz` | 可 | 期間の写しを受け取った時刻 |
+| `commerce_ack_at`・`ledger_ack_at` | `timestamptz` | 可 | 期間のコピーを受け取った時刻 |
 | `row_version` | `bigint` | 不可 |  |
 
 - CHECK：`state='completed'` なら 2 つの受け取りの時刻が NOT NULL。
@@ -329,27 +329,27 @@ erDiagram
 
 ### 2.13 `account_ref_mappings`
 
-譲渡の後に、新しい持ち主へ渡す番号の対応表。
+譲渡後に、新しい持ち主へ渡す番号の対応表。
 
-- 置き場所：`commerce`。書く者：`commerce-service`。区分：linkage。
+- 置き場所：`commerce`。書き込み元：`commerce-service`。区分：linkage。
 - 量：譲渡 1 回につき有効な買い手の数。保持：90 日。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `transfer_id` | `uuid` | 不可 | 主キー。別のクラスタの ID（外部キーなし） |
-| `old_ref` | `uuid` | 不可 | 主キー。前の持ち主に見せていた `app_account_ref` |
+| `old_ref` | `uuid` | 不可 | 主キー。前の持ち主に表示していた `app_account_ref` |
 | `new_ref` | `uuid` | 不可 | 新しい持ち主の `app_account_ref`。`(transfer_id, new_ref)` で一意 |
 | `developer_id` | `uuid` | 不可 | 別のクラスタの ID（外部キーなし）。読んでよい、新しい持ち主 |
 | `expires_at` | `timestamptz` | 不可 |  |
 
 - 有効な権利を持つ人の行だけを作る。`account_id` を置かない。
-- RLS：`developer_id` が一致し、`expires_at` の前の行だけ。前の持ち主には見せない。
+- RLS：`developer_id` が一致し、`expires_at` の前の行だけ。前の持ち主には表示しない。
 
 ### 2.14 `developer_invitations`
 
-組織への招待（[developer-accounts.md](../developer-accounts.md) の 10 節）。リンクは 7 日、1 回だけ。2026-12-24 に足した。
+組織への招待（[developer-accounts.md](../developer-accounts.md) の 10 節）。リンクは 7 日、1 回だけ。2026-12-24 に追加した。
 
-- 置き場所：`catalog`。書く者：`developer-portal`。区分：vault。
+- 置き場所：`catalog`。書き込み元：`developer-portal`。区分：vault。
 - 量：約 2 万行/年（想定）。保持：受けた・取り消した・切れた日から 90 日（想定）。
 
 | 列 | 型 | NULL | 説明 |
@@ -359,7 +359,7 @@ erDiagram
 | `email_enc` | `bytea` | 不可 | 招待先。`vault` の鍵で暗号化 |
 | `email_hash` | `bytea` | 不可 | HMAC。受ける人の `portal_users.email_hash` と比べる |
 | `role` | `text` | 不可 | `admin`・`developer`・`finance`・`support`。`owner` は招待で作らない |
-| `app_scope` | `uuid[]` | 可 | NULL は全部のアプリ |
+| `app_scope` | `uuid[]` | 可 | NULL はすべてのアプリ |
 | `token_hash` | `bytea` | 不可 | SHA-256。一意 |
 | `invited_by` | `uuid` | 不可 | `portal_users` |
 | `expires_at` | `timestamptz` | 不可 | 作成から 7 日 |
@@ -370,4 +370,4 @@ erDiagram
 ## 3. 決めたこと
 
 - **ほかの表の `org_id` は `developer_id` と同じもの**なので、`developer_id` に揃えた。組織と個人を分ける別の ID は作らない。
-- アプリに `developer_id` の列を置かない。今の持ち主も `app_ownership_periods` から時刻で引く。譲渡の境目で、2 つの正本ができないようにするためである。
+- アプリに `developer_id` の列を置かない。現在の持ち主も `app_ownership_periods` から時刻で引く。譲渡の境目で、2 つの正本ができないようにするためである。

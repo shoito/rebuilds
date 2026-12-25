@@ -31,26 +31,26 @@
   <p class="lead">同じファイルを、2 台の PC（A と B）で使っています。<strong>次に起こることを選んで、保存したはずの編集を消してください。</strong></p>
 
   <section id="play" aria-labelledby="name">
-    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#conflicts">Dropbox の設計の資料</a>で読めます。</p></noscript>
+    <noscript><p>動かすには JavaScript が必要です。答えだけなら、<a href="../docs/primer/index.html#conflicts">Dropbox の設計の資料</a>で読めます。</p></noscript>
   </section>
 
   <section>
-    <h2>起こりうる順番を、全部試す</h2>
-    <p>上では、あなたが順番を選びました。実際には、どの順番で起こるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <h2>起こりうる順番を全部試す</h2>
+    <p>上では自分で順番を選びましたが、実際にはどの順番で起こるか分かりません。そこで、同じ規則のまま、起こりうる順番をすべて試しました。</p>
     <div id="orders"></div>
     <div class="found">
-      <p><strong>工夫 2 は、この題材の設計の文書に書いてあった手順です。</strong>2 台の編集がぶつかったときの決まりは、表にして細かく決めてありました。置き換える前に手元を確かめることも、書いてありました。この場面で抜けていたのは 2 つです。確かめた後に保存された編集（工夫 2 の失敗）と、サーバーの切り替えで消えた編集（工夫 3 の失敗）です。</p>
-      <p>どちらも、ぶつかったときの決まりだけを読んでいると見えません。1 つ目は、ほんの一瞬のすき間で起こります。2 つ目は、「送った編集は、いつもサーバーにある」という思い込みでした。文書は 2026 年 12 月 23 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/sync-engine.md">同期の設計</a>の 7.1 節と 7.4 節）。フォルダーの削除や、消したフォルダーの復元にも、似た穴がありました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+      <p><strong>工夫 2 は、この題材の設計文書に書いてあった手順です。</strong>2 台の編集がぶつかったときの決まりは、表にして細かく決めてありました。置き換える前に手元を確かめることも、書いてありました。この場面で抜けていたのは 2 つです。確かめた後に保存された編集（工夫 2 の失敗）と、サーバーの切り替えで消えた編集（工夫 3 の失敗）です。</p>
+      <p>どちらも、ぶつかったときの決まりだけを読んでいると気づけません。1 つ目は、ほんの一瞬のすき間で起こります。2 つ目の原因は、「送った編集は、いつもサーバーにある」という思い込みでした。文書は 2026 年 12 月 23 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/sync-engine.md">同期の設計</a>の 7.1 節と 7.4 節）。フォルダーの削除や、消したフォルダーの復元にも、似た問題がありました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/design-log.md">見直しの記録</a>）。</p>
     </div>
   </section>
 
   <section>
     <h2>自分の設計で確かめる 3 つのこと</h2>
-    <p>ファイルに限りません。同じものを 2 か所で書き換えられる所なら、どこでも同じです。</p>
+    <p>ファイルに限らず、同じデータを 2 か所で書き換えられる仕組みなら、同じことが起こります。</p>
     <ul class="plain">
       <li><strong>断った変更は、どこに残るか。</strong>サーバーの中身を守っても、断られた側で消えれば、失ったのと同じです。</li>
-      <li><strong>確かめてから動くまでの間に、変わらないか。</strong>先に、ほかから触れないようにしてから、確かめます。</li>
-      <li><strong>相手が、前の状態に戻ることはないか。</strong>控えに切り替えたり、バックアップから戻したりすると、「もう送った」は本当ではなくなります。</li>
+      <li><strong>確かめてから動くまでの間に、変わらないか。</strong>先にほかから触れないようにしてから、確かめます。</li>
+      <li><strong>相手が、前の状態に戻ることはないか。</strong>控えに切り替えたり、バックアップから戻したりすると、「もう送った」という前提が崩れます。</li>
     </ul>
   </section>
 
@@ -58,7 +58,7 @@
     <h2>このプログラムで分からないこと</h2>
     <ul class="plain">
       <li><strong>どのくらいの頻度で起きるか。</strong>確かめてから置き換えるまでは、ふつう一瞬です。ここでは、好きなだけ広げられます。</li>
-      <li><strong>切り替えの後に、どれだけ待つか。</strong>すべての PC が聞き直すので、設計では時間をずらします。それで足りるかは、実物で測るしかありません。</li>
+      <li><strong>切り替え後に、どれだけ待つか。</strong>すべての PC が聞き直すので、設計では時間をずらします。それで足りるかは、実際に動かして測るしかありません。</li>
       <li><strong>残った 2 つを、どうまとめるか。</strong>この設計は、編集を失わないところまでを守ります。2 つのファイルを見比べて 1 つにするのは、人の仕事です。</li>
       <li><strong>ここに書いていない動き。</strong>名前の変更、移動、削除、フォルダー、3 台以上の PC は入れていません。中身をサーバーにだけ置くファイルも、入れていません。</li>
     </ul>
@@ -70,13 +70,13 @@
       <li>似た問い：<a href="../../unix-like/lab/index.html">電源が突然切れても、ファイルはなぜ壊れないのか</a>（UNIX 系 OS）。保存したファイルを、1 台の中で守る話です。</li>
       <!-- generated:next -->
       <li>次の問い：<a href="../../bitwarden/lab/index.html">サーバーが丸ごと盗まれたら、パスワードはどこまで守れるか</a>（Bitwarden）</li>
-      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k1">確かめてから書くまでの間に、変わる</a>、<a href="../../../docs/breaking/index.html#k10">引き継いだ側に、最後の数秒がない</a>、<a href="../../../docs/breaking/index.html#k13">長くつながらなかった端末が、戻る</a></li>
+      <li>同じ壊れ方を、ほかの題材で見る：<a href="../../../docs/breaking/index.html#k1">確かめてから書くまでの間に変わる</a>、<a href="../../../docs/breaking/index.html#k10">引き継いだ側に最後の数秒がない</a>、<a href="../../../docs/breaking/index.html#k13">長くオフラインだった端末が戻ってくる</a></li>
       <!-- /generated:next -->
       <li><a href="../docs/primer/index.html">Dropbox の設計の資料</a>（約 30 分）。大きなファイルの分け方、重複をまとめる方法、共有、過去の状態に戻す方法まで広げて読めます。</li>
       <li><a href="model.js">このページの規則</a>（約 80 行のプログラム）。</li>
-      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0006-sync-conflict-model.md">2 台の編集がぶつかったときの決定表</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0048-disaster-recovery-and-content-pending.md">大阪に切り替えた後の決定</a></li>
+      <li>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0006-sync-conflict-model.md">2 台の編集がぶつかったときの決定表</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0048-disaster-recovery-and-content-pending.md">大阪に切り替えた後の決定</a></li>
     </ul>
-    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Dropbox の運営会社とは関係がなく、実際の Dropbox の作りとも異なります。</p>
+    <p class="small">設計もこのページも、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Dropbox の運営会社とは関係がなく、実際の Dropbox の作りとも異なります。</p>
   </section>
 </main>
 <script type="module">

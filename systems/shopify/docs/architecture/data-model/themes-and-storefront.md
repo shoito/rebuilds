@@ -1,16 +1,16 @@
 # Data model: テーマとストアフロント
 
-[data-model.md](../data-model.md) の一部。規約はそちらの 3 節に従う。振る舞いは [storefront-themes.md](../storefront-themes.md)（7〜9 節）と [storefront-api-and-caching.md](../storefront-api-and-caching.md)（5〜9 節）を正とする。決定は [ADR-0046](../../decisions/0046-theme-structure-sections-and-publishing.md)（テーマの構成と公開）、[ADR-0048](../../decisions/0048-storefront-scripts-csp-and-external-transmission.md)（スクリプトと外部送信）、[ADR-0049](../../decisions/0049-storefront-api-tokens-and-limits.md)（Storefront API のトークン）、[ADR-0050](../../decisions/0050-edge-cache-keys-and-generations.md)（キャッシュの鍵と世代）。Loom の翻訳の結果（IR）の形、テーマのファイルの S3 の置き場所、エッジのキャッシュの鍵は [stores.md](stores.md)。
+[data-model.md](../data-model.md) の一部。規約はそちらの 3 節に従う。振る舞いは [storefront-themes.md](../storefront-themes.md)（7〜9 節）と [storefront-api-and-caching.md](../storefront-api-and-caching.md)（5〜9 節）を正とする。決定は [ADR-0046](../../decisions/0046-theme-structure-sections-and-publishing.md)（テーマの構成と公開）、[ADR-0048](../../decisions/0048-storefront-scripts-csp-and-external-transmission.md)（スクリプトと外部送信）、[ADR-0049](../../decisions/0049-storefront-api-tokens-and-limits.md)（Storefront API のトークン）、[ADR-0050](../../decisions/0050-edge-cache-keys-and-generations.md)（キャッシュのキーと世代）。Loom の翻訳の結果（IR）の形、テーマのファイルの S3 の置き場所、エッジキャッシュのキーは [stores.md](stores.md)。
 
 | 表 | 置き場所 | 書く |
 | --- | --- | --- |
-| `themes`、`theme_versions` | ポッド `public` | `admin-api`（`themes_write`・`themes_code`）、`workers`（IR の翻訳し直し） |
+| `themes`、`theme_versions` | ポッド `public` | `admin-api`（`themes_write`・`themes_code`）、`workers`（IR の再翻訳） |
 | `shop_legal_settings`、`shop_script_allowlist` | ポッド `public` | `admin-api`（`legal_settings`・`settings_write`） |
 | `pages`、`menus` | ポッド `public` | `admin-api` |
 | `storefront_tokens`、`persisted_queries`、`url_redirects` | ポッド `public` | `admin-api`、`storefront-api`（永続化したクエリの登録） |
 
 - 公開中のテーマは `shop_settings.published_theme_version_id`（[shops-and-staff.md](shops-and-staff.md) の 2.1 節。D-3）。
-- `pages`・`menus` はこの工程で最小の形を決めた（テーマの `page` の drop とキャッシュの世代の事象「メニュー・ページ」の置き場所。D-19）。ブログと記事は MVP の後。
+- `pages`・`menus` はこの工程で最小構成を決めた（テーマの `page` の drop とキャッシュの世代のイベント「メニュー・ページ」の置き場所。D-19）。ブログと記事は MVP の後。
 
 ## 1. ER 図
 
@@ -101,7 +101,7 @@ erDiagram
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(shop_id, theme_id)`。UK `(shop_id) WHERE role = 'published'`。1 ショップ 20 テーマ（トリガー）。
-- `role` は `shop_settings.published_theme_version_id` の表示用の写しで、公開の関数が同じトランザクションで書く。公開中のテーマは消せない。S1 の量：約 30 万行。
+- `role` は `shop_settings.published_theme_version_id` の表示用コピーで、公開の関数が同じトランザクションで書く。公開中のテーマは消せない。S1 の量：約 30 万行。
 
 ### 2.2 `theme_versions`
 
@@ -113,13 +113,13 @@ erDiagram
 | `theme_id` | `uuid` | NOT NULL | — | |
 | `seq` | `integer` | NOT NULL | — | テーマの中の番号 |
 | `loom_version` | `integer` | NOT NULL | — | 言語の意味のバージョン（`theme.json`） |
-| `loom_ir_version` | `integer` | NOT NULL | — | IR の形のバージョン |
+| `loom_ir_version` | `integer` | NOT NULL | — | IR の形式のバージョン |
 | `files` | `jsonb` | NOT NULL | — | パス → 内容の SHA-256（中身は S3 の `shops/<shop_id>/theme-files/<sha256>`） |
 | `total_bytes` | `integer` | NOT NULL | — | 50 MB まで |
 | `ir_s3_key` | `text` | NOT NULL | — | `shops/<shop_id>/themes/<theme_version_id>/ir/v<loom_ir_version>.lir` |
-| `ir_sha256` | `bytea` | NOT NULL | — | 読み手が確かめる |
-| `ir_next_s3_key` | `text` | NULL | — | `loom_ir_version` を上げる時の翻訳し直しの IR（[delivery.md](../delivery.md) の 6.3 節） |
-| `ir_next_compare` | `jsonb` | NULL | — | 抜き取りの比べの結果（出力と歩数の一致） |
+| `ir_sha256` | `bytea` | NOT NULL | — | 読み手が確認する |
+| `ir_next_s3_key` | `text` | NULL | — | `loom_ir_version` を上げる時の再翻訳の IR（[delivery.md](../delivery.md) の 6.3 節） |
+| `ir_next_compare` | `jsonb` | NULL | — | 抜き取りの比較の結果（出力とステップ数の一致） |
 | `script_hashes` | `text[]` | NOT NULL | `'{}'` | インラインのスクリプトの `'sha256-…'`（CSP） |
 | `templates_meta` | `jsonb` | NOT NULL | — | テンプレートごとのキャッシュの可否と読み出しの費用の見積もり |
 | `created_by` | `uuid` | NOT NULL | — | |
@@ -127,12 +127,12 @@ erDiagram
 
 - キー：PK `(shop_id, theme_version_id)`。UK `(shop_id, theme_id, seq)`。FK → `themes`（`ON DELETE CASCADE`）。
 - CHECK：`total_bytes <= 52428800`、`ir_s3_key LIKE 'shops/' || shop_id::text || '/themes/%'`。
-- トリガー：`ir_next_*` と、翻訳し直しが終わって `ir_s3_key`・`loom_ir_version`・`ir_sha256` を入れ替える更新だけを許す（関数 `promote_ir()`）。他の列の `UPDATE` を拒む。1 テーマ 100 バージョン（古いものから消す。公開中のものは消さない）。
+- トリガー：`ir_next_*` と、再翻訳が終わって `ir_s3_key`・`loom_ir_version`・`ir_sha256` を入れ替える更新だけを許す（関数 `promote_ir()`）。他の列の `UPDATE` を拒否する。1 テーマ 100 バージョン（古いものから消す。公開中のものは消さない）。
 - S1 の量：約 300 万行。
 
 ### 2.3 `shop_legal_settings`
 
-特定商取引法の表示の項目（`shop.legal` の drop）。どの項目が要るか・省略の条件は法務の確認待ち（L1）。
+特定商取引法の表示の項目（`shop.legal` の drop）。どの項目が必要か・省略の条件は法務の確認待ち（L1）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -144,7 +144,7 @@ erDiagram
 | `updated_by` | `uuid` | NULL | — | |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `shop_id`。事業者の値で、買い手の個人のデータでない（D2）。変更は `shop/update` の事象でキャッシュの世代を上げる。S1 の量：10 万行。
+- キー：PK `shop_id`。事業者の値で、買い手の個人データでない（D2）。変更は `shop/update` のイベントでキャッシュの世代を上げる。S1 の量：10 万行。
 
 ### 2.4 `shop_script_allowlist`
 
@@ -201,7 +201,7 @@ Storefront API のトークン（[ADR-0049](../../decisions/0049-storefront-api-
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `last_used_at`・`revoked_at` | `timestamptz` | NULL | — | |
 
-- キー：PK `(shop_id, token_id)`。UK `token_hash`（ショップをまたいで一意。要求はトークンのショップとホストのショップを比べる）。
+- キー：PK `(shop_id, token_id)`。UK `token_hash`（ショップをまたいで一意。リクエストはトークンのショップとホストのショップを比べる）。
 - CHECK：`kind IN (…)`、`octet_length(token_hash) = 32`。S1 の量：約 5 万行。
 
 ### 2.7 `persisted_queries`

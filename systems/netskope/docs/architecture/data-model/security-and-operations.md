@@ -1,8 +1,8 @@
 # Data model: 安全と運用
 
-運用者の JIT、漏えいの事象、キャパシティと費用のレビュー、見張りのテナント、outbox。`watch` のアカウントの記録。振る舞いは [security.md](../security.md)、[observability.md](../observability.md)、[capacity.md](../capacity.md)、[tenant-isolation.md](../tenant-isolation.md) の見張りのテナント。方針は [ADR-0068](../../decisions/0068-pop-hardware-protection-and-operator-access.md)・[ADR-0072](../../decisions/0072-canaries-in-watch-account-and-heartbeats.md)・[ADR-0073](../../decisions/0073-pop-sized-for-full-peak-with-n-plus-one.md)。
+運用者の JIT、漏えいのイベント、キャパシティと費用のレビュー、監視用テナント、outbox。`watch` のアカウントの記録。振る舞いは [security.md](../security.md)、[observability.md](../observability.md)、[capacity.md](../capacity.md)、[tenant-isolation.md](../tenant-isolation.md) の監視用テナント。方針は [ADR-0068](../../decisions/0068-pop-hardware-protection-and-operator-access.md)・[ADR-0072](../../decisions/0072-canaries-in-watch-account-and-heartbeats.md)・[ADR-0073](../../decisions/0073-pop-sized-for-full-peak-with-n-plus-one.md)。
 
-- どの表も Aurora の運用の表。鍵の台帳 `key_inventory` は [tls-and-keys.md](tls-and-keys.md) の 2.5 節。運用のデータの組（`failure_audit_mismatches`、`breaker_events`）はログの保管にある（[event-logs-and-siem.md](event-logs-and-siem.md) の 2.2 節）。
+- どの表も Aurora の運用の表。鍵の台帳 `key_inventory` は [tls-and-keys.md](tls-and-keys.md) の 2.5 節。運用のデータセット（`failure_audit_mismatches`、`breaker_events`）はログの保管にある（[event-logs-and-siem.md](event-logs-and-siem.md) の 2.2 節）。
 
 ## 1. ER 図
 
@@ -55,7 +55,7 @@ erDiagram
 
 ### 2.1 `operator_jit_grants`
 
-運用者の期限つきの権限（ADR-0068、[ADR-0059](../../decisions/0059-support-access-to-tenant-logs.md)、[ADR-0067](../../decisions/0067-legal-request-and-preservation.md)）。区分 A。
+運用者の期限付きの権限（ADR-0068、[ADR-0059](../../decisions/0059-support-access-to-tenant-logs.md)、[ADR-0067](../../decisions/0067-legal-request-and-preservation.md)）。区分 A。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -68,7 +68,7 @@ erDiagram
 
 ### 2.2 `security_incidents`
 
-漏えい・侵害の事象（[security.md](../security.md) の 11 節）。区分 A。
+漏えい・侵害のイベント（[security.md](../security.md) の 11 節）。区分 A。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -78,7 +78,7 @@ erDiagram
 | `tenant_ids` | `uuid[]` | NOT NULL | |
 | `affected_user_ref_count` | `integer` | NULL | |
 | `data_classes` | `text[]` | NOT NULL | [../data-model.md](../data-model.md) の 3.5 節の区分 |
-| `first_notice_at` | `timestamptz` | NULL | 確かめてから 24 時間以内 |
+| `first_notice_at` | `timestamptz` | NULL | 確認してから 24 時間以内 |
 | `final_report_at` | `timestamptz` | NULL | |
 
 ### 2.3 `capacity_reviews`
@@ -89,7 +89,7 @@ erDiagram
 | --- | --- | --- | --- |
 | `month`・`pop_id`・`resource` | | NOT NULL | 主キー。`resource` は `gbps`・`tx`・`new_tls`・`flows` |
 | `peak_utilization` | `numeric(5,4)` | NOT NULL | |
-| `normalized_utilization` | `numeric(5,4)` | NOT NULL | 60% を超える見込みで機械を足す |
+| `normalized_utilization` | `numeric(5,4)` | NOT NULL | 60% を超える見込みでサーバーを追加する |
 | `action` | `text` | NULL | |
 | `reviewed_by` | `text` | NOT NULL | |
 
@@ -105,19 +105,19 @@ erDiagram
 
 ### 2.5 `canary_tenants`
 
-見張りの合成のテナント（A と B）。区分 M。
+監視の合成のテナント（A と B）。区分 M。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | 主キー。→ `tenants` |
 | `role` | `text` | NOT NULL | `a`・`b`。一意 |
-| `probe_urls` | `text[]` | NOT NULL | 本システムが持つ試しの送り先 |
+| `probe_urls` | `text[]` | NOT NULL | 本システムが持つ試しの送信先 |
 
-- 共通のバンドルの `t_canary` は、この表のテナントに先に当てる（[ADR-0078](../../decisions/0078-contract-compat-window-and-shared-bundle-rings.md)）。
+- 共通バンドルの `t_canary` は、この表のテナントに先に適用する（[ADR-0078](../../decisions/0078-contract-compat-window-and-shared-bundle-rings.md)）。
 
 ### 2.6 `outbox`
 
-状態の変化と同じトランザクションで書く事象（[../data-model.md](../data-model.md) の 3.8 節）。区分 M（本文は ID・状態・数・理由のコードだけ）。S1 1 日 数十万行（SCIM の変更が多い）、送れた行は 7 日で消す。
+状態の変化と同じトランザクションで書くイベント（[../data-model.md](../data-model.md) の 3.8 節）。区分 M（本文は ID・状態・数・理由コードだけ）。S1 1 日 数十万行（SCIM の変更が多い）、送れた行は 7 日で消す。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -132,10 +132,10 @@ erDiagram
 
 ## 3. `watch` のアカウント
 
-本体のアカウントから読めない・変えられない（ADR-0072）。器は [../data-model.md](../data-model.md) の 9 節の持ち越し。
+本体のアカウントから読めない・変えられない（ADR-0072）。保存先は [../data-model.md](../data-model.md) の 9 節の持ち越し。
 
 | 記録 | 中身 | 保持 |
 | --- | --- | --- |
-| `canary_results` | 時刻、見張りの端末、PoP、試しの種類、期待、結果、遅れ、提示された CA の指紋 | 13 か月 |
-| `heartbeats` | SLI の名前、窓、件数、最後に確かめた時刻、送り手のバージョン。5 分届かなければ呼び出し | 13 か月 |
-| 監査ログの鎖の先頭 | テナントごとの `admin_audit_log`・`support_access_log` の先頭のハッシュ（1 時間ごと） | 5 年 |
+| `canary_results` | 時刻、監視用端末、PoP、テストの種類、期待、結果、遅れ、提示された CA の指紋 | 13 か月 |
+| `heartbeats` | SLI の名前、ウィンドウ、件数、最後に確認した時刻、送り手のバージョン。5 分届かなければ呼び出し | 13 か月 |
+| 監査ログのハッシュチェーンの先頭 | テナントごとの `admin_audit_log`・`support_access_log` の先頭のハッシュ（1 時間ごと） | 5 年 |

@@ -2,8 +2,8 @@
 
 データモデルの正本。テーブル・列・キー・索引・パーティション・保持と、DB の外のストア（Valkey、S3、検索、イベント）の形を、ここにまとめる。
 
-- テナントの分離は [ADR-0009](../decisions/0009-pooled-tenancy-with-rls.md)、アカウントとメンバーの関係は [ADR-0010](../decisions/0010-accounts-and-workspace-members.md)、順序は [ADR-0001](../decisions/0001-per-channel-sequence.md)、配信は [ADR-0002](../decisions/0002-db-as-source-of-truth-with-outbox.md) に従う。
-- **形（テーブル・列・キー）はこの文書を正とする。** 振る舞い（いつ書くか、誰が読めるか）は、各領域の文書を正とする。両者が食い違ったら、実装を止めて Dev（テックリード）に確かめる。
+- テナント分離は [ADR-0009](../decisions/0009-pooled-tenancy-with-rls.md)、アカウントとメンバーの関係は [ADR-0010](../decisions/0010-accounts-and-workspace-members.md)、順序は [ADR-0001](../decisions/0001-per-channel-sequence.md)、配信は [ADR-0002](../decisions/0002-db-as-source-of-truth-with-outbox.md) に従う。
+- **形（テーブル・列・キー）はこの文書を正とする。** 振る舞い（いつ書くか、誰が読めるか）は、各領域の文書を正とする。両者が食い違ったら、実装を止めて Dev（テックリード）に確認する。
 - 実装の変更（`changes/`）でマイグレーションを書くときは、この文書と各領域の文書を同じ PR で直す。
 
 ## 1. 文書の構成
@@ -15,8 +15,8 @@
 | この文書 | 規約、全体の ER 図、テーブルの索引、横断的な不変条件、テナントのコンテキスト | — |
 | [data-model/identity.md](data-model/identity.md) | アカウントと認証（Better Auth）、OAuth、ワークスペース、メンバー、認証ポリシー、招待、API トークン、運用者の停止 | 25 |
 | [data-model/conversations.md](data-model/conversations.md) | チャンネル、メッセージ、スレッド、リアクション、メンション、ピン、リンクのプレビュー、会話の周辺 | 15 |
-| [data-model/realtime-and-notifications.md](data-model/realtime-and-notifications.md) | outbox、チャンネルのイベント列、DB の世代、通知の設定・記録・予定、リマインダー | 10 |
-| [data-model/files-and-search.md](data-model/files-and-search.md) | ファイル、添付、容量、検索用のテーブル | 4 |
+| [data-model/realtime-and-notifications.md](data-model/realtime-and-notifications.md) | outbox、チャンネルのイベント列、DB の世代、通知設定・記録・予定、リマインダー | 10 |
+| [data-model/files-and-search.md](data-model/files-and-search.md) | ファイル、添付、容量、検索用テーブル | 4 |
 | [data-model/app-platform.md](data-model/app-platform.md) | アプリの定義（テナントの外）、インストール、配送、ビュー、公開 API の冪等性 | 18 |
 | [data-model/governance.md](data-model/governance.md) | プランと entitlement、監査ログ、保持ポリシー、リーガルホールド、エクスポート、セル（S3） | 13 |
 | [data-model/stores.md](data-model/stores.md) | Valkey のキー、S3 のキー、検索のマッピング、outbox・イベント・ジョブのペイロード、クライアントの IndexedDB | — |
@@ -45,7 +45,7 @@
 - 例外は `outbox.id` と `outbox_dead.id`（`bigint` の連番）。Relay が `ORDER BY id` で読むため（[realtime.md](realtime.md) の 11.1 節）。
 - `seq` はチャンネルの中の連番で、`bigint`（ADR-0001）。ID ではなく位置である。
 - クライアントが作る冪等キー（`client_msg_id`）も `uuid`。公開 API の `Idempotency-Key` は UUIDv5 に変換して入れる（[public-api.md](public-api.md) の 5.3 節）。
-- 外部に見せる ID は UUID の文字列のまま。接頭辞付きの ID は、トークン（`slk_bot_...` など）だけに使う。
+- 外部に公開する ID は UUID の文字列のまま。接頭辞付きの ID は、トークン（`slk_bot_...` など）だけに使う。
 
 ### 2.3 テナンシーと RLS
 
@@ -68,11 +68,11 @@ CREATE POLICY tenant_isolation ON <t>
 - 主キーと外部キーは、`workspace_id` を先頭に含む複合キーにする。別テナントの行を参照する外部キーは、DB が拒否する。
 - 索引の先頭も `workspace_id` にする（RLS の条件がクエリに加わるため）。
 - `current_setting` は `missing_ok` なしで呼ぶ。コンテキストの設定を忘れたらエラーになる（安全側）。
-- `workspaces` は、テナントの根として `id = current_setting('app.workspace_id')::uuid` のポリシーを持つ（[data-model/identity.md](data-model/identity.md)）。
-- **テナントの外の表**（`accounts`、Better Auth の表、アプリの定義、`plans`、`platform_audit_events`、`seq_epochs` など）は RLS を持たない。触れてよいモジュールを lint で限る（例：Better Auth の表は `apps/api/src/auth/` だけ）。
+- `workspaces` は、テナントのルートとして `id = current_setting('app.workspace_id')::uuid` のポリシーを持つ（[data-model/identity.md](data-model/identity.md)）。
+- **テナント外の表**（`accounts`、Better Auth の表、アプリの定義、`plans`、`platform_audit_events`、`seq_epochs` など）は RLS を持たない。触れてよいモジュールを lint で限る（例：Better Auth の表は `apps/api/src/auth/` だけ）。
 - **RLS の例外**は `search` スキーマだけ（ADR-0027）。
 
-DB ロール（ADR-0009 の表に、各 ADR と領域の文書で足したものを加えた一覧）：
+DB ロール（ADR-0009 の表に、各 ADR と領域の文書で追加したものを加えた一覧）：
 
 | ロール | 使う主体 | 権限 | 定めた場所 |
 | --- | --- | --- | --- |
@@ -93,17 +93,17 @@ DB ロール（ADR-0009 の表に、各 ADR と領域の文書で足したもの
 | `auth_accept_invitation(token_hash, account_id)` | 招待の受諾（メンバーの作成、チャンネルへの追加） | 同 8.1 節 |
 | `auth_list_my_workspaces(account_id)` | `GET /api/me/workspaces` | 同 2.3 節 |
 | `auth_find_joinable_workspaces(email_domain)` | ドメインでの参加の候補 | 同 8.3 節 |
-| `auth_live_sessions(session_ids)` | push を送る直前の確かめ。渡した ID のうち、今もあり、アイドルと絶対の期限を過ぎていないセッションの ID だけを返す | [read-state-and-notifications.md](read-state-and-notifications.md) の 7.1 節 |
+| `auth_live_sessions(session_ids)` | push を送る直前の確認。渡した ID のうち、今もあり、アイドルと絶対の期限を過ぎていないセッションの ID だけを返す | [read-state-and-notifications.md](read-state-and-notifications.md) の 7.1 節 |
 | `app_console_list_collaborators(app_id)` | 開発者コンソールのコラボレーター | [apps.md](apps.md) の 3.2 節 |
 | `hooks_resolve_webhook(webhook_id)` | Incoming Webhook の URL から、ワークスペースとインストールを引く | [apps.md](apps.md) の 11 節 |
-| `app_list_active_installations(app_id)` | 運用者がアプリを止めた時に、各ワークスペースの管理者へ知らせるジョブ | [apps.md](apps.md) の 14.2 節 |
+| `app_list_active_installations(app_id)` | 運用者がアプリを止めた時に、各ワークスペースの管理者へ通知するジョブ | [apps.md](apps.md) の 14.2 節 |
 | `scheduler_due_items(kind, until, limit)` | 期限の来た行の `workspace_id` と主キーだけを返す。予約送信、リマインダー、保存のリマインド、メールの予定、アプリの配送の再試行、ファイルの GC と再スキャン。Worker は受け取った `workspace_id` でコンテキストを設定してから、行を RLS の下で読み直す | 各表の索引の節 |
 
-**`SECURITY DEFINER` の関数の作り方**（2026-12-25 に追加）。この種の関数は、呼び出した側ではなく所有者の権限で動く。次の 3 つを守る。
+**`SECURITY DEFINER` の関数の作り方**。この種の関数は、呼び出した側ではなく所有者の権限で動く。次の 3 つを守る。
 
 1. **参照する表を固定する。** 関数の定義に `SET search_path = public, pg_temp` を付ける（`search.*` の関数は `search, pg_temp`）。付けないと、呼び出した側が作った同じ名前の一時表を、関数が読んでしまう。`pg_temp` は最後に書く。省くと、一時表が最初に探される。
 2. **呼べるロールを絞る。** PostgreSQL は、新しい関数の `EXECUTE` を、すべてのロール（`PUBLIC`）に与える。これを外し、使うロールだけに与える。このサービスでは `app` だけである。作成と別のトランザクションにすると、その間はどのロールからも呼べる。
-3. **CI で確かめる。** `pg_proc` から `SECURITY DEFINER` の関数をすべて取り出し、`search_path` と、`EXECUTE` を持つロールを、上の表と比べる。表にない関数があれば失敗にする。
+3. **CI で確認する。** `pg_proc` から `SECURITY DEFINER` の関数をすべて取り出し、`search_path` と、`EXECUTE` を持つロールを、上の表と比べる。表にない関数があれば失敗にする。
 
 ```sql
 BEGIN;
@@ -118,17 +118,17 @@ ALTER FUNCTION auth_resolve_api_token(uuid) OWNER TO tenant_resolver;
 COMMIT;
 ```
 
-- 1 と 2 の問題と、上の書き方で両方が防げることを、手元の PostgreSQL 17 で確認した。書き方は PostgreSQL の文書に従う（[CREATE FUNCTION](https://www.postgresql.org/docs/17/sql-createfunction.html) の「Writing SECURITY DEFINER Functions Safely」、2026-12-25 に確認）。
+- 1 と 2 の問題と、上の書き方で両方が防げることを、ローカルの PostgreSQL 17 で確認した。書き方は PostgreSQL の文書に従う（[CREATE FUNCTION](https://www.postgresql.org/docs/17/sql-createfunction.html) の「Writing SECURITY DEFINER Functions Safely」、2026-12-25 に確認）。
 - `search_path` に書いたスキーマに、ほかのロールが表や関数を作れないようにする。作れると、1 の対策が効かない。
-- RLS のポリシーの中で使う関数は、その表を読むすべてのロールに `EXECUTE` が要る。トリガーの関数は、だれにも与えなくても動く（同じく PostgreSQL 17 で確認した）。
+- RLS のポリシーの中で使う関数は、その表を読むすべてのロールに `EXECUTE` が必要である。トリガーの関数は、誰にも与えなくても動く（同じく PostgreSQL 17 で確認した）。
 
 ### 2.4 命名
 
 - テーブル名は複数形の snake_case（`channel_members`）。列名は snake_case。
-- 外部キーの列は `<参照先の単数>_id`。役割が要るときは前に付ける（`uploader_member_id`、`created_by_member_id`）。
+- 外部キーの列は `<参照先の単数>_id`。役割が必要なときは前に付ける（`uploader_member_id`、`created_by_member_id`）。
 - 時刻は `<動詞の過去分詞>_at`（`created_at`、`deleted_at`、`expires_at`）。真偽値は `is_` か `has_`（`is_private`）、状態は `status` か `state`（領域の文書の呼び方に合わせる）。
 - ハッシュを置く列は `<名前>_hash`（SHA-256 の `bytea`）。暗号化した列は `<名前>_enc`（`bytea`）。
-- Better Auth のモデル名と項目名は、設定で snake_case の表名・列名に写す（`user` → `accounts`、`account` → `auth_identities`）。
+- Better Auth のモデル名と項目名は、設定で snake_case の表名・列名に変換する（`user` → `accounts`、`account` → `auth_identities`）。
 - 本家の製品の内部の表名・項目名は使わない（ルートの AGENTS.md、リポジトリの ADR-0006）。
 
 ### 2.5 型
@@ -156,7 +156,7 @@ COMMIT;
 
 | 形 | 使う表 | 規則 |
 | --- | --- | --- |
-| **墓標（tombstone）** | `messages`、`search.message_docs` | 行を残して中身を消す。`deleted_at` を設定し、本文を空にする。`seq` と冪等キーの一意性を保つため（[messaging.md](messaging.md) の「削除」、ADR-0019）。保持期間を過ぎた投稿も、返信かホールドの退避が残るあいだは、この形で残す |
+| **トゥームストーン（tombstone）** | `messages`、`search.message_docs` | 行を残して中身を消す。`deleted_at` を設定し、本文を空にする。`seq` と冪等キーの一意性を保つため（[messaging.md](messaging.md) の「削除」、ADR-0019）。保持期間を過ぎた投稿も、返信かホールドの退避が残るあいだは、この形で残す |
 | **論理削除** | `accounts`、`workspaces`、`files`、`apps` など | `deleted_at`（または `status`）を設定し、非同期の Worker が後で物理削除する（ADR-0019） |
 | **無効化** | `members` | 行を消さない。`deactivated_at` を設定する（ADR-0010） |
 | **物理削除** | 関係の表（`reactions`、`pins`、`channel_members` など）、期限付きの表 | その場で `DELETE` する。期限付きの表はパーティションごと落とす |
@@ -173,11 +173,11 @@ COMMIT;
 | `two_factors.secret`、`two_factors.backup_codes` | Better Auth の暗号化（`secrets` のバージョン付きの鍵） | 復号して照合する必要がある |
 | `auth_identities` の OAuth のトークン | Better Auth の `encryptOAuthTokens` | IdP のトークンを平文で持たない |
 | `jwks.private_key` | Better Auth の JWT プラグインの暗号化 | |
-| `app_credentials.signing_secret_enc` ほか | KMS の `apps` キーでエンベロープ暗号化 | HMAC の署名に使うので復号が要る（[apps.md](apps.md) の 8 節） |
+| `app_credentials.signing_secret_enc` ほか | KMS の `apps` キーでエンベロープ暗号化 | HMAC の署名に使うので復号が必要（[apps.md](apps.md) の 8 節） |
 | `app_bot_token_handoffs.token_enc` | KMS の `apps` キー | ボットのトークンの平文を 10 分だけ置く |
-| `api_tokens.refresh_response_enc`（2026-12-25 に追加） | 1 つ前のリフレッシュトークンから HKDF-SHA-256 で導出した鍵。保存しない | 再送に、最初と同じ応答を返す（[apps.md](apps.md) の 5.3 節） |
+| `api_tokens.refresh_response_enc` | 1 つ前のリフレッシュトークンから HKDF-SHA-256 で導出した鍵。保存しない | 再送に、最初と同じ応答を返す（[apps.md](apps.md) の 5.3 節） |
 
-- **照合だけに使う秘密は、ハッシュだけを置く**（SHA-256、定数時間で比べる）：OTP・検証の値、招待のトークン、API トークン、Incoming Webhook の秘密、旧い `client_secret`、WebSocket のチケット（Valkey）。
+- **照合だけに使うシークレットは、ハッシュだけを置く**（SHA-256、定数時間で比べる）：OTP・検証の値、招待のトークン、API トークン、Incoming Webhook のシークレット、旧い `client_secret`、WebSocket のチケット（Valkey）。
 - ワークスペースごとの鍵（EKM）は将来の選択肢（ADR-0017）。入れるときは、本文の列（`messages.body`）から暗号化する。
 
 ### 2.8 パーティション
@@ -193,9 +193,9 @@ COMMIT;
 | `search.message_docs` | `HASH (workspace_id)` | 32 分割 | — |
 | `messages` | なし | — | S2 で行数が 50 億を超えそうなら、`HASH (workspace_id)` を検討する（[capacity.md](capacity.md) の 3.1 節） |
 
-- **時間で切る表は、原則として UUIDv7 の ID の範囲で切る**（2026-09-28 に決定）。PostgreSQL は、分割した表の主キー・一意制約に分割キーを含めることを求める。`created_at` で切ると、冪等性に使う一意制約（`notification_log` の主キーなど）が、別の時刻に書いた重複を防げなくなる。UUIDv7 は先頭 48 ビットが時刻なので、ID の範囲がそのまま時間の範囲になる。
+- **時間で切る表は、原則として UUIDv7 の ID の範囲で切る**（2026-09-28 に決定）。PostgreSQL は、分割した表の主キー・一意制約にパーティションキーを含めることを求める。`created_at` で切ると、冪等性に使う一意制約（`notification_log` の主キーなど）が、別の時刻に書いた重複を防げなくなる。UUIDv7 は先頭 48 ビットが時刻なので、ID の範囲がそのまま時間の範囲になる。
 - `outbox` は冪等性の一意制約を持たないので、`created_at` で切る。
-- 範囲の境界は、時刻から作った UUIDv7 の下限（時刻の 48 ビットの後を 0 で埋めた値）にする。パーティションの作成と削除は、定期のジョブ（`partition-maintenance`、1 日 1 回）で行い、7 日先まで作っておく。
+- 範囲の境界は、時刻から作った UUIDv7 の下限（時刻の 48 ビットの後を 0 で埋めた値）にする。パーティションの作成と削除は、定期ジョブ（`partition-maintenance`、1 日 1 回）で行い、7 日先まで作っておく。
 - `channel_events` の主キーは `(workspace_id, channel_id, seq, event_id)` になる。`seq` の一意性は DB の制約ではなく、`channels.last_seq` の行ロックでの採番で守る（5 節の I-2）。
 
 ### 2.9 規模の前提（S1）
@@ -211,10 +211,10 @@ COMMIT;
 | 保存するメッセージ | 1 年で約 18 億件、約 1.8 TB | 同上 |
 | `seq` を消費するイベント | 1 日約 750 万件 | 投稿＋リアクション・編集・削除（投稿の 0.5 倍） |
 
-### 2.10 スキーマの変更
+### 2.10 スキーマ変更
 
-- 無停止の expand / contract で行う（ADR-0022）。列の削除・改名・型の変更・既定値のない `NOT NULL` の追加を、同じリリースで行わない。
-- テナントテーブルの追加は、`workspace_id`、複合キー、`FORCE ROW LEVEL SECURITY`、ポリシーをマイグレーションの lint で検査する（ADR-0009）。削除の対象の一覧（2.6 節）にも自動で入る。
+- 無停止の expand / contract で行う（ADR-0022）。列の削除・改名・型の変更・既定値のない `NOT NULL` の追加を同じリリースで行わない。
+- テナントテーブルの追加は、`workspace_id`、複合キー、`FORCE ROW LEVEL SECURITY`、ポリシーをマイグレーションの lint で検査する（ADR-0009）。削除対象の一覧（2.6 節）にも自動で入る。
 
 ## 3. 全体の ER 図
 
@@ -374,33 +374,33 @@ erDiagram
 
 ## 5. 横断的な不変条件
 
-実装とテストで守る規則。DB の制約で守れるものは制約にし、守れないものは性質ベーステストで確かめる。
+実装とテストで守る規則。DB の制約で守れるものは制約にし、守れないものはプロパティベーステストで確認する。
 
 | # | 不変条件 | 守り方 | 決めた場所 |
 | --- | --- | --- | --- |
-| I-1 | テナントの中の行は、別テナントの行を参照しない | 複合外部キー、RLS | ADR-0009 |
+| I-1 | テナント内の行は、別テナントの行を参照しない | 複合外部キー、RLS | ADR-0009 |
 | I-2 | チャンネルの `seq` は 1 から欠番・重複なく増える。チャンネルの状態を変える操作は、ちょうど 1 つ `seq` を消費する | `channels.last_seq` を `UPDATE ... RETURNING` で採番し、`messages`・`channel_events`・`outbox` と同じトランザクションで書く。`UNIQUE (workspace_id, channel_id, seq)`（`messages`）。PROP-MSG-001 | ADR-0001、[messaging.md](messaging.md) の「共通の規則」 |
-| I-3 | 状態が変わらない操作は `seq` を消費しない | サービス関数が「変わったか」を確かめてからイベントを書く | [messaging.md](messaging.md) |
+| I-3 | 状態が変わらない操作は `seq` を消費しない | サービス関数が「変わったか」を確認してからイベントを書く | [messaging.md](messaging.md) |
 | I-4 | メッセージの `seq` は作成時の値から変わらない。並びは `seq` だけで決める | `seq` を更新する経路を作らない。`created_at` と ID で並べない | ADR-0001 |
 | I-5 | 同じ（メンバー、`client_msg_id`）の投稿は 1 行だけ | `UNIQUE (workspace_id, channel_id, member_id, client_msg_id)`。PROP-MSG-002 | [messaging.md](messaging.md)、REQ-MSG-002 |
 | I-6 | 1 つのアカウントは、1 つのワークスペースに最大 1 人のメンバーを持つ | `UNIQUE (workspace_id, account_id)` | ADR-0010 |
-| I-7 | テナントの中のデータは `account_id` を参照しない（`members.account_id` だけが例外） | マイグレーションの lint | ADR-0010 |
+| I-7 | テナント内のデータは `account_id` を参照しない（`members.account_id` だけが例外） | マイグレーションの lint | ADR-0010 |
 | I-8 | 1 つのファイルは 1 つのメッセージにだけ付く | `message_files` の `UNIQUE (workspace_id, file_id)` | ADR-0015、[files.md](files.md) |
 | I-9 | スキャンが済んでいないファイルは配らない | `files.status = 'ready'` のときだけ URL を発行する。S3 のタグによる制御と二重 | ADR-0015 |
-| I-10 | 既読の位置は後退せず、チャンネルの `last_seq` を超えない。古い世代の要求では動かない | `GREATEST(last_read_seq, LEAST(:seq, last_seq))`。要求の `seq_epoch` をいまの世代と比べる | [read-state-and-notifications.md](read-state-and-notifications.md) の 1 節 |
+| I-10 | 既読の位置は後退せず、チャンネルの `last_seq` を超えない。古い世代のリクエストでは動かない | `GREATEST(last_read_seq, LEAST(:seq, last_seq))`。リクエストの `seq_epoch` をいまの世代と比べる | [read-state-and-notifications.md](read-state-and-notifications.md) の 1 節 |
 | I-11 | 1 つのメッセージで、1 人への通知は最大 1 回 | `notification_log` の主キーと `INSERT ... ON CONFLICT DO NOTHING` | ADR-0014 |
 | I-12 | 検索の文書は、古いバージョンで新しいバージョンを上書きしない | `content_seq` の比較。S2 では `content_seq` と `visibility_seq` の大きいほう | [search.md](search.md) の 2.3・5.5 節 |
 | I-13 | 監査ログは追記だけ | `app` に `UPDATE`・`DELETE` を与えない。トリガーでも拒否する | ADR-0018 |
-| I-14 | 監査の対象の操作が成功したら、同じトランザクションに監査ログが 1 件ある | 表駆動の結合テスト | ADR-0018 |
-| I-15 | リーガルホールドの対象の内容は、どの経路でも失わない。通常の API・検索からは、消した投稿・期限を過ぎた投稿と区別がつかない | 物理削除を保持の Worker と `deleteFile` に集め、ホールドを確かめてから退避する。ホールドの作成とは advisory lock で順番を付ける（[data-model/governance.md](data-model/governance.md) の 4 節） | ADR-0019 |
-| I-16 | 削除・編集・保持期間で消えた本文は、ホールドの退避のほかに残らない | 同じトランザクションで `body` を空にする（ホールド中は `held_message_versions` に退避）。`channel_events` には、はじめから本文を書かない。検索のインデックスは墓標にする | ADR-0019、[messaging.md](messaging.md) |
+| I-14 | 監査対象の操作が成功したら、同じトランザクションに監査ログが 1 件ある | 表駆動の結合テスト | ADR-0018 |
+| I-15 | リーガルホールドの対象の内容は、どの経路でも失わない。通常の API・検索からは、消した投稿・期限を過ぎた投稿と区別がつかない | 物理削除を保持の Worker と `deleteFile` に集め、ホールドを確認してから退避する。ホールドの作成とは advisory lock で順番を付ける（[data-model/governance.md](data-model/governance.md) の 4 節） | ADR-0019 |
+| I-16 | 削除・編集・保持期間で消えた本文は、ホールドの退避のほかに残らない | 同じトランザクションで `body` を空にする（ホールド中は `held_message_versions` に退避）。`channel_events` には、はじめから本文を書かない。検索のインデックスはトゥームストーンにする | ADR-0019、[messaging.md](messaging.md) |
 | I-17 | ワークスペースの主たる所有者は 1 人で、有効な owner である | `workspaces.primary_owner_member_id`。最後の owner の降格・無効化は 409 | [identity-and-access.md](identity-and-access.md) の 6.3 節 |
 | I-18 | SSO の振り分けに使える確認済みのドメインは、1 つのワークスペースだけ | `workspace_domains` の部分一意索引（ワークスペースをまたぐので `tenant_resolver` の関数で検査する） | 同 5.2 節 |
-| I-19 | スラッシュコマンドの名前はワークスペースで一意 | `UNIQUE (workspace_id, command)` | [apps.md](apps.md) の 9.2 節 |
+| I-19 | スラッシュコマンド名はワークスペースで一意 | `UNIQUE (workspace_id, command)` | [apps.md](apps.md) の 9.2 節 |
 | I-20 | 1 つのアプリは、1 つのワークスペースに最大 1 つのインストール | `UNIQUE (workspace_id, app_id)` | [apps.md](apps.md) の 3.3 節 |
 | I-21 | アプリへの配送は（インストール、`event_id`）ごとに 1 件 | `app_event_deliveries` の主キー | [apps.md](apps.md) の 7.3 節 |
-| I-22 | Valkey のチャンネル名とキー、S3 のキー、検索の条件は、必ずワークスペースで区切る | [data-model/stores.md](data-model/stores.md) の形。レビューと lint | ADR-0009 |
-| I-23 | 読めるチャンネルの判定は 1 つの規則。TypeScript の関数と SQL の `readable_channel_ids()` は同じ集合を返す | 性質ベーステスト | ADR-0005、[search.md](search.md) の 3 節 |
+| I-22 | Valkey のチャンネル名とキー、S3 のキー、検索条件は、必ずワークスペースで区切る | [data-model/stores.md](data-model/stores.md) の形。レビューと lint | ADR-0009 |
+| I-23 | 読めるチャンネルの判定は 1 つの規則。TypeScript の関数と SQL の `readable_channel_ids()` は同じ集合を返す | プロパティベーステスト | ADR-0005、[search.md](search.md) の 3 節 |
 | I-24 | DB が正本。Valkey・SQS・検索・キャッシュを失っても、DB から作り直せる | 配信経路に状態を持たせない | ADR-0002 |
 
 ## 6. テナントのコンテキスト
@@ -410,7 +410,7 @@ Request ─▶ 認証ミドルウェア
             1. セッションから account_id を得る（または API トークンから member_id）
             2. パスの workspace_id と account_id から member を解決する（auth_resolve_member。なければ 404）
             3. BEGIN; SET LOCAL app.workspace_id = …; SET LOCAL app.member_id = …
-         ─▶ ハンドラー（以降のクエリはすべて RLS の下で実行される）
+         ─▶ ハンドラ（以降のクエリはすべて RLS の下で実行される）
          ─▶ COMMIT（SET LOCAL の値はここで消える）
 ```
 

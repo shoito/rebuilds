@@ -3,7 +3,7 @@ status: accepted
 date: 2026-10-10
 ---
 
-# ADR-0032: 税は `tax_rules` の行（管轄、税の種類、適用の開始と終わり（泊の日）、施設の種類、計算の型、段階・率、課税の標準の定義、免除、端数、同時に集める他の管轄）で持ち、表全体にバージョンを付ける。計算の型は `bracket_per_person_night`・`percent_per_person_night`・`flat_per_person_night` の 3 つ。値は公式の資料から運用と法務が入れ、資料の URL と確認日を行に持つ
+# ADR-0032: 税は `tax_rules` の行（管轄、税の種類、適用の開始と終わり（宿泊日）、施設の種類、計算の型、段階・率、課税の標準定義、免除、端数、同時に集める他の管轄）で持ち、表全体にバージョンを付ける。計算の型は `bracket_per_person_night`・`percent_per_person_night`・`flat_per_person_night` の 3 つ。値は公式資料から運用と法務が入れ、資料の URL と確認日を行に持つ
 
 詳細は [taxes.md](../architecture/taxes.md) の 4 節。
 
@@ -17,33 +17,33 @@ date: 2026-10-10
 
 1. **管轄ごとの行と、3 つの計算の型の宣言の表。表全体のバージョン**
 2. 自治体ごとの計算の関数をコードに書く
-3. 外部の税の計算のサービスに任せる
+3. 外部の税の計算サービスに任せる
 
 ## Decision
 
 1 を採用する。
 
-- 行の欄：`jurisdiction`、`tax_kind`、`valid_from`・`valid_to`（泊の日）、`facility_types`、`calc_type`、`brackets`・`percent_bp`・`exempt_below`・`flat_amount`、`base_includes`、`person_rule`、`requires_amenity`、`rounding`、`collected_with`、`source_url`、`source_checked_at`。
-- 管轄は都道府県・市区町村のコードか税の区域の ID。リスティングの管轄の集まりは、ピンの確定の時に求めた値から決める。
+- 行の欄：`jurisdiction`、`tax_kind`、`valid_from`・`valid_to`（宿泊日）、`facility_types`、`calc_type`、`brackets`・`percent_bp`・`exempt_below`・`flat_amount`、`base_includes`、`person_rule`、`requires_amenity`、`rounding`、`collected_with`、`source_url`、`source_checked_at`。
+- 管轄は都道府県・市区町村のコードか税の区域の ID。リスティングの管轄の集合は、ピンの確定時に求めた値から決める。
 - 表全体に `tax_table_versions` のバージョンを付けて出す。行の変更は新しいバージョン。古いバージョンは消さない。
-- 資料で確かめられない欄を持つ行は `unverified` の印を持ち、本番の表に入れない。
-- 表の中身は運用と法務が入れる。期待する値の試験のベクトルは QA が持つ。
+- 資料で確認できない欄を持つ行は `unverified` の印を持ち、本番の表に入れない。
+- 表の中身は運用と法務が入れる。期待する値のテストベクトルは QA が持つ。
 
 ### 他の案を選ばなかった理由
 
 - **2**：改正のたびにコードを出すことになり、自治体の名前がコードに入る。表の変更と見積もりの固定の関係も追いにくい。
-- **3**：日本の自治体の宿泊税の細かい規則（施設の種類、課税の標準、重ね）を持つサービスがあるか確かめていない。持っていても、見積もりの固定と再現（同じバージョンで同じ額）を本システムで守れない。
+- **3**：日本の自治体の宿泊税の細かい規則（施設の種類、課税の標準、重ね）を持つサービスがあるか確認していない。持っていても、見積もりの固定と再現（同じバージョンで同じ額）を本システムで守れない。
 
 ## Consequences
 
 - 良くなること：
   - 新しい自治体・改正を、コードを変えずに表のバージョンで出せる。
-  - 行ごとに出典があり、監査と確かめができる。
+  - 行ごとに出典があり、監査と確認ができる。
 - 引き受けるコスト：
-  - 3 つの型に収まらない税（宿泊料金の帯で率が変わる定率など）は、型を足すコードの変更が要る。
-  - 表を最新に保つ運用（改正の見張り）が要る。
+  - 3 つの型に収まらない税（宿泊料金の帯で率が変わる定率など）は、型を追加するコードの変更が必要である。
+  - 表を最新に保つ運用（改正の監視）が必要である。
 
 ## Confirmation
 
 - PROP-TAX-001、PROP-TAX-007。
-- 試験のベクトル：[taxes.md](../architecture/taxes.md) の 4.3 節の各行の境。
+- テストベクトル：[taxes.md](../architecture/taxes.md) の 4.3 節の各行の境界。

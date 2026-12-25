@@ -1,9 +1,9 @@
-# Data model: SaaS のアプリの目録
+# Data model: SaaS のアプリのカタログ
 
-アプリ、属性、署名、目録のバージョン、インスタンス、テナントの制限の見出し、アプリの印、当たらない率。振る舞いは [saas-app-catalog-and-inline-casb.md](../saas-app-catalog-and-inline-casb.md)。方針は [ADR-0010](../../decisions/0010-saas-app-and-activity-identification.md)・[ADR-0044](../../decisions/0044-app-risk-score-formula.md)・[ADR-0045](../../decisions/0045-app-signature-format-and-header-stage.md)・[ADR-0046](../../decisions/0046-instance-classification-and-tenant-restriction-headers.md)・[ADR-0047](../../decisions/0047-catalog-release-shadow-and-miss-rate.md)。
+アプリ、属性、署名、カタログのバージョン、インスタンス、テナント制限ヘッダー、アプリの印、不一致率。振る舞いは [saas-app-catalog-and-inline-casb.md](../saas-app-catalog-and-inline-casb.md)。方針は [ADR-0010](../../decisions/0010-saas-app-and-activity-identification.md)・[ADR-0044](../../decisions/0044-app-risk-score-formula.md)・[ADR-0045](../../decisions/0045-app-signature-format-and-header-stage.md)・[ADR-0046](../../decisions/0046-instance-classification-and-tenant-restriction-headers.md)・[ADR-0047](../../decisions/0047-catalog-release-shadow-and-miss-rate.md)。
 
-- 共通の表（`apps`、`app_attributes`、`app_signatures`、`catalog_versions`）は `catalog-service` だけが書く。公開は本システムの 2 人の承認で、共通のバンドル `catalog`（[policy-and-bundles.md](policy-and-bundles.md) の 2.4 節）になる。本家の目録・点数・署名のデータを使わない。
-- テナントの表（`tenant_instances`、`tenant_restriction_settings`、`tenant_app_tags`）は `admin-api` が書く。前の 2 つは `compiled` でポリシーのバージョンの `content.objects` に写す（[ADR-0036](../../decisions/0036-policy-version-content-snapshots-referenced-objects.md)）。
+- 共通の表（`apps`、`app_attributes`、`app_signatures`、`catalog_versions`）は `catalog-service` だけが書く。公開は本システムの 2 人の承認で、共通バンドル `catalog`（[policy-and-bundles.md](policy-and-bundles.md) の 2.4 節）になる。本家のカタログ・点数・署名のデータを使わない。
+- テナントの表（`tenant_instances`、`tenant_restriction_settings`、`tenant_app_tags`）は `admin-api` が書く。前の 2 つは `compiled` でポリシーのバージョンの `content.objects` にコピーする（[ADR-0036](../../decisions/0036-policy-version-content-snapshots-referenced-objects.md)）。
 
 ## 1. ER 図
 
@@ -84,8 +84,8 @@ erDiagram
 | `category_id` | `text` | NOT NULL | → `url_categories` |
 | `domains` | `text[]` | NOT NULL | |
 | `deprecated` | `boolean` | NOT NULL | |
-| `replaced_by` | `text` | NULL | 写し先の `app_id` |
-| `score` | `integer` | NOT NULL | 属性の点の和（0〜100。ADR-0044）。重みを変えたら全行を計算し直す |
+| `replaced_by` | `text` | NULL | コピー先の `app_id` |
+| `score` | `integer` | NOT NULL | 属性のスコアの和（0〜100。ADR-0044）。重みを変えたら全行を計算し直す |
 
 ### 2.2 `app_attributes`
 
@@ -97,21 +97,21 @@ erDiagram
 | `value` | `text` | NOT NULL | `met`・`not_met`・`unverified`（`unverified` は 0 点） |
 | `source_url` | `text` | NULL | |
 | `checked_on` | `date` | NULL | 365 日を過ぎたら `unverified` に戻す |
-| `checked_by` | `text` | NULL | 目録の担当（エージェントの草案は承認の前に入れない） |
+| `checked_by` | `text` | NULL | カタログの担当（エージェントの草案は承認前に入れない） |
 
 ### 2.3 `app_signatures`
 
-署名（宣言の表。操作とインスタンスは URL と見出しだけで決める。ADR-0045）。区分 U。要求の例は S3。
+署名（宣言の表。操作とインスタンスは URL とヘッダーだけで決める。ADR-0045）。区分 U。リクエストの例は S3。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `app_id`・`catalog_version` | | NOT NULL | 主キー |
 | `signature` | `jsonb` | NOT NULL | |
-| `sample_refs` | `text[]` | NOT NULL | 記録した要求の例（`saas-sim` と合成のアカウントから） |
+| `sample_refs` | `text[]` | NOT NULL | 記録したリクエストの例（`saas-sim` と合成のアカウントから） |
 
 ### 2.4 `catalog_versions`
 
-目録のバージョン（下書き → 回帰の済み → 影の評価中 → 承認済み → 公開済み → 置き換え済み）。区分 U。
+カタログのバージョン（下書き → 回帰の済み → シャドー評価中 → 承認済み → 公開済み → 置き換え済み）。区分 U。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -136,17 +136,17 @@ erDiagram
 
 ### 2.6 `tenant_restriction_settings`
 
-テナントの制限の見出しの値。区分 C。
+テナント制限ヘッダーの値。区分 C。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
-| `tenant_id`・`app_id`・`header_name` | `text` | NOT NULL | 主キー。見出しの名前は提供者の仕様のまま |
+| `tenant_id`・`app_id`・`header_name` | `text` | NOT NULL | 主キー。ヘッダーの名前は提供者の仕様のまま |
 | `value` | `text` | NOT NULL | |
 | `updated_by`・`updated_at` | | NOT NULL | |
 
 ### 2.7 `tenant_app_tags`
 
-アプリの印（承認した・承認しない）。区分 C。規則の条件にはならず、管理の画面と既定の雛形で使う。
+アプリの印（承認した・承認しない）。区分 C。規則の条件にはならず、管理画面と既定の雛形で使う。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -156,7 +156,7 @@ erDiagram
 
 ### 2.8 `app_miss_rate_hourly`
 
-アプリごとの当たらない率（ADR-0047）。テナントの ID と要求の中身を持たない。区分 M。S1 数千アプリ × 24 × 2 PoP ≒ 1 日 20 万行、月ごとの分割、5 週で消す（4 週の中央値に使う）。
+アプリごとの不一致率（ADR-0047）。テナントの ID とリクエストの中身を持たない。区分 M。S1 数千アプリ × 24 × 2 PoP ≒ 1 日 20 万行、月ごとの分割、5 週で消す（4 週の中央値に使う）。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -170,5 +170,5 @@ erDiagram
 
 | もの | 置き場所 | 中身 |
 | --- | --- | --- |
-| 目録のバンドル | 機械のディスクと、全プロセスが共有するメモリの写像 | アプリ、署名、点数、`t_canary`・`t_all`。`t_all` まで前のバンドルも |
-| 互換のための復号しない一覧 | 共通のバンドル `trust` | 名前、理由のコード、再現の記録の ID、追加した spec |
+| カタログのバンドル | サーバーのディスクと、全プロセスが共有するメモリの写像 | アプリ、署名、点数、`t_canary`・`t_all`。`t_all` まで前のバンドルも |
+| 互換性のための復号しない一覧 | 共通バンドル `trust` | 名前、理由コード、再現の記録の ID、追加した spec |

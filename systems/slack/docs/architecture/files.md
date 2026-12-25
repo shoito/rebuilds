@@ -11,21 +11,21 @@
 
 ## 2. 構成
 
-| 資源 | 用途 |
+| リソース | 用途 |
 | --- | --- |
 | S3 `uploads` バケット | 原本。GuardDuty Malware Protection for S3 の保護対象。キーは `ws/{workspace_id}/files/{file_id}` |
 | S3 `derived` バケット | サムネイルと、リンクのプレビューの画像。サーバーが生成したものだけを置く。スキャンの対象外 |
-| CloudFront（ファイル専用のドメイン） | 配信。署名付き URL が必須。アプリとは別のドメインにし、Cookie を持たない |
+| CloudFront（ファイル専用ドメイン） | 配信。署名付き URL が必須。アプリとは別のドメインにし、Cookie を持たない |
 | SQS `file-events` | スキャン結果とサムネイル生成のジョブ |
 | file Worker（ECS） | 状態の更新、内容の判定、サムネイル生成、削除 |
 
 - 両方のバケットで、パブリックアクセスをすべて遮断する。読み出しは CloudFront（OAC）と file Worker にだけ許す。
-- `derived` バケットのキーも `ws/{workspace_id}/files/{file_id}/thumb_{幅}.webp` の形にする。
+- `derived` バケットキーも `ws/{workspace_id}/files/{file_id}/thumb_{幅}.webp` の形にする。
 - 暗号化は SSE-KMS とバケットキーにする（`files` の鍵。[ADR-0017](../decisions/0017-encryption-and-key-management.md)）。そのため、GuardDuty が使う IAM ロールに、その鍵の `kms:GenerateDataKey` と `kms:Decrypt` を、`kms:ViaService` を S3 に限る条件付きで与える（[AWS のドキュメント](https://docs.aws.amazon.com/guardduty/latest/ug/malware-protection-s3-iam-policy-prerequisite.html)）。
 
 ## 3. 状態
 
-次の図は、ファイルの状態の移り方を示す。スキャンの結果ごとの扱いの正は 5.2 節の表である。どの状態からでも `deleted` に移れるが、図では省く。
+次の図は、ファイルの状態遷移を示す。スキャンの結果ごとの扱いの正は 5.2 節の表である。どの状態からでも `deleted` に移れるが、図では省く。
 
 ```mermaid
 stateDiagram-v2
@@ -48,19 +48,19 @@ stateDiagram-v2
     processing --> ready
 ```
 
-`files` に足す列：`status`、`name`、`declared_mime`、`detected_mime`、`width`、`height`、`scan_result`、`scanned_at`、`deleted_at`（[data-model/files-and-search.md](data-model/files-and-search.md) に反映済み。キーは ID から決まるので列に持たない）。
+`files` に追加する列：`status`、`name`、`declared_mime`、`detected_mime`、`width`、`height`、`scan_result`、`scanned_at`、`deleted_at`（[data-model/files-and-search.md](data-model/files-and-search.md) に反映済み。キーは ID から決まるので列に持たない）。
 
 ## 4. アップロード
 
 1. **作成**：`POST /workspaces/{ws}/files` `{ name, size, mime }`
-   - 大きさ（100 MB 以下）、ワークスペースの容量（7 節）、アップロードのレートを確かめる。
+   - 大きさ（100 MB 以下）、ワークスペースの容量（7 節）、アップロードのレートを確認する。
    - `files` に `pending_upload` で INSERT し、容量を予約する。
    - 署名付きの PUT の URL を返す。有効期限は 15 分。
 2. **PUT**：クライアントが S3 へ直接 PUT する。
-   - URL の署名に、`Content-Length`（申告した大きさ）と `Content-Type` を含める。署名に含めたヘッダーが実際のリクエストと違えば、S3 は `SignatureDoesNotMatch` で拒否する（[AWS のドキュメント](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html#PresignedUrlFAQ)）。ただし、署名付き PUT で `Content-Length` を強制できると明示した公式の記述はない（未検証。POST の `content-length-range` のような大きさの条件は PUT にない）。着手前に、申告と違う大きさの PUT が拒否されるかを PoC で確かめる。強制されなくても、3 の検査で止める。
+   - URL の署名に、`Content-Length`（申告した大きさ）と `Content-Type` を含める。署名に含めたヘッダーが実際のリクエストと違えば、S3 は `SignatureDoesNotMatch` で拒否する（[AWS のドキュメント](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html#PresignedUrlFAQ)）。ただし、署名付き PUT で `Content-Length` を強制できると明示した公式の記述はない（未検証。POST の `content-length-range` のような大きさの条件は PUT にない）。着手前に、申告と違う大きさの PUT が拒否されるかを PoC で確認する。強制されなくても、3 の検査で止める。
    - S3 の CORS は、アプリのオリジンからの PUT だけを許す。
 3. **完了**：`POST /workspaces/{ws}/files/{id}/complete`
-   - API が `HeadObject` で、オブジェクトがあり、大きさが申告と一致することを確かめる。違えばオブジェクトを消し、400 を返す。
+   - API が `HeadObject` で、オブジェクトがあり、大きさが申告と一致することを確認する。違えばオブジェクトを消し、400 を返す。
    - 状態を `scanning` にする。
 4. **投稿**：メッセージの投稿（[messaging.md](messaging.md)）に `file_ids` を付ける。
    - 付けられるのは、自分が上げた、まだどのメッセージにも付いていない、`scanning` / `processing` / `ready` のファイル。
@@ -78,7 +78,7 @@ GuardDuty Malware Protection for S3 を使う（2026-09 に AWS のドキュメ�
 - タグ付けは、バケットの保護を有効にするときに設定する。後から有効にしても、それ以前のオブジェクトには付かない。
 - 結果の通知は at-least-once で、同じオブジェクトの結果が重複して届きうる。
 - 上限：オブジェクトの大きさ 100 GB、アーカイブの展開 100,000 ファイル・入れ子 100 段、保護できるバケットは 1 アカウント・1 リージョンあたり 25。
-- 料金は、スキャンしたデータ量とオブジェクト数に応じてかかる（us-east-1 で 1 GB あたり 0.09 ドル、1,000 オブジェクトあたり 0.215 ドル。毎月 1 GB・1,000 件の無料枠）。ほかに、タグ付け、GuardDuty が呼ぶ S3 の API、EventBridge のイベントの料金が別にかかり、無料枠に含まれない（[GuardDuty の料金](https://aws.amazon.com/guardduty/pricing/)、[AWS のドキュメント](https://docs.aws.amazon.com/guardduty/latest/ug/pricing-malware-protection-for-s3-guardduty.html)）。東京の単価は未検証（料金ページのリージョン別の表を取得できなかった）。着手前に料金ページで確かめる。
+- 料金は、スキャンしたデータ量とオブジェクト数に応じてかかる（us-east-1 で 1 GB あたり 0.09 ドル、1,000 オブジェクトあたり 0.215 ドル。毎月 1 GB・1,000 件の無料枠）。ほかに、タグ付け、GuardDuty が呼ぶ S3 の API、EventBridge のイベントの料金が別にかかり、無料枠に含まれない（[GuardDuty の料金](https://aws.amazon.com/guardduty/pricing/)、[AWS のドキュメント](https://docs.aws.amazon.com/guardduty/latest/ug/pricing-malware-protection-for-s3-guardduty.html)）。東京の単価は未検証（料金ページのリージョン別の表を取得できなかった）。着手前に料金ページで確認する。
 
 ### 5.1 隔離
 
@@ -98,7 +98,7 @@ EventBridge のルールで、スキャン結果を SQS `file-events` に送る�
 | 結果 | 次の状態 | 行うこと |
 | --- | --- | --- |
 | `NO_THREATS_FOUND` | `processing` | 内容の判定とサムネイル生成（5.3 節） |
-| `THREATS_FOUND` | `blocked` | 投稿者とワークスペースの管理者に知らせる。監査ログに残す。オブジェクトは TBAC で読めないまま 30 日保管し、S3 のライフサイクル（タグで絞る）で消す |
+| `THREATS_FOUND` | `blocked` | 投稿者とワークスペースの管理者に通知する。監査ログに残す。オブジェクトは TBAC で読めないまま 30 日保管し、S3 のライフサイクル（タグで絞る）で消す |
 | `UNSUPPORTED` / `ACCESS_DENIED` | `unscannable` | 配らない（安全側）。画面には「スキャンできないファイル」と出す |
 | `FAILED` | 再スキャン | GuardDuty のオンデマンドスキャンで 1 回だけやり直す。再び失敗したら `failed` にし、配らない |
 
@@ -113,13 +113,13 @@ EventBridge のルールで、スキャン結果を SQS `file-events` に送る�
   - EXIF などのメタデータを捨てる。位置情報を漏らさない。
   - アニメーション GIF は、アニメーション WebP にする。
   - SVG は画像として扱わない（スクリプトを含みうる）。
-- 画像の復号は攻撃面になるので、サムネイル生成は専用のタスク（ECS）で動かす。権限は `uploads` の読み出しと `derived` への書き込み、状態の更新だけ。メモリと時間（30 秒）に上限を設ける。
+- 画像の復号は攻撃面になるので、サムネイル生成は専用タスク（ECS）で動かす。権限は `uploads` の読み出しと `derived` への書き込み、状態の更新だけ。メモリと時間（30 秒）に上限を設ける。
 - 終わったら `ready` にし、`file.updated` を積む。サムネイル生成に失敗しても `ready` にする（原本のダウンロードはできる）。
 
 ## 6. 配信
 
 1. クライアントが `GET /workspaces/{ws}/files/{id}/url?variant=original|thumb_720` を呼ぶ。履歴の取得では、サムネイルの URL をメッセージに含めて返す。
-2. API が判定関数（ADR-0005）で、ファイルを読めるかを確かめる。
+2. API が判定関数（ADR-0005）で、ファイルを読めるかを確認する。
    - 投稿前のファイル：アップロードした本人だけ。
    - 投稿後のファイル：付いたメッセージのチャンネルを読めて、メッセージが削除されていない。
    - 読めなければ 404。
@@ -130,11 +130,11 @@ EventBridge のルールで、スキャン結果を SQS `file-events` に送る�
 | 原本 | 5 分 | `Content-Disposition: attachment`、`Content-Type: application/octet-stream`、`X-Content-Type-Options: nosniff` |
 | サムネイル | 15 分 | `Content-Type: image/webp`、inline |
 
-- 応答のヘッダーは、CloudFront の応答ヘッダーポリシーで、経路（原本・サムネイル）ごとに固定する。S3 のメタデータや利用者の申告に頼らない。
-- ファイル専用のドメインにし、アプリの Cookie が送られないようにする。HTML や SVG が万一開かれても、アプリのオリジンで動かない。
-- **署名付き URL は発行後に取り消せない。** 権限を失った人が、有効期限の間だけ URL を使える。期限を短くして抑える。署名付き Cookie は、同じドメインのすべてのファイルに効くため使わない。
-- CloudFront のキャッシュのキーから署名のパラメーターを除き、利用者をまたいでキャッシュを共有する。署名はエッジで確かめてからキャッシュを返す。ファイルを消したら、そのパスを無効化する。
-- 署名の鍵は Secrets Manager に置き、CloudFront の信頼された鍵グループで検証する。鍵は RSA 2048 か ECDSA 256 のどちらも使える（[AWS のドキュメント](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-trusted-signers.html)）。どちらにするかは実装で決める。
+- レスポンスヘッダーは、CloudFront の応答ヘッダーポリシーで、経路（原本・サムネイル）ごとに固定する。S3 のメタデータや利用者の申告に頼らない。
+- ファイル専用ドメインにし、アプリの Cookie が送られないようにする。HTML や SVG が万一開かれても、アプリのオリジンで動かない。
+- **署名付き URL は発行後に取り消せない。** 権限を失った人が有効期限の間だけ URL を使える。期限を短くして抑える。署名付き Cookie は、同じドメインのすべてのファイルに効くため使わない。
+- CloudFront のキャッシュのキーから署名のパラメーターを除き、利用者をまたいでキャッシュを共有する。署名はエッジで確認してからキャッシュを返す。ファイルを消したら、そのパスを無効化する。
+- 署名鍵は Secrets Manager に置き、CloudFront の信頼された鍵グループで検証する。鍵は RSA 2048 か ECDSA 256 のどちらも使える（[AWS のドキュメント](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-trusted-signers.html)）。どちらにするかは実装で決める。
 
 ## 7. 容量と上限
 
@@ -169,7 +169,7 @@ EventBridge のルールで、スキャン結果を SQS `file-events` に送る�
 
 - `deleted` になった時点で、API は URL を発行しない。S3 からの消去が遅れても、新しく配られることはない。
 - バケットのバージョニングを有効にする場合、古いバージョンが残る。ライフサイクルで古いバージョンを 30 日で消し、「削除から 30 日で完全に消える」と定める。
-- リーガルホールドの退避（`held_message_versions.file_ids`）にあるファイルは、API からは `deleted` と同じに見せ、S3 からは消さない（E8。[ADR-0019](../decisions/0019-data-retention-and-deletion.md)）。
+- リーガルホールドの退避（`held_message_versions.file_ids`）にあるファイルは、API からは `deleted` と同じに表示し、S3 からは消さない（E8。[ADR-0019](../decisions/0019-data-retention-and-deletion.md)）。
 
 ## 9. テスト
 

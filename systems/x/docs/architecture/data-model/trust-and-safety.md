@@ -1,6 +1,6 @@
 # Data model: トラスト＆セーフティと法令
 
-措置と状態の出来事、通報と証拠の写し、案件、異議、アカウントの危険の点とレート制限の係数、規則、法令の案件、保全、開示の取り出し。振る舞いは [trust-and-safety.md](../trust-and-safety.md)、決定は [ADR-0038](../../decisions/0038-moderation-action-model.md)（措置）、[ADR-0039](../../decisions/0039-reports-queues-and-appeals.md)（通報・案件・異議）、[ADR-0040](../../decisions/0040-spam-and-bot-defense.md)（スパム）、[ADR-0041](../../decisions/0041-legal-requests-and-transparency.md)（法令）にある。規約は [data-model.md](../data-model.md) の 3 節。
+措置と状態のイベント、通報と証拠のコピー、案件、異議、アカウントのリスクスコアとレート制限の係数、規則、法令の案件、保全、開示の取り出し。振る舞いは [trust-and-safety.md](../trust-and-safety.md)、決定は [ADR-0038](../../decisions/0038-moderation-action-model.md)（措置）、[ADR-0039](../../decisions/0039-reports-queues-and-appeals.md)（通報・案件・異議）、[ADR-0040](../../decisions/0040-spam-and-bot-defense.md)（スパム）、[ADR-0041](../../decisions/0041-legal-requests-and-transparency.md)（法令）にある。規約は [data-model.md](../data-model.md) の 3 節。
 
 ## 1. ER 図
 
@@ -125,15 +125,15 @@ erDiagram
 
 ## 2. 共通
 
-- 全部が運用の表（RLS の外）。`ts` のロールが書き、`ts_reader` が案件の ID を理由にして読む（[ADR-0052](../../decisions/0052-audit-and-operator-access.md)）。`report_evidence`・`legal_cases`・`legal_holds`・`disclosure_exports` は T&S と法務のロールだけが読める。読み出しは `audit_events` に理由（案件の ID）とともに残す。
-- 利用者や通報者に見せる情報（措置の知らせ、異議の画面）は、`app-api` が本人の分だけを `SECURITY DEFINER` の関数（`ts_my_actions(user_id)`、`ts_my_reports(user_id)`）で読む。
+- すべてが運用の表（RLS の外）。`ts` のロールが書き、`ts_reader` が案件の ID を理由にして読む（[ADR-0052](../../decisions/0052-audit-and-operator-access.md)）。`report_evidence`・`legal_cases`・`legal_holds`・`disclosure_exports` は T&S と法務のロールだけが読める。読み出しは `audit_events` に理由（案件の ID）とともに残す。
+- 利用者や通報者に表示する情報（措置の通知、異議の画面）は、`app-api` が本人の分だけを `SECURITY DEFINER` の関数（`ts_my_actions(user_id)`、`ts_my_reports(user_id)`）で読む。
 - 時刻の期限（`due_at`）は `packages/legal-deadline` の 1 つの関数で計算し、規則のバージョンを `deadline_rule_version` に残す。
 
 ## 3. 措置
 
 ### 3.1 `moderation_actions`
 
-措置の正本（[ADR-0038](../../decisions/0038-moderation-action-model.md)）。内容の列は書き換えない。状態の変化は `moderation_action_events` に行を足し、同じトランザクションで `state` を写す。
+措置の正本（[ADR-0038](../../decisions/0038-moderation-action-model.md)）。内容の列は書き換えない。状態の変化は `moderation_action_events` に行を追加し、同じトランザクションで `state` をコピーする。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -141,7 +141,7 @@ erDiagram
 | `target_kind` | `text` | NOT NULL | — | `post`・`media`・`account`・`feature` |
 | `target_id` | `bigint` | NOT NULL | — | 投稿・メディア・利用者の `tid`（`feature` は利用者） |
 | `kind` | `text` | NOT NULL | — | `label`・`reduce`・`geo_withhold`・`remove`・`remove_media`・`interim_reduce`・`label_account`・`reduce_account`・`read_only`・`suspend`・`feature_limit` |
-| `params` | `jsonb` | NOT NULL | `'{}'` | 地域（`geo`）、いいね・リポストを止めるか（`no_engage`）、年齢の制限（`age_gate`）、制限の値、解除の条件 |
+| `params` | `jsonb` | NOT NULL | `'{}'` | 地域（`geo`）、いいね・リポストを止めるか（`no_engage`）、年齢制限（`age_gate`）、制限の値、解除の条件 |
 | `policy_code` | `text` | NOT NULL | — | 規約の区分（[trust-and-safety.md](../trust-and-safety.md) の 4.1 節） |
 | `policy_version` | `text` | NOT NULL | — | |
 | `basis_kind` | `text` | NOT NULL | — | `policy`・`legal_case`・`hash_match`・`rule`・`report_threshold` |
@@ -155,14 +155,14 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `expires_at` | `timestamptz` | NULL | — | |
 
-- キー：PK `action_id`。FK `case_id` → `moderation_cases`。`target_id`・`basis_ref` は論理の参照。
-- 索引：`(target_kind, target_id, state)` — 要約の畳み込み（効いている行の全部）。`(expires_at) WHERE state = 'active' AND expires_at IS NOT NULL` — 期限のジョブ。`(state, created_at) WHERE state = 'pending_approval'` — 2 人目の承認の待ち（24 時間）。
+- キー：PK `action_id`。FK `case_id` → `moderation_cases`。`target_id`・`basis_ref` は論理参照。
+- 索引：`(target_kind, target_id, state)` — 要約の畳み込み（効いている行のすべて）。`(expires_at) WHERE state = 'active' AND expires_at IS NOT NULL` — 期限のジョブ。`(state, created_at) WHERE state = 'pending_approval'` — 2 人目の承認待ち（24 時間）。
 - CHECK：
   - 値の一覧（`target_kind`・`kind`・`basis_kind`・`decided_by_kind`・`state`）
   - `target_kind` と `kind` の組（`post` は `label`・`reduce`・`geo_withhold`・`remove`・`interim_reduce`、`media` は `remove_media`、`account` は `label_account`・`reduce_account`・`read_only`・`suspend`、`feature` は `feature_limit`）
   - `basis_kind = 'policy' OR basis_ref IS NOT NULL`、`decided_by_kind = 'human' OR kind IN (...規則に許す種類...)`（最終の判定は `ts_rules.allowed_actions`。PROP-TS-007）
   - `approved_by IS NULL OR approved_by <> decided_by`
-- トリガー：`state`・`state_changed_at`・`approved_by` 以外の `UPDATE` を拒む。`state` の変更は、同じトランザクションで `moderation_action_events` に行があるときだけ許す。`DELETE` を拒む（保持のジョブを除く）。
+- トリガー：`state`・`state_changed_at`・`approved_by` 以外の `UPDATE` を拒否する。`state` の変更は、同じトランザクションで `moderation_action_events` に行があるときだけ許す。`DELETE` を拒否する（保持期間のジョブを除く）。
 - 要約：同じトランザクションで、対象の `posts.mod_flags`・`posts.mod_geo` か `users.account_mod`・`account_mod_detail`（[data-model.md](../data-model.md) の 3.5 節）と `state_version` を、効いている行の畳み込みで計算し直して書く。対象の行を `FOR UPDATE` で取ってから、措置の行を読む。outbox に `moderation.action_applied`（流れ `moderation`、鍵は対象の ID）。
 - 保持：**法務の L1・L8 の確認待ち**。S1 の量：1 日 数万行。
 
@@ -194,8 +194,8 @@ erDiagram
 | `target_kind` | `text` | NOT NULL | — | `post`・`account`・`media`・`dm`・`trend` |
 | `target_id` | `text` | NOT NULL | — | `tid` の 10 進、DM は会話の ID、トレンドは語 |
 | `policy_code` | `text` | NOT NULL | — | |
-| `note` | `text` | NULL | — | 自由の記述（2,000 文字まで） |
-| `legal_flag` | `boolean` | NOT NULL | `false` | 権利の侵害を主張する本人の通報の印（法令の担当の待ち行列にも入れる） |
+| `note` | `text` | NULL | — | 自由記述（2,000 文字まで） |
+| `legal_flag` | `boolean` | NOT NULL | `false` | 権利侵害を主張する本人の通報の印（法令の担当の待ち行列にも入れる） |
 | `case_id` | `uuid` | NOT NULL | — | → `moderation_cases` |
 | `source` | `text` | NOT NULL | — | `app`・`api`・`web`・`rule` |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -207,7 +207,7 @@ erDiagram
 
 ### 4.2 `report_evidence`
 
-通報の時の対象の写し。T&S の KMS の鍵 `ts-evidence` で暗号化する（[ADR-0051](../../decisions/0051-encryption-and-key-layout.md) の注記）。
+通報時の対象のキャッシュ。T&S の KMS の鍵 `ts-evidence` で暗号化する（[ADR-0051](../../decisions/0051-encryption-and-key-layout.md) の注記）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -215,7 +215,7 @@ erDiagram
 | `case_id` | `uuid` | NOT NULL | — | |
 | `report_id` | `uuid` | NULL | — | 規則の案件は NULL |
 | `kind` | `text` | NOT NULL | — | `post_snapshot`・`dm_messages`・`media_ref` |
-| `payload_ct` | `bytea` | NOT NULL | — | 写しの JSON の暗号文（本文、メディアの ID、作者の表示名。DM は選んだメッセージと文脈の 5 件） |
+| `payload_ct` | `bytea` | NOT NULL | — | キャッシュの JSON の暗号文（本文、メディアの ID、作者の表示名。DM は選んだメッセージと文脈の 5 件） |
 | `captured_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `evidence_id`。FK `case_id` → `moderation_cases`、`report_id` → `reports`。索引 `(case_id)`。
@@ -260,20 +260,20 @@ erDiagram
 | `statement` | `text` | NOT NULL | — | 2,000 文字まで |
 | `state` | `text` | NOT NULL | `'open'` | `open`・`in_review`・`upheld`・`overturned`・`withdrawn` |
 | `reviewer` | `text` | NULL | — | |
-| `outcome` | `text` | NULL | — | 理由のコード |
+| `outcome` | `text` | NULL | — | 理由コード |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `decided_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `appeal_id`。FK `action_id` → `moderation_actions`、`appellant_id` → `users`。
 - 一意：`UNIQUE (action_id) WHERE state IN ('open','in_review')`。
-- トリガー：`reviewer` が元の措置の `decided_by`・`approved_by` と同じなら拒む（PROP-TS-005）。
+- トリガー：`reviewer` が元の措置の `decided_by`・`approved_by` と同じなら拒否する（PROP-TS-005）。
 - 保持：措置と同じ。
 
 ## 5. スパムとボット
 
 ### 5.1 `account_risk`
 
-アカウントの危険の点（[trust-and-safety.md](../trust-and-safety.md) の 8.3 節）。写しは `af:`・`as:`。
+アカウントのリスクスコア（[trust-and-safety.md](../trust-and-safety.md) の 8.3 節）。キャッシュは `af:`・`as:`。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -285,7 +285,7 @@ erDiagram
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `user_id`。FK → `users`。CHECK `risk_score BETWEEN 0 AND 1`。
-- 点は `visible()` に入らない（[ADR-0006](../../decisions/0006-ranking-boundary.md)）。点の変化は `accounts` の流れへ。
+- 点は `visible()` に入らない（[ADR-0006](../../decisions/0006-ranking-boundary.md)）。スコアの変化は `accounts` の流れへ。
 - S1 の量：300 万行。
 
 ### 5.2 `rate_multipliers`
@@ -301,19 +301,19 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `user_id`。CHECK `multiplier > 0 AND multiplier <= 1`。
-- 読み出し：`auth` がセッションの写しを作るときに読み、写しに入れる（[api-and-rate-limits.md](../api-and-rate-limits.md) の 5.3 節）。
+- 読み出し：`auth` がセッションのキャッシュを作るときに読み、キャッシュに入れる（[api-and-rate-limits.md](../api-and-rate-limits.md) の 5.3 節）。
 
 ### 5.3 `ts_rules`
 
-行動の規則と自動の措置の規則。バージョンで管理する。
+行動の規則と自動措置の規則。バージョンで管理する。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `rule_id` | `text` | NOT NULL | — | |
 | `version` | `integer` | NOT NULL | — | |
-| `definition` | `jsonb` | NOT NULL | — | 条件と窓 |
+| `definition` | `jsonb` | NOT NULL | — | 条件とウィンドウ |
 | `allowed_actions` | `text[]` | NOT NULL | — | 許す措置の種類（[trust-and-safety.md](../trust-and-safety.md) の 6.4 節） |
-| `precision_checked_at` | `timestamptz` | NULL | — | 週ごとの抜き取りで 99% 以上を確かめた時刻 |
+| `precision_checked_at` | `timestamptz` | NULL | — | 週ごとの抜き取りで 99% 以上を確認した時刻 |
 | `enabled` | `boolean` | NOT NULL | `false` | |
 | `created_by` | `text` | NOT NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -342,7 +342,7 @@ erDiagram
 | `decision` | `text` | NULL | — | `actioned`・`no_action`・`disclosed`・`refused` |
 | `decision_reason` | `text` | NULL | — | |
 | `decided_at` | `timestamptz` | NULL | — | |
-| `notifications` | `jsonb` | NOT NULL | `'[]'` | 送り先・型・時刻の列 |
+| `notifications` | `jsonb` | NOT NULL | `'[]'` | 送信先・型・時刻の列 |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `case_id`。
@@ -352,7 +352,7 @@ erDiagram
 
 ### 6.2 `legal_holds`
 
-保全。保持のジョブは物理の削除の前に必ず引く（[ADR-0053](../../decisions/0053-data-lifecycle-and-retention.md)）。
+保全。保持期間のジョブは物理削除前に必ず引く（[ADR-0053](../../decisions/0053-data-lifecycle-and-retention.md)）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -368,9 +368,9 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `hold_id`。FK `case_id` → `legal_cases`。
-- 索引：`(subject_kind, subject_id) WHERE released_at IS NULL` — 削除の前の確かめ（`retention` は関数 `is_held(kind, id, data_kind, at)` だけを使う）。
+- 索引：`(subject_kind, subject_id) WHERE released_at IS NULL` — 削除前の確認（`retention` は関数 `is_held(kind, id, data_kind, at)` だけを使う）。
 - CHECK：`subject_kind IN (...)`、`period_from IS NULL OR period_to IS NULL OR period_from <= period_to`。
-- 作成と解除は `audit_events` に書く。保持：解除の後も消さない（法務の L8）。
+- 作成と解除は `audit_events` に書く。保持：解除後も消さない（法務の L8）。
 
 ### 6.3 `disclosure_exports`
 
@@ -398,5 +398,5 @@ erDiagram
 | --- | --- |
 | 投稿の措置 | `moderation_actions`、`moderation_action_events`（`applied`）、`posts`（`mod_flags`・`mod_geo`・`state_version`）、`moderation_cases`（`decided`）、`outbox`（`moderation.action_applied`）、`audit_events` |
 | アカウントの措置 | 同上で `users`（`account_mod`・`account_mod_detail`・`state_version`）。`SUSPENDED` のビットは、生成列の `users.state` にそのまま効く。続けて Accounts の内部の API で、セッションを取り消す（[accounts-and-auth.md](../accounts-and-auth.md) の 8.1 節） |
-| 取り消し・期限・置き換え | `moderation_action_events`、`moderation_actions.state`、要約の計算し直し、`outbox`（`moderation.action_reversed` など） |
+| 取り消し・期限・置き換え | `moderation_action_events`、`moderation_actions.state`、要約の再計算、`outbox`（`moderation.action_reversed` など） |
 | 通報 | `moderation_cases`（なければ作る）、`reports`、`report_evidence` |

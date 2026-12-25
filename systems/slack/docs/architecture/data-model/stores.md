@@ -17,7 +17,7 @@
 | `ws:<w>:ch:<c>` | チャンネルのストリーム（`seq` のイベント、`typing`、大規模チャンネルの `channel.head`・`reaction.summary`） | Relay、Gateway（`typing`） | Gateway（ノードごとに 1 回） | [realtime.md](../realtime.md) の 5 節、ADR-0013 |
 | `ws:<w>:m:<m>` | メンバーのストリーム（4.3 節） | Relay | Gateway | 同上 |
 | `ws:<w>:pr` | 在席の差分（1 秒ごと） | Gateway | Gateway | [realtime.md](../realtime.md) の 9 節 |
-| `acct:<account_id>` | `session.revoked` | api | Gateway（その接続のアカウント） | [identity-and-access.md](../identity-and-access.md) の 3.3 節 |
+| `acct:<account_id>` | `session.revoked` | api | Gateway（その接続アカウント） | [identity-and-access.md](../identity-and-access.md) の 3.3 節 |
 
 - S1 は `PUBLISH` / `SUBSCRIBE`、S2 はクラスタで `SPUBLISH` / `SSUBSCRIBE`。名前は変えない。
 
@@ -30,7 +30,7 @@
 | `ws:<w>:act:<m>` | hash | 90 秒 | 接続 ID → `{state, focused_channel_id, at}` | Gateway / 通知の planner | 同上、[read-state-and-notifications.md](../read-state-and-notifications.md) の 6.2 節 |
 | `rl:{<w>}:<limit>:<subject>` | string | 制限の期間＋バースト | GCRA の `TAT` | ミドルウェア・Worker | [rate-limiting.md](../rate-limiting.md) の 3.1 節 |
 | `rl:{global}:<limit>:<subject>` | string | 同上 | IP・アカウントの制限 | 同上 | 同上 |
-| `rl:{<w>}:conc:<name>` | sorted set | 要素ごとの期限 | 実行中の要求（スコアは期限） | ドメイン層 | 同上（L5） |
+| `rl:{<w>}:conc:<name>` | sorted set | 要素ごとの期限 | 実行中のリクエスト（スコアは期限） | ドメイン層 | 同上（L5） |
 | `ws:<w>:trigger:<sha256(trigger_id)>` | string（JSON） | 10 秒 | `{installation_id, member_id, connection_id}`。`GETDEL` で 1 回だけ | api / public-api | [apps.md](../apps.md) の 9.1 節 |
 | `hooks:resp:<sha256(token)>` | hash | 30 分 | `{workspace_id, installation_id, member_id, channel_id, uses_left}`（5 回まで） | api / public-api（`hooks.<domain>`） | [apps.md](../apps.md) の 9.1 節（2026-09-28 に置き場所を決定） |
 | `app:<app_id>:inflight` | sorted set | 要素ごとの期限 | アプリごとの同時に送る数（上限 50） | app-delivery Worker | [apps.md](../apps.md) の 13 節 |
@@ -43,7 +43,7 @@
 
 ## 3. S3
 
-バケットの名前は論理名。実際の名前は IaC で環境ごとに付ける（[infrastructure.md](../infrastructure.md)）。暗号化の鍵は ADR-0017。
+バケット名は論理名。実際の名前は IaC で環境ごとに付ける（[infrastructure.md](../infrastructure.md)）。暗号化の鍵は ADR-0017。
 
 | バケット | キー | 中身 | 鍵 | 保持 | 定めた場所 |
 | --- | --- | --- | --- | --- | --- |
@@ -62,11 +62,11 @@
 
 ## 4. イベントのペイロード
 
-### 4.1 outbox の行と封筒
+### 4.1 outbox の行とエンベロープ
 
-outbox の 1 行が、Valkey に流す封筒（[realtime.md](../realtime.md) の 4 節）1 つになる。
+outbox の 1 行が、Valkey に流すエンベロープ（[realtime.md](../realtime.md) の 4 節）1 つになる。
 
-| 封筒の項目 | outbox の列 |
+| エンベロープの項目 | outbox の列 |
 | --- | --- |
 | `v` | 固定（今は 1） |
 | `type` | `event_type` |
@@ -77,7 +77,7 @@ outbox の 1 行が、Valkey に流す封筒（[realtime.md](../realtime.md) の
 | `payload_v`、`payload` | `payload_v`、`payload` |
 | `trace_context` | `trace_context`（[observability.md](../observability.md) の 2.1 節） |
 
-- `seq` を消費するイベントは、同じ `event_id`・`seq` で `channel_events` にも書く。`payload` からは、`message.created` の `body`・`ui_blocks`・`mentions`・`files`、`message.edited` の `body`・`mentions`・`mentions_added`、`message.unfurls_updated` の `unfurls` を除く。差分の API が、返すときに今の行から埋める（[realtime.md](../realtime.md) の 6 節）。
+- `seq` を消費するイベントは、同じ `event_id`・`seq` で `channel_events` にも書く。`payload` からは、`message.created` の `body`・`ui_blocks`・`mentions`・`files`、`message.edited` の `body`・`mentions`・`mentions_added`、`message.unfurls_updated` の `unfurls` を除く。差分の API が、返すときに現在の行から埋める（[realtime.md](../realtime.md) の 6 節）。
 - 型は `packages/contract` の Zod（`type` による判別共用体）で持つ（ADR-0008）。1 イベント 16 KB まで。
 
 ### 4.2 チャンネルのストリーム（`seq` を消費する）
@@ -99,7 +99,7 @@ outbox の 1 行が、Valkey に流す封筒（[realtime.md](../realtime.md) の
 | `channel.updated` | `channel_id`、変わった属性（`topic`、`description`、`is_private`、ブックマーク） |
 | `channel.member_joined` / `channel.member_left` | `channel_id`、`member_id` |
 
-`message.purged`（`channel_id`、`messages`：`id` と `content_seq` の配列）は、保持の Worker が outbox に積む内部の知らせである。`seq` を消費せず、Valkey にも `channel_events` にも出さない。検索とファイルの Worker だけが受け取る。
+`message.purged`（`channel_id`、`messages`：`id` と `content_seq` の配列）は、保持の Worker が outbox に積む内部の通知である。`seq` を消費せず、Valkey にも `channel_events` にも出さない。検索とファイルの Worker だけが受け取る。
 
 ### 4.3 メンバーのストリーム（`seq` を消費しない）
 
@@ -129,7 +129,7 @@ outbox の 1 行が、Valkey に流す封筒（[realtime.md](../realtime.md) の
 
 ### 4.5 アプリへのイベント
 
-アプリへ送る封筒（`event_callback`）とペイロードは公開の契約で、内部のイベントと形を分ける（[apps.md](../apps.md) の 7.2 節、[public-api.md](../public-api.md) の 5.4 節）。中身は送る時点の DB から作る。
+アプリへ送るエンベロープ（`event_callback`）とペイロードは公開の契約で、内部のイベントと形を分ける（[apps.md](../apps.md) の 7.2 節、[public-api.md](../public-api.md) の 5.4 節）。中身は送る時点の DB から作る。
 
 ## 5. SQS のジョブ
 
@@ -158,12 +158,12 @@ Relay から Worker へのメッセージは「きっかけ」で、Worker は�
 | `notify-fanout` | 大人数の受け手の続き | `{v, workspace_id, message_id, reason, member_ids}`（500 人まで） | 同上 |
 | `notify-push` | 1 受け手の push | `{v, workspace_id, member_id, message_id, reason}` | 同上 |
 | `unfurl` | `message.created` / `edited` | 共通の形 | [messaging.md](../messaging.md) の「リンクのプレビュー」 |
-| `file-events` | スキャン結果（EventBridge）とサムネイルのジョブ | GuardDuty のイベントの形のまま。S3 のキーから `workspace_id` と `file_id` を取り出す | [files.md](../files.md) の 5.2 節 |
+| `file-events` | スキャン結果（EventBridge）とサムネイルのジョブ | GuardDuty のイベントの形式のまま。S3 のキーから `workspace_id` と `file_id` を取り出す | [files.md](../files.md) の 5.2 節 |
 | `app-events` | アプリの対象になるイベント | 共通の形 | [apps.md](../apps.md) の 7.3 節 |
 | `app-delivery` | 1 件の配送 | `{v, workspace_id, installation_id, event_id}` | 同上 |
 
 - 各キューにデッドレターキューを付ける（`maxReceiveCount` = 5、最大 14 日）。
-- アカウントの削除のジョブ（ワークスペースごとのメンバーの匿名化。[identity-and-access.md](../identity-and-access.md) の 12 節）と、保持・消去・エクスポートのジョブ（ADR-0019）のキューの名前は、E2・E8 の各変更で決める。形は共通の形に `job_type` を足したものにする。
+- アカウントの削除ジョブ（ワークスペースごとのメンバーの匿名化。[identity-and-access.md](../identity-and-access.md) の 12 節）と、保持・消去・エクスポートのジョブ（ADR-0019）のキューの名前は、E2・E8 の各変更で決める。形は共通の形に `job_type` を追加したものにする。
 
 ## 6. 検索のインデックス
 
@@ -188,7 +188,7 @@ Relay から Worker へのメッセージは「きっかけ」で、Worker は�
 }
 ```
 
-- 文書の ID は `message_id`。バージョンは、`content_seq` と `visibility_seq` の大きいほうの外部バージョン（`version_type: external`。墓標だけ `external_gte`）。
+- 文書の ID は `message_id`。バージョンは、`content_seq` と `visibility_seq` の大きいほうの外部バージョン（`version_type: external`。トゥームストーンだけ `external_gte`）。
 - チャンネルの公開・非公開を切り替えたら、そのチャンネルの文書をすべて書き直す（[search.md](../search.md) の 5.5 節）。
 - S3 のセル構成では、セルごとにドメインを持つ。
 
@@ -199,7 +199,7 @@ Relay から Worker へのメッセージは「きっかけ」で、Worker は�
 | ストア | キー | 中身 | 追い出し |
 | --- | --- | --- | --- |
 | `messages` | `[workspace_id, channel_id, seq]` | 最近開いたチャンネルの最新側のメッセージ（行ごとの `as_of_seq` を含む） | LRU（全体 50 MB） |
-| `channel_state` | `[workspace_id, channel_id]` | `applied_seq`、窓の範囲、最後に開いた時刻、保持期間 | LRU |
+| `channel_state` | `[workspace_id, channel_id]` | `applied_seq`、ウィンドウの範囲、最後に開いた時刻、保持期間 | LRU |
 | `outbox` | `client_msg_id` | 未送信のメッセージ | しない |
 | `drafts` | `[workspace_id, channel_id, thread_root_id]` | 下書き | しない |
 | `meta` | 固定 | スキーマのバージョン、キャッシュの総量、ワークスペースごとの `seq_epoch` | — |

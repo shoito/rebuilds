@@ -4,7 +4,7 @@
 
 - すべてのテーブルは `repo_id`（リポジトリの範囲）か `(scope, scope_id)`（Organization・リポジトリ・環境の範囲）を持つ。読み取りは `can()` を通す。
 - **キューの正本は `workflow_jobs` の `state = 'queued'` の行。** 配る順番は Valkey の上で計算し、失ったら DB から作り直す（ADR-0024）。
-- シークレットの平文、`<BRAND>_TOKEN`、ジョブトークン、OIDC のトークンは、どのテーブルにも置かない。トークンは失効の表（`actions_token_revocations`）と、`installation_tokens`（`<BRAND>_TOKEN` は組み込みの App のインストールのトークン。[apps-and-webhooks.md](apps-and-webhooks.md)）だけを持つ。
+- シークレットの平文、`<BRAND>_TOKEN`、ジョブトークン、OIDC のトークンは、どのテーブルにも置かない。トークンは失効の表（`actions_token_revocations`）と、`installation_tokens`（`<BRAND>_TOKEN` は組み込みの App のインストールアクセストークン。[apps-and-webhooks.md](apps-and-webhooks.md)）だけを持つ。
 - ログ・成果物・キャッシュの中身は S3（[non-relational.md](non-relational.md) の 3 節）。テーブルはメタデータだけ。
 - S1 の行数：ジョブの開始 1 日 15 万件、実行 1 日 5 万件、保持 90 日（非公開は最長 400 日）からの見積もり。
 
@@ -214,7 +214,7 @@ erDiagram
 
 ワークフローの実行。再実行は `run_attempt` を増やす。出典：[actions.md](../actions.md) の 3・4.1・15 節。
 
-- 区分：R（`actions:read`）／分割：なし／保持：リポジトリの成果物の保持の設定（既定 90 日）の後に消す（本家は 2026-10-01 から実行の記録にも保持を広げる）／S1：450 万行
+- 区分：R（`actions:read`）／分割：なし／保持：リポジトリの成果物の保持設定（既定 90 日）の後に消す（本家は 2026-10-01 から実行の記録にも保持を広げる）／S1：450 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -244,7 +244,7 @@ erDiagram
 
 ### `workflow_jobs`
 
-ジョブ。`queued` の行がキューの正本。状態の遷移は条件付き更新で行う。出典：同 4.2・5 節、[ADR-0024](../../decisions/0024-job-scheduling-and-fairness.md)。
+ジョブ。`queued` の行がキューの正本。状態遷移は条件付き更新で行う。出典：同 4.2・5 節、[ADR-0024](../../decisions/0024-job-scheduling-and-fairness.md)。
 
 - 区分：R／分割：なし（S2 で `owner_id` のハッシュ。Scheduler の区画に合わせる）／保持：実行と一緒に消す／S1：1,350 万行（`queued` は常時数千）
 
@@ -276,7 +276,7 @@ erDiagram
 - CHECK：`state IN (...)`、`state <> 'assigned' OR (runner_id IS NOT NULL AND assigned_at IS NOT NULL)`。
 - 索引：
   - `(labels, owner_id, queued_at) WHERE state = 'queued'` — キューの作り直しと、持ち主の中の FIFO。
-  - `(owner_id) WHERE state IN ('assigned','in_progress') AND runner_kind = 'hosted'` — 持ち主ごとの同時実行の数。
+  - `(owner_id) WHERE state IN ('assigned','in_progress') AND runner_kind = 'hosted'` — 持ち主ごとの同時実行数。
   - `(assigned_at) WHERE state = 'assigned'`、`(last_heartbeat_at) WHERE state = 'in_progress'` — 監視。
   - `(run_id)`。
 - 割り当て：`UPDATE workflow_jobs SET state = 'assigned', runner_id = $r, assigned_at = now() WHERE id = $j AND state = 'queued'`（1 つのジョブを 2 つのランナーに渡さない）。
@@ -353,7 +353,7 @@ erDiagram
 
 成果物のメタデータ。不変。出典：同 10.3 節、[ADR-0027](../../decisions/0027-artifact-and-cache-storage.md)。
 
-- 区分：R／分割：なし／保持：`expires_at` で削除のジョブが S3 と一緒に消す（S3 のライフサイクルは 401 日の上限）／S1：2,000 万行
+- 区分：R／分割：なし／保持：`expires_at` で削除ジョブが S3 と一緒に消す（S3 のライフサイクルは 401 日の上限）／S1：2,000 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -371,7 +371,7 @@ erDiagram
 | `created_at` | timestamptz | NO | now() | |
 
 - PK：`id`。FK：`run_id` → `workflow_runs.id`、`job_id` → `workflow_jobs.id`。
-- 索引：`(run_id)`、`(expires_at) WHERE deleted_at IS NULL` — 削除のジョブ。1 ジョブ 500 まで。
+- 索引：`(run_id)`、`(expires_at) WHERE deleted_at IS NULL` — 削除ジョブ。1 ジョブ 500 まで。
 
 ### `cache_entries`
 
@@ -385,7 +385,7 @@ erDiagram
 | `repo_id` | bigint | NO | | |
 | `ref` | text | NO | | 範囲。PR の実行は `refs/pull/N/merge` |
 | `key` | text | NO | | |
-| `version` | text | NO | | `path` と圧縮の方式のハッシュ |
+| `version` | text | NO | | `path` と圧縮方式のハッシュ |
 | `size_bytes` | bigint | NO | | |
 | `s3_key` | text | NO | | `caches/{repo_id}/{cache_id}` |
 | `created_by_run_id` | bigint | NO | | 汚染の調査のため |
@@ -406,7 +406,7 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | bigint | NO | IDENTITY | |
-| `owner_id` | bigint | NO | | 請求の先（実行した人ではない） |
+| `owner_id` | bigint | NO | | 請求先（実行した人ではない） |
 | `repo_id` | bigint | NO | | |
 | `job_id` | bigint | YES | | 保存量の行は NULL |
 | `kind` | text | NO | `'minutes'` | `minutes`・`artifact_storage`・`cache_storage` |
@@ -415,7 +415,7 @@ erDiagram
 | `gb_hours` | numeric | YES | | 保存量 |
 | `recorded_at` | timestamptz | NO | now() | |
 
-- PK：`(id, recorded_at)`。索引：`(owner_id, recorded_at)` — 月の集計。非公開のリポジトリのホストされたランナーだけを記録する。
+- PK：`(id, recorded_at)`。索引：`(owner_id, recorded_at)` — 月の集計。非公開リポジトリのホストされたランナーだけを記録する。
 
 ### `actions_token_revocations`
 
@@ -627,4 +627,4 @@ Organization・リポジトリの Actions の方針。行がなければ既定�
 | `artifact_retention_days` | integer | NO | 90 | 公開 1〜90、非公開 1〜400 |
 | `updated_at` | timestamptz | NO | now() | |
 
-- PK：`(scope, scope_id)`。リポジトリの値は Organization の値より緩くできない（アプリで確かめる）。
+- PK：`(scope, scope_id)`。リポジトリの値は Organization の値より緩くできない（アプリで確認する）。

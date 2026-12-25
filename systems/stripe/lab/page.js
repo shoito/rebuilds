@@ -28,13 +28,13 @@ const stages = [
   },
   {
     id: 'swept', add: 'cancel',
-    name: '工夫 2：止まった支払いを、探しに行く',
-    text: '動いていない記録がないかを、ときどき見回ります。サーバーが止まっても、もう失敗しません。今度は、「取り消す」を動かしてください。',
+    name: '工夫 2：止まった支払いを探しに行く',
+    text: '止まったままの支払いがないかを、ときどき定期チェックます。サーバーが止まっても、もう失敗しません。今度は、「取り消す」を動かしてください。',
     why: '送ってから返事が来るまで、記録は「支払い前」のままです。だから、取り消しを受け付けてしまいます。そのあとに承認が届きます。何も壊れていないのに起きる失敗です。',
   },
   {
     id: 'both', add: null,
-    name: '工夫 3：送る前に、「処理中」と書く',
+    name: '工夫 3：送る前に「処理中」と書く',
     text: '処理中の間は、取り消しを断ります。3 つとも動かして、壊してみてください。',
     why: '',
   },
@@ -201,9 +201,9 @@ function verdict(r) {
     if (held) return `失敗。${yen(8000)}を払ったのに、画面は「お待ちください」のままです。`;
     return '失敗。まだ払えていないのに、画面は「お待ちください」のままです。';
   }
-  if (!held) return '成功。取り消しました。カードには何も付いていません。';
+  if (!held) return '成功。取り消しました。カードには何も請求されていません。';
   if (r.end.tries.length > 1) return '成功。届いていなかったので、もう一度払いました。';
-  if (saw('ask the bank')) return '成功。返事は来ませんでしたが、聞いたら、払えていました。';
+  if (saw('ask the bank')) return '成功。返事は来ませんでしたが、聞いたら払えていました。';
   const refused = r.log.find((e) => e.name === 'refused');
   if (refused && refused.before.status === 'processing') return '成功。送っている間の取り消しは、断りました。';
   return `成功。${yen(8000)}を 1 回だけ払いました。`;
@@ -218,7 +218,7 @@ function show() {
   const read = said(r).slice(1);
   $('#said').innerHTML = read.map(([, s], i) => `<li${i + 1 < read.length ? ' class="old"' : ''}>${s[0]}</li>`).join('') || '<li class="old">まだ何も出ていません</li>';
   const held = r.end.tries.filter((t) => t.held).length;
-  $('#bill').innerHTML = Array.from({ length: held }, (_, i) => `<li${r.wrong && (i || held === 1) ? ' class="lost"' : ''}><span>チケット</span><b>${yen(8000)}</b></li>`).join('') || '<li class="old">何も付いていません</li>';
+  $('#bill').innerHTML = Array.from({ length: held }, (_, i) => `<li${r.wrong && (i || held === 1) ? ' class="lost"' : ''}><span>チケット</span><b>${yen(8000)}</b></li>`).join('') || '<li class="old">何も請求されていません</li>';
 
   if (r.wrong && !sweeping && touched && !broke[stage]) { broke[stage] = true; event('lab_break', stage); }
   for (const k of Object.keys(troubles)) { const input = $(`#${k}`); input.value = at[k]; input.setAttribute('aria-valuetext', text); }

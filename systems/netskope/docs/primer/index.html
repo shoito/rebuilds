@@ -16,11 +16,11 @@
 <meta property="og:site_name" content="rebuilds">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Netskope の前提知識 | rebuilds">
-<meta property="og:description" content="Netskope の再構築の設計の文書を読む前に知っておくとよい、転送のプロキシ、TLS の復号と会社の CA、復号しない規則、SWG・CASB・DLP、PoP と通り道、データプレーンと制御の面、障害の時に通すか止めるかの決定表、テナントの隔離、ログの伏せ方、日本の法令の枠組み。">
+<meta property="og:description" content="Netskope の再構築の設計文書を読む前に知っておくとよい、フォワードプロキシ、TLS の復号と会社の CA、復号しない規則、SWG・CASB・DLP、PoP と通り道、データプレーンとコントロールプレーン、障害時に通すか止めるかの決定表、テナント分離、ログのマスキング、日本の法令の枠組み。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/netskope/docs/primer/">
 <meta property="og:image" content="https://shoito.github.io/rebuilds/systems/netskope/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="Netskope の再構築の設計の文書を読む前に知っておくとよい、転送のプロキシ、TLS の復号と会社の CA、復号しない規則、SWG・CASB・DLP、PoP と通り道、データプレーンと制御の面、障害の時に通すか止めるかの決定表、テナントの隔離、ログの伏せ方、日本の法令の枠組み。">
+<meta name="description" content="Netskope の再構築の設計文書を読む前に知っておくとよい、フォワードプロキシ、TLS の復号と会社の CA、復号しない規則、SWG・CASB・DLP、PoP と通り道、データプレーンとコントロールプレーン、障害時に通すか止めるかの決定表、テナント分離、ログのマスキング、日本の法令の枠組み。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261223f">
@@ -32,26 +32,26 @@
     <h1>社員の通信を守るクラウドのプロキシの設計を読む前に</h1>
     <!-- generated:intro -->
     <p class="hook-q">社員の通信を全部調べる仕組みが落ちたら、通すか止めるか</p>
-    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP の見出しと TLS の証明書の基本、SQL の RLS の考え方</p>
+    <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP のヘッダーと TLS の証明書の基本、SQL の RLS の考え方</p>
     <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
-    <p class="lead">転送のプロキシ、TLS の復号と会社の CA、復号しない規則、SWG・CASB・DLP、PoP と通り道、データプレーンと制御の面、ポリシーのバンドル、障害の時に通すか止めるかの決定表、テナントの隔離、ログの伏せ方、日本の法令の枠組みを、設計の文書の読み方とつなげて説明します。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
+    <p class="lead">社員の通信は、途中のサーバー（PoP）を通ります。そこが遅くなれば会社中が遅くなり、止まれば仕事も止まります。暗号化された通信をどう検査するのか、検査してはいけない通信は何か、検査できないときは通すのか止めるのか。設計文書を読むのに必要な考え方を、順に説明します。日本の法令の枠組みにも触れます。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
     <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>会社の CA を端末に入れないと、TLS の中身を調べられない理由を説明できる</li><li>会社の Dropbox と個人の Dropbox を、ドメインでなくインスタンスで分ける理由を説明できる</li><li>部品の障害の場面を決定表に当てはめ、通すか止めるかを判断できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#what"><strong>25 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計判断の地図へ</span></a>
     </nav>
     <details class="before">
       <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
       <ul>
-        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>ADR-0001</strong> などは、設計判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
         <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
         <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
         <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
       </ul>
-      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#states">ステートマシンと決定表</a>・<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a>・<a href="../../../../docs/primer/index.html#vault">鍵・金庫・監査ログ</a></p>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#states">ステートマシンと決定表</a>・<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a>・<a href="../../../../docs/primer/index.html#vault">鍵・保管庫・監査ログ</a></p>
     </details>
     <!-- /generated:audience -->
   </header>
@@ -71,39 +71,39 @@
     <h2>素朴に作ると、何が壊れるか</h2>
     <p>本家で起きたことではなく、いちばん素直な作り方を選んだと仮定した思考実験です。</p>
     <div class="compare scene">
-      <div class="bad"><span class="label">素朴に作ると</span><p>PoP のプロキシは、通信のたびに制御の面のポリシーのサービスへ問い合わせ、答えがなければ止める。検査のエンジンが時間切れになっても止める。</p></div>
+      <div class="bad"><span class="label">素朴に作ると</span><p>PoP のプロキシは、通信のたびにコントロールプレーンのポリシーのサービスへ問い合わせ、答えがなければ止める。検査エンジンが時間切れになっても止める。</p></div>
     </div>
     <details class="reveal">
       <summary>何が壊れるか、考えてから開く</summary>
       <div class="compare scene">
-        <div class="bad"><span class="label">壊れる場面</span><p>制御の面の障害や、検査のエンジン 1 つの時間切れで、数万人の社員のインターネットと SaaS が一斉に止まる。慌てて部品ごとに「通す」分岐を足すと、どこで検査が飛ぶのか誰も説明できなくなる。</p></div>
-        <div class="good"><span class="label">この設計では</span><p>PoP は最後に受け取った署名つきのバンドルで判定を続け、制御の面に問い合わせない。部品が止まったときは、部品 × トラフィックの種類 × 型の決定表の 1 か所だけが通すか止めるかを決め、調べずに通すものは、先に理由のコードつきで記録する。</p><p><a href="#fail-table">仕組みを読む →</a></p></div>
+        <div class="bad"><span class="label">壊れる場面</span><p>コントロールプレーンの障害や、検査エンジン 1 つの時間切れで、数万人の社員のインターネットと SaaS が一斉に止まる。慌てて部品ごとに「通す」分岐を足すと、どこで検査が飛ぶのか誰も説明できなくなる。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>PoP は最後に受け取った署名付きのバンドルで判定を続け、コントロールプレーンに問い合わせない。部品が止まったときは、部品 × トラフィックの種類 × 型の決定表の 1 か所だけが通すか止めるかを決め、調べずに通すものは、先に理由コード付きで記録する。</p><p><a href="#fail-table">仕組みを読む →</a></p></div>
       </div>
     </details>
   </section>
   
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
-    <p>Netskope は、社員と Web・SaaS の間にクラウドのプロキシを置き、通信を復号して調べ、会社のポリシーで通すか止めるかを決める SSE（セキュリティサービスエッジ）です。この設計は、7 つの価値のうち「障害の時の振る舞いが決まっている・テナントが混ざらない・中身で決める」を中心に置きます。</p>
+    <p>Netskope は、社員と Web・SaaS の間にクラウドのプロキシを置き、通信を復号して調べ、会社のポリシーで通すか止めるかを決める SSE（セキュリティサービスエッジ）です。この設計は、7 つの価値のうち「障害時の振る舞いが決まっている・テナントが混ざらない・中身で決める」を中心に置きます。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 268" role="img" aria-label="顧客の社員、テナントの管理者、本システムの運用者が、SSE の基盤を使う。SSE の基盤はインターネットと SaaS、テナントの IdP、テナントの SIEM とつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="75" style="font-size:15px" text-anchor="middle">顧客の社員</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="48" style="font-size:13px" text-anchor="middle" class="sm-label">Web と SaaS</text><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">の通信</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">テナントの管理者</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">ポリシー・ログ・CA</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">本システムの運用者</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="176" style="font-size:13px" text-anchor="middle" class="sm-label">PoP と制御の面</text><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">の運用</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="66" style="font-size:15px" text-anchor="middle">インターネットと</text><text x="720" y="84" style="font-size:15px" text-anchor="middle">SaaS</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">調べた後に送り出す</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">テナントの IdP</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">ログインと SCIM</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">テナントの SIEM</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="176" style="font-size:13px" text-anchor="middle" class="sm-label">イベントを 5 分</text><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">以内に</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">SSE の基盤</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">PoP の inline-proxy</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">テナントの CA と HSM</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">署名したバンドル</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">障害の時の決定表</text></svg>
+      <svg viewBox="0 0 800 268" role="img" aria-label="顧客の社員、テナントの管理者、本システムの運用者が、SSE の基盤を使う。SSE の基盤はインターネットと SaaS、テナントの IdP、テナントの SIEM とつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="75" style="font-size:15px" text-anchor="middle">顧客の社員</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="48" style="font-size:13px" text-anchor="middle" class="sm-label">Web と SaaS</text><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">の通信</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">テナントの管理者</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">ポリシー・ログ・CA</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">本システムの運用者</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="176" style="font-size:13px" text-anchor="middle" class="sm-label">PoP と</text><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">コントロールプレーン</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="66" style="font-size:15px" text-anchor="middle">インターネットと</text><text x="720" y="84" style="font-size:15px" text-anchor="middle">SaaS</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">調べた後に送り出す</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">テナントの IdP</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">ログインと SCIM</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">テナントの SIEM</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="176" style="font-size:13px" text-anchor="middle" class="sm-label">イベントを 5 分</text><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">以内に</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">SSE の基盤</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">PoP の inline-proxy</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">テナントの CA と HSM</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">署名したバンドル</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">障害時の決定表</text></svg>
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>会社の CA で復号し、復号しないものは先に決める</h3><p>PoP は、送り先の名前の証明書をテナントの CA で作って端末に見せ、TLS を 2 本に分けて中身を調べます。端末がそれを信じるのは、テナントの CA を信頼の一覧に入れたときだけです。銀行・医療や証明書を固定したアプリは、復号する前（ClientHello の段）に「復号しない」と決めます。</p><p><a href="#tls">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>判定は PoP のメモリの中だけで行う</h3><p>テナントのポリシーは、制御の面で署名つきのバンドルに翻訳して PoP に配ります。PoP は通信の 1 件ごとに制御の面へ問い合わせず、見出しの段の判定を p99 200µs で行います。制御の面が止まっても、最後のバンドルで執行を続けます。</p><p><a href="#planes">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>障害の時は、決定表が通すか止めるかを決める</h3><p>止まった部品とトラフィックの種類の組ごとに、通すか止めるかを表の行で決め、顧客は 3 つの型（availability_first・balanced・security_first）から選びます。判断は failure-mode の crate の 1 つの関数だけが持ち、調べずに通すものは、先に inspection_skipped として記録します。</p><p><a href="#fail-table">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>会社の CA で復号し、復号しないものは先に決める</h3><p>PoP は、送信先の名前の証明書をテナントの CA で作って端末に見せ、TLS を 2 本に分けて中身を調べます。端末がそれを信じるのは、テナントの CA を信頼リストに入れたときだけです。銀行・医療や証明書を固定したアプリは、復号する前（ClientHello の段階）に「復号しない」と決めます。</p><p><a href="#tls">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>判定は PoP のメモリの中だけで行う</h3><p>テナントのポリシーは、コントロールプレーンで署名付きのバンドルに翻訳して PoP に配ります。PoP は通信の 1 件ごとにコントロールプレーンへ問い合わせず、ヘッダーの段階の判定を p99 200µs で行います。コントロールプレーンが止まっても、最後のバンドルで執行を続けます。</p><p><a href="#planes">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>障害時は、決定表が通すか止めるかを決める</h3><p>止まった部品とトラフィックの種類の組ごとに、通すか止めるかを表の行で決め、顧客は 3 つの型（availability_first・balanced・security_first）から選びます。判断は failure-mode の crate の 1 つの関数だけが持ち、調べずに通すものは、先に inspection_skipped として記録します。</p><p><a href="#fail-table">詳しく →</a></p></div>
     </div>
-    <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：障害の時に通すか止めるかを、部品 × トラフィックの種類の決定表と 3 つの型で前もって決め、制御の面の障害では執行を変えない。検査の仕組みが止まったとき、全社のインターネットが止まるか検査なしで通るかを、製品の作りや設定の偶然でなく、顧客に説明できる表で決めるためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0004-fail-open-and-fail-closed.md">ADR-0004</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
+    <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：障害時に通すか止めるかを、部品 × トラフィックの種類の決定表と 3 つの型で前もって決め、コントロールプレーンの障害では執行を変えない。検査の仕組みが止まったとき、全社のインターネットが止まるか検査なしで通るかを、製品の作りや設定の偶然でなく、顧客に説明できる表で決めるためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0004-fail-open-and-fail-closed.md">ADR-0004</a>）</p></div>
+    <p class="hint">続きは、次の節から順に読みます。設計判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
 
   <section class="s" id="what">
     <h2>Netskope は何をするサービスか</h2>
-    <p>Netskope は、会社の社員と Web・SaaS の間にクラウドの<a class="t" href="#g-proxy">プロキシ</a>を置き、通信を調べて、会社のポリシーで<strong>通すか止めるか</strong>を決めるサービスです。この種類の製品を <a class="t" href="#g-sse">SSE</a>（セキュリティサービスエッジ）と呼びます。社員が事務所の外から SaaS を直接使うのが普通になり、事務所の防火壁を通らない通信を守る手段として広まりました。この設計は、日本の企業を最初の顧客にし、東京と大阪の <a class="t" href="#g-pop">PoP</a> で通信を受けます。</p>
+    <p>Netskope は、会社の社員と Web・SaaS の間にクラウドの<a class="t" href="#g-proxy">プロキシ</a>を置き、通信を調べて、会社のポリシーで<strong>通すか止めるか</strong>を決めるサービスです。この種類の製品を <a class="t" href="#g-sse">SSE</a>（セキュリティサービスエッジ）と呼びます。社員が事務所の外から SaaS を直接使うのが普通になり、事務所のファイアウォールを通らない通信を守る手段として広まりました。この設計は、日本の企業を最初の顧客にし、東京と大阪の <a class="t" href="#g-pop">PoP</a> で通信を受けます。</p>
     <pre class="mermaid">flowchart LR
-  E["顧客の社員<br>会社の端末・事務所・自宅"] -->|"通信"| S["このシステム<br>PoP と制御の面"]
+  E["顧客の社員<br>会社の端末・事務所・自宅"] -->|"通信"| S["このシステム<br>PoP とコントロールプレーン"]
   S -->|"調べた後に送り出す"| N["インターネットと SaaS"]
   A["テナントの管理者<br>情報システム部"] --> S
   I["テナントの IdP<br>SAML・OIDC・SCIM"] --> S
@@ -113,36 +113,36 @@
       <tr><th>S1（MVP）の規模と目標</th><th>値</th></tr>
       <tr><td>テナント・保護する利用者</td><td>30・5 万人（端末 6 万）</td></tr>
       <tr><td>通る量・最大の流量</td><td>1 PB/月・25 Gbps（全体）</td></tr>
-      <tr><td>HTTP の取引</td><td>平均 2.7 万件/秒（業務時間）、最大 7 万件/秒</td></tr>
+      <tr><td>HTTP のトランザクション</td><td>平均 2.7 万件/秒（業務時間）、最大 7 万件/秒</td></tr>
       <tr><td>イベント</td><td>10 億件/日</td></tr>
-      <tr><td>PoP が足す遅れ（見出しの段まで）</td><td>p99 20ms・p50 3ms（NFR-001）</td></tr>
+      <tr><td>PoP で加わる遅延（ヘッダーの段階まで）</td><td>p99 20ms・p50 3ms（NFR-001）</td></tr>
       <tr><td>データプレーンの可用性・PoP の切り替え</td><td>月間 99.99%・p95 10 秒（NFR-004、NFR-005）</td></tr>
     </table>
     <p>数値は本システムの想定で、社員 1 人の通る量を月 20 GB と置いています。東京と大阪の PoP は、どちらも 1 つで全体の最大を受けられる大きさにします。</p>
-    <p class="doc-only"><small>設計で効くところ：7 つの価値と成功の基準 K1〜K10 は <a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/intent.md">intent.md</a>、規模の段階と非機能要件は <a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/README.md">architecture/README.md</a> の 2 節と 3 節。</small></p>
+    <p class="doc-only"><small>設計文書：7 つの価値と成功基準 K1〜K10 は <a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/intent.md">intent.md</a>、規模の段階と非機能要件は <a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/README.md">architecture/README.md</a> の 2 節と 3 節。</small></p>
   </section>
 
   <section class="s" id="proxy">
-    <h2>転送のプロキシ：会社の通信を 1 か所に通す</h2>
-    <p>Web の開発でなじみのある nginx や CDN は、<strong>サーバーの前</strong>に立つ逆向きのプロキシ（reverse proxy）です。SSE は逆に、<strong>利用者の前</strong>に立つ<a class="t" href="#g-proxy">転送のプロキシ</a>（forward proxy）です。社員がどのサイトへ行っても、通信はいったんプロキシを通り、プロキシが送り先へつなぎ直します。</p>
+    <h2>フォワードプロキシ：会社の通信を 1 か所に通す</h2>
+    <p>Web の開発でなじみのある nginx や CDN は、<strong>サーバーの前</strong>に立つ逆向きのプロキシ（reverse proxy）です。SSE は逆に、<strong>利用者の前</strong>に立つ<a class="t" href="#g-proxy">フォワードプロキシ</a>（forward proxy）です。社員がどのサイトへ行っても、通信はいったんプロキシを通り、プロキシが送信先へつなぎ直します。</p>
     <div class="compare">
       <div class="bad"><h3>プロキシなし</h3><p>自宅の社員の端末は、直接インターネットと SaaS へ出ます。会社には、誰がどこへ何を送ったかが見えません。VPN で事務所に戻すと、遅く、事務所の回線が詰まります。</p></div>
-      <div class="good"><h3>クラウドの転送のプロキシ</h3><p>端末の近くの PoP に通信を集め、そこで調べてから送り出します。事務所でも自宅でも、同じポリシーが効きます。</p></div>
+      <div class="good"><h3>クラウドのフォワードプロキシ</h3><p>端末の近くの PoP に通信を集め、そこで調べてから送り出します。事務所でも自宅でも、同じポリシーが効きます。</p></div>
     </div>
     <p>通信を PoP へ向ける方法は 3 つあります。</p>
     <ul>
       <li data-frag><strong>端末のクライアント</strong>（<code>&lt;brand&gt;-client</code>）：端末の中で TCP の 80・443 の接続を捕まえ、PoP へ運びます。会社の端末の既定です。</li>
       <li data-frag><strong><a class="t" href="#g-pac">PAC</a></strong>：ブラウザに「この宛先はこのプロキシへ」と書いた JavaScript のファイルを読ませます。</li>
-      <li data-frag><strong><a class="t" href="#g-explicit">明示のプロキシ</a></strong>：ブラウザが <code>CONNECT files.example.com:443</code> と頼み、プロキシがその先へのトンネルを張ります。HTTPS の中身は暗号のままなので、プロキシに見えるのは名前だけです。</li>
+      <li data-frag><strong><a class="t" href="#g-explicit">明示型プロキシ</a></strong>：ブラウザが <code>CONNECT files.example.com:443</code> と頼み、プロキシがその先へのトンネルを張ります。HTTPS の中身は暗号のままなので、プロキシに見えるのは名前だけです。</li>
     </ul>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0003-steering-tunnel-and-pop-selection.md">ADR-0003</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/steering-and-client.md">steering-and-client.md</a> の 4.8 節（PAC と明示のプロキシ）。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0003-steering-tunnel-and-pop-selection.md">ADR-0003</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/steering-and-client.md">steering-and-client.md</a> の 4.8 節（PAC と明示型プロキシ）。</small></p>
   </section>
 
   <section class="s" id="tls">
     <h2>TLS の復号：会社の CA を端末に入れる理由</h2>
-    <p>Web と SaaS の通信のほとんどは TLS で暗号化されています。プロキシが中身（アップロードしたファイル、操作の種類）を調べるには、TLS を<strong>端末と PoP の間、PoP と送り先の間の 2 本</strong>に分けます。PoP は送り先の名前の<a class="t" href="#g-leaf">葉の証明書</a>を自分で作って端末に見せ、送り先とは本物の証明書を検証して別の TLS を張ります。</p>
+    <p>Web と SaaS の通信のほとんどは TLS で暗号化されています。プロキシが中身（アップロードしたファイル、操作の種類）を調べるには、TLS を<strong>端末と PoP の間、PoP と送信先の間の 2 本</strong>に分けます。PoP は送信先の名前の<a class="t" href="#g-leaf">リーフ証明書</a>を自分で作って端末に見せ、送信先とは本物の証明書を検証して別の TLS を張ります。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="TLS の復号の形。社員の端末と PoP の inline-proxy の間が TLS 1、PoP と送り先の SaaS の間が TLS 2。PoP は TLS 1 で、テナントの CA が署名した葉の証明書を見せる。CA の鍵は PoP の HSM の中にあり取り出せない。端末は、テナントの CA を信頼の一覧に入れているときだけ、その証明書を受け入れる。TLS 2 では送り先の本物の証明書を PoP が検証する">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="TLS の復号の形。社員の端末と PoP の inline-proxy の間が TLS 1、PoP と送信先の SaaS の間が TLS 2。PoP は TLS 1 で、テナントの CA が署名したリーフ証明書を見せる。CA の鍵は PoP の HSM の中にあり取り出せない。端末は、テナントの CA を信頼リストに入れているときだけ、その証明書を受け入れる。TLS 2 では送信先の本物の証明書を PoP が検証する">
         <rect x="20" y="60" width="150" height="56" rx="6" class="v-box"/>
         <text x="95" y="84" class="v-mid">社員の端末</text>
         <text x="95" y="104" class="v-mid v-small">ブラウザ・アプリ</text>
@@ -150,68 +150,68 @@
         <text x="400" y="84" class="v-mid">PoP の inline-proxy</text>
         <text x="400" y="104" class="v-mid v-small">平文で中身を調べる</text>
         <rect x="630" y="60" width="150" height="56" rx="6" class="v-box"/>
-        <text x="705" y="84" class="v-mid">送り先の SaaS</text>
+        <text x="705" y="84" class="v-mid">送信先の SaaS</text>
         <text x="705" y="104" class="v-mid v-small">本物の証明書</text>
         <line x1="172" y1="88" x2="296" y2="88" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
         <text x="235" y="78" class="v-mid v-label">TLS ①</text>
         <line x1="502" y1="88" x2="626" y2="88" class="v-line" marker-end="url(#v-arrow)"/>
         <text x="565" y="78" class="v-mid v-label">TLS ②</text>
         <rect x="20" y="150" width="240" height="56" rx="6" class="v-box v-ok"/>
-        <text x="140" y="174" class="v-mid">信頼の一覧にテナントの CA</text>
+        <text x="140" y="174" class="v-mid">信頼リストにテナントの CA</text>
         <text x="140" y="194" class="v-mid v-small">MDM か社内の PKI で配る</text>
         <line x1="95" y1="118" x2="95" y2="148" class="v-line v-dash"/>
         <rect x="290" y="150" width="220" height="56" rx="6" class="v-box v-warn"/>
         <text x="400" y="174" class="v-mid">HSM：テナントの CA の鍵</text>
-        <text x="400" y="194" class="v-mid v-small">取り出せない。葉に署名だけ</text>
+        <text x="400" y="194" class="v-mid v-small">取り出せない。リーフ証明書に署名だけ</text>
         <line x1="400" y1="148" x2="400" y2="120" class="v-line" marker-end="url(#v-arrow)"/>
         <rect x="540" y="150" width="240" height="56" rx="6" class="v-box"/>
-        <text x="660" y="174" class="v-mid">① の葉の証明書</text>
-        <text x="660" y="194" class="v-mid v-small">送り先の名前、最長 7 日</text>
+        <text x="660" y="174" class="v-mid">① のリーフ証明書</text>
+        <text x="660" y="194" class="v-mid v-small">送信先の名前、最長 7 日</text>
         <text x="400" y="236" class="v-mid v-small">端末は ① の証明書を、テナントの CA を信じているときだけ受け入れる</text>
       </svg>
-      <figcaption>TLS を 2 本に分け、PoP がテナントの CA で作った葉の証明書を端末に見せる</figcaption>
+      <figcaption>TLS を 2 本に分け、PoP がテナントの CA で作ったリーフ証明書を端末に見せる</figcaption>
     </figure>
     <ul>
-      <li data-frag>端末がこの葉を信じるのは、葉に署名した<a class="t" href="#g-issuing">発行の CA</a> を信頼の一覧に入れたときだけです。テナントは、本システムが作るテナントごとの<a class="t" href="#g-root">根の CA</a> を MDM で配るか、本システムの CSR に社内の PKI で署名します。</li>
+      <li data-frag>端末がこのリーフ証明書を信じるのは、リーフ証明書に署名した<a class="t" href="#g-issuing">発行 CA</a> を信頼リストに入れたときだけです。テナントは、本システムが作るテナントごとの<a class="t" href="#g-root">ルート CA</a> を MDM で配るか、本システムの CSR に社内の PKI で署名します。</li>
       <li data-frag>CA の鍵が漏れると、その CA を信じる全端末に、どのサイトにもなりすませます。だから鍵は PoP の <a class="t" href="#g-hsm">HSM</a> の中で作って取り出せなくし、テナントごとに分けます。顧客の CA の秘密鍵は受け取りません。</li>
-      <li data-frag>葉はよく使う名前（テナントごとに前日の上位 5,000）を毎朝前もって作ってためておきます。HSM が止まっても、ためた名前は復号を続けられます。</li>
+      <li data-frag>リーフ証明書はよく使う名前（テナントごとに前日の上位 5,000）を毎朝前もって作ってためておきます。HSM が止まっても、ためた名前は復号を続けられます。</li>
     </ul>
     <div class="quiz" data-answer="1">
       <p class="q">会社の CA をまだ入れていない端末から、PoP を通って HTTPS のサイトを開きました。PoP がこの接続を復号しようとすると、どうなるか。</p>
       <div class="opts">
         <button>ブラウザが証明書の警告を出し、ページを開けない</button>
-        <button data-why="本物の証明書を見せても、PoP は送り先の秘密鍵を持たないので、その TLS を終端できません。">PoP が本物の証明書を端末に渡すので、ふつうに開ける</button>
-        <button>ブラウザが暗号化をやめ、平文の HTTP で送り直す</button>
+        <button data-why="本物の証明書を見せても、PoP は送信先の秘密鍵を持たないので、その TLS を終端できません。">PoP が本物の証明書を端末に渡すので、ふつうに開ける</button>
+        <button>ブラウザが暗号化をやめ、平文の HTTP で再送する</button>
       </div>
-      <p class="why">PoP が見せる葉はテナントの CA の署名で、その CA を信じていない端末は検証に失敗します。本物の証明書をそのまま渡すと PoP は秘密鍵を持たないので復号できず、中身を調べるには CA を配るしかありません（ADR-0005）。</p>
+      <p class="why">PoP が見せるリーフ証明書はテナントの CA の署名で、その CA を信じていない端末は検証に失敗します。本物の証明書をそのまま渡すと PoP は秘密鍵を持たないので復号できず、中身を調べるには CA を配るしかありません（ADR-0005）。</p>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0005-tls-interception-and-tenant-ca.md">ADR-0005</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md">ADR-0028</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0029-leaf-certificate-cache-and-premint.md">ADR-0029</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/tls-interception.md">tls-interception.md</a> の 4.9 節（朝のピークの葉の作成の例）。鍵と金庫の考え方は<a href="../../../../docs/primer/index.html#vault">共通の資料</a>へ。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0005-tls-interception-and-tenant-ca.md">ADR-0005</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md">ADR-0028</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0029-leaf-certificate-cache-and-premint.md">ADR-0029</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/tls-interception.md">tls-interception.md</a> の 4.9 節（朝のピークのリーフ証明書の作成の例）。鍵と金庫の考え方は<a href="../../../../docs/primer/index.html#vault">共通の資料</a>へ。</small></p>
   </section>
 
   <section class="s" id="no-decrypt">
     <h2>復号しない規則：復号する前に決める</h2>
-    <p>復号してはいけない通信があります。<a class="t" href="#g-pinning">証明書の固定</a>をしたアプリは、PoP の葉を拒んで動かなくなります。銀行や医療のサイトは社員の私的な情報で、復号しない方針の会社が多いです。送り先がクライアントの証明書を求める<a class="t" href="#g-mtls">相互 TLS</a> も、間に入ると壊れます。</p>
-    <p>この設計は、これらを<strong>復号する前</strong>、TLS の最初のメッセージ（<a class="t" href="#g-clienthello">ClientHello</a>）の段で判定します。見えるのは <a class="t" href="#g-sni">SNI</a> の名前と送り先だけです。復号した後で「復号しない」と気づくと、もう中身を見てしまっています。</p>
+    <p>復号してはいけない通信があります。<a class="t" href="#g-pinning">証明書ピンニング</a>をしたアプリは、PoP のリーフ証明書を拒否して動かなくなります。銀行や医療のサイトは社員の私的な情報で、復号しない方針の会社が多いです。送信先がクライアント証明書を求める<a class="t" href="#g-mtls">相互 TLS</a> も、間に入ると壊れます。</p>
+    <p>この設計は、これらを<strong>復号する前</strong>、TLS の最初のメッセージ（<a class="t" href="#g-clienthello">ClientHello</a>）の段階で判定します。見えるのは <a class="t" href="#g-sni">SNI</a> の名前と送信先だけです。復号した後で「復号しない」と気づくと、もう中身を見てしまっています。</p>
     <table>
       <tr><th>順</th><th>条件（上から最初に当たった行）</th><th>結果</th></tr>
       <tr><td>1</td><td>テナントを決められない</td><td>どの規則も当てずに止める</td></tr>
       <tr><td>2</td><td>名前が分からない（ECH など）</td><td>復号しない</td></tr>
-      <tr><td>3</td><td>証明書を固定したアプリの目録</td><td>復号しない</td></tr>
+      <tr><td>3</td><td>証明書を固定したアプリのカタログ</td><td>復号しない</td></tr>
       <tr><td>4・5</td><td>テナントの指定、復号しない分類（既定は金融と医療）</td><td>復号しない</td></tr>
       <tr><td>6</td><td>相互 TLS を求めた記録がある</td><td>復号しない</td></tr>
       <tr><td>7</td><td>上のどれでもない</td><td>復号する</td></tr>
     </table>
-    <p>復号しない通信には、SNI の段のポリシーだけを当て、名前と大きさと理由のコードだけを記録します。HTTP/3（<a class="t" href="#g-quic">QUIC</a>）は S1 では復号せず、クライアントが UDP/443 を止めてブラウザを TCP の HTTP/2 に戻させます。</p>
+    <p>復号しない通信には、SNI の段階のポリシーだけを適用し、名前と大きさと理由コードだけを記録します。HTTP/3（<a class="t" href="#g-quic">QUIC</a>）は S1 では復号せず、クライアントが UDP/443 を止めてブラウザを TCP の HTTP/2 に戻させます。</p>
     <div class="quiz" data-answer="1">
       <p class="q">テナントは金融の分類を「復号しない」にしています。社員がネットバンキングを開いたとき、PoP はいつ「復号しない」と決めるか。</p>
       <div class="opts">
-        <button>ClientHello の名前を見た段で、復号する前に決める</button>
+        <button>ClientHello の名前を見た段階で、復号する前に決める</button>
         <button data-why="復号した時点で、通信の中身を見たことになります。記録を消しても、復号しない約束は守れていません。">復号して URL を確かめ、銀行と分かってから記録を消す</button>
-        <button>応答の本文を見て、口座の画面と分かった時点で止める</button>
+        <button>応答本文を見て、口座画面と分かった時点で止める</button>
       </div>
-      <p class="why">復号しない規則は ClientHello の段で、名前の分類から決めます（DT-TLS-001 の 5）。復号して URL で確かめる方が正確に見えますが、それでは中身を見た後で、法務の L2 にかかわる「復号しない」の約束を破っています。</p>
+      <p class="why">復号しない規則は ClientHello の段階で、名前の分類から決めます（DT-TLS-001 の 5）。復号して URL で確かめる方が正確に見えますが、それでは中身を見た後で、法務の L2 にかかわる「復号しない」の約束を破っています。</p>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0031-name-resolution-and-do-not-decrypt-order.md">ADR-0031</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/tls-interception.md">tls-interception.md</a> の 4.6〜4.8 節。復号しない分類の既定は、法務の結論（L2）まで本番で有効にしない値として持ちます。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0031-name-resolution-and-do-not-decrypt-order.md">ADR-0031</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/tls-interception.md">tls-interception.md</a> の 4.6〜4.8 節。復号しない分類の既定は、法務の結論（L2）まで本番で有効にしない値として持ちます。</small></p>
   </section>
 
   <section class="s" id="products">
@@ -223,8 +223,8 @@
       <div class="card"><h3><a class="t" href="#g-dlp">DLP</a></h3><p>データの持ち出しの防止。アップロードの中身に、マイナンバーやカード番号、顧客の一覧が含まれるかを調べます。</p></div>
       <div class="card"><h3><a class="t" href="#g-ztna">ZTNA</a></h3><p>社内のアプリへの接続を、VPN でなく利用者と端末ごとに許す仕組み。この設計では S2 で足します。</p></div>
     </div>
-    <p>マルウェアの検査のエンジン、URL の分類、脅威の情報、ML の分類器は、提供者の部品をアダプターの後ろに置きます。提供者は「このファイルは悪い」とだけ言い、止めるかどうかは本システムのポリシーが決めます。</p>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0009-inspection-engines-boundary.md">ADR-0009</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/url-categories-and-threat-protection.md">url-categories-and-threat-protection.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/intent.md">intent.md</a> の MVP の範囲。</small></p>
+    <p>マルウェアの検査エンジン、URL の分類、脅威情報、ML の分類器は、提供者の部品をアダプターの後ろに置きます。提供者は「このファイルは悪い」とだけ言い、止めるかどうかは本システムのポリシーが決めます。</p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0009-inspection-engines-boundary.md">ADR-0009</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/url-categories-and-threat-protection.md">url-categories-and-threat-protection.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/intent.md">intent.md</a> の MVP の範囲。</small></p>
   </section>
 
   <section class="s" id="steering">
@@ -235,21 +235,21 @@
   G -->|"候補を最大 5 つ"| C
   C -->|"遅れを測り、短い方へ<br>HTTP/3 か HTTP/2"| T["PoP 東京"]
   C -.->|"切れたら次の候補へ<br>p95 10 秒"| O["PoP 大阪"]
-  C -->|"例外の一覧<br>IdP・会議・更新"| D["直接"]</pre>
+  C -->|"例外リスト<br>IdP・会議・更新"| D["直接"]</pre>
     <ul>
-      <li data-frag><a class="t" href="#g-gslb">GSLB</a> の API が、送り元の位置と PoP の健康から候補を返し、クライアントが遅れを測って選びます。差が 5ms 以内なら API の順に従います。</li>
-      <li data-frag>捕まえない<strong>例外の一覧</strong>があります。PoP と GSLB 自身、テナントの IdP（再ログインのため）、社内の宛先（RFC 1918）、会議の音声と映像、クライアントの更新です。</li>
-      <li data-frag>ホテルや空港のログインの画面（<a class="t" href="#g-captive">キャプティブポータル</a>）を通すため、検出したら短い窓（既定 5 分）だけ直接に出します。</li>
-      <li data-frag>送り出しは自前の IP のブロックからです。テナントは<a class="t" href="#g-egress">専用の送り出しの IP</a> を PoP ごとに 2 つずつ持て、SaaS の側の IP の許可の一覧に入れられます。</li>
+      <li data-frag><a class="t" href="#g-gslb">GSLB</a> の API が、送信元の位置と PoP の健康から候補を返し、クライアントが遅れを測って選びます。差が 5ms 以内なら API の順に従います。</li>
+      <li data-frag>捕まえない<strong>例外リスト</strong>があります。PoP と GSLB 自身、テナントの IdP（再ログインのため）、社内の宛先（RFC 1918）、会議の音声と映像、クライアントの更新です。</li>
+      <li data-frag>ホテルや空港のログイン画面（<a class="t" href="#g-captive">キャプティブポータル</a>）を通すため、検出したら短い時間（既定 5 分）だけ、PoP を通さずに直接出します。</li>
+      <li data-frag>送り出しは自前の IP のブロックからです。テナントは<a class="t" href="#g-egress">専用の送信元 IP</a> を PoP ごとに 2 つずつ持て、SaaS の側の IP の許可リストに入れられます。</li>
     </ul>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0003-steering-tunnel-and-pop-selection.md">ADR-0003</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0015-network-location-and-captive-portal.md">ADR-0015</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/steering-and-client.md">steering-and-client.md</a> の DT-STEER-001 と 4.9 節（ホテルの Wi-Fi の例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/pop-and-network.md">pop-and-network.md</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0003-steering-tunnel-and-pop-selection.md">ADR-0003</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0015-network-location-and-captive-portal.md">ADR-0015</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/steering-and-client.md">steering-and-client.md</a> の DT-STEER-001 と 4.9 節（ホテルの Wi-Fi の例）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/pop-and-network.md">pop-and-network.md</a>。</small></p>
   </section>
 
   <section class="s" id="planes">
-    <h2>データプレーンと制御の面</h2>
-    <p>この設計は 2 つの面に分かれます。<a class="t" href="#g-dataplane">データプレーン</a>は東京と大阪の PoP で社員の通信を受けて調べる部分で、Rust で書いた自前のサーバーです。<a class="t" href="#g-controlplane">制御の面</a>（control plane）は AWS 東京で管理の画面・ポリシー・ID・ログを持つ部分で、TypeScript と Aurora の業務のアプリケーションです。</p>
+    <h2>データプレーンとコントロールプレーン</h2>
+    <p>この設計は 2 つの面に分かれます。<a class="t" href="#g-dataplane">データプレーン</a>は東京と大阪の PoP で社員の通信を受けて調べる部分で、Rust で書いた自前のサーバーです。<a class="t" href="#g-controlplane">コントロールプレーン</a>（control plane）は AWS 東京で管理画面・ポリシー・ID・ログを持つ部分で、TypeScript と Aurora の業務のアプリケーションです。</p>
     <pre class="mermaid">flowchart LR
-  subgraph cp["制御の面（AWS 東京）"]
+  subgraph cp["コントロールプレーン（AWS 東京）"]
     API["admin-api<br>ポリシーの編集"] --> PS["policy-service<br>バンドルに翻訳"]
     PS --> BS["bundle-signer<br>別のアカウントで署名"]
   end
@@ -259,24 +259,24 @@
   BS -->|"署名したバンドル"| AG
   PX -->|"伏せたイベント"| LOG["ログの流れ"]</pre>
     <ul>
-      <li data-frag><strong>データプレーンは制御の面に問い合わせません。</strong>通信の 1 件ごとの判定は、PoP のメモリにあるバンドルだけで行います。見出しの段の判定は p99 200µs です。</li>
-      <li data-frag>制御の面が止まっても、PoP は最後に受け取ったバンドル・証明書・ID の対応で執行を続けます。古さに期限は設けず、15 分で Ops に知らせます。</li>
+      <li data-frag><strong>データプレーンはコントロールプレーンに問い合わせません。</strong>通信の 1 件ごとの判定は、PoP のメモリにあるバンドルだけで行います。ヘッダーの段階の判定は p99 200µs です。</li>
+      <li data-frag>コントロールプレーンが止まっても、PoP は最後に受け取ったバンドル・証明書・ID の対応で執行を続けます。古さに期限は設けず、15 分で Ops に知らせます。</li>
       <li data-frag>ログの送り出しが止まっても、PoP の <code>log-spool</code> が手元に 24 時間ためます。ログの障害で、検査した通信を止めません。検査せずに通す通信だけは、先に記録を書けなければ止めます。</li>
     </ul>
     <div class="quiz" data-answer="2">
-      <p class="q">AWS 東京の制御の面が 2 時間止まりました（大阪での再開の RTO は 4 時間）。その間、社員の通信はどうなるか。</p>
+      <p class="q">AWS 東京のコントロールプレーンが 2 時間止まりました（大阪での再開の RTO は 4 時間）。その間、社員の通信はどうなるか。</p>
       <div class="opts">
-        <button data-why="PoP は 1 件ごとにポリシーを引きに行かないので、制御の面の停止は判定に効きません。">PoP がポリシーを引けず、型によらず全社員の通信が止まる</button>
+        <button data-why="PoP は 1 件ごとにポリシーを引きに行かないので、コントロールプレーンの停止は判定に効きません。">PoP がポリシーを引けず、型によらず全社員の通信が止まる</button>
         <button>PoP が最後に受け取ったバンドルで判定を続け、普段どおり使える</button>
-        <button>PoP がポリシーなしで全部を通し、再開の後にまとめて調べる</button>
+        <button>PoP がポリシーなしで全部を通し、再開後にまとめて調べる</button>
       </div>
-      <p class="why">制御の面の障害は開け閉めの判断の対象にせず、PoP は最後のバンドルで執行を続けます（DT-FAIL-001 の F12）。止まる・全部通すはどちらも素朴な作りで起きることで、効かなくなるのは新しい公開と退職者の取り消しの反映だけです。</p>
+      <p class="why">コントロールプレーンの障害は開け閉めの判断の対象にせず、PoP は最後のバンドルで執行を続けます（DT-FAIL-001 の F12）。止まる・全部通すはどちらも素朴な作りで起きることで、効かなくなるのは新しい公開と退職者の取り消しの反映だけです。</p>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0001-platform-and-stack.md">ADR-0001</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0002-data-plane-proxy-in-rust.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/availability-and-failure-modes.md">availability-and-failure-modes.md</a> の 4.6 節（古さの扱いと時間の軸）。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0001-platform-and-stack.md">ADR-0001</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0002-data-plane-proxy-in-rust.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/availability-and-failure-modes.md">availability-and-failure-modes.md</a> の 4.6 節（古さの扱いと時間の軸）。</small></p>
   </section>
 
   <section class="s" id="policy">
-    <h2>1 つのポリシー：6 つの軸と 2 つの段</h2>
+    <h2>1 つのポリシー：6 つの軸と 2 つの段階</h2>
     <p>テナントの管理者は「営業部の社員が、会社の端末から、個人の Dropbox にアップロードするのを止める」のような規則を書きます。条件は 6 つの軸にまたがり、軸の中は「いずれか」、軸の間は「かつ」です。</p>
     <table>
       <tr><th>軸</th><th>例</th></tr>
@@ -285,30 +285,30 @@
       <tr><td>アプリとインスタンス</td><td>Dropbox の会社のチームか、個人か</td></tr>
       <tr><td>操作</td><td>ログイン、アップロード、共有、削除</td></tr>
       <tr><td>データ</td><td>DLP のプロファイル（マイナンバー）に当たるか</td></tr>
-      <tr><td>送り先</td><td>URL の分類、ドメイン、国</td></tr>
+      <tr><td>送信先</td><td>URL の分類、ドメイン、国</td></tr>
     </table>
-    <p>ポリシーは順序つきの一覧で、<strong>上から最初に当たった規則が勝ちます</strong>。動作は <code>allow</code>・<code>block</code>・<code>coach</code>（注意の画面を出し、理由を書けば進める）・<code>alert</code> です。判定は 2 つの段に分けます。</p>
+    <p>ポリシーは順序付きの一覧で、<strong>上から最初に当たった規則が勝ちます</strong>。動作は <code>allow</code>・<code>block</code>・<code>coach</code>（注意の画面を出し、理由を書けば進める）・<code>alert</code> です。判定は 2 つの段階に分けます。</p>
     <div class="stepper"><ol>
-      <li><strong>見出しの段</strong>：接続の最初と HTTP の見出しで分かる軸（利用者、端末、送り先、アプリ、操作）で判定します。ここで決まれば本文を待ちません。</li>
-      <li><strong>本文の段</strong>：DLP のプロファイルを条件に含む規則が候補に残ったときだけ、本文を調べてから決めます。</li>
+      <li><strong>ヘッダーの段階</strong>：接続の最初と HTTP のヘッダーで分かる軸（利用者、端末、送信先、アプリ、操作）で判定します。ここで決まれば本文を待ちません。</li>
+      <li><strong>本文の段階</strong>：DLP のプロファイルを条件に含む規則が候補に残ったときだけ、本文を調べてから決めます。</li>
     </ol></div>
-    <p>公開の前に、<strong>試しの判定</strong>（ある利用者と URL がどの規則に当たるか）と、<a class="t" href="#g-shadow">影の評価</a>（新しいバージョンを本番の通信に当て、違いだけを記録する）を使えます。</p>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0006-policy-model-and-compilation.md">ADR-0006</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0032-two-stage-evaluation-and-body-candidates.md">ADR-0032</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0038-shadow-evaluation-on-pop.md">ADR-0038</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/policy-model-and-engine.md">policy-model-and-engine.md</a>。</small></p>
+    <p>公開前に、<strong>テスト用の判定</strong>（ある利用者と URL がどの規則に当たるか）と、<a class="t" href="#g-shadow">シャドー評価</a>（新しいバージョンを本番の通信に当て、違いだけを記録する）を使えます。</p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0006-policy-model-and-compilation.md">ADR-0006</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0032-two-stage-evaluation-and-body-candidates.md">ADR-0032</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0038-shadow-evaluation-on-pop.md">ADR-0038</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/policy-model-and-engine.md">policy-model-and-engine.md</a>。</small></p>
   </section>
 
   <section class="s" id="casb">
     <h2>アプリ・インスタンス・操作を見分ける</h2>
-    <p>会社の Dropbox と、社員の個人の Dropbox は、同じドメインに来ます。ドメインで止めれば業務が止まり、許せば個人のアカウントへの持ち出しを止められません。そこで、復号した要求の URL と見出しから、<strong>アプリ・操作・<a class="t" href="#g-instance">インスタンス</a></strong>を取り出します。</p>
+    <p>会社の Dropbox と、社員の個人の Dropbox は、同じドメインに来ます。ドメインで止めれば業務が止まり、許せば個人のアカウントへの持ち出しを止められません。そこで、復号したリクエストの URL とヘッダーから、<strong>アプリ・操作・<a class="t" href="#g-instance">インスタンス</a></strong>を取り出します。</p>
     <table>
-      <tr><th>要求の例（架空のファイル共有の SaaS）</th><th>instance</th><th>判定</th></tr>
+      <tr><th>リクエストの例（架空のファイル共有の SaaS）</th><th>instance</th><th>判定</th></tr>
       <tr><td><code>PUT acme.filebox.example/files/q3.xlsx</code></td><td><code>corporate</code>（登録した会社の ID）</td><td>許す</td></tr>
       <tr><td><code>PUT www.filebox.example/u/k-tanaka/files/…</code></td><td><code>other</code>（登録にない ID）</td><td>止める</td></tr>
       <tr><td><code>POST api.filebox.example/v2/batch</code></td><td><code>unknown</code>（ID が取れない）</td><td>テナントの <code>unknown</code> の規則</td></tr>
     </table>
     <ul>
-      <li data-frag>アプリごとの見分け方（署名）は、コードでなくデータの表で書き、<code>app-id</code> の純粋な crate が評価します。S1 の目録は約 300 アプリ、操作の署名は上位 50 アプリです。</li>
-      <li data-frag>操作とインスタンスは URL と見出しだけで決め、本文は使いません。本文で決めると、見出しの段で判定できなくなるからです。</li>
-      <li data-frag>SaaS の提供者が<a class="t" href="#g-tenant-restriction">テナントの制限の見出し</a>を持つなら、PoP がその見出しを足し、SaaS の側に会社以外のテナントへのログインを拒ませられます。</li>
+      <li data-frag>アプリごとの見分け方（署名）は、コードでなくデータの表で書き、<code>app-id</code> の純粋な crate が評価します。S1 のカタログは約 300 アプリ、操作の署名は上位 50 アプリです。</li>
+      <li data-frag>操作とインスタンスは URL とヘッダーだけで決め、本文は使いません。本文で決めると、ヘッダーの段階で判定できなくなるからです。</li>
+      <li data-frag>SaaS の提供者が<a class="t" href="#g-tenant-restriction">テナント制限ヘッダー</a>を持つなら、PoP がそのヘッダーを足し、SaaS の側に会社以外のテナントへのログインを拒否させられます。</li>
     </ul>
     <div class="quiz" data-answer="3">
       <p class="q">会社の Dropbox は許し、個人の Dropbox へのアップロードは止めたい。ドメインの一覧だけで規則を書くと、どうなるか。</p>
@@ -317,27 +317,27 @@
         <button data-why="多くの SaaS は会社と個人で同じドメインと IP の範囲を使います。DNS の答えでは見分けられません。">DNS の応答の IP を見れば、会社と個人を分けて止められる</button>
         <button>同じドメインに来るので、両方止めるか両方許すしかない</button>
       </div>
-      <p class="why">会社と個人のインスタンスは同じドメインに来るので、ドメインの一覧では分けられず、復号した要求から ID を取り出します（ADR-0010、ADR-0046）。IP で分けられると考えがちですが、同じ SaaS の同じ範囲から応答が返ります。</p>
+      <p class="why">会社と個人のインスタンスは同じドメインに来るので、ドメインの一覧では分けられず、復号したリクエストから ID を取り出します（ADR-0010、ADR-0046）。IP で分けられると考えがちですが、同じ SaaS の同じ範囲から応答が返ります。</p>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0010-saas-app-and-activity-identification.md">ADR-0010</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0045-app-signature-format-and-header-stage.md">ADR-0045</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0046-instance-classification-and-tenant-restriction-headers.md">ADR-0046</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/saas-app-catalog-and-inline-casb.md">saas-app-catalog-and-inline-casb.md</a> の 4.8 節（表の例の元）。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0010-saas-app-and-activity-identification.md">ADR-0010</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0045-app-signature-format-and-header-stage.md">ADR-0045</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0046-instance-classification-and-tenant-restriction-headers.md">ADR-0046</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/saas-app-catalog-and-inline-casb.md">saas-app-catalog-and-inline-casb.md</a> の 4.8 節（表の例の元）。</small></p>
   </section>
 
   <section class="s" id="dlp">
     <h2>DLP：流しながら調べ、最後だけ待たせる</h2>
-    <p>アップロードの中身を調べるとき、全部をためてから送ると遅く、メモリも足りません。この設計は、本文を送り先へ<strong>流しながら</strong>照合し、<strong>最後の 64 KiB と終わりの印だけ</strong>を判定まで待たせます。止めると決めたら、送り先への接続を切り、利用者に止めた画面を返します。送り先には最後まで届かないので、ファイルは完成しません。</p>
+    <p>アップロードの中身を調べるとき、全部をためてから送ると遅く、メモリも足りません。この設計は、本文を送信先へ<strong>流しながら</strong>照合し、<strong>最後の 64 KiB と終わりの印だけ</strong>を判定まで待たせます。止めると決めたら、送信先への接続を切り、利用者にブロック画面を返します。送信先には最後まで届かないので、ファイルは完成しません。</p>
     <table>
       <tr><th>項目</th><th>S1 の既定</th></tr>
-      <tr><td>内側で調べる方法</td><td>型の照合（マイナンバー、カード番号）、辞書、<a class="t" href="#g-edm">完全一致</a>、<a class="t" href="#g-fingerprint">文書の指紋</a></td></tr>
+      <tr><td>内側で調べる方法</td><td>型の照合（マイナンバー、カード番号）、辞書、<a class="t" href="#g-edm">完全一致</a>、<a class="t" href="#g-fingerprint">文書フィンガープリント</a></td></tr>
       <tr><td>1 つの本文の上限・時間</td><td>20 MiB・2 秒（10 MiB 以下は p95 500ms。NFR-002）</td></tr>
-      <tr><td>上限の外（<code>on_oversize</code>）</td><td>承認していない送り先は止める、会社のインスタンスは通して後で調べる</td></tr>
-      <tr><td>後での検査の写し</td><td>1 つ 200 MiB まで、日本の制御の面で最長 24 時間</td></tr>
-      <tr><td>ML の分類器・画像の中の文字</td><td>後での検査だけ（アラートにし、止めない）</td></tr>
+      <tr><td>上限の外（<code>on_oversize</code>）</td><td>承認していない送信先は止める、会社のインスタンスは通して後で調べる</td></tr>
+      <tr><td>後で検査するためのコピー</td><td>1 つ 200 MiB まで、日本のコントロールプレーンで最長 24 時間</td></tr>
+      <tr><td>ML の分類器・画像の中の文字</td><td>後から検査するだけ（アラートにし、止めない）</td></tr>
     </table>
     <ul>
       <li data-frag>一致したときは、規則・プロファイル・一致の種類と数を記録し、一致した文字は既定で記録しません（P2。法務の L9 で見直します）。</li>
-      <li data-frag>完全一致の索引は、テナントの手元で鍵つきのハッシュ（HMAC-SHA256 の先頭 64 ビット）にしてから上げます。元の顧客の一覧を本システムは持ちません。</li>
+      <li data-frag>完全一致の索引は、テナントの手元で鍵付きのハッシュ（HMAC-SHA256 の先頭 64 ビット）にしてから上げます。元の顧客の一覧を本システムは持ちません。</li>
     </ul>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0008-dlp-inline-and-async-boundary.md">ADR-0008</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0024-body-buffering-in-memory-with-hold.md">ADR-0024</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0049-edm-and-fingerprint-index.md">ADR-0049</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/dlp.md">dlp.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/README.md">architecture/README.md</a> の 1.3 節 A（個人の Dropbox へのアップロードを止める流れ）。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0008-dlp-inline-and-async-boundary.md">ADR-0008</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0024-body-buffering-in-memory-with-hold.md">ADR-0024</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0049-edm-and-fingerprint-index.md">ADR-0049</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/dlp.md">dlp.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/README.md">architecture/README.md</a> の 1.3 節 A（個人の Dropbox へのアップロードを止める流れ）。</small></p>
   </section>
 
   <section class="s" id="fail">
@@ -365,10 +365,10 @@
     <p>正しい向きは、止まった部品と、通信の種類と、顧客の業種で違います。マルウェアの検査が止まったとき、実行形式のダウンロードは止めたいが、ニュースの画像まで止める必要はありません。顧客は 3 つの型から選びます。</p>
     <div class="cards">
       <div class="card"><h3><code>availability_first</code></h3><p>業務を止めないことを優先します。検査できないものは、通して後で調べます。</p></div>
-      <div class="card"><h3><code>balanced</code>（既定）</h3><p>本文の検査が要る危ない通信だけ止め、他は通します（P1）。</p></div>
+      <div class="card"><h3><code>balanced</code>（既定）</h3><p>本文の検査が必要な危ない通信だけ止め、他は通します（P1）。</p></div>
       <div class="card"><h3><code>security_first</code></h3><p>検査できないものは止めます。本システムの障害で業務が止まることを受け入れる顧客向けです。</p></div>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0004-fail-open-and-fail-closed.md">ADR-0004</a> の Context と Options。決定表の書き方は<a href="../../../../docs/primer/index.html#states">共通の資料</a>へ。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0004-fail-open-and-fail-closed.md">ADR-0004</a> の Context と Options。決定表の書き方は<a href="../../../../docs/primer/index.html#states">共通の資料</a>へ。</small></p>
   </section>
 
   <section class="s" id="fail-table">
@@ -376,20 +376,20 @@
     <p>通すか止めるかは、<code>failure-mode</code> の crate の 1 つの関数 <code>decide_on_failure</code> だけが決めます。部品のコードは「止まった」と報告するだけで、自分で通す・止めるの分岐を書きません。表は DT-FAIL-001 で、全 22 行のうち主な行は次のとおりです。</p>
     <table>
       <tr><th style="white-space:nowrap">行</th><th>止まった部品 × 種類</th><th><code>balanced</code></th><th><code>availability_first</code></th><th><code>security_first</code></th></tr>
-      <tr><td style="white-space:nowrap">F01</td><td>どの PoP にも届かない（クライアント）</td><td>直接に通す</td><td>直接に通す</td><td>例外の一覧だけ通す</td></tr>
-      <tr><td style="white-space:nowrap">F03</td><td>葉を作れない × 本文の検査が要る規則に当たりうる</td><td>止める</td><td>復号せず通す</td><td>止める</td></tr>
-      <tr><td style="white-space:nowrap">F04</td><td>葉を作れない × 本文の検査が要る規則に当たりえない</td><td>復号せず通す</td><td>復号せず通す</td><td>止める</td></tr>
-      <tr><td style="white-space:nowrap">F05</td><td>マルウェアの検査 × 実行形式・マクロつき</td><td>止める</td><td>通して後で調べる</td><td>止める</td></tr>
-      <tr><td style="white-space:nowrap">F07</td><td>DLP の検査 × 承認していない送り先</td><td>止める</td><td>通して後で調べる</td><td>止める</td></tr>
+      <tr><td style="white-space:nowrap">F01</td><td>どの PoP にも届かない（クライアント）</td><td>直接に通す</td><td>直接に通す</td><td>例外リストだけ通す</td></tr>
+      <tr><td style="white-space:nowrap">F03</td><td>リーフ証明書を作れない × 本文の検査が必要な規則に当たりうる</td><td>止める</td><td>復号せず通す</td><td>止める</td></tr>
+      <tr><td style="white-space:nowrap">F04</td><td>リーフ証明書を作れない × 本文の検査が必要な規則に当たりえない</td><td>復号せず通す</td><td>復号せず通す</td><td>止める</td></tr>
+      <tr><td style="white-space:nowrap">F05</td><td>マルウェアの検査 × 実行形式・マクロ付き</td><td>止める</td><td>通して後で調べる</td><td>止める</td></tr>
+      <tr><td style="white-space:nowrap">F07</td><td>DLP の検査 × 承認していない送信先</td><td>止める</td><td>通して後で調べる</td><td>止める</td></tr>
       <tr><td style="white-space:nowrap">F08</td><td>DLP の検査 × 会社のインスタンス</td><td>通して後で調べる</td><td>通して後で調べる</td><td>止める</td></tr>
-      <tr><td style="white-space:nowrap">F12</td><td>制御の面に届かない</td><td colspan="3">最後の正しいバンドルで判定（上書きできない）</td></tr>
+      <tr><td style="white-space:nowrap">F12</td><td>コントロールプレーンに届かない</td><td colspan="3">最後の正しいバンドルで判定（上書きできない）</td></tr>
       <tr><td style="white-space:nowrap">F22</td><td>検査せずに通す記録を書けない</td><td colspan="3">止める（上書きできない）</td></tr>
     </table>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="決定表の例。入力は、部品が葉の証明書（HSM が止まった）、種類が本文の検査が要る規則に当たりうる接続、型が balanced、上書きはなし。decide_on_failure は F03 の行で止めると答える。同じ障害でも当たりえない接続なら F04 で、復号せずに通す。通すものは、先に inspection_skipped と理由のコード leaf_cert.circuit_open を記録する">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="決定表の例。入力は、部品がリーフ証明書（HSM が止まった）、種類が本文の検査が必要な規則に当たりうる接続、型が balanced、上書きはなし。decide_on_failure は F03 の行で止めると答える。同じ障害でも当たりえない接続なら F04 で、復号せずに通す。通すものは、先に inspection_skipped と理由コード leaf_cert.circuit_open を記録する">
         <g data-step="1">
           <rect x="20" y="20" width="300" height="44" rx="6" class="v-box"/>
-          <text x="170" y="47" class="v-mid">部品：葉の証明書（HSM）</text>
+          <text x="170" y="47" class="v-mid">部品：リーフ証明書（HSM）</text>
           <rect x="20" y="74" width="300" height="44" rx="6" class="v-box"/>
           <text x="170" y="101" class="v-mid">種類：本文の検査に当たりうる</text>
           <rect x="20" y="128" width="300" height="44" rx="6" class="v-box"/>
@@ -424,125 +424,125 @@
         </g>
       </svg>
       <ol class="viz-cap">
-        <li>月曜の朝、東京の PoP の HSM が 2 台とも止まり、サーキットブレーカーが開いた。社員が、テナントで初めての名前の SaaS へつなぐ。この SaaS へのアップロードには、DLP の規則が当たりうる。葉は 2 段目のキャッシュにない。型は <code>balanced</code>、上書きはない。</li>
-        <li>F03 の行に当たり、接続の始まりに止める。何を送るかはまだ分からないので、「当たりうる」だけで選ぶ。本文を調べられないまま、承認していない送り先へのアップロードを通さない。葉がないので画面は出せず、端末のクライアントが知らせる。</li>
-        <li>同じ障害でも、本文の検査が要る規則に当たりえない接続（ニュースのサイトなど）なら F04 で、復号せずに SNI の段の判定で通す。判定が <code>block</code> なら止める（障害で判定の結果を変えない）。</li>
-        <li>F04 で通すときは、先に <code>inspection_skipped</code> と理由のコード（<code>leaf_cert.circuit_open</code>）を手元のディスクに記録し、それから通す。記録はテナントに見せる。書けなければ止める（F22）。黙って通す経路はない。</li>
+        <li>月曜の朝、東京の PoP の HSM が 2 台とも止まり、サーキットブレーカーが開いた。社員が、テナントで初めての名前の SaaS へつなぐ。この SaaS へのアップロードには、DLP の規則が当たりうる。リーフ証明書は 2 段目のキャッシュにない。型は <code>balanced</code>、上書きはない。</li>
+        <li>F03 の行に当たり、接続の始まりに止める。何を送るかはまだ分からないので、「当たりうる」だけで選ぶ。本文を調べられないまま、承認していない送信先へのアップロードを通さない。リーフ証明書がないので画面は出せず、端末のクライアントが知らせる。</li>
+        <li>同じ障害でも、本文の検査が必要な規則に当たりえない接続（ニュースのサイトなど）なら F04 で、復号せずに SNI の段階の判定で通す。判定が <code>block</code> なら止める（障害で判定結果を変えない）。</li>
+        <li>F04 で通すときは、先に <code>inspection_skipped</code> と理由コード（<code>leaf_cert.circuit_open</code>）を手元のディスクに記録し、それから通す。記録はテナントに見せる。書けなければ止める（F22）。黙って通す経路はない。</li>
       </ol>
     </figure>
     <p>全部止める、全部通す、通した後で記録する、のそれぞれで何が起きるかは、<a href="../../lab/index.html">順番を選んで試せます</a>。</p>
     <ul>
       <li data-frag>テナントは型を選び、上書きできる行だけを、事務所の中と外・会社の端末と個人の端末で上書きできます。上書きの値は表の「選べる結果」の中だけです。</li>
-      <li data-frag>型の値と上書きは、ポリシーと同じくバージョンを持ち、バンドルに入って PoP に届きます。障害の時の型の既定と表の値の変更は、QA とテックリードの承認を要し、AI エージェントには任せません。</li>
+      <li data-frag>型の値と上書きは、ポリシーと同じくバージョンを持ち、バンドルに入って PoP に届きます。障害時プロファイルの既定と表の値の変更は、QA とテックリードの承認を要し、AI エージェントには任せません。</li>
     </ul>
     <div class="quiz" data-answer="1">
-      <p class="q">型 <code>security_first</code> のテナント。DLP の内側の検査が時間切れになりました。送り先は、テナントが登録した会社の Dropbox のインスタンスです。どうなるか。</p>
+      <p class="q">型 <code>security_first</code> のテナント。DLP の内側の検査が時間切れになりました。送信先は、テナントが登録した会社の Dropbox のインスタンスです。どうなるか。</p>
       <div class="opts">
         <button>止める。F08 の行は security_first では止める</button>
-        <button data-why="会社のインスタンスで「通して後で調べる」のは balanced と availability_first の値です。">会社のインスタンスなので、通して写しを後で調べる</button>
-        <button>復号せずに SNI の段で判定し、記録して通す</button>
+        <button data-why="会社のインスタンスで「通して後で調べる」のは balanced と availability_first の値です。">会社のインスタンスなので、通してコピーを後で調べる</button>
+        <button>復号せずに SNI の段階で判定し、記録して通す</button>
       </div>
-      <p class="why">F08 の <code>security_first</code> の値は「止める」です。会社のインスタンスだから通すと考えがちですが、それは <code>balanced</code> の既定の値で、型が変わると同じ障害の答えが変わります。</p>
+      <p class="why">F08 の <code>security_first</code> の値は「止める」です。会社のインスタンスだから通すと考えがちですが、それは <code>balanced</code> の既定値で、型が変わると同じ障害の答えが変わります。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../datadog/docs/primer/index.html#selfmon">Datadog</a>：自分の障害を自分のモニターで監視すると黙るので、別のアカウントの仕組みで監視する。この設計も、監視用の端末と監視用のテナントを本体と別の <code>watch</code> のアカウントに置く（ADR-0072）</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0004-fail-open-and-fail-closed.md">ADR-0004</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0063-failure-table-rows-and-override-precedence.md">ADR-0063</a>（行と上書きの順）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0064-component-failure-detection-and-load-shedding.md">ADR-0064</a>（サーキットブレーカー）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0065-inspection-skipped-reasons-and-monitoring.md">ADR-0065</a>（理由のコード）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/availability-and-failure-modes.md">availability-and-failure-modes.md</a> の 4.2 節（DT-FAIL-001 の全 22 行）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/tls-interception.md">tls-interception.md</a> の 4.9 節。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0004-fail-open-and-fail-closed.md">ADR-0004</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0063-failure-table-rows-and-override-precedence.md">ADR-0063</a>（行と上書きの順）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0064-component-failure-detection-and-load-shedding.md">ADR-0064</a>（サーキットブレーカー）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0065-inspection-skipped-reasons-and-monitoring.md">ADR-0065</a>（理由コード）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/availability-and-failure-modes.md">availability-and-failure-modes.md</a> の 4.2 節（DT-FAIL-001 の全 22 行）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/tls-interception.md">tls-interception.md</a> の 4.9 節。</small></p>
   </section>
 
   <section class="s" id="bundles">
     <h2>バンドルの署名と配布：誤った規則を全社に広げない</h2>
-    <p>テナントのポリシーは、公開のたびに PoP 向けの<a class="t" href="#g-bundle">バンドル</a>（bundle）に翻訳します。バンドルは変えられず、内容のハッシュが ID です。署名するのは、制御の面と別の AWS アカウントにある署名の境界（<code>bundle-signer</code>）です。</p>
+    <p>テナントのポリシーは、公開のたびに PoP 向けの<a class="t" href="#g-bundle">バンドル</a>（bundle）に翻訳します。バンドルは変えられず、コンテンツハッシュが ID です。署名するのは、コントロールプレーンと別の AWS アカウントにある署名の境界（<code>bundle-signer</code>）です。</p>
     <ol>
-      <li data-frag>管理者が影の評価の結果を確かめ、IdP で再認証して公開します。</li>
+      <li data-frag>管理者がシャドー評価結果を確かめ、IdP で再認証して公開します。</li>
       <li data-frag><code>bundle-signer</code> は、再認証の応答を確かめ、翻訳し直して一致を確かめ、テナントごとの連番を付けて署名します。</li>
       <li data-frag>各 PoP の <code>pop-agent</code> がバンドルを取りに行き、署名・テナント・連番の巻き戻しを確かめてから入れ替えます。公開から全 PoP での適用まで p99 60 秒です。</li>
     </ol>
     <ul>
       <li data-frag>署名が合わない・連番が今以下のバンドルは読み込まず、前の正しいバンドルで執行を続けます（DT-FAIL-001 の F10）。</li>
-      <li data-frag>誤った規則は 60 秒で全社員に効くので、<a class="t" href="#g-staged">段階の適用</a>（まず情報システム部の組だけ）と、1 回の操作での戻しを持ちます。戻しは前の中身を新しい連番で署名し直します。</li>
-      <li data-frag>全テナントで共通のバンドル（アプリの目録、URL の分類）は、本システムの 2 人の承認で署名します。テナントのバンドルは、本システムの人もエージェントも作れません。</li>
+      <li data-frag>誤った規則は 60 秒で全社員に効くので、<a class="t" href="#g-staged">段階的な適用</a>（まず情報システム部の組だけ）と、1 回の操作でのロールバックを用意します。ロールバックでは、前の中身に新しい連番を付けて署名し直します。</li>
+      <li data-frag>全テナントで共通バンドル（アプリのカタログ、URL の分類）は、本システムの 2 人の承認で署名します。テナントのバンドルは、本システムの人もエージェントも作れません。</li>
     </ul>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../coinbase/docs/primer/index.html#signing">Coinbase</a>：出金の鍵を別の AWS アカウントの署名の境界に閉じ、境界の中で方針と承認を確かめ直してから署名する。バンドルの署名の境界も、届いた依頼を信じずに根拠を確かめ直す</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0034-bundle-signing-sequence-and-distribution.md">ADR-0034</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0037-policy-version-lifecycle-and-staged-rollout.md">ADR-0037</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0013-agent-boundaries.md">ADR-0013</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/README.md">architecture/README.md</a> の 1.3 節 B、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/runbooks/bad-bundle-rollout.md">bad-bundle-rollout.md</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0034-bundle-signing-sequence-and-distribution.md">ADR-0034</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0037-policy-version-lifecycle-and-staged-rollout.md">ADR-0037</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0013-agent-boundaries.md">ADR-0013</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/README.md">architecture/README.md</a> の 1.3 節 B、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/runbooks/bad-bundle-rollout.md">bad-bundle-rollout.md</a>。</small></p>
   </section>
 
   <section class="s" id="tenants">
     <h2>共有のプロキシでテナントを混ぜない</h2>
-    <p>PoP の <code>inline-proxy</code> は、多くの会社の社員の通信を同じプロセスで扱います。テナントごとに機械を分けると、S1 で 30、S3 で 2,000 のテナントでは費用が合いません。そこで、<strong>接続の最初の 1 か所でテナントを決め、型で運びます</strong>。</p>
+    <p>PoP の <code>inline-proxy</code> は、多くの会社の社員の通信を同じプロセスで扱います。テナントごとにサーバーを分けると、S1 で 30、S3 で 2,000 のテナントでは費用が合いません。そこで、<strong>接続の最初の 1 か所でテナントを決め、型で運びます</strong>。</p>
     <ul>
-      <li data-frag>テナントは、クライアントの端末の証明書、明示のプロキシの名前（<code>proxy-&lt;tenant&gt;.&lt;brand&gt;.&lt;domain&gt;</code> の SNI）、事務所の送り元の IP のどれかで決めます。決められない接続は止めます。</li>
-      <li data-frag>決めたテナントは <code>TenantContext</code> の型で持ち、バンドル・葉の証明書のキャッシュ・DLP の索引・イベントは、この型を受け取る関数からだけ引けます。テナントの ID を文字列で渡す関数を作りません。</li>
-      <li data-frag>CA の鍵は HSM の中でテナントごとに分け、葉のキャッシュの鍵にもテナントを入れます。A の CA で作った葉が B の端末に出ることはありません。</li>
+      <li data-frag>テナントは、クライアントの端末証明書、明示型プロキシの名前（<code>proxy-&lt;tenant&gt;.&lt;brand&gt;.&lt;domain&gt;</code> の SNI）、事務所の送信元の IP のどれかで決めます。決められない接続は止めます。</li>
+      <li data-frag>決めたテナントは <code>TenantContext</code> の型で持ち、バンドル・リーフ証明書のキャッシュ・DLP の索引・イベントは、この型を受け取る関数からだけ引けます。テナントの ID を文字列で渡す関数を作りません。</li>
+      <li data-frag>CA の鍵は HSM の中でテナントごとに分け、リーフ証明書のキャッシュキーにもテナントを入れます。A の CA で作ったリーフ証明書が B の端末に出ることはありません。</li>
     </ul>
     <table>
-      <tr><th>資源</th><th>テナントごとの上限（S1）</th></tr>
-      <tr><td>同時の接続</td><td>利用者の数 × 200（PoP の全体の 25%、端末ごと 1,000 本も上限）</td></tr>
+      <tr><th>リソース</th><th>テナントごとの上限（S1）</th></tr>
+      <tr><td>同時接続</td><td>利用者の数 × 200（PoP の全体の 25%、端末ごと 1,000 本も上限）</td></tr>
       <tr><td>本文の検査のバッファ</td><td>PoP の検査のメモリの 20%</td></tr>
-      <tr><td>検査のエンジンへの依頼</td><td><a class="t" href="#g-wfq">重みつきの公平な待ち</a></td></tr>
+      <tr><td>検査エンジンへの依頼</td><td><a class="t" href="#g-wfq">重み付き公平キューイング</a></td></tr>
     </table>
-    <p>1 テナントが平常の 10 倍の負荷になっても、他のテナントの足す遅れの p99 の悪化を 10% 以内に抑えます（<a class="t" href="#g-noisy">うるさい隣</a>。NFR-013）。</p>
+    <p>1 テナントが平常の 10 倍の負荷になっても、他のテナントの追加遅延の p99 の悪化を 10% 以内に抑えます（<a class="t" href="#g-noisy">ノイジーネイバー</a>。NFR-013）。</p>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
-      <li><a href="../../../auth0/docs/primer/index.html#tenancy">Auth0</a>：ホスト名からテナントを決めてから DB を読み、テナントの間で鍵とセッションを共有しない。この設計の制御の面の RLS も同じ形</li>
+      <li><a href="../../../auth0/docs/primer/index.html#tenancy">Auth0</a>：ホスト名からテナントを決めてから DB を読み、テナントの間で鍵とセッションを共有しない。この設計のコントロールプレーンの RLS も同じ形</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0007-tenant-isolation-in-shared-proxy.md">ADR-0007</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0060-tenant-context-capability-type.md">ADR-0060</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0061-weighted-fair-limits-per-tenant.md">ADR-0061</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/tenant-isolation.md">tenant-isolation.md</a>。RLS は<a href="../../../../docs/primer/index.html#tenancy">共通の資料</a>、公平な分け方は<a href="../../../../docs/primer/index.html#ratelimit">速さの上限と公平さ</a>へ。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0007-tenant-isolation-in-shared-proxy.md">ADR-0007</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0060-tenant-context-capability-type.md">ADR-0060</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0061-weighted-fair-limits-per-tenant.md">ADR-0061</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/tenant-isolation.md">tenant-isolation.md</a>。RLS は<a href="../../../../docs/primer/index.html#tenancy">共通の資料</a>、公平な分け方は<a href="../../../../docs/primer/index.html#ratelimit">レート制限と公平性</a>へ。</small></p>
   </section>
 
   <section class="s" id="identity">
-    <h2>通信を社員に結ぶ：IdP・SCIM・端末の証明書</h2>
-    <p>ポリシーの「営業部の社員」を当てるには、通信が誰のものかを知る必要があります。この設計は、ログインを顧客の <a class="t" href="#g-idp">IdP</a>（Entra ID、Okta など）に任せ、社員と組は <a class="t" href="#g-scim">SCIM</a> で取り込みます。</p>
+    <h2>通信を社員に結ぶ：IdP・SCIM・端末証明書</h2>
+    <p>ポリシーの「営業部の社員」を適用するには、通信が誰のものかを知る必要があります。この設計は、ログインを顧客の <a class="t" href="#g-idp">IdP</a>（Entra ID、Okta など）に任せ、社員と組は <a class="t" href="#g-scim">SCIM</a> で取り込みます。</p>
     <ul>
-      <li data-frag><strong>端末の証明書</strong>：クライアントの登録の時に社員が IdP でログインし、端末の中で作った鍵（TPM・Secure Enclave。取り出せない）に証明書を出します。証明書にはテナント・端末・利用者が入り、有効期間は 7 日、残り 2 日で自動に更新します。</li>
+      <li data-frag><strong>端末証明書</strong>：クライアントの登録時に社員が IdP でログインし、端末の中で作った鍵（TPM・Secure Enclave。取り出せない）に証明書を出します。証明書にはテナント・端末・利用者が入り、有効期間は 7 日、残り 2 日で自動に更新します。</li>
       <li data-frag><strong>通信ごと</strong>：クライアントと PoP は、この証明書の相互 TLS でつながります。だから PoP は、通信のたびにログインを求めずに利用者が分かります。</li>
-      <li data-frag><strong>退職</strong>：SCIM の無効化から、端末の証明書の失効と PoP の判定への反映まで p95 5 分です（NFR-012）。ID の層で無効の利用者は止めます。</li>
-      <li data-frag><strong>クライアントのない場合</strong>：PAC と明示のプロキシでは、テナントの認証のドメインで IdP にログインさせ、プロキシの認証の Cookie で結びます。</li>
+      <li data-frag><strong>退職</strong>：SCIM の無効化から、端末証明書の失効と PoP の判定への反映まで p95 5 分です（NFR-012）。ID の層で無効の利用者は止めます。</li>
+      <li data-frag><strong>クライアントのない場合</strong>：PAC と明示型プロキシでは、テナントの認証のドメインで IdP にログインさせ、プロキシの認証の Cookie で結びます。</li>
     </ul>
-    <p>利用者が分からない通信は、テナントの「不明の利用者」の規則で判定します（DT-FAIL-001 の F09）。ただし、クライアントのない端末が事務所の外からつないだときは、利用者が決まるまで止めます。プロキシの名前を知っただけの他人に、出口を使わせないためです。</p>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0012-identity-federation-and-user-binding.md">ADR-0012</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0054-device-certificate-lifecycle.md">ADR-0054</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0055-explicit-proxy-authentication.md">ADR-0055</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/identity-and-provisioning.md">identity-and-provisioning.md</a>。SAML・OIDC の企業の接続の設計は Auth0 の題材を引き継ぎます。</small></p>
+    <p>利用者が分からない通信は、テナントの「不明な利用者」の規則で判定します（DT-FAIL-001 の F09）。ただし、クライアントのない端末が事務所の外からつないだときは、利用者が決まるまで止めます。プロキシの名前を知っただけの他人に、出口を使わせないためです。</p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0012-identity-federation-and-user-binding.md">ADR-0012</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0054-device-certificate-lifecycle.md">ADR-0054</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0055-explicit-proxy-authentication.md">ADR-0055</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/identity-and-provisioning.md">identity-and-provisioning.md</a>。SAML・OIDC の企業の接続の設計は Auth0 の題材を引き継ぎます。</small></p>
   </section>
 
   <section class="s" id="logs">
     <h2>記録：伏せてから外に出す</h2>
-    <p>社員の通信を記録することは、通信の秘密・個人情報・労務の規程にかかわります。この設計は「全部を記録して権限で守る」でなく、<strong>記録する項目を種類ごとに決め、PoP で書く時に伏せます</strong>。伏せる前の値（URL の問い合わせの文字列、DLP で一致した文字、送り元の IP）は PoP の外に出しません。</p>
+    <p>社員の通信を記録することは、通信の秘密・個人情報・労務の規程にかかわります。この設計は「全部を記録して権限で守る」でなく、<strong>記録する項目を種類ごとに決め、PoP で書く時に伏せます</strong>。伏せる前の値（URL のクエリ文字列、DLP で一致した文字、送信元の IP）は PoP の外に出しません。</p>
     <ul>
       <li data-frag>社員はテナントの中の仮の ID（<code>user_ref</code>）で記録し、氏名とメールアドレスは書きません。権限のある管理者の画面でだけ名前に解きます。</li>
       <li data-frag>復号しなかった通信は、SNI の名前と大きさだけを記録します。</li>
-      <li data-frag>PoP の <code>log-spool</code> → 専用線 → MSK → 保管と検索、の順に流れ、テナントの SIEM へは少なくとも 1 回、p95 5 分で届けます。ログと写しは日本の外に置きません（S1）。</li>
+      <li data-frag>PoP の <code>log-spool</code> → 専用線 → MSK → 保管と検索、の順に流れ、テナントの SIEM へは少なくとも 1 回、p95 5 分で届けます。ログとコピーは日本国外に置きません（S1）。</li>
     </ul>
     <table>
       <tr><th>種類</th><th>検索できる期間（既定）</th><th>長期の保管</th></tr>
-      <tr><td>取引（page）</td><td>30 日</td><td>1 年</td></tr>
+      <tr><td>トランザクション（page）</td><td>30 日</td><td>1 年</td></tr>
       <tr><td>アプリの操作、警告</td><td>90 日</td><td>1 年</td></tr>
       <tr><td>DLP、マルウェア</td><td>1 年</td><td>1 年</td></tr>
-      <tr><td>監査（管理の操作）</td><td>1 年</td><td>5 年</td></tr>
+      <tr><td>監査（管理操作）</td><td>1 年</td><td>5 年</td></tr>
     </table>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
-      <li><a href="../../../datadog/docs/primer/index.html#logs">Datadog</a>：ログの PII を、索引とアーカイブへ流す前にマスクし、マスクの前の値を外に出さない。この設計の保管と検索は Datadog の題材の形を引き継ぐ</li>
-      <li><a href="../../../gmail/docs/primer/index.html#secrecy">Gmail</a>：機械がメールの中身を読む選別を、通信の秘密の枠組みで整理する。この設計の TLS の復号と記録も、同じ論点を法務の L2 に置く</li>
+      <li><a href="../../../datadog/docs/primer/index.html#logs">Datadog</a>：ログの PII を、索引とアーカイブへ流す前にマスクし、マスクの前の値を外に出さない。この設計の保管と検索は Datadog の題材の設計を引き継ぐ</li>
+      <li><a href="../../../gmail/docs/primer/index.html#secrecy">Gmail</a>：サーバーがメールの中身を読む選別を、通信の秘密の枠組みで整理する。この設計の TLS の復号と記録も、同じ論点を法務の L2 に置く</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0011-event-logs-privacy-and-retention.md">ADR-0011</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0056-event-envelope-spool-and-count-reconciliation.md">ADR-0056</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0057-siem-export-delivery.md">ADR-0057</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/event-logs-alerts-and-siem.md">event-logs-alerts-and-siem.md</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0011-event-logs-privacy-and-retention.md">ADR-0011</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0056-event-envelope-spool-and-count-reconciliation.md">ADR-0056</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0057-siem-export-delivery.md">ADR-0057</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/event-logs-alerts-and-siem.md">event-logs-alerts-and-siem.md</a>。</small></p>
   </section>
 
   <section class="s" id="japan-law">
     <h2>日本の法令の枠組み</h2>
-    <p>この題材は、社員の通信を復号して調べ、記録します。次の論点は設計の文書で<strong>法務の確認待ち</strong>で、ここでは枠組みだけを示します。結論が出るまで、関係する Story の spec は承認しません。</p>
+    <p>この題材は、社員の通信を復号して調べ、記録します。次の論点は設計文書で<strong>法務の確認待ち</strong>で、ここでは枠組みだけを示します。結論が出るまで、関係する Story の spec は承認しません。</p>
     <table>
       <tr><th>#</th><th>論点</th><th>止めているもの</th></tr>
       <tr><td>L1</td><td>電気通信事業法：他人の通信を媒介する電気通信事業に当たるか（登録か届出か）</td><td>GA の判定</td></tr>
-      <tr><td>L2</td><td>通信の秘密（第 4 条）：復号・検査・記録に、誰のどの形の同意が要るか。復号しない分類の既定の妥当性</td><td>復号の既定の有効化</td></tr>
-      <tr><td>L3・L4</td><td>個人情報保護法：取扱いの委託か、テナントをまたいだ利用、越境移転</td><td>保持の既定、提供者への問い合わせ</td></tr>
-      <tr><td>L5</td><td>労務のモニタリング：顧客の会社の責任（規程、周知）と、本システムの機能の境界</td><td>社員への知らせの画面、記録の既定</td></tr>
+      <tr><td>L2</td><td>通信の秘密（第 4 条）：復号・検査・記録に、誰のどの形の同意が必要か。復号しない分類の既定の妥当性</td><td>復号の既定の有効化</td></tr>
+      <tr><td>L3・L4</td><td>個人情報保護法：取扱いの委託か、テナントをまたいだ利用、越境移転</td><td>保持期間の既定、提供者への問い合わせ</td></tr>
+      <tr><td>L5</td><td>労務のモニタリング：顧客の会社の責任（規程、周知）と、本システムの機能の境界</td><td>社員への通知画面、記録の既定</td></tr>
       <tr><td>L9</td><td>番号法：DLP がマイナンバーの一致を記録することが、特定個人情報の収集・保管に当たるか</td><td>マイナンバーのプロファイル</td></tr>
     </table>
-    <p>どの結論にも対応できるよう、法的に未決の値（復号しない分類の既定、記録する項目、保持の期間）は、コードに決め打ちせず、テナントの設定と <code>legal.*</code> の値で持ちます。</p>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/intent.md">intent.md</a> の「法務の確認待ち」（L1〜L9）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/regulatory-compliance-japan.md">regulatory-compliance-japan.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0066-legal-config-catalog-and-privacy-side-defaults.md">ADR-0066</a>。</small></p>
+    <p>どの結論にも対応できるよう、法的に未決の値（復号しない分類の既定、記録する項目、保持期間）は、コードに決め打ちせず、テナントの設定と <code>legal.*</code> の値で持ちます。</p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/intent.md">intent.md</a> の「法務の確認待ち」（L1〜L9）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/regulatory-compliance-japan.md">regulatory-compliance-japan.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0066-legal-config-catalog-and-privacy-side-defaults.md">ADR-0066</a>。</small></p>
   </section>
 
   <section class="s" id="data-model">
     <h2>データモデルの読み方</h2>
-    <p>制御の面の正本は Aurora（東京、大阪に二次）で、テナントの表は FORCE RLS です。PoP は Aurora を読まず、署名したバンドルとして写しを受け取ります。CA の秘密鍵の平文と、DLP の完全一致の元の値は、どこにも持ちません。</p>
+    <p>コントロールプレーンの正本は Aurora（東京、大阪に二次）で、テナントの表は FORCE RLS です。PoP は Aurora を読まず、署名したバンドルとしてコピーを受け取ります。CA の秘密鍵の平文と、DLP の完全一致の元の値は、どこにも持ちません。</p>
     <pre class="mermaid">erDiagram
   tenants ||--o{ policy_versions : "versions"
   policy_versions ||--o{ policy_bundles : "compiled and signed as"
@@ -574,10 +574,10 @@
     text state "active or revoked"
   }</pre>
     <ul>
-      <li>障害の時の型と上書きは、別の表でなく <code>policy_versions.content</code> の <code>settings.failure</code> に入り、ポリシーと同じバージョンと署名で届きます。</li>
-      <li><code>bundle_seq</code> の正本は署名の境界の連番の表で、Aurora の値はその写しです。イベントは Aurora でなく、S3 の列の形の保管にあります。</li>
+      <li>障害時プロファイルと上書きは、別の表でなく <code>policy_versions.content</code> の <code>settings.failure</code> に入り、ポリシーと同じバージョンと署名で届きます。</li>
+      <li><code>bundle_seq</code> の正本は署名の境界の連番の表で、Aurora の値はそのコピーです。イベントは Aurora でなく、S3 の列の形の保管にあります。</li>
     </ul>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/data-model.md">data-model.md</a> の 2 節（置き場所）と 3.4 節（データプレーンへの写し）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/data-model/policy-and-bundles.md">policy-and-bundles.md</a>。図は主な表と列だけで、正本は data-model.md です。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/data-model.md">data-model.md</a> の 2 節（置き場所）と 3.4 節（データプレーンへのコピー）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/data-model/policy-and-bundles.md">policy-and-bundles.md</a>。図は主な表と列だけで、正本は data-model.md です。</small></p>
   </section>
 
   <section class="s" id="learn">
@@ -585,18 +585,18 @@
     <p>Netskope は、仕組みそのものが顧客の業務の通り道になる題材です。止まれば全社が止まり、黙って通せば守りが消えます。壊れたときの振る舞いを表として前もって決め、判断を 1 か所に閉じる設計の手本です。</p>
     <div class="cards">
       <div class="card"><h3>PM</h3><ul>
-        <li>障害の時の型の既定（P1）を、業務を止める代償と検査を飛ばす代償の比べとして決めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/intent.md">intent.md</a>）</li>
+        <li>障害時プロファイルの既定（P1）を、業務を止める代償と検査を飛ばす代償の比べとして決めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/intent.md">intent.md</a>）</li>
         <li>通信の秘密・労務のモニタリング・番号法の結論（L2・L5・L9）を待つ Story を、spec の承認から外して並べます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/intent.md">intent.md</a>）</li>
         <li>利用者あたりの原価の見込み 約 2.9 USD が目標の 3 USD に近いことを、PoC の後の判断として残します（P31。<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/capacity.md">capacity.md</a>）</li>
       </ul></div>
       <div class="card"><h3>Dev</h3><ul>
         <li>通すか止めるかを <code>decide_on_failure</code> の 1 つの関数に閉じ、部品のコードは障害を報告するだけにします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0004-fail-open-and-fail-closed.md">ADR-0004</a>）</li>
         <li>テナントを <code>TenantContext</code> の型で運び、取り違えをコンパイルで止めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0060-tenant-context-capability-type.md">ADR-0060</a>）</li>
-        <li>判定を I/O のない純粋な crate にし、PoP と管理の画面の試しの判定で同じものを使います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0006-policy-model-and-compilation.md">ADR-0006</a>）</li>
+        <li>判定を I/O のない純粋な crate にし、PoP と管理画面のテスト用の判定で同じものを使います（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0006-policy-model-and-compilation.md">ADR-0006</a>）</li>
       </ul></div>
       <div class="card"><h3>QA</h3><ul>
-        <li>DT-FAIL-001 の全行（部品 × 種類 × 型 × 上書き）を表駆動のテストと、PoP の中の障害の注入で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/quality.md">quality.md</a>）</li>
-        <li>参照の実装（<code>policy-ref</code>・<code>dlp-ref</code>）と合成の SaaS（<code>saas-sim</code>）で、判定と識別の正解を実装と別に持ちます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/quality.md">quality.md</a>）</li>
+        <li>DT-FAIL-001 の全行（部品 × 種類 × 型 × 上書き）を表駆動テストと、PoP の中の障害注入で確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/quality.md">quality.md</a>）</li>
+        <li>参照実装（<code>policy-ref</code>・<code>dlp-ref</code>）と合成の SaaS（<code>saas-sim</code>）で、判定と識別の正解を実装と別に持ちます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/quality.md">quality.md</a>）</li>
         <li>監視用のテナント A・B で、A の規則と CA が B に出ないことを本番で 5 分ごとに確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0072-canaries-in-watch-account-and-heartbeats.md">ADR-0072</a>）</li>
       </ul></div>
       <div class="card"><h3>Ops</h3><ul>
@@ -605,8 +605,8 @@
         <li>CA の鍵の漏れを疑ったら、そのテナントの CA を交換する手順を持ちます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/runbooks/tenant-ca-compromise.md">tenant-ca-compromise.md</a>）</li>
       </ul></div>
       <div class="card"><h3>AI エージェント</h3><ul>
-        <li>本番のバンドルの公開、CA の鍵と HSM の操作、障害の時の型の既定と決定表の値、テナントのログの参照は任せません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0013-agent-boundaries.md">ADR-0013</a>）</li>
-        <li>バンドルの署名の鍵は別のアカウントの境界にあり、境界は人の承認か管理者の再認証の根拠なしに署名しません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0034-bundle-signing-sequence-and-distribution.md">ADR-0034</a>）</li>
+        <li>本番のバンドルの公開、CA の鍵と HSM の操作、障害時プロファイルの既定と決定表の値、テナントのログの参照は任せません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0013-agent-boundaries.md">ADR-0013</a>）</li>
+        <li>バンドルの署名鍵は別のアカウントの境界にあり、境界は人の承認か管理者の再認証の根拠なしに署名しません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0034-bundle-signing-sequence-and-distribution.md">ADR-0034</a>）</li>
         <li>「止まらないように通す」分岐を <code>failure-mode</code> の外に書くと lint が落とし、検査を飛ばす例外の追加は spec と表の行の承認を要します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0004-fail-open-and-fail-closed.md">ADR-0004</a>）</li>
       </ul></div>
     </div>
@@ -615,17 +615,17 @@
   <!-- generated:decisions -->
   <section class="s" id="choose">
     <h2>あなたなら、どれを選ぶか</h2>
-    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
-    <div class="quiz choice" data-answer="1"><p class="q">データプレーンをどこに置くか</p><p class="ctx">前提：応答の 1 PB/月をすべてプロキシが送り出す。SaaS は会社の接続を送り出しの IP で見分ける</p><div class="opts"><button>コロケーションに自前で置く</button><button>クラウドの EC2 に置く</button><button>クラウドで始めて後で移る</button></div><div class="why"><p>この設計は「コロケーションに自前で置く」を選びました。東京と大阪のコロケーションに自前のサーバーで PoP を置き、制御の面は共通の基盤（AWS 東京）に置く（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0001-platform-and-stack.md">ADR-0001</a>）</p><p class="cost">引き受けたコスト：機器・回線・BGP の運用を S1 から持つ。コロケーションと機器の単価は pop-cost-poc まで未検証</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>クラウドの EC2 に置く</strong>：送り出しの量が少なく、テナント専用の IP と SaaS との peering が要らないとき</li><li><strong>クラウドで始めて後で移る</strong>：速く始めることを優先し、移るときの送り出しの IP の変更を顧客が受け入れるとき</li></ul></div></div>
-    <div class="quiz choice" data-answer="2"><p class="q">TLS を復号する CA の鍵をどう持つか</p><p class="ctx">前提：CA の鍵が漏れると、その CA を信じる全端末に、どのサイトにもなりすませる。PoP は制御の面に問い合わせない</p><div class="opts"><button>全テナントで 1 つの CA を使う</button><button>テナントごとの CA を HSM に置く</button><button>顧客の CA の鍵を取り込む</button></div><div class="why"><p>この設計は「テナントごとの CA を HSM に置く」を選びました。テナントごとの発行の CA の鍵を PoP の HSM に閉じ、葉の証明書を PoP で作ってためる。復号しない規則は接続の最初に当てる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0005-tls-interception-and-tenant-ca.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：HSM の組と、鍵の操作の 2 人の役割と毎日の照らし合わせを持つ。テナントは CA を端末に配るか、CSR に署名する</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>全テナントで 1 つの CA を使う</strong>：顧客が 1 社だけで、漏れの範囲をテナントごとに分ける意味がないとき</li><li><strong>顧客の CA の鍵を取り込む</strong>：顧客が社内の根の鍵を外に預けることを受け入れ、配る作業をなくしたいとき</li></ul></div></div>
-    <div class="quiz choice" data-answer="1"><p class="q">ポリシーの規則をどう書き、PoP でどう評価するか</p><p class="ctx">前提：判定は 1 件 p99 200µs。規則 2,000 のテナントが数十いる。誤った規則は 60 秒で全社員に効く</p><div class="opts"><button>最初に当たった規則が勝つ</button><button>最も強い動作の規則が勝つ</button><button>汎用のポリシー言語で書く</button></div><div class="why"><p>この設計は「最初に当たった規則が勝つ」を選びました。上から最初に当たった規則が勝つ順序つきの一覧を、署名したバンドルに翻訳して PoP のメモリで評価する。見出しの段と本文の段に分ける（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0006-policy-model-and-compilation.md">ADR-0006</a>）</p><p class="cost">引き受けたコスト：翻訳と署名の仕組みを持つ。バンドルは 1 テナント 64 MiB まで。公開から全 PoP での適用まで p99 60 秒かかる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>最も強い動作の規則が勝つ</strong>：規則が少なく、動作の強さの順だけで管理者が結果を予想できるとき</li><li><strong>汎用のポリシー言語で書く</strong>：管理者が言語を書けて、画面の型で誤った条件を止めなくてよいとき</li></ul></div></div>
+    <p>設計判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="1"><p class="q">データプレーンをどこに置くか</p><p class="ctx">前提：応答の 1 PB/月をすべてプロキシが送り出す。SaaS は会社の接続を送信元 IP で見分ける</p><div class="opts"><button>コロケーションに自前で置く</button><button>クラウドの EC2 に置く</button><button>クラウドで始めて後で移る</button></div><div class="why"><p>この設計は「コロケーションに自前で置く」を選びました。東京と大阪のコロケーションに自前のサーバーで PoP を置き、コントロールプレーンは共通の基盤（AWS 東京）に置く（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0001-platform-and-stack.md">ADR-0001</a>）</p><p class="cost">引き受けたコスト：機器・回線・BGP の運用を S1 から持つ。コロケーションと機器の単価は pop-cost-poc まで未検証</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>クラウドの EC2 に置く</strong>：送り出しの量が少なく、テナント専用の IP と SaaS との peering が不要なとき</li><li><strong>クラウドで始めて後で移る</strong>：速く始めることを優先し、移るときの送信元 IP の変更を顧客が受け入れるとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="2"><p class="q">TLS を復号する CA の鍵をどう持つか</p><p class="ctx">前提：CA の鍵が漏れると、その CA を信じる全端末に、どのサイトにもなりすませる。PoP はコントロールプレーンに問い合わせない</p><div class="opts"><button>全テナントで 1 つの CA を使う</button><button>テナントごとの CA を HSM に置く</button><button>顧客の CA の鍵を取り込む</button></div><div class="why"><p>この設計は「テナントごとの CA を HSM に置く」を選びました。テナントごとの発行 CA の鍵を PoP の HSM に閉じ、リーフ証明書を PoP で作ってためる。復号しない規則は接続の最初に当てる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0005-tls-interception-and-tenant-ca.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：HSM の組と、鍵の操作の 2 人の役割と毎日の照合を持つ。テナントは CA を端末に配るか、CSR に署名する</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>全テナントで 1 つの CA を使う</strong>：顧客が 1 社だけで、漏れの範囲をテナントごとに分ける意味がないとき</li><li><strong>顧客の CA の鍵を取り込む</strong>：顧客が社内のルート鍵を外に預けることを受け入れ、配る作業をなくしたいとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="1"><p class="q">ポリシーの規則をどう書き、PoP でどう評価するか</p><p class="ctx">前提：判定は 1 件 p99 200µs。規則 2,000 のテナントが数十いる。誤った規則は 60 秒で全社員に効く</p><div class="opts"><button>最初に当たった規則が勝つ</button><button>最も強い動作の規則が勝つ</button><button>汎用のポリシー言語で書く</button></div><div class="why"><p>この設計は「最初に当たった規則が勝つ」を選びました。上から最初に当たった規則が勝つ順序付きの一覧を、署名したバンドルに翻訳して PoP のメモリで評価する。ヘッダーの段階と本文の段階に分ける（<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0006-policy-model-and-compilation.md">ADR-0006</a>）</p><p class="cost">引き受けたコスト：翻訳と署名の仕組みを持つ。バンドルは 1 テナント 64 MiB まで。公開から全 PoP での適用まで p99 60 秒かかる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>最も強い動作の規則が勝つ</strong>：規則が少なく、動作の強さの順だけで管理者が結果を予想できるとき</li><li><strong>汎用のポリシー言語で書く</strong>：管理者が言語を書けて、画面の型で誤った条件を止めなくてよいとき</li></ul></div></div>
   </section>
   
   <section class="s" id="decisions">
-    <h2>設計の判断の地図</h2>
+    <h2>設計判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 1210" role="img" aria-label="データプレーンをどこに置くか：東京と大阪のコロケーションに自前のサーバーで PoP を置き、制御の面は共通の基盤（AWS 東京）に置く。インラインのプロキシを何で作るか：Rust で自作し、汎用の crate だけを使う。判定は I/O のない純粋な crate（policy-eval など）に分ける。部品が止まったとき、通すか止めるか：部品 × トラフィックの種類の決定表と 3 つの型で決め、判断を failure-mode の 1 つの関数に閉じる。制御の面の障害では執行を変えない。TLS を復号する CA の鍵をどう持つか：テナントごとの発行の CA の鍵を PoP の HSM に閉じ、葉の証明書を PoP で作ってためる。復号しない規則は接続の最初に当てる。ポリシーの規則をどう書き、PoP でどう評価するか：上から最初に当たった規則が勝つ順序つきの一覧を、署名したバンドルに翻訳して PoP のメモリで評価する。見出しの段と本文の段に分ける。共有のプロキシで、テナントをどう分けるか：共有のプロセスで、接続の最初にテナントを決めて型（TenantContext）で運び、鍵・キャッシュ・索引・ログを分け、上限と公平な待ちでうるさい隣を抑える" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">データプレーンをどこ</text><text x="4" y="92" style="font-size:15px" class="dm-q">に置くか</text><rect x="186" y="56" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">東京と大阪のコロケーションに自前の</text><text x="198" y="98" style="font-size:15px">サーバーで PoP を置き、制御の面は共通</text><text x="198" y="118" style="font-size:15px">の基盤（AWS 東京）に置く</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0001-platform-and-stack.md"><text x="494" y="144" text-anchor="end" class="dm-adr">ADR-0001 →</text></a><text x="190" y="174" style="font-size:13px" class="dm-rej">× AWS の東京と大阪のリージョンの EC2</text><text x="190" y="191" style="font-size:13px" class="dm-rej">× クラウドで始め、S2 でコロケーションへ移る</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">機器・回線・BGP の運用を S1 から</text><text x="532" y="97" style="font-size:14px">持つ。コロケーションと機器の単価は</text><text x="532" y="116" style="font-size:14px">pop-cost-poc まで未検証</text><line x1="0" y1="208" x2="800" y2="208" class="dm-rule"/><text x="4" y="236" style="font-size:15px" class="dm-q">インラインのプロキシ</text><text x="4" y="256" style="font-size:15px" class="dm-q">を何で作るか</text><rect x="186" y="220" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="242" style="font-size:15px">Rust で自作し、汎用の crate だけを</text><text x="198" y="262" style="font-size:15px">使う。判定は I/O のない純粋な crate</text><text x="198" y="282" style="font-size:15px">（policy-eval など）に分ける</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0002-data-plane-proxy-in-rust.md"><text x="494" y="308" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="338" style="font-size:13px" class="dm-rej">× Envoy を土台にし、フィルターで判定と検査</text><text x="190" y="355" style="font-size:13px" class="dm-rej">を足す</text><text x="190" y="372" style="font-size:13px" class="dm-rej">× Go で自作する</text><rect x="520" y="220" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="242" style="font-size:14px">コンパイルが遅く、修正の往復が増える。</text><text x="532" y="261" style="font-size:14px">HTTP と TLS の細部（不正な要求、</text><text x="532" y="280" style="font-size:14px">奇妙な応答）を自分で受ける</text><line x1="0" y1="389" x2="800" y2="389" class="dm-rule"/><text x="4" y="417" style="font-size:15px" class="dm-q">部品が止まったとき、</text><text x="4" y="437" style="font-size:15px" class="dm-q">通すか止めるか</text><rect x="186" y="401" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="423" style="font-size:15px">部品 × トラフィックの種類の決定表と 3</text><text x="198" y="443" style="font-size:15px">つの型で決め、判断を failure-mode の</text><text x="198" y="463" style="font-size:15px">1 つの関数に閉じる。制御の面の障害では</text><text x="198" y="483" style="font-size:15px">執行を変えない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0004-fail-open-and-fail-closed.md"><text x="494" y="509" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="539" style="font-size:13px" class="dm-rej">× すべて通す</text><text x="190" y="556" style="font-size:13px" class="dm-rej">× すべて止める</text><text x="190" y="573" style="font-size:13px" class="dm-rej">× テナントが 1 つのスイッチで選ぶ</text><rect x="520" y="401" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="423" style="font-size:14px">型と上書きの組み合わせの試験が増える。</text><text x="532" y="442" style="font-size:14px">security_first の顧客は本システム</text><text x="532" y="461" style="font-size:14px">の障害で業務が止まる</text><line x1="0" y1="590" x2="800" y2="590" class="dm-rule"/><text x="4" y="618" style="font-size:15px" class="dm-q">TLS を復号する CA</text><text x="4" y="638" style="font-size:15px" class="dm-q">の鍵をどう持つか</text><rect x="186" y="602" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="624" style="font-size:15px">テナントごとの発行の CA の鍵を PoP</text><text x="198" y="644" style="font-size:15px">の HSM に閉じ、葉の証明書を PoP で作</text><text x="198" y="664" style="font-size:15px">ってためる。復号しない規則は接続の最初</text><text x="198" y="684" style="font-size:15px">に当てる</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0005-tls-interception-and-tenant-ca.md"><text x="494" y="710" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="740" style="font-size:13px" class="dm-rej">× 全テナントで 1 つの CA</text><text x="190" y="757" style="font-size:13px" class="dm-rej">× テナントの CA の秘密鍵を取り込む</text><text x="190" y="774" style="font-size:13px" class="dm-rej">× 制御の面の KMS で毎回署名する</text><rect x="520" y="602" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="624" style="font-size:14px">HSM の組と、鍵の操作の 2 人の</text><text x="532" y="643" style="font-size:14px">役割と毎日の照らし合わせを持つ。</text><text x="532" y="662" style="font-size:14px">テナントは CA を端末に配るか、</text><text x="532" y="681" style="font-size:14px">CSR に署名する</text><line x1="0" y1="791" x2="800" y2="791" class="dm-rule"/><text x="4" y="819" style="font-size:15px" class="dm-q">ポリシーの規則をどう</text><text x="4" y="839" style="font-size:15px" class="dm-q">書き、PoP でどう評価</text><text x="4" y="859" style="font-size:15px" class="dm-q">するか</text><rect x="186" y="803" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="825" style="font-size:15px">上から最初に当たった規則が勝つ順序</text><text x="198" y="845" style="font-size:15px">つきの一覧を、署名したバンドルに翻訳し</text><text x="198" y="865" style="font-size:15px">て PoP のメモリで評価する。見出しの段</text><text x="198" y="885" style="font-size:15px">と本文の段に分ける</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0006-policy-model-and-compilation.md"><text x="494" y="911" text-anchor="end" class="dm-adr">ADR-0006 →</text></a><text x="190" y="941" style="font-size:13px" class="dm-rej">× 優先度の数で、当たった中の最も強い動作が勝つ</text><text x="190" y="958" style="font-size:13px" class="dm-rej">× 汎用のポリシー言語（Rego・Cedar）をテナント</text><text x="190" y="975" style="font-size:13px" class="dm-rej">が書く</text><text x="190" y="992" style="font-size:13px" class="dm-rej">× PoP が制御の面に毎回問い合わせる</text><rect x="520" y="803" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="825" style="font-size:14px">翻訳と署名の仕組みを持つ。バンドルは</text><text x="532" y="844" style="font-size:14px">1 テナント 64 MiB まで。公開から全</text><text x="532" y="863" style="font-size:14px">PoP での適用まで p99 60 秒かかる</text><line x1="0" y1="1009" x2="800" y2="1009" class="dm-rule"/><text x="4" y="1037" style="font-size:15px" class="dm-q">共有のプロキシで、</text><text x="4" y="1057" style="font-size:15px" class="dm-q">テナントをどう</text><text x="4" y="1077" style="font-size:15px" class="dm-q">分けるか</text><rect x="186" y="1021" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="1043" style="font-size:15px">共有のプロセスで、接続の最初にテナント</text><text x="198" y="1063" style="font-size:15px">を決めて型（TenantContext）で運び、</text><text x="198" y="1083" style="font-size:15px">鍵・キャッシュ・索引・ログを分け、上限</text><text x="198" y="1103" style="font-size:15px">と公平な待ちでうるさい隣を抑える</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0007-tenant-isolation-in-shared-proxy.md"><text x="494" y="1129" text-anchor="end" class="dm-adr">ADR-0007 →</text></a><text x="190" y="1159" style="font-size:13px" class="dm-rej">× テナントごとのプロセス（または VM）</text><text x="190" y="1176" style="font-size:13px" class="dm-rej">× 最初から大きなテナントに専用のプロキシの組</text><text x="190" y="1193" style="font-size:13px" class="dm-rej">を持つ</text><rect x="520" y="1021" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="1043" style="font-size:14px">同じプロセスにいる以上、論理の誤りの</text><text x="532" y="1062" style="font-size:14px">漏れを型と性質のテストと監視用の</text><text x="532" y="1081" style="font-size:14px">テナントで抑え続ける</text></svg>
+      <svg viewBox="0 0 800 1250" role="img" aria-label="データプレーンをどこに置くか：東京と大阪のコロケーションに自前のサーバーで PoP を置き、コントロールプレーンは共通の基盤（AWS 東京）に置く。インラインのプロキシを何で作るか：Rust で自作し、汎用の crate だけを使う。判定は I/O のない純粋な crate（policy-eval など）に分ける。部品が止まったとき、通すか止めるか：部品 × トラフィックの種類の決定表と 3 つの型で決め、判断を failure-mode の 1 つの関数に閉じる。コントロールプレーンの障害では執行を変えない。TLS を復号する CA の鍵をどう持つか：テナントごとの発行 CA の鍵を PoP の HSM に閉じ、リーフ証明書を PoP で作ってためる。復号しない規則は接続の最初に当てる。ポリシーの規則をどう書き、PoP でどう評価するか：上から最初に当たった規則が勝つ順序付きの一覧を、署名したバンドルに翻訳して PoP のメモリで評価する。ヘッダーの段階と本文の段階に分ける。共有のプロキシで、テナントをどう分けるか：共有のプロセスで、接続の最初にテナントを決めて型（TenantContext）で運び、鍵・キャッシュ・索引・ログを分け、上限と公平な待ちでノイジーネイバーを抑える" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">データプレーンをどこ</text><text x="4" y="92" style="font-size:15px" class="dm-q">に置くか</text><rect x="186" y="56" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">東京と大阪のコロケーションに自前の</text><text x="198" y="98" style="font-size:15px">サーバーで PoP を置き、</text><text x="198" y="118" style="font-size:15px">コントロールプレーンは共通の基盤（AWS</text><text x="198" y="138" style="font-size:15px">東京）に置く</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0001-platform-and-stack.md"><text x="494" y="164" text-anchor="end" class="dm-adr">ADR-0001 →</text></a><text x="190" y="194" style="font-size:13px" class="dm-rej">× AWS の東京と大阪リージョンの EC2</text><text x="190" y="211" style="font-size:13px" class="dm-rej">× クラウドで始め、S2 でコロケーションへ移る</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">機器・回線・BGP の運用を S1 から</text><text x="532" y="97" style="font-size:14px">持つ。コロケーションと機器の単価は</text><text x="532" y="116" style="font-size:14px">pop-cost-poc まで未検証</text><line x1="0" y1="228" x2="800" y2="228" class="dm-rule"/><text x="4" y="256" style="font-size:15px" class="dm-q">インラインのプロキシ</text><text x="4" y="276" style="font-size:15px" class="dm-q">を何で作るか</text><rect x="186" y="240" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="262" style="font-size:15px">Rust で自作し、汎用の crate だけを</text><text x="198" y="282" style="font-size:15px">使う。判定は I/O のない純粋な crate</text><text x="198" y="302" style="font-size:15px">（policy-eval など）に分ける</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0002-data-plane-proxy-in-rust.md"><text x="494" y="328" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="358" style="font-size:13px" class="dm-rej">× Envoy を土台にし、フィルターで判定と検査</text><text x="190" y="375" style="font-size:13px" class="dm-rej">を足す</text><text x="190" y="392" style="font-size:13px" class="dm-rej">× Go で自作する</text><rect x="520" y="240" width="280" height="96" rx="4" class="dm-cost"/><text x="532" y="262" style="font-size:14px">コンパイルが遅く、修正の往復が増える。</text><text x="532" y="281" style="font-size:14px">HTTP と TLS の細部（不正な</text><text x="532" y="300" style="font-size:14px">リクエスト、奇妙な応答）を自分で</text><text x="532" y="319" style="font-size:14px">受ける</text><line x1="0" y1="409" x2="800" y2="409" class="dm-rule"/><text x="4" y="437" style="font-size:15px" class="dm-q">部品が止まったとき、</text><text x="4" y="457" style="font-size:15px" class="dm-q">通すか止めるか</text><rect x="186" y="421" width="320" height="138" rx="4" class="dm-chosen"/><text x="198" y="443" style="font-size:15px">部品 × トラフィックの種類の決定表と 3</text><text x="198" y="463" style="font-size:15px">つの型で決め、判断を failure-mode の</text><text x="198" y="483" style="font-size:15px">1 つの関数に閉じる。</text><text x="198" y="503" style="font-size:15px">コントロールプレーンの障害では執行を変</text><text x="198" y="523" style="font-size:15px">えない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0004-fail-open-and-fail-closed.md"><text x="494" y="549" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="579" style="font-size:13px" class="dm-rej">× すべて通す</text><text x="190" y="596" style="font-size:13px" class="dm-rej">× すべて止める</text><text x="190" y="613" style="font-size:13px" class="dm-rej">× テナントが 1 つのスイッチで選ぶ</text><rect x="520" y="421" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="443" style="font-size:14px">型と上書きの組み合わせの試験が増える。</text><text x="532" y="462" style="font-size:14px">security_first の顧客は本システム</text><text x="532" y="481" style="font-size:14px">の障害で業務が止まる</text><line x1="0" y1="630" x2="800" y2="630" class="dm-rule"/><text x="4" y="658" style="font-size:15px" class="dm-q">TLS を復号する CA</text><text x="4" y="678" style="font-size:15px" class="dm-q">の鍵をどう持つか</text><rect x="186" y="642" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="664" style="font-size:15px">テナントごとの発行 CA の鍵を PoP の</text><text x="198" y="684" style="font-size:15px">HSM に閉じ、リーフ証明書を PoP で作</text><text x="198" y="704" style="font-size:15px">ってためる。復号しない規則は接続の最初</text><text x="198" y="724" style="font-size:15px">に当てる</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0005-tls-interception-and-tenant-ca.md"><text x="494" y="750" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="780" style="font-size:13px" class="dm-rej">× 全テナントで 1 つの CA</text><text x="190" y="797" style="font-size:13px" class="dm-rej">× テナントの CA の秘密鍵を取り込む</text><text x="190" y="814" style="font-size:13px" class="dm-rej">× コントロールプレーンの KMS で毎回署名する</text><rect x="520" y="642" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="664" style="font-size:14px">HSM の組と、鍵の操作の 2 人の役割</text><text x="532" y="683" style="font-size:14px">と毎日の照合を持つ。テナントは CA</text><text x="532" y="702" style="font-size:14px">を端末に配るか、CSR に署名する</text><line x1="0" y1="831" x2="800" y2="831" class="dm-rule"/><text x="4" y="859" style="font-size:15px" class="dm-q">ポリシーの規則をどう</text><text x="4" y="879" style="font-size:15px" class="dm-q">書き、PoP でどう評価</text><text x="4" y="899" style="font-size:15px" class="dm-q">するか</text><rect x="186" y="843" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="865" style="font-size:15px">上から最初に当たった規則が勝つ順序付き</text><text x="198" y="885" style="font-size:15px">の一覧を、署名したバンドルに翻訳して</text><text x="198" y="905" style="font-size:15px">PoP のメモリで評価する。ヘッダーの段階</text><text x="198" y="925" style="font-size:15px">と本文の段階に分ける</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0006-policy-model-and-compilation.md"><text x="494" y="951" text-anchor="end" class="dm-adr">ADR-0006 →</text></a><text x="190" y="981" style="font-size:13px" class="dm-rej">× 優先度の数で、当たった中の最も強い動作が勝つ</text><text x="190" y="998" style="font-size:13px" class="dm-rej">× 汎用のポリシー言語（Rego・Cedar）をテナント</text><text x="190" y="1015" style="font-size:13px" class="dm-rej">が書く</text><text x="190" y="1032" style="font-size:13px" class="dm-rej">× PoP がコントロールプレーンに毎回問い合わせる</text><rect x="520" y="843" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="865" style="font-size:14px">翻訳と署名の仕組みを持つ。バンドルは</text><text x="532" y="884" style="font-size:14px">1 テナント 64 MiB まで。公開から全</text><text x="532" y="903" style="font-size:14px">PoP での適用まで p99 60 秒かかる</text><line x1="0" y1="1049" x2="800" y2="1049" class="dm-rule"/><text x="4" y="1077" style="font-size:15px" class="dm-q">共有のプロキシで、</text><text x="4" y="1097" style="font-size:15px" class="dm-q">テナントをどう</text><text x="4" y="1117" style="font-size:15px" class="dm-q">分けるか</text><rect x="186" y="1061" width="320" height="118" rx="4" class="dm-chosen"/><text x="198" y="1083" style="font-size:15px">共有のプロセスで、接続の最初にテナント</text><text x="198" y="1103" style="font-size:15px">を決めて型（TenantContext）で運び、</text><text x="198" y="1123" style="font-size:15px">鍵・キャッシュ・索引・ログを分け、上限</text><text x="198" y="1143" style="font-size:15px">と公平な待ちでノイジーネイバーを抑える</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0007-tenant-isolation-in-shared-proxy.md"><text x="494" y="1169" text-anchor="end" class="dm-adr">ADR-0007 →</text></a><text x="190" y="1199" style="font-size:13px" class="dm-rej">× テナントごとのプロセス（または VM）</text><text x="190" y="1216" style="font-size:13px" class="dm-rej">× 最初から大きなテナントに専用のプロキシの組</text><text x="190" y="1233" style="font-size:13px" class="dm-rej">を持つ</text><rect x="520" y="1061" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="1083" style="font-size:14px">同じプロセスにいる以上、論理の誤りの</text><text x="532" y="1102" style="font-size:14px">漏れを型とプロパティベーステストと</text><text x="532" y="1121" style="font-size:14px">監視用のテナントで抑え続ける</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
   </section>
@@ -636,7 +636,7 @@
     <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
     <details class="reveal">
       <summary>この設計の答えと、確かめたいこと</summary>
-      <p>PoP は最後に受け取った署名つきのバンドルで判定を続け、制御の面に問い合わせない。部品が止まったときは、部品 × トラフィックの種類 × 型の決定表の 1 か所だけが通すか止めるかを決め、調べずに通すものは、先に理由のコードつきで記録する。</p>
+      <p>PoP は最後に受け取った署名付きのバンドルで判定を続け、コントロールプレーンに問い合わせない。部品が止まったときは、部品 × トラフィックの種類 × 型の決定表の 1 か所だけが通すか止めるかを決め、調べずに通すものは、先に理由コード付きで記録する。</p>
       <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
       <ul class="goals"><li>会社の CA を端末に入れないと、TLS の中身を調べられない理由を説明できる</li><li>会社の Dropbox と個人の Dropbox を、ドメインでなくインスタンスで分ける理由を説明できる</li><li>部品の障害の場面を決定表に当てはめ、通すか止めるかを判断できる</li></ul>
       <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
@@ -646,39 +646,39 @@
 
   <section class="s" id="naming">
     <h2>本家と違うところ・名前の置き換え</h2>
-    <p>SWG・CASB・DLP を 1 つのポリシーで扱うこと、トンネルを張れないときの Fail Close の考え方、証明書を固定したアプリを既定で外すことは本家に寄せます。本家のコード・クライアント・アプリの目録・点数は使いません（リポジトリ共通の ADR-0007）。</p>
+    <p>SWG・CASB・DLP を 1 つのポリシーで扱うこと、トンネルを張れないときの Fail Close の考え方、証明書を固定したアプリを既定で外すことは本家に寄せます。本家のコード・クライアント・アプリのカタログ・点数は使いません（リポジトリ共通の ADR-0007）。</p>
     <table>
       <tr><th>項目</th><th>本家</th><th>この設計</th></tr>
-      <tr><td>障害の時</td><td>クライアントの Fail Close の設定（部品ごとは未検証）</td><td>部品 × 種類の決定表と 3 つの型</td></tr>
+      <tr><td>障害時</td><td>クライアントの Fail Close の設定（部品ごとは未検証）</td><td>部品 × 種類の決定表と 3 つの型</td></tr>
       <tr><td>トンネル</td><td>独自の枠を TLS・DTLS の上に載せる</td><td>HTTP/3 の上の流れ、HTTP/2 への戻り</td></tr>
       <tr><td>規模</td><td>120 以上のデータセンター</td><td>S1 は東京と大阪の 2 つ</td></tr>
-      <tr><td>既定の CA</td><td>共通の根と中間の CA。顧客の CA の鍵を取り込める</td><td>テナントごとの根か、テナントの PKI の CSR。取り込まない</td></tr>
-      <tr><td>アプリの目録と点数</td><td>数万のアプリと独自の点数</td><td>自前の約 300 アプリと、公開した式の点数</td></tr>
+      <tr><td>既定の CA</td><td>共通のルートと中間の CA。顧客の CA の鍵を取り込める</td><td>テナントごとのルートか、テナントの PKI の CSR。取り込まない</td></tr>
+      <tr><td>アプリのカタログと点数</td><td>数万のアプリと独自の点数</td><td>自前の約 300 アプリと、公開した式の点数</td></tr>
       <tr><td>完全一致の索引</td><td>各項目を SHA-256 にして上げる</td><td>テナントの鍵の HMAC-SHA256 を手元で作る</td></tr>
       <tr><td>名前</td><td>本家の名前を含むドメインとクライアント</td><td><code>&lt;brand&gt;-client</code>、<code>gateway-&lt;pop&gt;.&lt;brand&gt;.&lt;domain&gt;</code></td></tr>
     </table>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/README.md">architecture/README.md</a> の 1.4 節（本家の形と、本家との意図した違い 27 行）、<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0006-brand-neutral-identifiers.md">リポジトリ共通の ADR-0006</a>、<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0007-no-reuse-of-original-implementation.md">リポジトリ共通の ADR-0007</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/README.md">architecture/README.md</a> の 1.4 節（本家の仕様と、本家との意図した違い 27 行）、<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0006-brand-neutral-identifiers.md">リポジトリ共通の ADR-0006</a>、<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0007-no-reuse-of-original-implementation.md">リポジトリ共通の ADR-0007</a>。</small></p>
   </section>
 
   <section class="s" id="glossary">
     <h2>用語集</h2>
     <dl class="glossary">
       <dt id="g-sse">SSE</dt><dd>Security Service Edge。社員と Web・SaaS の間に置くクラウドのプロキシで、SWG・CASB・DLP・ZTNA をまとめて提供する製品の種類。</dd>
-      <dt id="g-proxy">転送のプロキシ</dt><dd>利用者の側に立ち、利用者の代わりに送り先へつなぐプロキシ（forward proxy）。サーバーの前に立つ逆向きのプロキシ（reverse proxy）と向きが逆。</dd>
+      <dt id="g-proxy">フォワードプロキシ</dt><dd>利用者側に立ち、利用者の代わりに送信先へつなぐプロキシ（forward proxy）。サーバーの前に立つ逆向きのプロキシ（reverse proxy）と向きが逆。</dd>
       <dt id="g-pac">PAC</dt><dd>Proxy Auto-Config。宛先ごとにどのプロキシを使うかを書いた JavaScript のファイル。ブラウザが読む。</dd>
-      <dt id="g-explicit">明示のプロキシ</dt><dd>ブラウザに設定したプロキシ（explicit proxy）。HTTPS では <code>CONNECT</code> で送り先へのトンネルを頼む。</dd>
+      <dt id="g-explicit">明示型プロキシ</dt><dd>ブラウザに設定したプロキシ（explicit proxy）。HTTPS では <code>CONNECT</code> で送信先へのトンネルを頼む。</dd>
       <dt id="g-pop">PoP</dt><dd>Point of Presence。通信を受けて調べる拠点。この設計では東京と大阪のコロケーションの自前のサーバー。</dd>
-      <dt id="g-steering">steering</dt><dd>社員の通信を PoP へ向けること（通り道）。クライアント、PAC、明示のプロキシで行う。</dd>
-      <dt id="g-gslb">GSLB</dt><dd>Global Server Load Balancing。送り元の位置と PoP の健康から、つなぐ先の候補を返す仕組み。</dd>
-      <dt id="g-captive">キャプティブポータル</dt><dd>ホテルや空港のネットワークで、ログインの画面を通すまで外に出られない仕組み（captive portal）。</dd>
-      <dt id="g-egress">送り出しの IP</dt><dd>PoP が送り先へつなぐときの送り元の IP（egress IP）。テナント専用の IP を SaaS の許可の一覧に入れられる。</dd>
+      <dt id="g-steering">steering</dt><dd>社員の通信を PoP へ向けること（通り道）。クライアント、PAC、明示型プロキシで行う。</dd>
+      <dt id="g-gslb">GSLB</dt><dd>Global Server Load Balancing。送信元の位置と PoP の健康から、つなぐ先の候補を返す仕組み。</dd>
+      <dt id="g-captive">キャプティブポータル</dt><dd>ホテルや空港のネットワークで、ログイン画面を通すまで外に出られない仕組み（captive portal）。</dd>
+      <dt id="g-egress">送信元 IP</dt><dd>PoP が送信先へつなぐときの送信元の IP（egress IP）。テナント専用の IP を SaaS の許可リストに入れられる。</dd>
       <dt id="g-sni">SNI</dt><dd>Server Name Indication。TLS の最初に、端末がつなぎたい名前を平文で送る項目。</dd>
-      <dt id="g-clienthello">ClientHello</dt><dd>TLS の握手で端末が最初に送るメッセージ。SNI を含む。</dd>
-      <dt id="g-leaf">葉の証明書</dt><dd>送り先の名前に対して発行された、連鎖の末端の証明書（leaf certificate）。この設計では PoP がテナントの CA で作る。</dd>
-      <dt id="g-issuing">発行の CA</dt><dd>葉の証明書に署名する CA（issuing CA）。この設計ではテナントごとに 1 つ、鍵は PoP の HSM の中。</dd>
-      <dt id="g-root">根の CA</dt><dd>信頼の連鎖の起点の CA（root CA）。端末の信頼の一覧に入っている。</dd>
+      <dt id="g-clienthello">ClientHello</dt><dd>TLS のハンドシェイクで端末が最初に送るメッセージ。SNI を含む。</dd>
+      <dt id="g-leaf">リーフ証明書</dt><dd>送信先の名前に対して発行された、連鎖の末端の証明書（leaf certificate）。この設計では PoP がテナントの CA で作る。</dd>
+      <dt id="g-issuing">発行 CA</dt><dd>リーフ証明書に署名する CA（issuing CA）。この設計ではテナントごとに 1 つ、鍵は PoP の HSM の中。</dd>
+      <dt id="g-root">ルート CA</dt><dd>信頼チェーンの起点の CA（root CA）。端末の信頼リストに入っている。</dd>
       <dt id="g-hsm">HSM</dt><dd>Hardware Security Module。鍵を外に出さずに署名などの暗号の演算をする専用の機器。</dd>
-      <dt id="g-pinning">証明書の固定</dt><dd>アプリが、決まった証明書や鍵でなければつながないようにすること（certificate pinning）。間に入る復号と両立しない。</dd>
+      <dt id="g-pinning">証明書ピンニング</dt><dd>アプリが、決まった証明書や鍵でなければつながないようにすること（certificate pinning）。間に入る復号と両立しない。</dd>
       <dt id="g-mtls">相互 TLS</dt><dd>サーバーだけでなく、クライアントも証明書で自分を示す TLS（mutual TLS）。</dd>
       <dt id="g-quic">QUIC</dt><dd>UDP の上で TLS 1.3 を組み込んだ転送の方式。HTTP/3 が使う。</dd>
       <dt id="g-ech">ECH</dt><dd>Encrypted Client Hello。ClientHello の名前を暗号化する TLS の拡張。使うと SNI の名前が見えない。</dd>
@@ -687,20 +687,20 @@
       <dt id="g-dlp">DLP</dt><dd>Data Loss Prevention。機微なデータの持ち出しを、中身を調べて見つけ、止める機能。</dd>
       <dt id="g-ztna">ZTNA</dt><dd>Zero Trust Network Access。社内のアプリへの接続を、ネットワークの内外でなく利用者と端末ごとに許す機能。</dd>
       <dt id="g-instance">インスタンス</dt><dd>同じ SaaS の中の、会社ごと・個人ごとの区画（例：会社の Dropbox のチームと、個人のアカウント）。</dd>
-      <dt id="g-tenant-restriction">テナントの制限の見出し</dt><dd>SaaS の提供者が公開している、許すテナントを指定する HTTP の見出し。PoP が要求に足す。</dd>
+      <dt id="g-tenant-restriction">テナント制限ヘッダー</dt><dd>SaaS の提供者が公開している、許すテナントを指定する HTTP のヘッダー。PoP がリクエストに足す。</dd>
       <dt id="g-edm">完全一致</dt><dd>登録した顧客の一覧などの値と、本文の値が一致するかを調べる DLP の方法（exact data match、EDM）。</dd>
-      <dt id="g-fingerprint">文書の指紋</dt><dd>登録した文書の断片のハッシュと比べ、似た文書を見つける DLP の方法（document fingerprinting）。</dd>
+      <dt id="g-fingerprint">文書フィンガープリント</dt><dd>登録した文書の断片のハッシュと比べ、似た文書を見つける DLP の方法（document fingerprinting）。</dd>
       <dt id="g-dataplane">データプレーン</dt><dd>社員の通信を受けて調べる部分（data plane）。この設計では PoP の Rust のサービス。</dd>
-      <dt id="g-controlplane">制御の面</dt><dd>管理の画面・ポリシー・ID・ログを持つ部分（control plane）。この設計では AWS 東京。</dd>
-      <dt id="g-bundle">バンドル</dt><dd>制御の面がポリシーや目録を PoP 向けに翻訳し、署名した変えられないファイル（bundle）。</dd>
-      <dt id="g-shadow">影の評価</dt><dd>新しいポリシーのバージョンを本番の通信に当て、判定の違いだけを記録すること（shadow evaluation）。動作は今のバージョンのまま。</dd>
-      <dt id="g-staged">段階の適用</dt><dd>新しいバージョンを、まず指定した組だけに当て、次に全員へ広げること（staged rollout）。</dd>
+      <dt id="g-controlplane">コントロールプレーン</dt><dd>管理画面・ポリシー・ID・ログを持つ部分（control plane）。この設計では AWS 東京。</dd>
+      <dt id="g-bundle">バンドル</dt><dd>コントロールプレーンがポリシーやカタログを PoP 向けに翻訳し、署名した変えられないファイル（bundle）。</dd>
+      <dt id="g-shadow">シャドー評価</dt><dd>新しいポリシーのバージョンを本番の通信に当て、判定の違いだけを記録すること（shadow evaluation）。動作は今のバージョンのまま。</dd>
+      <dt id="g-staged">段階的な適用</dt><dd>新しいバージョンを、まず指定した組だけに当て、次に全員へ広げること（staged rollout）。</dd>
       <dt id="g-fail-open">フェイルオープン</dt><dd>部品が止まったとき、通信を通す側に倒すこと（fail-open）。</dd>
       <dt id="g-fail-closed">フェイルクローズ</dt><dd>部品が止まったとき、通信を止める側に倒すこと（fail-closed）。</dd>
-      <dt id="g-skipped">inspection_skipped</dt><dd>検査を飛ばして通した取引に付ける記録。理由のコード（<code>leaf_cert.circuit_open</code> など）を伴う。</dd>
+      <dt id="g-skipped">inspection_skipped</dt><dd>検査を飛ばして通したトランザクションに付ける記録。理由コード（<code>leaf_cert.circuit_open</code> など）を伴う。</dd>
       <dt id="g-breaker">サーキットブレーカー</dt><dd>失敗が続いた部品への依頼をしばらく止め、待たずに失敗として扱う仕組み（circuit breaker）。</dd>
-      <dt id="g-noisy">うるさい隣</dt><dd>同じ資源を共有する他のテナントの負荷で、自分の性能が落ちること（noisy neighbor）。</dd>
-      <dt id="g-wfq">重みつきの公平な待ち</dt><dd>テナントごとに重みに応じた分け前で順番を回す待ち行列（weighted fair queueing）。</dd>
+      <dt id="g-noisy">ノイジーネイバー</dt><dd>同じリソースを共有する他のテナントの負荷で、自分の性能が落ちること（noisy neighbor）。</dd>
+      <dt id="g-wfq">重み付き公平キューイング</dt><dd>テナントごとに重みに応じた分け前で順番を回す待ち行列（weighted fair queueing）。</dd>
       <dt id="g-idp">IdP</dt><dd>Identity Provider。社員のログインを受け持つ仕組み（Entra ID、Okta など）。</dd>
       <dt id="g-scim">SCIM</dt><dd>System for Cross-domain Identity Management。IdP から社員と組を取り込み、無効化を伝える標準の API。</dd>
       <dt id="g-siem">SIEM</dt><dd>Security Information and Event Management。セキュリティのイベントを集めて分析する顧客の仕組み。</dd>
@@ -716,13 +716,13 @@
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/intent.md">intent.md</a> <span>— 何を作るか、守るべき振る舞い、法務の確認待ちと PM の判断待ち</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/README.md">architecture/README.md</a> <span>— 全体構成、5 つの原則、主要な流れ、本家との違い、規模の段階、非機能要件</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/steering-and-client.md">steering-and-client.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/pop-and-network.md">pop-and-network.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/inline-proxy.md">inline-proxy.md</a> <span>— 通り道、PoP、プロキシ</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/tls-interception.md">tls-interception.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/tenant-isolation.md">tenant-isolation.md</a> <span>— 復号、CA と HSM、テナントの隔離</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/tls-interception.md">tls-interception.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/tenant-isolation.md">tenant-isolation.md</a> <span>— 復号、CA と HSM、テナント分離</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/policy-model-and-engine.md">policy-model-and-engine.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/saas-app-catalog-and-inline-casb.md">saas-app-catalog-and-inline-casb.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/dlp.md">dlp.md</a> <span>— 判定、識別、DLP</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/availability-and-failure-modes.md">availability-and-failure-modes.md</a> <span>— DT-FAIL-001 の全 22 行、上書き、サーキットブレーカー、古さの扱い</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/tree/main/systems/netskope/docs/decisions">decisions/</a> <span>— 特に 0004（障害の時）、0005（復号と CA）、0006（ポリシーのバンドル）、0007（テナントの隔離）、0011（ログ）、0013（エージェントの境界）</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/data-model.md">data-model.md</a> <span>— 表・置き場所・データプレーンへの写しの正本</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/design-log.md">architecture/design-log.md</a> <span>— 決めた経緯と、統合の工程で解いた食い違い</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/quality.md">quality.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/roadmap.md">roadmap.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/runbooks/README.md">runbooks/</a> <span>— 品質の戦略、Epic、PoP の停止・CA の鍵の漏れ・誤ったバンドルへの対応</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/tree/main/systems/netskope/docs/decisions">decisions/</a> <span>— 特に 0004（障害時）、0005（復号と CA）、0006（ポリシーバンドル）、0007（テナント分離）、0011（ログ）、0013（エージェントの境界）</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/data-model.md">data-model.md</a> <span>— 表・置き場所・データプレーンへのコピーの正本</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/design-log.md">architecture/design-log.md</a> <span>— 決めた経緯と、統合工程で解いた食い違い</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/quality.md">quality.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/roadmap.md">roadmap.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/runbooks/README.md">runbooks/</a> <span>— 品質戦略、Epic、PoP の停止・CA の鍵の漏れ・誤ったバンドルへの対応</span></li>
       </ol>
     </div>
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>

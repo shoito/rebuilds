@@ -31,26 +31,26 @@
   <p class="lead">A と B が、同じ課題の優先度を変えます。画面は、サーバーの返事を待たずに変わります。<strong>次に起こることを選んで、2 人の画面を食い違わせてください。</strong></p>
 
   <section id="play" aria-labelledby="name">
-    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#transaction">Linear の設計の資料</a>で読めます。</p></noscript>
+    <noscript><p>動かすには JavaScript が必要です。答えだけなら、<a href="../docs/primer/index.html#transaction">Linear の設計の資料</a>で読めます。</p></noscript>
   </section>
 
   <section>
-    <h2>起こりうる順番を、全部試す</h2>
-    <p>上では、あなたが順番を選びました。実際には、どの順番で起こるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <h2>起こりうる順番を全部試す</h2>
+    <p>上では自分で順番を選びましたが、実際にはどの順番で起こるか分かりません。そこで、同じ規則のまま、起こりうる順番をすべて試しました。</p>
     <div id="orders"></div>
     <div class="found">
-      <p><strong>工夫 2 は、この題材の設計の文書に書いてあった手順です。</strong>変更は選んだ順に送り、サーバーも順に処理するので、後の変更が追い越すことはない、と考えていました。抜けていたのは、途中の 1 つだけが送り直しになる場合です。</p>
-      <p>この穴は、画面を見比べても見つかりません。全員の画面が、同じ値にそろうからです。消えるのは、その人が最後に選んだ値だけです。文書は 2026 年 12 月 23 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0006-transactions-writer-and-idempotency.md">変更の送り方の決定</a>）。最後の知らせが途中で消えると、次の変更まで画面が古いまま残る穴もありました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+      <p><strong>工夫 2 は、この題材の設計文書に書いてあった手順です。</strong>変更は選んだ順に送り、サーバーも順に処理するので、後の変更が追い越すことはない、と考えていました。抜けていたのは、途中の 1 つだけが再送になる場合です。</p>
+      <p>この問題は、画面を見比べても見つかりません。全員の画面が、同じ値にそろうからです。消えるのは、その人が最後に選んだ値だけです。文書は 2026 年 12 月 23 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0006-transactions-writer-and-idempotency.md">変更の送り方の決定</a>）。最後の通知が途中で消えると、次の変更まで画面が古いまま残る問題もありました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/design-log.md">見直しの記録</a>）。</p>
     </div>
   </section>
 
   <section>
     <h2>自分の設計で確かめる 3 つのこと</h2>
-    <p>課題管理に限りません。入力してすぐ画面を変え、裏で保存する作りなら、同じことが起きます。</p>
+    <p>課題管理に限らず、入力してすぐ画面を変え、裏で保存する作りなら、同じことが起こります。</p>
     <ul class="plain">
-      <li><strong>順番を、だれが決めているか。</strong>届いた順も、端末の時計も、人によって違います。順番を決める場所を 1 つにします。</li>
-      <li><strong>続けて送ったうちの 1 つだけが、送り直しになったら。</strong>後ろの変更が追い越さないか、確かめます。</li>
-      <li><strong>「全員が同じ値」で、正しいと言っていないか。</strong>そろった値が、最後に選んだ値とは限りません。</li>
+      <li><strong>順番を、だれが決めているか。</strong>届いた順も端末の時計も、人によって違います。順番を決める場所を 1 つにします。</li>
+      <li><strong>続けて送ったうちの 1 つだけが再送になったら、どうなるか。</strong>後ろの変更が追い越さないかを確かめます。</li>
+      <li><strong>「全員が同じ値」というだけで、正しいと判断していないか。</strong>そろった値が、最後に選んだ値とは限りません。</li>
     </ul>
   </section>
 
@@ -58,24 +58,24 @@
     <h2>このプログラムで分からないこと</h2>
     <ul class="plain">
       <li><strong>どのくらいの頻度で起きるか。</strong>サーバーが混んでいるときに、同じ所を続けて変えた場合だけです。ここでは、いつでも混ませられます。</li>
-      <li><strong>どのくらい待つか。</strong>前の変更を待つ分、後の変更が確定するまでの時間は延びます。どのくらい延びるかは、実物で測るしかありません。</li>
-      <li><strong>ここに書いていない動き。</strong>知らせが途中で消えること、並べ替え、文章の同時編集、見る権限が変わること、長いオフラインは入れていません。</li>
+      <li><strong>どのくらい待つか。</strong>前の変更を待つ分、後の変更が確定するまでの時間は延びます。どのくらい延びるかは、実際に動かして測るしかありません。</li>
+      <li><strong>ここに書いていない動き。</strong>通知が途中で消えること、並べ替え、文章の同時編集、見る権限が変わること、長いオフラインは入れていません。</li>
     </ul>
   </section>
 
   <section>
     <h2>この先へ</h2>
     <ul class="plain">
-      <li>似た問い：<a href="../../slack/lab/index.html">なぜ電車で切れてもメッセージが抜けないのか</a>（Slack）。こちらは、知らせが途中で消えるときの話です。</li>
+      <li>似た問い：<a href="../../slack/lab/index.html">なぜ電車で切れてもメッセージが抜けないのか</a>（Slack）。こちらは、通知が途中で消えるときの話です。</li>
       <!-- generated:next -->
       <li>次の問い：<a href="../../dropbox/lab/index.html">2 台で同時に直したファイルは、どちらが残るのか</a>（Dropbox）</li>
-      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k6">古い知らせが、後から着く</a>、<a href="../../../docs/breaking/index.html#k16">規則や時計が、後から変わる</a></li>
+      <li>同じ壊れ方を、ほかの題材で見る：<a href="../../../docs/breaking/index.html#k6">古い通知が後から届く</a>、<a href="../../../docs/breaking/index.html#k16">規則や時計が後から変わる</a></li>
       <!-- /generated:next -->
       <li><a href="../docs/primer/index.html">Linear の設計の資料</a>（約 25 分）。手元への保存、見る権限、文章の同時編集まで広げて読めます。</li>
       <li><a href="model.js">このページの規則</a>（約 80 行のプログラム）。</li>
-      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0002-sync-model.md">同期のモデル</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/sync-engine.md">同期エンジン</a></li>
+      <li>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/decisions/0002-sync-model.md">同期のモデル</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/sync-engine.md">同期エンジン</a></li>
     </ul>
-    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Linear の運営会社とは関係がなく、実際の Linear の作りとも異なります。</p>
+    <p class="small">設計もこのページも、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Linear の運営会社とは関係がなく、実際の Linear の作りとも異なります。</p>
   </section>
 </main>
 <script type="module">

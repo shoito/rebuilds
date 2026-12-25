@@ -1,12 +1,12 @@
 # Data model: T&S と本人確認
 
-規則とバンドルと承認、規則の評価の記録、審査の案件、措置、core に当てた措置、異議、安全の事故、代わりの宿の手配、方針への同意、禁止の一覧、本人確認のセッションと inbox、確認を求める表、本人確認の結果（vault）、同じ人の鍵（vault）、旅券の読み取りの結果（vault）。振る舞いは [trust-and-safety.md](../trust-and-safety.md)・[identity-verification.md](../identity-verification.md)、方針は [ADR-0009](../../decisions/0009-trust-and-safety-and-ml-boundary.md)・[ADR-0057](../../decisions/0057-ts-decision-points-and-outcomes.md)〜[ADR-0063](../../decisions/0063-passport-capture-for-guest-registry.md)。規約は [data-model.md](../data-model.md) の 3 節。
+規則とバンドルと承認、規則の評価記録、審査の案件、措置、core に適用した措置、異議、安全上の事故、代わりの宿の手配、方針への同意、禁止リスト、本人確認のセッションと inbox、確認を求める表、本人確認の結果（vault）、同じ人の鍵（vault）、旅券の読み取りの結果（vault）。振る舞いは [trust-and-safety.md](../trust-and-safety.md)・[identity-verification.md](../identity-verification.md)、方針は [ADR-0009](../../decisions/0009-trust-and-safety-and-ml-boundary.md)・[ADR-0057](../../decisions/0057-ts-decision-points-and-outcomes.md)〜[ADR-0063](../../decisions/0063-passport-capture-for-guest-registry.md)。規約は [data-model.md](../data-model.md) の 3 節。
 
 - T&S の表と `kyc_sessions`・`kyc_inbox` は content、`applied_measures` と `kyc_gate_versions`・`kyc_gates` は core、`identity_verifications`・`person_keys`・`passport_capture_results` は vault にある。
-- T&S の表は `trust-safety`、本人確認の表は `identity` だけが書く。`applied_measures` だけは、措置を当てる `listings` と `identity` が書く。
-- 措置は `applyModerationAction(action)` の 1 つの関数で、`moderation_actions` を書いた後に、対象の持ち主のサービスの関数（`transitionListing()`、予約の `transition()`、送金の保留）を outbox で呼ぶ（記録してから効く）。
-- 信号と評価の記録は ID・点・数・区分・コードだけで、本文・住所・氏名・画像を持たない。ML の点は決定ではない。
-- 本人確認の書類と顔の画像は提供者に置き、本システムは持たない。旅券の番号と画像は名簿（[regulatory-japan.md](regulatory-japan.md)）に置き、`identity` の表に残さない。
+- T&S の表は `trust-safety`、本人確認の表は `identity` だけが書く。`applied_measures` だけは、措置を適用する `listings` と `identity` が書く。
+- 措置は `applyModerationAction(action)` の 1 つの関数で、`moderation_actions` を書いた後に、対象の持ち主のサービス関数（`transitionListing()`、予約の `transition()`、送金の保留）を outbox で呼ぶ（記録してから効く）。
+- 信号と評価の記録は ID・スコア・数・区分・コードだけで、本文・住所・氏名・画像を持たない。ML のスコアは決定ではない。
+- 本人確認書類と顔の画像は提供者に置き、本システムは持たない。旅券番号と画像は名簿（[regulatory-japan.md](regulatory-japan.md)）に置き、`identity` の表に残さない。
 
 ## 1. ER 図
 
@@ -152,7 +152,7 @@ erDiagram
 
 ### 2.1 `ts_rules`
 
-規則（バージョンつき）。DSL の `when`・`then` を列 `condition`・`outcome` に持つ（D-8）。定義元：[trust-and-safety.md](../trust-and-safety.md) の 5 節。
+規則（バージョン付き）。DSL の `when`・`then` を列 `condition`・`outcome` に持つ（D-8）。定義元：[trust-and-safety.md](../trust-and-safety.md) の 5 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -162,7 +162,7 @@ erDiagram
 | `condition` | `jsonb` | NOT NULL | — | 事実と閾値の式 |
 | `outcome` | `text` | NOT NULL | — | `allow`・`step_up`・`review`・`hold`・`block` |
 | `priority` | `smallint` | NOT NULL | `0` | |
-| `exact_only` | `boolean` | NOT NULL | `false` | 完全な一致の事実だけでできている（`block` に要る） |
+| `exact_only` | `boolean` | NOT NULL | `false` | 完全一致の事実だけでできている（`block` に必要） |
 | `created_by` | `uuid` | NOT NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
@@ -171,7 +171,7 @@ erDiagram
 
 ### 2.2 `ts_rule_bundles`
 
-規則のバンドル（`rules_version`）。7 日の影の評価と承認の後に有効にする。
+規則のバンドル（`rules_version`）。7 日のシャドー評価と承認後に有効にする。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -195,32 +195,32 @@ erDiagram
 | `rules_version` | `integer` | NOT NULL | — | |
 | `approver_id` | `uuid` | NOT NULL | — | |
 | `role` | `text` | NOT NULL | — | `ts_lead`・`legal`（特徴の追加） |
-| `eval_report_ref` | `text` | NOT NULL | — | 影の評価と評価の集まりの結果 |
+| `eval_report_ref` | `text` | NOT NULL | — | シャドー評価と評価セットの結果 |
 | `approved_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(rules_version, approver_id)`。トリガー：`approver_id <> ts_rule_bundles.created_by`。RLS：サービス。区分：A。
 
 ### 2.4 `rule_evaluations`
 
-規則の評価の記録。`reservations.ts_decision_id`・`quotes.ts_decision_id`・`listing_revisions.rule_evaluation_id` が指す。定義元：同 5 節。
+規則の評価記録。`reservations.ts_decision_id`・`quotes.ts_decision_id`・`listing_revisions.rule_evaluation_id` が指す。定義元：同 5 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `id` | `uuid` | NOT NULL | `uuidv7()` | 分割の鍵 |
+| `id` | `uuid` | NOT NULL | `uuidv7()` | パーティションキー |
 | `decision_point` | `text` | NOT NULL | — | |
 | `subject_type` | `text` | NOT NULL | — | `quote`・`reservation`・`listing_revision`・`user`・`host_account`・`report` |
 | `subject_id` | `uuid` | NOT NULL | — | |
 | `rules_version` | `integer` | NOT NULL | — | |
 | `matched_rule_ids` | `text[]` | NOT NULL | `'{}'` | |
 | `outcome` | `text` | NOT NULL | — | |
-| `facts_snapshot` | `jsonb` | NOT NULL | — | ID・点・数・区分・コードだけ（`party_score`、`fraud_score`、`home_distance_bucket` など） |
-| `model_versions` | `jsonb` | NULL | — | 使ったモデルのバージョン（影の段の点を含む） |
-| `fallback` | `boolean` | NOT NULL | `false` | 150ms を超えた写しの経路の判定 |
+| `facts_snapshot` | `jsonb` | NOT NULL | — | ID・スコア・数・区分・コードだけ（`party_score`、`fraud_score`、`home_distance_bucket` など） |
+| `model_versions` | `jsonb` | NULL | — | 使ったモデルのバージョン（シャドー段階のスコアを含む） |
+| `fallback` | `boolean` | NOT NULL | `false` | 150ms を超えたコピーの経路の判定 |
 | `latency_ms` | `integer` | NOT NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(id)`。索引：`(subject_type, subject_id)`、`(decision_point, created_at)`。
-- 分割：`id` の月。400 日で `DROP`（評価の集まりと異議の調べ。措置の根拠は `moderation_actions.basis` に写す）。
+- 分割：`id` の月。400 日で `DROP`（評価セットと異議の調査。措置の根拠は `moderation_actions.basis` にコピーする）。
 - RLS：サービス。区分：A。S1 の量：1 日 10 万行（見積もりの時の判定が多い）。
 
 ### 2.5 `ts_cases`
@@ -254,8 +254,8 @@ erDiagram
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `subject_type`・`subject_id` | `text`・`uuid` | NOT NULL | — | 予約、リスティング、アカウント、ホストのアカウント、レビュー |
 | `kind` | `text` | NOT NULL | — | `require_verification`・`route_to_request`・`payout_hold`・`listing_suspend`・`reservation_cancel_ops`・`review_remove`・`account_restrict`・`account_suspend`・`revert` |
-| `basis` | `jsonb` | NOT NULL | — | 規則のバージョン、点、審査の判定、基準のコード |
-| `automated` | `boolean` | NOT NULL | — | 規則だけで効かせた（`require_verification`・`route_to_request`・`payout_hold`、決定的な一致の `block`）。期限の来た措置を終わらせる `revert` も |
+| `basis` | `jsonb` | NOT NULL | — | 規則のバージョン、スコア、審査の判定、基準のコード |
+| `automated` | `boolean` | NOT NULL | — | 規則だけで適用した（`require_verification`・`route_to_request`・`payout_hold`、決定的な一致の `block`）。期限の来た措置を終わらせる `revert` も |
 | `case_id` | `uuid` | NULL | — | |
 | `reviewer_id` | `uuid` | NULL | — | |
 | `reverts_action_id` | `uuid` | NULL | — | `revert` のとき元の措置 |
@@ -287,7 +287,7 @@ erDiagram
 
 ### 2.8 `safety_incidents`
 
-安全の事故の案件。安全の担当の役割だけの RLS。定義元：同 10 節、[ADR-0060](../../decisions/0060-safety-incidents-and-24x7-line.md)。
+安全上の事故の案件。安全担当の役割だけの RLS。定義元：同 10 節、[ADR-0060](../../decisions/0060-safety-incidents-and-24x7-line.md)。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -309,7 +309,7 @@ erDiagram
 
 - キー：PK `(id)`。索引：`(state, severity, ack_due_at) WHERE state IN ('open','acknowledged','mitigating')`、`(reservation_id)`。
 - CHECK：`severity IN (...)`、`state IN (...)`、`state = 'open' OR acknowledged_at IS NOT NULL`、`state <> 'closed' OR closed_at IS NOT NULL`。
-- RLS：安全の担当の役割だけ（JIT の権限。読み出しは監査）。区分：P・A。保持：閉じてから 7 年（`legal_holds`）。S1 の量：1 日 50 行。
+- RLS：安全担当の役割だけ（JIT の権限。読み出しは監査）。区分：P・A。保持：閉じてから 7 年（`legal_holds`）。S1 の量：1 日 50 行。
 
 ### 2.9 `rebooking_records`
 
@@ -318,10 +318,10 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `incident_id` | `uuid` | NULL | — | 安全の事故（ホストのキャンセルの支援は NULL） |
+| `incident_id` | `uuid` | NULL | — | 安全上の事故（ホストのキャンセルの支援は NULL） |
 | `reservation_id` | `uuid` | NOT NULL | — | |
 | `arranged_listing_id` | `uuid` | NULL | — | 本システムの別のリスティング |
-| `arranged_note` | `text` | NULL | — | 外の宿の名前（ゲストの個人のデータを書かない） |
+| `arranged_note` | `text` | NULL | — | 外の宿の名前（ゲストの個人データを書かない） |
 | `cost_amount` | `bigint` | NOT NULL | — | |
 | `currency` | `char(3)` | NOT NULL | — | |
 | `borne_by` | `text` | NOT NULL | — | `platform`・`host` |
@@ -333,7 +333,7 @@ erDiagram
 
 ### 2.10 `policy_acknowledgements`
 
-差別の禁止などの方針への同意（バージョンつき）。定義元：同 11 節。
+差別の禁止などの方針への同意（バージョン付き）。定義元：同 11 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -342,11 +342,11 @@ erDiagram
 | `policy_version` | `integer` | NOT NULL | — | |
 | `acknowledged_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(user_id, policy, policy_version)`。RLS：本人（読み出し）。サービス：`identity`、`booking`・`listings`（次の予約・公開の前の確かめ）。区分：O。保持：退会から 10 年（L11）。
+- キー：PK `(user_id, policy, policy_version)`。RLS：本人（読み出し）。サービス：`identity`、`booking`・`listings`（次の予約・公開前の確認）。区分：O。保持：退会から 10 年（L11）。
 
 ### 2.11 `ts_blocklist_entries`
 
-同期の検査の完全な一致の一覧のうち、運用が足すもの（チャージバックで確かめたカードの指紋、偽のリスティングの写真のハッシュ）。この工程で足した最小の形（D-17）。禁止の語の辞書は AppConfig（`filter.dictionaries.<lang>`）。
+同期的な検査の完全一致の一覧のうち、運用が追加するもの（チャージバックで確認したカードの指紋、偽のリスティングの写真のハッシュ）。この工程で追加した最小構成（D-17）。禁止語の辞書は AppConfig（`filter.dictionaries.<lang>`）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -355,23 +355,23 @@ erDiagram
 | `value_hash` | `text` | NOT NULL | — | 提供者のカードの指紋、`phash:dhash` |
 | `case_id` | `uuid` | NOT NULL | — | 根拠の案件 |
 | `added_by`・`approved_by` | `uuid` | NOT NULL | — | 2 人目は T&S の責任者（カードは財務も） |
-| `list_version` | `bigint` | NOT NULL | — | 一覧のバージョン（呼び出し元の写しが 1 分ごとに比べる） |
+| `list_version` | `bigint` | NOT NULL | — | 一覧のバージョン（呼び出し元のコピーが 1 分ごとに比べる） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `removed_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(id)`。部分 UK `(list_kind, value_hash) WHERE removed_at IS NULL`。CHECK：`added_by <> approved_by`。
-- RLS：サービス（`trust-safety`、写しを読む `booking`・`listings`）。区分：A。保持：外してから 7 年。
+- RLS：サービス（`trust-safety`、コピーを読む `booking`・`listings`）。区分：A。保持：外してから 7 年。
 
 ### 2.12 `applied_measures`（core）
 
-core に当てた措置。1 件 1 行。リスティングとアカウントの状態は、生きている行から求める。定義元：[trust-and-safety.md](../trust-and-safety.md) の 5.5 節。
+core に適用した措置。1 件 1 行。リスティングとアカウントの状態は、生きている行から求める。定義元：[trust-and-safety.md](../trust-and-safety.md) の 5.5 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `action_id` | `uuid` | NOT NULL | — | content の `moderation_actions`（元の措置。論理の参照） |
+| `action_id` | `uuid` | NOT NULL | — | content の `moderation_actions`（元の措置。論理参照） |
 | `subject_type`・`subject_id` | `text`・`uuid` | NOT NULL | — | `listing`・`user`・`host_account` |
 | `kind` | `text` | NOT NULL | — | `listing_suspend`・`account_restrict`・`account_suspend` |
-| `applied_at` | `timestamptz` | NULL | — | 当てた時刻。取り消しが先に届いた行は NULL |
+| `applied_at` | `timestamptz` | NULL | — | 適用した時刻。取り消しが先に届いた行は NULL |
 | `ended_by_action_id` | `uuid` | NULL | — | 取り消した措置（`kind = 'revert'`） |
 | `ended_at` | `timestamptz` | NULL | — | |
 
@@ -405,7 +405,7 @@ core に当てた措置。1 件 1 行。リスティングとアカウントの�
 
 ### 3.2 `kyc_inbox`（content）
 
-提供者の Webhook の受け取り（照会で確かめてから水準を変える）。
+提供者の Webhook の受け取り（照会で確認してから水準を変える）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -420,7 +420,7 @@ core に当てた措置。1 件 1 行。リスティングとアカウントの�
 
 ### 3.3 `kyc_gate_versions`・`kyc_gates`（core）
 
-確認を求める表（バージョンつき）。判定は実行の場所（予約は `booking`、公開は `listings`）で行い、`identity` は水準だけを返す。定義元：同 4.1 節。
+確認を求める表（バージョン付き）。判定は実行の場所（予約は `booking`、公開は `listings`）で行い、`identity` は水準だけを返す。定義元：同 4.1 節。
 
 | 列（`kyc_gate_versions`） | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -446,7 +446,7 @@ core に当てた措置。1 件 1 行。リスティングとアカウントの�
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `user_id` | `uuid` | NOT NULL | — | core の `users`（論理の参照） |
+| `user_id` | `uuid` | NOT NULL | — | core の `users`（論理参照） |
 | `session_id` | `uuid` | NOT NULL | — | content の `kyc_sessions` |
 | `level` | `text` | NOT NULL | — | `id_verified`・`business_verified` |
 | `method` | `text` | NOT NULL | — | |
@@ -471,7 +471,7 @@ core に当てた措置。1 件 1 行。リスティングとアカウントの�
 
 ### 3.5 `person_keys`（vault）
 
-同じ人の鍵（確かめた読みと生年月日の HMAC）。`legal.person_key_enabled` の後だけ使う（L8）。
+同じ人の鍵（確認した読みと生年月日の HMAC）。`legal.person_key_enabled` の後だけ使う（L8）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -489,10 +489,10 @@ core に当てた措置。1 件 1 行。リスティングとアカウントの�
 | --- | --- | --- | --- | --- |
 | `registry_entry_id` | `uuid` | NOT NULL | — | `guest_registry_entries` |
 | `method` | `text` | NOT NULL | — | `mrz_only`・`mrz_nfc`・`mrz_nfc_face`・`manual` |
-| `mrz_checks_ok` | `boolean` | NOT NULL | — | 検査の数字の一致 |
+| `mrz_checks_ok` | `boolean` | NOT NULL | — | チェックディジットの一致 |
 | `nfc_ok` | `boolean` | NULL | — | IC と MRZ の一致 |
 | `face_match_ok` | `boolean` | NULL | — | 顔の照合（L3） |
-| `not_expired_on_stay` | `boolean` | NOT NULL | — | 有効期限が宿泊の日の後 |
+| `not_expired_on_stay` | `boolean` | NOT NULL | — | 有効期限が宿宿泊日の後 |
 | `needs_ops_check` | `boolean` | NOT NULL | `false` | 手で入れた |
 | `captured_at` | `timestamptz` | NOT NULL | `now()` | |
 

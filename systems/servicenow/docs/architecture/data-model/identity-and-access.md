@@ -1,8 +1,8 @@
 # Data model: 主体とアクセス制御
 
-[data-model.md](../data-model.md) の一部。利用者・組織（会社・部署・場所）・グループ・ロール、ACL の規則、成り代わり、テナントの SSO、パスワード・MFA・セッションの表を定義する。振る舞い（主体の解決、評価の順序、出口ごとの規則、成り代わりの制限、SSO の対応付け）は [access-control.md](../access-control.md) を正とする。秘密の扱いは [security.md](../security.md) の 5・7 節。
+[data-model.md](../data-model.md) の一部。利用者・組織（会社・部署・場所）・グループ・ロール、ACL の規則、成り代わり、テナントの SSO、パスワード・MFA・セッションの表を定義する。振る舞い（主体の解決、評価の順序、出口ごとの規則、成り代わりの制限、SSO の対応付け）は [access-control.md](../access-control.md) を正とする。シークレットの扱いは [security.md](../security.md) の 5・7 節。
 
-- 利用者はテナントの中に持つ。同じ人が本番と開発のテナントに居れば、別の行になる（[access-control.md](../access-control.md) の 3.1 節）。テナントの外のアカウントの表は持たない。
+- 利用者はテナントの中に持つ。同じ人が本番と開発のテナントに居れば、別の行になる（[access-control.md](../access-control.md) の 3.1 節）。テナント外のアカウントの表は持たない。
 - **ドメインの分離（1 つのテナントの中で会社ごとにデータを分ける仕組み）は持たない。** 子会社ごとに分けたいときは別のテナントにするか、`company` と ACL の条件（`me.company`）で絞る（[ADR-0002](../../decisions/0002-tenancy-and-isolation.md)）。
 - `acl_version` を上げる変更（ロール・所属・利用者の属性・ACL）は、同じトランザクションで `tenant_meta.acl_version` を 1 上げる（[platform-metadata.md](platform-metadata.md) の 2.2 節）。
 
@@ -168,18 +168,18 @@ erDiagram
 | `mobile_phone` | `text` | NULL | — | PII。MVP では持つだけ（SMS・音声の呼び出しは後） |
 | `source` | `text` | NOT NULL | `'manual'` | `manual`・`hr_import`・`sso_jit`・`system` |
 | `break_glass` | `boolean` | NOT NULL | `false` | 非常用の管理者（テナントに 2 人まで） |
-| `pseudonymized_at` | `timestamptz` | NULL | — | 個人の削除の請求で仮名化した時刻（[security.md](../security.md) の 9.2 節） |
+| `pseudonymized_at` | `timestamptz` | NULL | — | 個人の削除請求で仮名化した時刻（[security.md](../security.md) の 9.2 節） |
 | `ext` | `jsonb` | NOT NULL | `'{}'` | |
 | レコードの共通の列 | | | | |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, lower(user_name))`。FK `(tenant_id, company_id)` → `company`、`department_id` → `department`、`location_id` → `location`、`manager_id` → `user`、`default_group_id` → `group`。
 - 索引：`(tenant_id, lower(email))` — メールの差出人の照合（有効な人だけ。同じアドレスが 2 人なら照合しない）、SSO の対応付け（無効の人も探す）。`(tenant_id, manager_id)` — 上長の 3 段のたどり（他人のための申請）、`escalate` の承認。`(tenant_id, department_id)`・`(tenant_id, company_id)` — `audience` とレポート。
-- CHECK：`kind IN ('human','integration')`、`NOT break_glass OR kind = 'human'`、`language IN ('ja','en')`。`break_glass` の人数（2 人まで）は保存の時にアプリで数える。
-- 保持：テナント。削除の請求では行を消さず仮名化する（参照を残す）。S1 の量：約 100 万行（1 行 1 KB）。
+- CHECK：`kind IN ('human','integration')`、`NOT break_glass OR kind = 'human'`、`language IN ('ja','en')`。`break_glass` の人数（2 人まで）は保存時にアプリで数える。
+- 保持：テナント。削除請求では行を消さず仮名化する（参照を残す）。S1 の量：約 100 万行（1 行 1 KB）。
 
 ### 2.2 `company`・`department`・`location`
 
-利用者の組織の属性の参照先（人事のシステムから取り込む）。2026-09-28 の統合で最小の形で定義した（[access-control.md](../access-control.md) の 3.1 節の `company_id`・`department_id`・`location_id` の参照先）。どれも専用の表で、`ext` を持つ。
+利用者の組織の属性の参照先（人事のシステムから取り込む）。2026-09-28 の統合で最小構成で定義した（[access-control.md](../access-control.md) の 3.1 節の `company_id`・`department_id`・`location_id` の参照先）。どれも専用の表で、`ext` を持つ。
 
 | 表 | 列 |
 | --- | --- |
@@ -243,8 +243,8 @@ erDiagram
 | `tenant_id` | `uuid` | NULL | — | |
 | `name` | `text` | NOT NULL | — | 組み込み：`requester`・`agent`・`agent_admin`・`change_manager`・`approver`・`knowledge_admin`・`catalog_admin`・`cmdb_admin`・`sla_admin`・`auditor`・`impersonator`・`acl_admin`・`tenant_admin`・`major_incident_manager`・`problem_manager`。テナントは `c_` で始める |
 | `description` | `text` | NULL | — | |
-| `contains` | `uuid[]` | NOT NULL | `'{}'` | 含むロール（→ `role`）。深さ 5 まで、循環なし（保存の時に検査） |
-| `elevated` | `boolean` | NOT NULL | `false` | 昇格が要る（`acl_admin`・`impersonator`） |
+| `contains` | `uuid[]` | NOT NULL | `'{}'` | 含むロール（→ `role`）。深さ 5 まで、循環なし（保存時に検査） |
+| `elevated` | `boolean` | NOT NULL | `false` | 昇格が必要（`acl_admin`・`impersonator`） |
 | `assignable_by` | `uuid[]` | NOT NULL | `'{}'` | 付けられるロール。空は `acl_admin` だけ |
 | メタデータの共通の列 | | | | |
 
@@ -267,7 +267,7 @@ erDiagram
 
 ## 4. `acl_rule`
 
-ACL の規則。組み込みは NULL の行（`deny_unless` の組み込みは無効にできない）。テナントの行は、追加の規則か、組み込みの規則の無効の印（`disables_rule_id`）。定義元：[access-control.md](../access-control.md) の 4.1 節。
+ACL の規則。組み込みは NULL の行（`deny_unless` の組み込みは無効にできない）。テナントの行は、追加の規則か、組み込みの規則の無効フラグ（`disables_rule_id`）。定義元：[access-control.md](../access-control.md) の 4.1 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -279,15 +279,15 @@ ACL の規則。組み込みは NULL の行（`deny_unless` の組み込みは�
 | `operation` | `text` | NOT NULL | — | `create`・`read`・`write`・`delete` |
 | `effect` | `text` | NOT NULL | — | `allow_if`・`deny_unless` |
 | `roles` | `uuid[]` | NOT NULL | `'{}'` | どれか 1 つを持てば満たす。空はロールを問わない |
-| `condition` | `jsonb` | NULL | — | 式の木。SQL の述語にコンパイルできる形だけ（保存の時に検査） |
+| `condition` | `jsonb` | NULL | — | 式のツリー。SQL の述語にコンパイルできる形だけ（保存時に検査） |
 | `admin_override` | `boolean` | NOT NULL | — | 既定は `allow_if` で真、`deny_unless` で偽 |
-| `disables_rule_id` | `uuid` | NULL | — | 無効の印の行のとき、無効にする組み込みの規則（→ `acl_rule`） |
+| `disables_rule_id` | `uuid` | NULL | — | 無効フラグの行のとき、無効にする組み込みの規則（→ `acl_rule`） |
 | `active` | `boolean` | NOT NULL | `true` | |
 | メタデータの共通の列 | | | | |
 
 - キー：PK `(id)`。UK `(tenant_id, disables_rule_id) WHERE disables_rule_id IS NOT NULL`。FK `table_id` → `dict_table(id)`、`field_id` → `dict_field(id)`、`disables_rule_id` → `acl_rule(id)`（`check_shared_ref()`。無効の先は NULL の行）。
 - 索引：`(tenant_id, table_id, operation) WHERE active` — コンパイル済みの規則の組み立て（`(tenant_id, meta_version, table_id, op)` のキャッシュの元）。
-- CHECK：`(field_scope = 'field') = (field_id IS NOT NULL)`、`table_id IS NOT NULL OR tenant_id IS NULL`、`disables_rule_id IS NULL OR tenant_id IS NOT NULL`。組み込みの `deny_unless` を指す無効の印は、トリガーで拒む。
+- CHECK：`(field_scope = 'field') = (field_id IS NOT NULL)`、`table_id IS NOT NULL OR tenant_id IS NULL`、`disables_rule_id IS NULL OR tenant_id IS NOT NULL`。組み込みの `deny_unless` を指す無効フラグは、トリガーで拒否する。
 - 上限：1 テーブル・操作ごとに 50 の規則（仮。E3 の計測）。
 - 保持：メタデータ。S1 の量：組み込み 約 400 行、テナントの行は全体で数万行。
 
@@ -295,7 +295,7 @@ ACL の規則。組み込みは NULL の行（`deny_unless` の組み込みは�
 
 ### 5.1 `impersonation_session`
 
-テナントの中の成り代わり（運用者は使わない）。定義元：[access-control.md](../access-control.md) の 8 節。
+テナント内の成り代わり（運用者は使わない）。定義元：[access-control.md](../access-control.md) の 8 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -331,8 +331,8 @@ ACL の規則。組み込みは NULL の行（`deny_unless` の組み込みは�
 | `saml_certificates` | `jsonb` | NULL | — | 署名の証明書の配列（切り替えのため複数） |
 | `oidc_issuer`・`oidc_client_id`・`oidc_jwks_url` | `text` | NULL | — | |
 | `oidc_client_secret_ciphertext` | `bytea` | NULL | — | テナントの DEK で暗号化（[security.md](../security.md) の 5.2 節） |
-| `email_domains` | `text[]` | NOT NULL | `'{}'` | ログインの画面の IdP の選択とメールの一致の条件 |
-| `jit` | `boolean` | NOT NULL | `false` | 自動の作成 |
+| `email_domains` | `text[]` | NOT NULL | `'{}'` | ログイン画面の IdP の選択とメールの一致の条件 |
+| `jit` | `boolean` | NOT NULL | `false` | 自動作成 |
 | `attribute_map`・`group_map` | `jsonb` | NOT NULL | `'{}'` | ロールは直接付けない（グループを通す） |
 | `idp_initiated_allowed` | `boolean` | NOT NULL | `false` | IdP 起点を受けるか |
 | `enabled` | `boolean` | NOT NULL | `true` | |
@@ -379,7 +379,7 @@ IdP の主体と利用者の対応。定義元：同じ文書の 9.1・9.2 節�
 
 ### 6.4 `domain_verification`
 
-SSO の対応付けに使うメールのドメインの確認（DNS の TXT）。定義元：同じ文書の 9.2 節。
+SSO の対応付けに使うメールのドメイン確認（DNS の TXT）。定義元：同じ文書の 9.2 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -388,7 +388,7 @@ SSO の対応付けに使うメールのドメインの確認（DNS の TXT）�
 | `domain` | `text` | NOT NULL | — | 小文字、A ラベル |
 | `txt_token` | `text` | NOT NULL | — | 置いてもらう TXT の値（乱数） |
 | `state` | `text` | NOT NULL | `'pending'` | `pending`・`verified`・`failed`・`revoked` |
-| `verified_at`・`last_checked_at` | `timestamptz` | NULL | — | 確認済みのドメインは毎日確かめ直す |
+| `verified_at`・`last_checked_at` | `timestamptz` | NULL | — | 確認済みのドメインは毎日確認し直す |
 | `created_at`・`created_by` | | | | |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, domain)`。
@@ -396,7 +396,7 @@ SSO の対応付けに使うメールのドメインの確認（DNS の TXT）�
 
 ### 6.5 `saml_assertion_seen`
 
-SAML のアサーションの ID の再利用の検出（Valkey と二重に持つ）。2026-09-28 の統合で最小の形で定義した（[access-control.md](../access-control.md) の 9.1 節の「ID は有効期間まで Valkey と DB に持つ」）。
+SAML のアサーションの ID の再利用の検出（Valkey と二重に持つ）。2026-09-28 の統合で最小構成で定義した（[access-control.md](../access-control.md) の 9.1 節の「ID は有効期間まで Valkey と DB に持つ」）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -405,12 +405,12 @@ SAML のアサーションの ID の再利用の検出（Valkey と二重に持�
 | `assertion_id` | `text` | NOT NULL | — | |
 | `expires_at` | `timestamptz` | NOT NULL | — | `NotOnOrAfter` ＋ 時計のずれ 3 分 |
 
-- キー：PK `(tenant_id, idp_id, assertion_id)`。挿入の一意の違反を再利用として拒む。
+- キー：PK `(tenant_id, idp_id, assertion_id)`。挿入の一意の違反を再利用として拒否する。
 - 保持：`expires_at` まで。1 時間ごとのジョブで消す。S1 の量：同時に数万行。
 
 ### 6.6 `user_credential`・`user_mfa_factor`
 
-パスワードと MFA（`break_glass` の人と、SSO のないテナントの人）。2026-09-28 の統合で最小の形で定義した（[security.md](../security.md) の 7 節）。
+パスワードと MFA（`break_glass` の人と、SSO のないテナントの人）。2026-09-28 の統合で最小構成で定義した（[security.md](../security.md) の 7 節）。
 
 | 表 | 列 |
 | --- | --- |
@@ -443,6 +443,6 @@ SAML のアサーションの ID の再利用の検出（Valkey と二重に持�
 
 - キー：PK `(tenant_id, id)`。UK `(token_hash)`（テナントの解決の後に、そのテナントのコンテキストで引く）。FK `(tenant_id, user_id)` → `user`。
 - 索引：`(tenant_id, user_id) WHERE revoked_at IS NULL` — 利用者の無効化・ロックでの一括の取り消し。`(expires_at)` — 期限切れの掃除。
-- 保持：期限切れ・取り消しの後 30 日で消す。S1 の量：同時に約 10 万行。
+- 保持：期限切れ・取り消し後 30 日で消す。S1 の量：同時に約 10 万行。
 
-> 2026-12-24 の注記：前は、Valkey に写しを持っていた。取り消したときに写しを消す決まりがなく、消しても、消す前に DB を読んだ要求が古い写しを書き戻す。なくした端末のセッションが、取り消した後も使えた。要求はどれも始めに DB を読むので、写しをやめても往復は増えない。
+> 2026-12-24 の注記：前は、Valkey にキャッシュを持っていた。取り消したときにコピーを消す決まりがなく、消しても、消す前に DB を読んだ要求が古いコピーを書き戻す。なくした端末のセッションが、取り消した後も使えた。要求はどれも始めに DB を読むので、コピーをやめても往復は増えない。

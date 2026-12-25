@@ -91,12 +91,12 @@ erDiagram
 
 ### audit_events
 
-テナントの監査（ADR-0054）。操作と同じトランザクションで追記する。差分に秘密を入れない。
+テナントの監査（ADR-0054）。操作と同じトランザクションで追記する。差分にシークレットを入れない。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NO | | |
-| `id` | `uuid` | NO | `uuidv7()` | パーティションの鍵 |
+| `id` | `uuid` | NO | `uuidv7()` | パーティションキー |
 | `occurred_at` | `timestamptz` | NO | `now()` | |
 | `actor_type` | `text` | NO | | `member`・`client`・`operator`・`system` |
 | `actor_id` | `text` | NO | | `member_user_id`、`client_id`、運用者の ID |
@@ -107,17 +107,17 @@ erDiagram
 | `ip` | `inet` | YES | | |
 | `user_agent` | `text` | YES | | |
 | `request_id` | `text` | YES | | |
-| `diff` | `jsonb` | YES | | 変更の前後。秘密は「変更した」とだけ書く |
-| `prev_hash` | `bytea` | YES | | ハッシュの連鎖。Relay が log-archive へ送るときに埋める |
+| `diff` | `jsonb` | YES | | 変更の前後。シークレットは「変更した」とだけ書く |
+| `prev_hash` | `bytea` | YES | | ハッシュチェーン。Relay が log-archive へ送るときに埋める |
 
 - 主キー：`(tenant_id, id)`。
 - 分割：`RANGE (id)` で 1 か月ごと。
 
-  > 2026-09-28 の統合：旧い定義の `PARTITION BY RANGE (occurred_at)` は、主キー `(tenant_id, id)` が分割の鍵を含まず、PostgreSQL で作れない。UUIDv7 の `id` の範囲で切る形にした（[data-model.md](../data-model.md) の 2.8 節）。
+  > 2026-09-28 の統合：旧い定義の `PARTITION BY RANGE (occurred_at)` は、主キー `(tenant_id, id)` がパーティションキーを含まず、PostgreSQL で作れない。UUIDv7 の `id` の範囲で切る形にした（[data-model.md](../data-model.md) の 2.8 節）。
 
 - 索引：`(tenant_id, id)`（主キー。新しい順の一覧）、`(tenant_id, target_type, target_id, id)`（対象ごとの履歴）、`(tenant_id, actor_id, id)`（行為者ごと）。
 - 書き込み：各サービスは INSERT だけ。UPDATE・DELETE の権限をアプリのロールに与えない。`prev_hash` の設定は、`relay` が呼ぶ関数だけ（所有者は `tenant_resolver`。[data-model.md](../data-model.md) の 2.3 節）。
-- 保持：DB に 1 年。log-archive にあることを確かめてから、1 年より古いパーティションを `DROP`。テナントの管理者が見られるのは 90 日。log-archive は 7 年（法務の L5 で確定）。
+- 保持：DB に 1 年。log-archive にあることを確認してから、1 年より古いパーティションを `DROP`。テナントの管理者が見られるのは 90 日。log-archive は 7 年（法務の L5 で確定）。
 - S1 の規模：1 日 数万行、1 年で約 20 GB。
 
 ### platform_audit_events
@@ -161,7 +161,7 @@ erDiagram
 - 索引：`(tenant_id, expires_at) WHERE revoked_at IS NULL`（有効な許可の確認）。
 - 保持：期限から 1 年。
 
-> 2026-09-28 の統合：旧い定義の `granted_by uuid` は、管理者が管理用のテナントのユーザーなので `text`（`member_user_id`）にした（[data-model.md](../data-model.md) の 2.4 節）。
+> 2026-09-28 の統合：旧い定義の `granted_by uuid` は、管理者が管理用テナントのユーザーなので `text`（`member_user_id`）にした（[data-model.md](../data-model.md) の 2.4 節）。
 
 ### legal_holds
 
@@ -177,7 +177,7 @@ erDiagram
 | `released_at` | `timestamptz` | YES | | |
 
 - 主キー：`(id)`。外部キー：`tenant_id` → `tenants (id)`（テナントの行はホールドの間は消えない）。
-- 索引：`(tenant_id) WHERE released_at IS NULL`（保持のジョブがテナントごとに確かめる）。
+- 索引：`(tenant_id) WHERE released_at IS NULL`（保持期間のジョブがテナントごとに確認する）。
 - 保持：解除から 7 年。
 
 ### dr_replay_runs
@@ -187,7 +187,7 @@ DR の後の、失った範囲のやり直しの記録（ADR-0060）。テナン
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NO | `uuidv7()` | |
-| `window_start`、`window_end` | `timestamptz` | NO | | 失った範囲。Auth も読む（使用の時刻がこの範囲に入るリフレッシュトークンに、猶予の時間の上限を当てない。[authentication-flows.md](../authentication-flows.md) の 7.2 節） |
+| `window_start`、`window_end` | `timestamptz` | NO | | 失った範囲。Auth も読む（使用の時刻がこの範囲に入るリフレッシュトークンに、猶予の時間上限を適用しない。[authentication-flows.md](../authentication-flows.md) の 7.2 節） |
 | `source` | `text` | NO | | `audit_archive`・`auth_event_archive`・`snapshot` |
 | `extracted_count` | `integer` | NO | `0` | |
 | `replayed_count` | `integer` | NO | `0` | |
@@ -200,23 +200,23 @@ DR の後の、失った範囲のやり直しの記録（ADR-0060）。テナン
 
 ## 3. outbox
 
-非同期の連携の出口（ADR-0005）。テナントの外（Relay が全テナントの行を読む）。事象の種類と本文の形は [stores.md](stores.md) の 5 節。
+非同期の連携の出口（ADR-0005）。テナントの外（Relay が全テナントの行を読む）。イベントの種類と本文の形式は [stores.md](stores.md) の 5 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NO | `uuidv7()` | |
-| `tenant_id` | `uuid` | YES | | プラットフォームの事象は NULL |
+| `tenant_id` | `uuid` | YES | | プラットフォームのイベントは NULL |
 | `topic` | `text` | NO | | 例：`log_event`、`session.ended`、`jwks.changed`、`tenant.config_changed` |
-| `payload` | `jsonb` | NO | | ID と種類だけ。秘密を入れない |
+| `payload` | `jsonb` | NO | | ID と種類だけ。シークレットを入れない |
 | `trace_context` | `text` | YES | | W3C `traceparent`（[observability.md](../observability.md) の 2.2 節） |
 | `created_at` | `timestamptz` | NO | `now()` | |
 | `relayed_at` | `timestamptz` | YES | | |
 
-- 主キー：`(created_at, id)`。分割：`RANGE (created_at)` で 1 日ごと（冪等の一意の制約を持たないので、時刻で切る）。
+- 主キー：`(created_at, id)`。分割：`RANGE (created_at)` で 1 日ごと（冪等の一意制約を持たないので、時刻で切る）。
 - 索引：`(created_at) WHERE relayed_at IS NULL`（Relay の読み取り。最古の未送が 30 秒を超えたら呼び出す）。
 - 書き込み：各サービスは業務のトランザクションの中で、自分のテナントの行だけを入れる（`WITH CHECK (tenant_id = current_setting('app.tenant_id')::uuid OR tenant_id IS NULL AND current_user = 'platform')` の形のポリシーを、INSERT のためだけに持つ）。`relay` は SELECT と `relayed_at` の UPDATE だけ。
-- 保持：すべての行が `relayed_at` を持つ日のパーティションを、2 日後に `DROP`。
-- S1 の規模：ピーク 約 6,000 行/秒（ログの事象が大半）、1 日 約 2 億行。
+- 保持：すべての行が `relayed_at` を持つ日のパーティションを 2 日後に `DROP`。
+- S1 の規模：ピーク 約 6,000 行/秒（ログのイベントが大半）、1 日 約 2 億行。
 
 ## 4. 管理の経路とダッシュボード
 
@@ -236,7 +236,7 @@ DR の後の、失った範囲のやり直しの記録（ADR-0060）。テナン
 | `approved_by` | `text` | NO | | |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
-- 主キー：`(id)`。一意：`(tenant_id, limit_name)`（期限切れの行は日次のジョブが消すので、有効な上書きは 1 つ）。
+- 主キー：`(id)`。一意：`(tenant_id, limit_name)`（期限切れの行は日次ジョブが消すので、有効な上書きは 1 つ）。
 - 変更はプラットフォームの監査に残す。全タスクが設定のバージョンと一緒に読む。
 - S1 の規模：数百行。
 
@@ -254,7 +254,7 @@ Management API の廃止の予定。本システムの設定（テナントに�
 
 ### break_glass_tokens
 
-運用者の非常用のトークンの発行の記録（ADR-0037）。トークンは保存しない。
+運用者の非常用トークンの発行記録（ADR-0037）。トークンは保存しない。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -275,7 +275,7 @@ Management API の廃止の予定。本システムの設定（テナントに�
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `member_user_id` | `text` | NO | | 管理用のテナントの `sub` |
+| `member_user_id` | `text` | NO | | 管理用テナントの `sub` |
 | `locale` | `text` | YES | | |
 | `last_tenant_id` | `uuid` | YES | | |
 | `saved_filters` | `jsonb` | NO | `'{}'` | |

@@ -1,6 +1,6 @@
 # Data model: カレンダーの同期
 
-取り込む iCal のアドレス、取り込んだ区間、外部との食い違い、書き出しのアドレス、ホストの申告の外部の泊。振る舞いは [calendar-sync.md](../calendar-sync.md)、方針は [ADR-0021](../../decisions/0021-ical-import-pipeline-and-safety.md)・[ADR-0022](../../decisions/0022-ical-conflict-clipping-and-reevaluation.md)・[ADR-0023](../../decisions/0023-ical-export-secret-url-and-contents.md)。iCal の本文の形は [stores.md](stores.md) の 6 節。規約は [data-model.md](../data-model.md) の 3 節。
+取り込む iCal のアドレス、取り込んだ区間、外部との食い違い、書き出しのアドレス、ホストの申告の外部の宿泊。振る舞いは [calendar-sync.md](../calendar-sync.md)、方針は [ADR-0021](../../decisions/0021-ical-import-pipeline-and-safety.md)・[ADR-0022](../../decisions/0022-ical-conflict-clipping-and-reevaluation.md)・[ADR-0023](../../decisions/0023-ical-export-secret-url-and-contents.md)。iCal の本文の形式は [stores.md](stores.md) の 6 節。規約は [data-model.md](../data-model.md) の 3 節。
 
 - どの表も core にあり、`ical-sync` が書く（`external_stay_declarations` はホストの画面と `partner-api` も、`availability` の関数を通して書く）。
 - `ical-fetcher` は本体の DB に接続しない。読み取った区間を SQS の `ical-apply`（FIFO、グループ `listing_id`）に入れ、`ical-sync` が `applyIcalSnapshot` で 1 つのトランザクションで書く。
@@ -76,7 +76,7 @@ erDiagram
     }
 ```
 
-- `ical_intervals ||--o{ stay_claims`：区間は排他の制約で切り取られ、0 個（全部が他の行と重なる）から複数の片になる。
+- `ical_intervals ||--o{ stay_claims`：区間は排他制約で切り取られ、0 個（すべてが他の行と重なる）から複数の片になる。
 - `stay_claims ||--o{ calendar_conflicts`：重なった相手の行ごとに 1 行。
 - `listings ||--o{ ical_exports`：作り直すと古い行に `revoked_at` を書く。有効な行は 1 つ（部分一意）。
 
@@ -100,7 +100,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `listing_id` | `uuid` | NOT NULL | — | |
-| `host_account_id` | `uuid` | NOT NULL | — | RLS のための写し |
+| `host_account_id` | `uuid` | NOT NULL | — | RLS のためのコピー |
 | `url_ct` | `bytea` | NOT NULL | — | アドレスの暗号文（`kms-pms-secrets`、文脈 `purpose = ical-url`。D-30） |
 | `url_display` | `text` | NOT NULL | — | 画面に出す先頭と末尾（例 `https://cal.example…/x.ics`） |
 | `url_host_hash` | `bytea` | NOT NULL | — | 名前解決の先のホスト名の HMAC（相手ごとの上限とログ） |
@@ -109,12 +109,12 @@ erDiagram
 | `etag` | `text` | NULL | — | 前回の `ETag` |
 | `last_modified` | `text` | NULL | — | 前回の `Last-Modified` |
 | `content_hash` | `bytea` | NULL | — | 最後に書いた本文の SHA-256 |
-| `pending_hash` | `bytea` | NULL | — | 急な消失の確かめの間の本文のハッシュ |
+| `pending_hash` | `bytea` | NULL | — | 急な消失の確認の間の本文のハッシュ |
 | `pending_since` | `timestamptz` | NULL | — | |
-| `next_fetch_at` | `timestamptz` | NOT NULL | — | 15 分（失敗の後は 4 時間まで倍） |
+| `next_fetch_at` | `timestamptz` | NOT NULL | — | 15 分（失敗後は 4 時間まで倍） |
 | `last_fetched_at` | `timestamptz` | NULL | — | |
 | `last_success_at` | `timestamptz` | NULL | — | 画面に出す |
-| `last_applied_fetched_at` | `timestamptz` | NULL | — | 書き込みに使った取得の時刻 |
+| `last_applied_fetched_at` | `timestamptz` | NULL | — | 書き込みに使った取得時刻 |
 | `consecutive_failures` | `smallint` | NOT NULL | `0` | |
 | `last_failure_code` | `text` | NULL | — | `blocked`・`timeout`・`too_large`・`malformed_calendar`・`too_many_intervals`・`http_<code>` |
 | `blocked_count` | `smallint` | NOT NULL | `0` | 宛先の検査の拒否の数（3 で `disabled`） |
@@ -139,9 +139,9 @@ erDiagram
 | `id` | `uuid` | NOT NULL | `uuidv7()` | `stay_claims.source_ref` が指す |
 | `feed_id` | `uuid` | NOT NULL | — | |
 | `listing_id` | `uuid` | NOT NULL | — | |
-| `host_account_id` | `uuid` | NOT NULL | — | RLS のための写し |
-| `nights` | `daterange` | NOT NULL | — | 予定の泊の和（`external_reservation` は準備の日で触れ合う予定もまとめる） |
-| `prep_nights` | `smallint` | NOT NULL | `0` | `external_reservation` のときのリスティングの準備の日。区間の最後の片の `stay_claims.prep_nights` になる |
+| `host_account_id` | `uuid` | NOT NULL | — | RLS のためのコピー |
+| `nights` | `daterange` | NOT NULL | — | 予定の泊の和（`external_reservation` は準備日で触れ合う予定もまとめる） |
+| `prep_nights` | `smallint` | NOT NULL | `0` | `external_reservation` のときのリスティングの準備日。区間の最後の片の `stay_claims.prep_nights` になる |
 | `event_key_hashes` | `bytea[]` | NOT NULL | — | 元の予定の鍵 `(UID, RECURRENCE-ID)` のハッシュ（ホストの画面で区間の元を示す） |
 | `status` | `text` | NOT NULL | `'active'` | `active`・`removed` |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -161,7 +161,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `listing_id` | `uuid` | NOT NULL | — | |
-| `host_account_id` | `uuid` | NOT NULL | — | RLS のための写し |
+| `host_account_id` | `uuid` | NOT NULL | — | RLS のためのコピー |
 | `source_kind` | `text` | NOT NULL | — | `ical`・`pms` |
 | `feed_id` | `uuid` | NULL | — | `ical` のとき |
 | `ical_interval_id` | `uuid` | NULL | — | `ical` のとき |
@@ -174,7 +174,7 @@ erDiagram
 | `reservation_id` | `uuid` | NULL | — | 相手が予約の行のとき |
 | `severity` | `text` | NOT NULL | — | `possible_echo`・`double_booking`・`pending`・`request_overlap`・`covered`・`external_double_booking`（DT-ICS-001） |
 | `status` | `text` | NOT NULL | `'open'` | `open`・`acknowledged`・`resolved_external_removed`・`resolved_claim_released`・`resolved_feed_removed` |
-| `notified_at` | `timestamptz` | NULL | — | ホストへの知らせ（`double_booking` は 5 分以内） |
+| `notified_at` | `timestamptz` | NULL | — | ホストへの通知（`double_booking` は 5 分以内） |
 | `acknowledged_by` | `uuid` | NULL | — | |
 | `acknowledged_at` | `timestamptz` | NULL | — | |
 | `resolved_at` | `timestamptz` | NULL | — | |
@@ -185,7 +185,7 @@ erDiagram
 - 索引：`(listing_id, status)` — ホストの画面。`(status, severity, check_in) WHERE status IN ('open','acknowledged')` — 運用の待ち行列。`(reservation_id) WHERE reservation_id IS NOT NULL` — 予約の確定・取り消しでの深刻さの書き直し。
 - CHECK：`source_kind IN (...)`、`severity IN (...)`、`status IN (...)`、`(source_kind = 'ical') = (feed_id IS NOT NULL AND ical_interval_id IS NOT NULL)`、`(source_kind = 'pms') = (pms_app_id IS NOT NULL)`、`status NOT LIKE 'resolved_%' OR resolved_at IS NOT NULL`。
 - RLS：ホストのアカウント。サービス：`ical-sync`、`availability`（PMS の経路）、`ops-api`（運用の待ち行列）。ゲストに出さない。区分：P（予約の ID を含む）。
-- 保持：閉じてから 2 年（外部との二重の予約の調べ）。S1 の量：1 日 300 行（`covered` を含む。初期見積もり）。
+- 保持：閉じてから 2 年（外部との二重予約の調査）。S1 の量：1 日 300 行（`covered` を含む。初期見積もり）。
 
 ### 3.4 `ical_exports`
 
@@ -195,29 +195,29 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `listing_id` | `uuid` | NOT NULL | — | |
-| `host_account_id` | `uuid` | NOT NULL | — | RLS のための写し |
+| `host_account_id` | `uuid` | NOT NULL | — | RLS のためのコピー |
 | `token_hash` | `bytea` | NOT NULL | — | 160 ビットのトークンの SHA-256 |
 | `created_by` | `uuid` | NOT NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `revoked_at` | `timestamptz` | NULL | — | 作り直しで古いアドレスは 404 |
 | `last_used_at` | `timestamptz` | NULL | — | |
-| `daily_count_day` | `date` | NULL | — | 1 日の要求の数えの日（UTC） |
-| `daily_request_count` | `integer` | NOT NULL | `0` | 前の 7 日の平均の 10 倍で知らせる。IP は記録しない |
+| `daily_count_day` | `date` | NULL | — | 1 日の要求のカウントの日（UTC） |
+| `daily_request_count` | `integer` | NOT NULL | `0` | 前の 7 日の平均の 10 倍で通知する。IP は記録しない |
 | `rendered_calendar_version` | `bigint` | NULL | — | S3 の `ical-exports/<listing_id>/<calendar_version>.ics` のバージョン |
 
 - キー：PK `(id)`。UK `(token_hash)`。部分 UK `(listing_id) WHERE revoked_at IS NULL`。
-- RLS：ホストのアカウント（`owner`・`full`・`calendar_and_reservations`）。書き出しの配信は `ical-sync` の役割が `token_hash` で引く。区分：S（トークン）・O。
+- RLS：ホストのアカウント（`owner`・`full`・`calendar_and_reservations`）。書き出しの配信は `ical-sync` のロールが `token_hash` で引く。区分：S（トークン）・O。
 - 保持：作り直しから 90 日。S1 の量：10 万行。
 
 ### 3.5 `external_stay_declarations`
 
-ホストが申告した他の掲載先・直接の予約の泊。`stay_claims` に書かない（日を塞ぐには別にブロックする）。180 日の数えの入力（[regulatory-japan.md](regulatory-japan.md)）。定義元：同 7 節。
+ホストが申告した他の掲載先・直接の予約の泊。`stay_claims` に書かない（日を塞ぐには別にブロックする）。180 日のカウントの入力（[regulatory-japan.md](regulatory-japan.md)）。定義元：同 7 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `listing_id` | `uuid` | NOT NULL | — | |
-| `host_account_id` | `uuid` | NOT NULL | — | RLS のための写し |
+| `host_account_id` | `uuid` | NOT NULL | — | RLS のためのコピー |
 | `nights` | `daterange` | NOT NULL | — | |
 | `source` | `text` | NOT NULL | — | `other_platform`・`direct` |
 | `declared_by_type` | `text` | NOT NULL | — | `host_member`・`pms_app` |

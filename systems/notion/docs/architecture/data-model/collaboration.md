@@ -1,6 +1,6 @@
 # Data model: 共同編集（トランザクション・ページの seq・CRDT）
 
-変更の受け付けと順序付け、テキストの CRDT、冪等、衝突の記録。各シャード（`shardNNN`）に置く。配信の `outbox` は [operations.md](operations.md)、端末の側は [client.md](client.md) にある。
+変更の受け付けと順序付け、テキストの CRDT、冪等、衝突の記録。各シャード（`shardNNN`）に置く。配信の `outbox` は [operations.md](operations.md)、端末側は [client.md](client.md) にある。
 
 ## ER 図
 
@@ -12,7 +12,7 @@ erDiagram
   device_cursors ||--o{ page_ops : "device_id と tx_counter"
   members ||--o{ device_cursors : "端末の持ち主"
   blocks ||--o{ block_text_states : "テキストの欄ごと"
-  blocks ||--o{ text_slices : "今の持ち主"
+  blocks ||--o{ text_slices : "現在の持ち主"
   block_text_states ||--o{ text_slices : "インスタンスの範囲"
   page_ops ||--o{ sync_conflicts : "負けた操作"
   members ||--o{ sync_conflicts : "負けた側の人"
@@ -25,12 +25,12 @@ erDiagram
   page_ops {
     uuid workspace_id PK "テナント"
     uuid page_id PK "ページ"
-    bigint seq PK "ページの中の連番"
-    timestamptz committed_at PK "パーティションの鍵"
+    bigint seq PK "ページ内の連番"
+    timestamptz committed_at PK "パーティションキー"
     uuid tx_id "トランザクションの ID"
     uuid actor_id FK "members"
     uuid device_id "端末"
-    jsonb ops "当てた操作"
+    jsonb ops "適用した操作"
   }
   block_text_states {
     uuid workspace_id PK "テナント"
@@ -45,7 +45,7 @@ erDiagram
     uuid replica_id PK "文字の ID の前半"
     bigint counter_start PK "範囲の先頭"
     bigint counter_end "範囲の末尾"
-    uuid block_id FK "今の持ち主"
+    uuid block_id FK "現在の持ち主"
   }
   device_cursors {
     uuid workspace_id PK "テナント"
@@ -56,7 +56,7 @@ erDiagram
   sync_conflicts {
     uuid workspace_id PK "テナント"
     uuid id PK "UUIDv7"
-    timestamptz created_at PK "パーティションの鍵"
+    timestamptz created_at PK "パーティションキー"
     uuid member_id FK "負けた側"
     uuid page_id "ページ"
     text kind "overwritten または not_applied"
@@ -74,12 +74,12 @@ erDiagram
 
 ## page_seqs
 
-- 目的：ページごとの `seq` の採番。この行のロックが、ページの書き込みの直列化になる。ブロックの行（大きい JSON）と分け、更新の多い小さな行にする。
+- 目的：ページごとの `seq` の採番。この行ロックがページの書き込みの直列化になる。ブロックの行（大きい JSON）と分け、更新の多い小さな行にする。
 - 正：[collaboration.md](../collaboration.md) の 7 節、[ADR-0005](../../decisions/0005-transactions-as-unit-of-change.md)
-- `seq` を消費する変更：ページの中のブロック、そのページに置いた `database` ブロックのデータソースとビュー（`data_sources.page_id`・`views.page_id`）、ページのディスカッションとコメント。
+- `seq` を消費する変更：ページ内のブロック、そのページに置いた `database` ブロックのデータソースとビュー（`data_sources.page_id`・`views.page_id`）、ページのディスカッションとコメント。
 - 保存の設定：`fillfactor = 70`、`autovacuum_vacuum_scale_factor = 0.01`（[capacity.md](../capacity.md) の 3.1 節）。
 - 保持・削除：ページの物理削除で消す。
-- 規模（S1）：5,000 万行（ページの数）
+- 規模（S1）：5,000 万行（ページ数）
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -94,16 +94,16 @@ erDiagram
 
 ## page_ops
 
-- 目的：操作のログ。再接続時の差分の取得（`GET /pages/{id}/ops?after_seq=N`）、スナップショットの作成、更新の欄の元。
+- 目的：操作ログ。再接続時の差分取得（`GET /pages/{id}/ops?after_seq=N`）、スナップショットの作成、更新の欄の元。
 - 正：[collaboration.md](../collaboration.md) の 7・8・12 節
-- パーティション：`committed_at` の週ごとの範囲。30 日を過ぎたパーティションを、スナップショットに含まれることを確かめてから `DROP` する（[block-model.md](../block-model.md) の 8 節）。
+- パーティション：`committed_at` の週ごとの範囲。30 日を過ぎたパーティションを、スナップショットに含まれることを確認してから `DROP` する（[block-model.md](../block-model.md) の 8 節）。
 - 規模（S1）：30 日で約 26 億行、約 250 GB（[capacity.md](../capacity.md) の 1.2 節）
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `workspace_id` | uuid | NO | | |
 | `page_id` | uuid | NO | | |
-| `seq` | bigint | NO | | ページの中の連番 |
+| `seq` | bigint | NO | | ページ内の連番 |
 | `committed_at` | timestamptz | NO | `now()` | サーバーの確定の時刻。履歴の並びの鍵 |
 | `tx_id` | uuid | NO | | トランザクションの ID（クライアントが作る）。複数のページに触れたら、各ページの行が同じ値を持つ |
 | `actor_id` | uuid | NO | | `members.id`（人・連携） |
@@ -111,18 +111,18 @@ erDiagram
 | `tx_counter` | bigint | YES | | 端末ごとの連番 |
 | `via` | text | NO | `'editor'` | `editor` / `api` / `mcp` / `import` / `system` |
 | `via_client` | text | YES | | `via = mcp` のときのクライアント名。「〇〇（AI エージェント）経由」の表示（[api-and-integrations.md](../api-and-integrations.md) の 8.1 節） |
-| `ops` | jsonb | NO | | このページに当てた操作（下の「トランザクションと操作の形」。当てなかった操作には印を付ける） |
+| `ops` | jsonb | NO | | このページに適用した操作（下の「トランザクションと操作の形式」。適用しなかった操作には印を付ける） |
 | `client_created_at` | timestamptz | YES | | クライアントの作成時刻。表示用で、並びには使わない |
 
-- PK `(workspace_id, page_id, seq, committed_at)`。パーティションの鍵を PK に含める必要があるため、`(workspace_id, page_id, seq)` の一意は DB でなく `page_seqs` の採番で保証する（1 節）。
-- 索引：PK が差分の取得（`page_id` と `seq > N`）に使える。パーティションを刈れないので、全パーティション（5〜6 個）を引く。
+- PK `(workspace_id, page_id, seq, committed_at)`。パーティションキーを PK に含める必要があるため、`(workspace_id, page_id, seq)` の一意は DB でなく `page_seqs` の採番で保証する（1 節）。
+- 索引：PK が差分取得（`page_id` と `seq > N`）に使える。パーティションを刈れないので、全パーティション（5〜6 個）を引く。
 - `(workspace_id, tx_id)`：取り消しと、衝突の記録からの参照。
 
 ## block_text_states
 
-- 目的：ブロックのテキストの CRDT の状態（Fugue の列＋Peritext の書式、墓標の run）。読み取り用に展開したリッチテキストは `blocks.properties` にあり、同じトランザクションで書く。
+- 目的：ブロックのテキストの CRDT の状態（Fugue の列＋Peritext の書式、トゥームストーンの run）。読み取り用に展開したリッチテキストは `blocks.properties` にあり、同じトランザクションで書く。
 - 正：[collaboration.md](../collaboration.md) の 5 節、[ADR-0010](../../decisions/0010-text-crdt-with-server-ordered-structure.md)
-- 保持・削除：ブロックの物理削除で消す。墓標は消さない。
+- 保持・削除：ブロックの物理削除で消す。トゥームストーンは消さない。
 - 規模（S1）：約 7 億行（テキストを持つブロック）、約 0.5 TB（見積もり。未計測）。1 行が 1MB を超えたら警告の指標
 
 | 列 | 型 | NULL | 既定 | 説明 |
@@ -130,9 +130,9 @@ erDiagram
 | `workspace_id` | uuid | NO | | |
 | `block_id` | uuid | NO | | `blocks.id` |
 | `field` | text | NO | | `title` / `caption` / 行のページのテキストのプロパティ ID |
-| `page_id` | uuid | NO | | `blocks.page_id` の写し。ページの一括の読み込み用 |
-| `state` | bytea | NO | | `packages/text-crdt` の直列化の形（run ごとに `(instance_id, replica_id, counter)` の範囲と文字、墓標、書式の印） |
-| `format_version` | smallint | NO | `1` | 直列化の形のバージョン |
+| `page_id` | uuid | NO | | `blocks.page_id` のコピー。ページの一括読み込み用 |
+| `state` | bytea | NO | | `packages/text-crdt` の直列化の形（run ごとに `(instance_id, replica_id, counter)` の範囲と文字、トゥームストーン、書式の印） |
+| `format_version` | smallint | NO | `1` | 直列化の形式のバージョン |
 | `lamport` | bigint | NO | `0` | 書式の排他的な値の比較に使う Lamport の時刻の最大 |
 | `size` | int | NO | | `state` のバイト数（指標） |
 | `updated_at` | timestamptz | NO | `now()` | |
@@ -142,7 +142,7 @@ erDiagram
 
 ## text_slices
 
-- 目的：「テキストのインスタンスと文字の ID の範囲 → 今それを持つブロック」の索引。分割・結合の後に届いたテキストの操作を、今の持ち主のブロックへ当てる。
+- 目的：「テキストのインスタンスと文字の ID の範囲 → 今それを持つブロック」の索引。分割・結合の後に届いたテキストの操作を、現在の持ち主のブロックへ適用する。
 - 正：[collaboration.md](../collaboration.md) の 5.3 節
 - 保持・削除：持ち主のブロックの物理削除で消す。
 - 規模（S1）：約 8 億行（テキストを持つブロック＋分割の数。見積もり）
@@ -154,7 +154,7 @@ erDiagram
 | `replica_id` | uuid | NO | | 文字の ID `(replica_id, counter)` の前半 |
 | `counter_start` | bigint | NO | | 範囲の先頭（含む） |
 | `counter_end` | bigint | NO | | 範囲の末尾（含む） |
-| `block_id` | uuid | NO | | 今の持ち主 |
+| `block_id` | uuid | NO | | 現在の持ち主 |
 | `field` | text | NO | `'title'` | 持ち主の欄 |
 | `updated_at` | timestamptz | NO | `now()` | |
 
@@ -174,7 +174,7 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `workspace_id` | uuid | NO | | |
-| `device_id` | uuid | NO | | 端末（アカウントのローカルの保存ごと）がはじめに作る UUIDv7 |
+| `device_id` | uuid | NO | | 端末（アカウントのローカル保存ごと）がはじめに作る UUIDv7 |
 | `member_id` | uuid | NO | | 持ち主。別のメンバーの `device_id` での送信は拒否する |
 | `max_tx_counter` | bigint | NO | `0` | 適用済みの最大 |
 | `updated_at` | timestamptz | NO | `now()` | |
@@ -184,7 +184,7 @@ erDiagram
 
 ## sync_conflicts
 
-- 目的：上書きされた値と、当てなかった操作の記録。負けた側に見せ、戻せるようにする。
+- 目的：上書きされた値と、適用しなかった操作の記録。負けた側に表示し、戻せるようにする。
 - 正：[collaboration.md](../collaboration.md) の 6・11.5 節、[ADR-0011](../../decisions/0011-structural-and-property-conflict-rules.md)
 - パーティション：`created_at` の週ごと。30 日を過ぎたパーティションを `DROP` する。
 - 規模（S1）：30 日で数百万行（見積もり）
@@ -194,11 +194,11 @@ erDiagram
 | `workspace_id` | uuid | NO | | |
 | `id` | uuid | NO | | UUIDv7 |
 | `created_at` | timestamptz | NO | `now()` | |
-| `member_id` | uuid | NO | | 負けた側（値を上書きされた、または操作を当てられなかった人） |
+| `member_id` | uuid | NO | | 負けた側（値を上書きされた、または操作を適用されなかった人） |
 | `page_id` | uuid | NO | | 表示するページ |
 | `tx_id` | uuid | NO | | 負けた操作のトランザクション |
-| `op_index` | int | NO | | トランザクションの中の位置 |
-| `kind` | text | NO | | `overwritten`（LWW で上書き）/ `not_applied`（当てなかった） |
+| `op_index` | int | NO | | トランザクション内の位置 |
+| `kind` | text | NO | | `overwritten`（LWW で上書き）/ `not_applied`（適用しなかった） |
 | `reason` | text | NO | | `lww` / `cycle` / `deleted_parent` / `in_trash`（ゴミ箱の中への、テキストの編集と挿入以外の操作） / `schema_mismatch` / `anchor_missing` / `not_adjacent`（結合の先がすぐ上にない）など |
 | `record_type` | text | NO | | `block` / `data_source` / `view` / `discussion` / `comment` |
 | `record_id` | uuid | NO | | |
@@ -211,9 +211,9 @@ erDiagram
 - CHECK `kind IN ('overwritten','not_applied')`。
 - 索引 `(workspace_id, member_id, page_id, created_at) WHERE resolved_at IS NULL`：ページを開いたときの「重なった変更 n 件」。
 
-## トランザクションと操作の形
+## トランザクションと操作の形式
 
-クライアントが送り（WebSocket か `POST /transactions`）、端末の `transaction_queue` に置く形。公開 API・MCP・インポートの書き込みも、この形に変換して同じ関数で当てる（[collaboration.md](../collaboration.md) の 4 節、[ADR-0005](../../decisions/0005-transactions-as-unit-of-change.md)）。
+クライアントが送り（WebSocket か `POST /transactions`）、端末の `transaction_queue` に置く形。公開 API・MCP・インポートの書き込みも、この形に変換して同じ関数で適用する（[collaboration.md](../collaboration.md) の 4 節、[ADR-0005](../../decisions/0005-transactions-as-unit-of-change.md)）。
 
 ```jsonc
 {
@@ -247,5 +247,5 @@ erDiagram
 | `record.create` / `record.delete` | `data_source`・`view`・`discussion`・`comment`・`comment_reaction` | 各表 |
 
 - 1 トランザクションは操作 1,000・本体 500KB まで（[block-model.md](../block-model.md) の 10 節）。
-- 応答は `{ "tx_id", "pages": [{ "page_id", "seq" }], "conflicts": [{ "op_index", "kind", "reason" }] }`。拒否は ADR-0005 の「まとめて拒否」（権限、不正な値、木の不変条件）。
-- `page_ops.ops` には、サーバーが当てた形（アンカーを解決した位置、当てなかった操作の印）を、ページごとに分けて書く。
+- 応答は `{ "tx_id", "pages": [{ "page_id", "seq" }], "conflicts": [{ "op_index", "kind", "reason" }] }`。拒否は ADR-0005 の「まとめて拒否」（権限、不正な値、ツリーの不変条件）。
+- `page_ops.ops` には、サーバーが適用した形（アンカーを解決した位置、適用しなかった操作の印）をページごとに分けて書く。

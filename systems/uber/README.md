@@ -2,7 +2,7 @@
 
 乗客とドライバーをその場で結びつける配車のマーケットプレイスを、日本の制度の中で動く形で作り直す設計。日本では、許可を持つタクシー事業者と組んだタクシーの配車と、認められた範囲の日本版ライドシェアを扱う。
 
-> 初めて読むときは、先に[前提知識の資料](https://shoito.github.io/rebuilds/systems/uber/docs/primer/index.html)（図解つき）を読むと入りやすい。用語は資料の用語集で引ける。
+> 初めて読むときは、先に[前提知識の資料](https://shoito.github.io/rebuilds/systems/uber/docs/primer/index.html)（図解付き）を読むと入りやすい。用語は資料の用語集で引ける。
 
 | 文書 | 内容 |
 | --- | --- |

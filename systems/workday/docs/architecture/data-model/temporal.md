@@ -100,7 +100,7 @@ erDiagram
 
 ## 2. 3 つの表の共通の列
 
-マイグレーションは `FacetSpec` から生成する（手で書かない。E2 の `temporal-ddl-generator`）。facet ごとの値の列（型のある列）は、各領域のファイルの facet の節にある。値の列は、バージョンの表の `state`（`jsonb`、全体）に必ず入り、外部キーと検索に使うものだけを型のある列にも写す（バージョンと現在の両方）。
+マイグレーションは `FacetSpec` から生成する（手で書かない。E2 の `temporal-ddl-generator`）。facet ごとの値の列（型のある列）は、各領域のファイルの facet の節にある。値の列は、バージョンの表の `state`（`jsonb`、全体）に必ず入り、外部キーと検索に使うものだけを型のある列にもコピーする（バージョンと現在の両方）。
 
 ### 2.1 `<facet>_changes`（差分）
 
@@ -109,8 +109,8 @@ erDiagram
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `subject_id` | `uuid` | NOT NULL | — | facet の主体（下の 3 節の表の「主体の表」の ID） |
-| `effective_on` | `date` | NOT NULL | — | 有効日（テナントの暦） |
-| `seq` | `smallint` | NOT NULL | — | 同じ日の順序。`FacetSpec.seqTable` の事象の種類の優先度（訂正は元と同じ） |
+| `effective_on` | `date` | NOT NULL | — | 有効日（テナントのカレンダー） |
+| `seq` | `smallint` | NOT NULL | — | 同じ日の順序。`FacetSpec.seqTable` のイベントの種類の優先度（訂正は元と同じ） |
 | `kind` | `text` | NOT NULL | — | `change`・`correction`・`end` |
 | `event_type` | `text` | NOT NULL | — | `hire`・`job_change`・`terminate`・`migration` など（業務プロセスの種類から） |
 | `delta` | `jsonb` | NOT NULL | — | `{"set": {...}, "unset": [...]}`。Zod で検証。暗号化する項目は暗号文のまま。P は facet による |
@@ -126,7 +126,7 @@ erDiagram
 - キー：PK `(tenant_id, id)`。FK `(tenant_id, subject_id)` → 主体の表、`(tenant_id, case_id)` → `bp_cases`、`(tenant_id, corrects_change_id)` → 同じ表。
 - 索引：`(tenant_id, subject_id, effective_on, seq)` — 畳み込みの読み取り。`(tenant_id, case_id)` — 取消（案件が書いた差分の列挙）。
 - CHECK：`kind IN (...)`、`(kind = 'correction') = (corrects_change_id IS NOT NULL)`、`(rescinded_at IS NULL) = (rescinded_by_case_id IS NULL)`、`effective_on >= '1900-01-01'`。
-- 更新：`app` は `INSERT`・`SELECT` だけ。`rescinded_*` の埋め込みは `temporal_owner` の関数だけ。トリガーで他の列の更新と、埋めた後の更新を拒む。
+- 更新：`app` は `INSERT`・`SELECT` だけ。`rescinded_*` の埋め込みは `temporal_owner` の関数だけ。トリガーで他の列の更新と、埋めた後の更新を拒否する。
 
 ### 2.2 `<facet>_versions`（バージョン）
 
@@ -137,7 +137,7 @@ erDiagram
 | `subject_id` | `uuid` | NOT NULL | — | |
 | `valid` | `daterange` | NOT NULL | — | 有効時間 `[start, end)`。`end` なしは上限なし |
 | `state` | `jsonb` | NOT NULL | — | 畳み込んだ状態の全体（`FacetSpec.fields` で検証済み） |
-| （値の列） | facet による | facet による | — | 外部キー・検索に使う列の写し（例：`position_id`、`org_id`） |
+| （値の列） | facet による | facet による | — | 外部キー・検索に使う列のコピー（例：`position_id`、`org_id`） |
 | `source_change_ids` | `uuid[]` | NOT NULL | — | この状態を作った差分 |
 | `recorded_at` | `timestamptz` | NOT NULL | — | 記録時間の始まり |
 | `superseded_at` | `timestamptz` | NULL | — | 置き換えた時刻（空から 1 回だけ埋める） |
@@ -145,7 +145,7 @@ erDiagram
 | `known` | `tstzrange` | NOT NULL | 生成列 | `tstzrange(recorded_at, superseded_at)` |
 
 - キー：PK `(tenant_id, id)`。FK `(tenant_id, subject_id)` → 主体の表。
-- 索引：GiST `(tenant_id, subject_id, valid, known)` — 時点の問い合わせ（有効日 D を時刻 T の知識で）。facet によっては GiST `(tenant_id, org_id, valid, known)` — `known_at` を指定した組織の一覧（レポートの非同期）。
+- 索引：GiST `(tenant_id, subject_id, valid, known)` — 時点指定の問い合わせ（有効日 D を時刻 T の知識で）。facet によっては GiST `(tenant_id, org_id, valid, known)` — `known_at` を指定した組織の一覧（レポートの非同期）。
 - CHECK：`NOT isempty(valid)`、`lower(valid) >= '1900-01-01'`、`superseded_at IS NULL OR superseded_at >= recorded_at`。
 - 更新：`superseded_*` の埋め込みだけ（2.1 節と同じ）。
 
@@ -169,12 +169,12 @@ erDiagram
 
 - テナント：3 つの表とも RLS（[data-model.md](../data-model.md) の 3.2 節）。関数の中でも呼び出し元の `app.tenant_id` で RLS が効く。
 - パーティション：S1 はなし。S2 で `_changes`・`_versions` を `recorded_at` の月で分ける。現在の表は分けない（パーティションをまたぐ重なりを検査できないため）。
-- 保存：facet の主体のデータの種類（各領域のファイル）。退職者の主体は、保存の期間の後に `retention_purger` が 3 つの表から主体ごとに消す。
+- 保存：facet の主体のデータの種類（各領域のファイル）。退職者の主体は、保存期間の後に `retention_purger` が 3 つの表から主体ごとに消す。
 - S1 の量：バージョンは 1 人あたり年 20 バージョン（全 facet）× 100 万人 ≒ 年 2,000 万行。差分は年 1,500 万行。1 人・1 facet の差分は警告 2,000、拒否 10,000（[object-model-and-effective-dating.md](../object-model-and-effective-dating.md) の 3.1・9 節）。
 
 ## 3. facet の一覧
 
-全部で 22 個（物理の表は 66）。「隙間」は `gapped`（途切れてよい）と `contiguous`（coverage の親の期間の中で途切れない）。値の列の定義は「定義」の列のファイルにある。
+全部で 22 個（物理の表は 66）。「隙間」は `gapped`（途切れてよい）と `contiguous`（coverage の親の期間内で途切れない）。値の列の定義は「定義」の列のファイルにある。
 
 | facet | 主体（`subject_id` の先） | 隙間 | coverage の親 | 主な `PERIOD` の外部キー | ドメイン | P | 定義 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -202,12 +202,12 @@ erDiagram
 | `worker_employment_insurance` | `employments` | gapped | `employment_status` | — | `payroll.input` | P1 | 同上 |
 
 - `FacetSpec.subject` の値：`worker`・`address`・`dependent`・`emergency_contact`・`employment`・`job_assignment`・`position`・`organization`・`role_assignment`・`job_profile`・`grade`（[data-model.md](../data-model.md) の 6 節の DM-9）。
-- `employment_pay_group` は `gapped`：雇用のうち給与の対象でない期間（`contingent` の雇用、給与を外部で払う期間）を持てるようにする。
+- `employment_pay_group` は `gapped`：雇用のうち給与の対象でない期間（`contingent` の雇用、給与を外部で支払う期間）を持てるようにする。
 - 給与の facet（`worker_tax_profile` など）が `gapped` なのは、資格のない期間（被保険者でない、申告書がない）を「行なし」で表すため。資格の有無の区分を値に持つかは facet ごとに決めた（[payroll-jp.md](payroll-jp.md)）。
 
 ## 4. `temporal_activations`
 
-将来日付の差分の、発効の日の副作用の予定。定義元：[object-model-and-effective-dating.md](../object-model-and-effective-dating.md) の 8 節（DT-TEMP-005）。
+将来日付の差分の、発効の日の副作用予定。定義元：[object-model-and-effective-dating.md](../object-model-and-effective-dating.md) の 8 節（DT-TEMP-005）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -217,7 +217,7 @@ erDiagram
 | `subject_id` | `uuid` | NOT NULL | — | |
 | `facet` | `text` | NOT NULL | — | |
 | `effective_on` | `date` | NOT NULL | — | |
-| `fire_at` | `timestamptz` | NOT NULL | — | `effective_on` のテナントの暦の 0 時 |
+| `fire_at` | `timestamptz` | NOT NULL | — | `effective_on` のテナントのカレンダーの 0 時 |
 | `source_change_id` | `uuid` | NOT NULL | — | → `<facet>_changes`（表が facet ごとなので DB の FK はなし） |
 | `handler` | `text` | NOT NULL | — | 登録した副作用（`sso_account_enable`、`authz_cache_bump`、`bp_reassign_notice`、`notify` など） |
 | `state` | `text` | NOT NULL | `'scheduled'` | `scheduled`・`fired`・`cancelled` |

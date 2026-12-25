@@ -26,14 +26,14 @@ const MD_PAGES = [
   {
     src: 'docs/agents.md',
     out: 'docs/agents/index.html',
-    description: '30 の題材が、AI エージェントを主な作り手にする問いにどう答えたかをまとめた索引。',
+    description: 'AI エージェントに主に作らせるときの問いに、30 の題材がどう答えたかをまとめた索引。',
     lead: 'AI エージェントを主な作り手にするなら、何を任せず、誤りをどう止めるか。30 の題材の答えを、型ごとに並べました。',
   },
   {
     src: 'docs/breaking.md',
     out: 'docs/breaking/index.html',
-    description: '約束が破れる順番を、18 の型に分けた一覧。型ごとに、例と直し方と、順番を選んで壊せるページ。',
-    lead: '1 つずつは正しく動くのに、ある順番で起きると、約束が破れます。それを自分の設計で探すための一覧です。',
+    description: '設計が壊れる順番を 18 の型に分けた一覧。型ごとに、例、直し方、自分で順番を選んで試せるページをまとめました。',
+    lead: '1 つずつの処理は正しくても、起きる順番によっては、守るはずの約束が守られなくなります。そういう順番を、自分の設計の中で探すための一覧です。',
     toc: false, // its first table is the list of contents
   },
 ];
@@ -174,7 +174,7 @@ function markdownPage({ src, out, description, lead, toc: showToc = true }) {
   const tocHtml = showToc && toc.length > 2 ? `\n  <nav class="page-toc" aria-label="このページの目次"><strong>目次</strong><ol>${toc.map((t, i) => `<li><a href="#s${i + 1}">${t}</a></li>`).join('')}</ol></nav>` : '';
   const body = `<header class="hero">
   <h1>${esc(title)}</h1>
-  <p class="page-lead">${esc(lead)} ↗ の付いたリンクは、GitHub の設計の文書に移ります。</p>${tocHtml}
+  <p class="page-lead">${esc(lead)} ↗ の付いたリンクは、GitHub の設計文書に移ります。</p>${tocHtml}
 </header>
 ${content.trim()}
 <p class="source">このページは <a href="${REPO}blob/main/${src}">${src}</a> から生成しています。</p>`;
@@ -333,7 +333,7 @@ function questionsHtml() {
   };
   return `
     <h2>${subjects.length} の問い</h2>
-    <p class="small">${rest ? text(`「動かせる」と書いた ${labs} 問は、自分で壊して確かめられます。ほかの ${rest} 問は、図解の資料を読めます。`) : 'どの問いも、起こる順番を自分で選んで壊せます。図解で読むなら、「資料」からどうぞ。'}</p>
+    <p class="small">${rest ? text(`「動かせる」と書いた ${labs} 問は、自分で壊して確かめられます。ほかの ${rest} 問は、図解の資料を読めます。`) : 'どの問いも、起こる順番を自分で選びながら、設計を壊してみることができます。図解で読むときは「資料」をどうぞ。'}</p>
     <div class="cols">
 ${groups.map((g) => `      <div>
         <h3>${esc(g.title)}</h3>
@@ -387,7 +387,7 @@ function labPages() {
     const next = labs[(i + 1) % labs.length];
     return [lab(s.id), fill(lab(s.id), { next: `
       <li>次の問い：<a href="../../${next.id}/lab/index.html">${question(next.id)}</a>（${esc(next.name)}）</li>${kinds[s.id] ? `
-      <li>ほかの題材の、同じ壊れ方：${kinds[s.id].map((k) => `<a href="../../../docs/breaking/index.html#k${k.n}">${esc(k.title)}</a>`).join('、')}</li>` : ''}
+      <li>同じ壊れ方を、ほかの題材で見る：${kinds[s.id].map((k) => `<a href="../../../docs/breaking/index.html#k${k.n}">${esc(k.title)}</a>`).join('、')}</li>` : ''}
       ` })];
   });
 }

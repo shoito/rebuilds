@@ -171,10 +171,10 @@ erDiagram
 | `locale` | `text` | YES | | |
 | `user_metadata` | `jsonb` | NO | `'{}'` | 直列化して 16 KiB 以下 |
 | `app_metadata` | `jsonb` | NO | `'{}'` | 直列化して 16 KiB 以下 |
-| `status` | `text` | NO | `'active'` | `active`・`blocked`・`deleted`（墓石）。`blocked` は、`blocked_by_admin_at` か、どれかの ID の `scim_inactive_at` が残る間（ユーザーの行をロックしてから求める） |
-| `auth_epoch` | `bigint` | NO | `0` | 利用者の全部を終える操作（パスワードの変更・再設定、ブロック、削除、すべての端末からのログアウト）と、MFA の再設定のたびに 1 を足す。途中のログイン、端末の承認、MFA を省く Cookie が、その前のものかを見分ける（[sessions-and-sso.md](../sessions-and-sso.md) の 5.1 節） |
+| `status` | `text` | NO | `'active'` | `active`・`blocked`・`deleted`（トゥームストーン）。`blocked` は、`blocked_by_admin_at` か、どれかの ID の `scim_inactive_at` が残る間（ユーザーの行をロックしてから求める） |
+| `auth_epoch` | `bigint` | NO | `0` | 利用者のすべてを終える操作（パスワードの変更・再設定、ブロック、削除、すべての端末からのログアウト）と、MFA の再設定のたびに 1 を足す。途中のログイン、端末の承認、MFA を省く Cookie が、その前のものかを見分ける（[sessions-and-sso.md](../sessions-and-sso.md) の 5.1 節） |
 | `blocked_by_admin_at` | `timestamptz` | YES | | 管理者がブロックした時刻。Management API だけが付けて消す |
-| `deleted_at` | `timestamptz` | YES | | 墓石にした時刻 |
+| `deleted_at` | `timestamptz` | YES | | トゥームストーンにした時刻 |
 | `webauthn_user_handle` | `bytea` | NO | | 64 バイトの乱数（個人を特定しない） |
 | `last_login_at` | `timestamptz` | YES | | outbox から Worker が遅れて書く |
 | `last_ip` | `inet` | YES | | テナントが記録しないことを選べる |
@@ -196,9 +196,9 @@ erDiagram
   | `(tenant_id, lower(username))` | `username:` |
   | `GIN (name gin_trgm_ops)` | `name:` の前方一致 |
   | `GIN (user_metadata jsonb_path_ops)`、`GIN (app_metadata jsonb_path_ops)` | メタデータのスカラーの完全一致 |
-  | `(tenant_id, status) WHERE status <> 'active'` | ブロック・墓石の一覧、30 日の物理削除のジョブ |
+  | `(tenant_id, status) WHERE status <> 'active'` | ブロック・トゥームストーンの一覧、30 日の物理削除ジョブ |
 
-- 削除：墓石（`status = 'deleted'`、プロフィール・メタデータ・`last_ip` を消す）。同じトランザクションで資格情報・ID・セッション・系列を物理削除し、`user_tombstones` に入れる。30 日後に行を物理削除する（ADR-0055）。
+- 削除：トゥームストーン（`status = 'deleted'`、プロフィール・メタデータ・`last_ip` を消す）。同じトランザクションで資格情報・ID・セッション・系列を物理削除し、`user_tombstones` に入れる。30 日後に行を物理削除する（ADR-0055）。
 - S1 の規模：2,000 万行、約 40 GB（索引を含め約 100 GB。[capacity.md](../capacity.md) の 2.4 節）。
 
 ### user_tombstones
@@ -235,7 +235,7 @@ erDiagram
 
 - 主キー：`(tenant_id, id)`。
 - 一意：`(tenant_id, connection_id, provider_user_id)`（ソーシャルのログインでの引き当てと、同時の作成の競合の解決）。
-- 外部キー：`(tenant_id, user_pk)` → `users` `ON DELETE CASCADE`、`(tenant_id, connection_id)` → `connections` `ON DELETE RESTRICT`（接続の削除は、ユーザーの ID を先に消す非同期のジョブで行う）。
+- 外部キー：`(tenant_id, user_pk)` → `users` `ON DELETE CASCADE`、`(tenant_id, connection_id)` → `connections` `ON DELETE RESTRICT`（接続の削除は、ユーザーの ID を先に消す非同期ジョブで行う）。
 - 索引：`(tenant_id, user_pk)`（ユーザーの ID の一覧）。
 - 検査：ユーザーの ID は 0 個にならない（解除の関数が主の ID を外さない）。
 - S1 の規模：約 2,500 万行。
@@ -253,7 +253,7 @@ erDiagram
 | `name` | `text` | NO | | `[a-z0-9-]{1,128}` |
 | `strategy` | `text` | NO | | `database`・`google`・`apple`・`line`・`github`（後で `saml`・`oidc`・`entra`・`google_workspace`・`ldap`） |
 | `display_name` | `text` | YES | | |
-| `options` | `jsonb` | NO | | 秘密を含めない |
+| `options` | `jsonb` | NO | | シークレットを含めない |
 | `secrets_ct` | `bytea` | YES | | IdP のクライアントシークレットなど。テナントの DEK で AES-256-GCM、AAD = `tenant_id|id|'connection'`。IdP 向けの秘密鍵は `external_idp_keys` に置く |
 | `secrets_key_ver` | `integer` | YES | | `tenant_data_keys.version` |
 | `is_domain_connection` | `boolean` | NO | `false` | エンタープライズの振り分け（後） |
@@ -296,7 +296,7 @@ erDiagram
 
 - 主キー：`(tenant_id, identity_id)`。
 - 外部キー：`(tenant_id, identity_id)` → `user_identities` `ON DELETE CASCADE`。
-- 索引：`(pepper_version)` は RLS の下では使えないので持たない。バージョンごとの件数は `platform` の日次のジョブが数える（`pepper_versions.hash_count`）。
+- 索引：`(pepper_version)` は RLS の下では使えないので持たない。バージョンごとの件数は `platform` の日次ジョブが数える（`pepper_versions.hash_count`）。
 - S1 の規模：約 1,500 万行（データベース接続の利用者を 7 割と仮定）。
 
 ### password_history
@@ -334,7 +334,7 @@ erDiagram
 
 ### credential_tickets
 
-メールの確認のリンク、パスワードの再設定のリンク、サインアップの確認のコード。
+メール確認のリンク、パスワード再設定のリンク、サインアップの確認コード。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -346,7 +346,7 @@ erDiagram
 | `email_norm` | `text` | YES | | 発行したときの宛先（ID にアドレスがなければ NULL）。確認と再設定のリンクは、使うときに `user_identities.email_normalized` と同じでなければ無効（NULL どうしは同じとみなす。[connections.md](../connections.md) の 4.5 節） |
 | `secret_hash` | `bytea` | YES | | リンク（256 ビット）の SHA-256 |
 | `code_hash` | `text` | YES | | 6 桁のコードの Argon2id の PHC（ADR-0004） |
-| `attempts` | `smallint` | NO | `0` | コードの試行（5 回まで。照合の前に、上限を条件にした更新で足す） |
+| `attempts` | `smallint` | NO | `0` | コードの試行（5 回まで。照合前に、上限を条件にした更新で足す） |
 | `expires_at` | `timestamptz` | NO | | 再設定 60 分（上限 24 時間）、確認 5 日、コード 15 分 |
 | `consumed_at` | `timestamptz` | YES | | |
 | `transaction_id` | `uuid` | YES | | → `login_transactions.id`（外部キーは張らない。トランザクションはパーティションで消える） |
@@ -355,7 +355,7 @@ erDiagram
 - 主キー：`(tenant_id, id)`。
 - 検査：`CHECK ((purpose = 'signup_code') = (code_hash IS NOT NULL))`、`CHECK ((purpose <> 'signup_code') = (secret_hash IS NOT NULL))`。
 - 一意：`(tenant_id, secret_hash) WHERE secret_hash IS NOT NULL`（リンクの引き当て）。
-- 索引：`(tenant_id, identity_id, purpose) WHERE consumed_at IS NULL`（パスワードの再設定・変更で、他の未使用の再設定のチケットを無効化）、`(tenant_id, connection_id, email_norm, purpose) WHERE consumed_at IS NULL`（サインアップのコードの照合）、`(expires_at)`（削除のジョブ）。
+- 索引：`(tenant_id, identity_id, purpose) WHERE consumed_at IS NULL`（パスワード再設定・変更で、他の未使用再設定のチケットを無効化）、`(tenant_id, connection_id, email_norm, purpose) WHERE consumed_at IS NULL`（サインアップコードの照合）、`(expires_at)`（削除ジョブ）。
 - 保持：期限か消費から 1 日で消す（1 時間ごとのジョブ）。
 - S1 の規模：数十万行。
 
@@ -367,7 +367,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NO | | |
 | `identity_id` | `uuid` | NO | | |
-| `ciphertext` | `bytea` | NO | | アクセス・リフレッシュのトークンの JSON。AAD = `tenant_id|identity_id|'idp_tokens'` |
+| `ciphertext` | `bytea` | NO | | アクセス・リフレッシュトークンの JSON。AAD = `tenant_id|identity_id|'idp_tokens'` |
 | `key_version` | `integer` | NO | | `tenant_data_keys.version` |
 | `expires_at` | `timestamptz` | YES | | |
 | `updated_at` | `timestamptz` | NO | `now()` | |
@@ -400,7 +400,7 @@ erDiagram
 | `completed_at` | `timestamptz` | YES | | |
 
 - 2 つの表は同じ形（エクスポートは `connection_id`・`upsert` を使わない）。主キー：`(tenant_id, id)`。
-- 索引：`(tenant_id, status) WHERE status IN ('pending','running')`（同時の数の確認）。
+- 索引：`(tenant_id, status) WHERE status IN ('pending','running')`（同時実行数の確認）。
 - 保持：ファイルは 7 日、行は 90 日。
 - S1 の規模：数千行。
 
@@ -438,7 +438,7 @@ LDAP のコネクタ（外向きの WebSocket、相互 TLS）。
 | `version` | `text` | YES | | コネクタのバージョン |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
-- 主キー：`(tenant_id, id)`。一意：`(client_cert_fingerprint)` は RLS の外で効く索引（受け口が証明書からテナントを決めるため。書き込みは `mgmt_app` の関数だけ。`custom_domains` の一意の索引と同じ扱い）。
+- 主キー：`(tenant_id, id)`。一意：`(client_cert_fingerprint)` は RLS の外で効く索引（受け口が証明書からテナントを決めるため。書き込みは `mgmt_app` の関数だけ。`custom_domains` の一意索引と同じ扱い）。
 
 ### connection_domains
 
@@ -459,7 +459,7 @@ LDAP のコネクタ（外向きの WebSocket、相互 TLS）。
 
 ### saml_assertion_replay
 
-SAML のアサーションの再利用の防止（ADR-0017）。
+SAML のアサーションの再利用防止（ADR-0017）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |

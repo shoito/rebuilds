@@ -1,6 +1,6 @@
 # Data model: テナント・outbox・監査・保存
 
-テナント、ホスト名、テナントの鍵、クラスタ（セル）の対応、outbox、テナントの監査、プラットフォームの監査、連鎖のセグメント、保存の期間の規則表、テナントの延長、保全、削除の実行。振る舞いは [security.md](../security.md) の 5 節、[infrastructure.md](../infrastructure.md) の 7〜9 節、[audit-and-retention.md](../audit-and-retention.md)、決定は [ADR-0048](../../decisions/0048-audit-log-hash-chain-and-anchoring.md)〜[ADR-0050](../../decisions/0050-electronic-books-act-readiness.md)、[ADR-0052](../../decisions/0052-kms-key-hierarchy.md)、[ADR-0056](../../decisions/0056-stages-cluster-sharding-and-cells.md)。規約は [data-model.md](../data-model.md) の 3 節。
+テナント、ホスト名、テナントの鍵、クラスタ（セル）の対応、outbox、テナントの監査、プラットフォームの監査、連鎖のセグメント、保存期間の規則表、テナントの延長、保全、削除の実行。振る舞いは [security.md](../security.md) の 5 節、[infrastructure.md](../infrastructure.md) の 7〜9 節、[audit-and-retention.md](../audit-and-retention.md)、決定は [ADR-0048](../../decisions/0048-audit-log-hash-chain-and-anchoring.md)〜[ADR-0050](../../decisions/0050-electronic-books-act-readiness.md)、[ADR-0052](../../decisions/0052-kms-key-hierarchy.md)、[ADR-0056](../../decisions/0056-stages-cluster-sharding-and-cells.md)。規約は [data-model.md](../data-model.md) の 3 節。
 
 ## 1. ER 図
 
@@ -116,23 +116,23 @@ erDiagram
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `slug` | `text` | NOT NULL | — | ホスト名の `<tenant>` |
 | `display_name` | `text` | NOT NULL | — | |
-| `environment` | `text` | NOT NULL | — | `production`・`sandbox`・`monitoring`（社内の監視用。合成の給与の実行） |
+| `environment` | `text` | NOT NULL | — | `production`・`sandbox`・`monitoring`（社内の監視用。合成の給与計算の実行） |
 | `production_tenant_id` | `uuid` | NULL | — | sandbox の元の本番のテナント |
 | `state` | `text` | NOT NULL | `'implementing'` | 進み。`implementing`・`live`・`offboarding`・`deleted`（`migration` の種類は `implementing` の間だけ） |
-| `suspended_at` | `timestamptz` | NULL | — | 運用者が止めた時刻。空でない間は、要求を受けない |
+| `suspended_at` | `timestamptz` | NULL | — | 運用者が止めた時刻。空でない間は、リクエストを受けない |
 | `tier` | `text` | NOT NULL | `'standard'` | `standard`・`large`・`dedicated_key`（費用のタグ、専用の鍵の選択肢） |
-| `calendar_tz` | `text` | NOT NULL | `'Asia/Tokyo'` | テナントの暦 |
+| `calendar_tz` | `text` | NOT NULL | `'Asia/Tokyo'` | テナントのカレンダー |
 | `settings` | `jsonb` | NOT NULL | `'{}'` | 契約の機能（permission のフラグの元）、k の既定の上書き（3 以上）など |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `offboarded_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(id)`。UK `(slug)`。CHECK `environment IN (...)`、`state IN (...)`、`(environment = 'sandbox') = (production_tenant_id IS NOT NULL)`。
-- 進みと停止を、1 つの列に重ねない。重ねると、導入の途中で止めたテナントを開ける時に、どこへ戻すかが分からない（2026-12-24 に分けた）。止める理由が 2 つ以上になりうる操作を足す時は、理由ごとに行を持つ。
-- 保存：テナントの削除の後も行を残す（`state = 'deleted'`。監査の記録が指す）。
+- 進みと停止を 1 つの列に重ねない。重ねると、導入の途中で止めたテナントを開ける時に、どこへ戻すかが分からない（2026-12-24 に分けた）。止める理由が 2 つ以上になりうる操作を追加する時は、理由ごとに行を持つ。
+- 保存：テナントの削除後も行を残す（`state = 'deleted'`。監査の記録が指す）。
 
 ### 2.2 `tenant_hostnames`
 
-ホスト名 → テナント（要求の最初に引く）。
+ホスト名 → テナント（リクエストの最初に引く）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -146,22 +146,22 @@ erDiagram
 
 ### 2.3 `tenant_keys`
 
-テナントの鍵。S1 は KMS の鍵の ARN、S2 からはセルの鍵で包んだテナントの DEK。人事の側の HMAC の鍵もここ（DM-12）。定義元：[security.md](../security.md) の 5.2・5.3 節。
+テナントの鍵。S1 は KMS の鍵の ARN、S2 からはセルの鍵でラップしたテナントの DEK。人事側の HMAC の鍵もここ（DM-12）。定義元：[security.md](../security.md) の 5.2・5.3 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `key_version` | `int` | NOT NULL | `1` | |
 | `kms_key_arn` | `text` | NOT NULL | — | S1：`<brand>-tenant-<tenant_id>`。S2：`<brand>-cell-<cell_id>` |
-| `dek_ct` | `bytea` | NULL | — | S2：セルの鍵で包んだテナントの DEK（暗号の文脈に `tenant_id`） |
-| `hmac_key_ct` | `bytea` | NOT NULL | — | 32 バイトの HMAC の鍵を、テナントの鍵（S2 は DEK）で包んだもの |
+| `dek_ct` | `bytea` | NULL | — | S2：セルの鍵でラップしたテナントの DEK（暗号の文脈に `tenant_id`） |
+| `hmac_key_ct` | `bytea` | NOT NULL | — | 32 バイトの HMAC の鍵を、テナントの鍵（S2 は DEK）でラップしたもの |
 | `state` | `text` | NOT NULL | `'active'` | `active`・`pending_deletion`・`destroyed` |
 | `deletion_scheduled_at` | `timestamptz` | NULL | — | |
-| `destroyed_at` | `timestamptz` | NULL | — | 暗号の消去の完了（バックアップの期限の後） |
+| `destroyed_at` | `timestamptz` | NULL | — | 暗号の消去完了（バックアップの期限の後） |
 
 - キー：PK `(tenant_id, key_version)`。一意 `(tenant_id) WHERE state = 'active'`。
 - 読み取り：`tenant_key_for_current()`（`SECURITY DEFINER`。`app.tenant_id` の行だけを返す）。
-- 保存：テナントの削除の後も行を残す（包んだ DEK は破棄で消す）。
+- 保存：テナントの削除後も行を残す（ラップした DEK は破棄で消す）。
 
 ### 2.4 `tenant_directory`（S2 から）
 
@@ -176,24 +176,24 @@ erDiagram
 | `primary_region` | `text` | NOT NULL | `'ap-northeast-1'` | |
 | `moved_at` | `timestamptz` | NULL | — | |
 
-- キー：PK `(tenant_id)`。要求の経路はホスト名の DNS でセルに届き、この表を同期に引かない。
+- キー：PK `(tenant_id)`。リクエストの経路はホスト名の DNS でセルに届き、この表を同期に引かない。
 
 ## 3. outbox
 
 ### 3.1 `outbox`
 
-同じトランザクションで書く事象（transactional outbox）。Relay が SQS へ中継する。[data-model.md](../data-model.md) の 6 節の DM-14 で定義した。事象の種類と本文は [stores.md](stores.md) の 4 節。
+同じトランザクションで書くイベント（transactional outbox）。Relay が SQS へ中継する。[data-model.md](../data-model.md) の 6 節の DM-14 で定義した。イベントの種類と本文は [stores.md](stores.md) の 4 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
-| `id` | `uuid` | NOT NULL | `uuidv7()` | 事象の ID（受け手の冪等のキー） |
-| `created_at` | `timestamptz` | NOT NULL | `now()` | パーティションの鍵 |
+| `id` | `uuid` | NOT NULL | `uuidv7()` | イベントの ID（受け手の冪等キー） |
+| `created_at` | `timestamptz` | NOT NULL | `now()` | パーティションキー |
 | `event_type` | `text` | NOT NULL | — | `temporal.changed` など |
-| `queue` | `text` | NOT NULL | — | 送り先のキュー |
+| `queue` | `text` | NOT NULL | — | 送信先のキュー |
 | `payload` | `jsonb` | NOT NULL | — | ID とコードだけ（個人情報の値を入れない） |
 | `trace_context` | `text` | NULL | — | W3C の `traceparent`（[observability.md](../observability.md) の 2 節） |
-| `relayed_at` | `timestamptz` | NULL | — | SQS に渡した時刻。受け手の処理が済んだ印ではない。リージョンの切り替えの後は、渡した行も送り直す（[infrastructure.md](../infrastructure.md) の 6.3 節） |
+| `relayed_at` | `timestamptz` | NULL | — | SQS に渡した時刻。受け手の処理が済んだ印ではない。リージョンの切り替え後は、渡した行も再送する（[infrastructure.md](../infrastructure.md) の 6.3 節） |
 
 - キー：PK `(id, created_at)`。
 - 索引：`(created_at) WHERE relayed_at IS NULL` — Relay の取り出し（最古の行の経過時間を監視。60 秒で呼び出し）。
@@ -227,7 +227,7 @@ erDiagram
 - キー：PK `(tenant_id, id, recorded_at)`。
 - 索引：`(tenant_id, target_type, target_id, recorded_at)` — 対象ごとの閲覧の記録。`(tenant_id, actor_id, recorded_at)` — 利用者ごと。`(recorded_at, tenant_id, id)` — audit-archiver の書き出し。
 - 更新：`app` は `INSERT`・`SELECT`（`audit` の経路だけ）。書けなければ操作ごと失敗（機微な閲覧は応答しない）。
-- 運用：RLS。`recorded_at` の月ごとのパーティション。Aurora に 13 か月。その後はセグメント（log-archive）で保存の期間（監査ログ 10 年、閲覧の記録 5 年、拒否のまとめ 1 年。L5・L10）。
+- 運用：RLS。`recorded_at` の月ごとのパーティション。Aurora に 13 か月。その後はセグメント（log-archive）で保存期間（監査ログ 10 年、閲覧の記録 5 年、拒否のまとめ 1 年。L5・L10）。
 - S1 の量：1 日 数百万行（1〜2 GB）。13 か月で約 0.5 TB。
 
 ### 4.2 `platform_audit_events`
@@ -239,14 +239,14 @@ erDiagram
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `recorded_at` | `timestamptz` | NOT NULL | `clock_timestamp()` | |
 | `tenant_id` | `uuid` | NULL | — | テナントにかかる操作 |
-| `operator` | `text` | NOT NULL | — | IAM Identity Center の利用者の ID（人事のデータの人ではない） |
+| `operator` | `text` | NOT NULL | — | IAM Identity Center の利用者の ID（人事データの人ではない） |
 | `event_type` | `text` | NOT NULL | — | `db.read_granted`・`break_glass.used`・`rules.published`・`retention.executed`・`tenant.suspended` など |
 | `support_grant_id` | `uuid` | NULL | — | テナントの許可の参照 |
 | `approvals` | `jsonb` | NOT NULL | `'[]'` | 2 人の承認など |
 | `details` | `jsonb` | NOT NULL | `'{}'` | 値を入れない |
 
 - キー：PK `(id, recorded_at)`。索引：`(tenant_id, recorded_at)`。
-- 運用：RLS なし。追記のみ。月ごとのパーティション。13 か月の後はセグメント（`platform` の連鎖）。
+- 運用：RLS なし。追記のみ。月ごとのパーティション。13 か月後はセグメント（`platform` の連鎖）。
 
 ### 4.3 `audit_segments`
 
@@ -255,7 +255,7 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | プラットフォームの連鎖は定数の ID |
-| `seq` | `bigint` | NOT NULL | — | テナントの中の連番 |
+| `seq` | `bigint` | NOT NULL | — | テナント内の連番 |
 | `stream` | `text` | NOT NULL | — | `audit_events`（`bp_events`・差分を入れる形は E11） |
 | `window_start`・`window_end` | `timestamptz` | NOT NULL | — | 1 分（1 時間にまとめる案は E11） |
 | `first_id`・`last_id` | `uuid` | NOT NULL | — | |
@@ -270,11 +270,11 @@ erDiagram
 - 更新：`audit_archiver` の追記だけ（`anchored_on` の埋め込みを除く）。
 - 運用：RLS。書くのは `audit_archiver`（`BYPASSRLS`）だけ。保存は監査ログ。
 
-## 5. 保存の期間
+## 5. 保存期間
 
 ### 5.1 `retention_rules`
 
-保存の期間の規則表（テナントの外。バージョンの表）。定義元：[audit-and-retention.md](../audit-and-retention.md) の 5.1・5.2 節、[ADR-0049](../../decisions/0049-retention-rules-table-and-legal-hold.md)。
+保存期間の規則表（テナントの外。バージョンの表）。定義元：[audit-and-retention.md](../audit-and-retention.md) の 5.1・5.2 節、[ADR-0049](../../decisions/0049-retention-rules-table-and-legal-hold.md)。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -293,19 +293,19 @@ erDiagram
 | `reviewed_by` | `text` | NULL | — | 確認した専門家の区分 |
 | `published_at` | `timestamptz` | NULL | — | |
 
-- キー：PK `(rule_id, version)`。使うバージョンは、`rule_id` ごとに公開の済んだバージョンのうち `version` が最大のもの（削除のジョブが実行の記録にバージョンを残す）。
+- キー：PK `(rule_id, version)`。使うバージョンは、`rule_id` ごとに公開の済んだバージョンのうち `version` が最大のもの（削除ジョブが実行の記録にバージョンを残す）。
 - CHECK：`status <> 'pending_review' OR candidates IS NOT NULL`。
 - 運用：RLS なし。書くのは `platform`（取り込み・確認・公開の手順）。
 
 ### 5.2 `tenant_retention_overrides`・`legal_holds`・`retention_executions`
 
-テナントの延長（延ばすだけ）、保全、削除の実行の記録。
+テナントの延長（延ばすだけ）、保全、削除の実行記録。
 
 | 表 | 列 | キー・制約 | テナント |
 | --- | --- | --- | --- |
 | `tenant_retention_overrides` | `tenant_id`、`rule_id text`、`extend_months int`、`reason text`、`set_by uuid`、`set_at timestamptz` | PK `(tenant_id, rule_id)`。CHECK `extend_months > 0` | RLS |
 | `legal_holds` | `tenant_id`、`id`、`scope jsonb`（テナント全体・雇用の一覧・期間・データの種類）、`reason text`、`set_by`、`set_at`、`released_by NULL`、`released_at NULL` | PK `(tenant_id, id)`。索引 `(tenant_id) WHERE released_at IS NULL` | RLS。S3 には Object Lock のリーガルホールドを付ける |
-| `retention_executions` | `id`、`tenant_id`、`rule_id`、`data_kind`、`cutoff date`、`preview jsonb`（件数）、`rows_deleted bigint`、`partitions_dropped text[]`、`objects_deleted bigint`、`approved_by text[]`（運用の担当 2 人）、`started_at`、`finished_at` | PK `(id)`。索引 `(tenant_id, started_at)`。CHECK `cardinality(approved_by) >= 2` | RLS の外（3.3 節）。`platform_audit_events` にも残す |
+| `retention_executions` | `id`、`tenant_id`、`rule_id`、`data_kind`、`cutoff date`、`preview jsonb`（件数）、`rows_deleted bigint`、`partitions_dropped text[]`、`objects_deleted bigint`、`approved_by text[]`（運用担当 2 人）、`started_at`、`finished_at` | PK `(id)`。索引 `(tenant_id, started_at)`。CHECK `cardinality(approved_by) >= 2` | RLS の外（3.3 節）。`platform_audit_events` にも残す |
 
-- `retention_purger` のトリガーは、削除のトランザクションに `retention_executions` の行があり、対象が生きている `legal_holds` の範囲に入らないことを確かめる。
+- `retention_purger` のトリガーは、削除のトランザクションに `retention_executions` の行があり、対象が生きている `legal_holds` の範囲に入らないことを確認する。
 - 保存：どれも監査ログ。

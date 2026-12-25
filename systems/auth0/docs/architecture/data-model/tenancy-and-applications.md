@@ -1,6 +1,6 @@
 # Data model: アカウント・テナント・アプリ・API・ホスト名
 
-[data-model.md](../data-model.md) の一部。規約（ID、RLS、型、削除、秘密の列、パーティション）は、そちらの 2 節に従う。振る舞いは [tenants-and-applications.md](../tenants-and-applications.md)、[custom-domains.md](../custom-domains.md)、[dashboard.md](../dashboard.md)、[ADR-0002](../../decisions/0002-tenancy-and-isolation.md)、[ADR-0030](../../decisions/0030-accounts-tenants-and-members.md)、[ADR-0031](../../decisions/0031-application-and-api-registration.md)、[ADR-0032](../../decisions/0032-tenant-config-cache.md)、[ADR-0038](../../decisions/0038-custom-domain-verification-and-certificates.md)、[ADR-0039](../../decisions/0039-hostname-resolution-and-issuer.md) を正とする。
+[data-model.md](../data-model.md) の一部。規約（ID、RLS、型、削除、シークレットの列、パーティション）は、そちらの 2 節に従う。振る舞いは [tenants-and-applications.md](../tenants-and-applications.md)、[custom-domains.md](../custom-domains.md)、[dashboard.md](../dashboard.md)、[ADR-0002](../../decisions/0002-tenancy-and-isolation.md)、[ADR-0030](../../decisions/0030-accounts-tenants-and-members.md)、[ADR-0031](../../decisions/0031-application-and-api-registration.md)、[ADR-0032](../../decisions/0032-tenant-config-cache.md)、[ADR-0038](../../decisions/0038-custom-domain-verification-and-certificates.md)、[ADR-0039](../../decisions/0039-hostname-resolution-and-issuer.md) を正とする。
 
 ## 1. ER 図
 
@@ -134,7 +134,7 @@ erDiagram
     }
 ```
 
-## 2. テナントの外の表
+## 2. テナント外の表
 
 どの表も RLS を持たない。理由と、読める・書ける主体は [data-model.md](../data-model.md) の 3 節にある。
 
@@ -156,12 +156,12 @@ erDiagram
 
 ### account_members
 
-アカウントの管理者（`owner`・`billing`）。人は管理用のテナント（`admin`）のユーザーである（[ADR-0036](../../decisions/0036-dashboard-login-via-admin-tenant.md)）。
+アカウントの管理者（`owner`・`billing`）。人は管理用テナント（`admin`）のユーザーである（[ADR-0036](../../decisions/0036-dashboard-login-via-admin-tenant.md)）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `account_id` | `uuid` | NO | | → `accounts.id` |
-| `member_user_id` | `text` | NO | | 管理用のテナントのユーザーの `user_id`（トークンの `sub`）。[data-model.md](../data-model.md) の 2.4 節の例外 |
+| `member_user_id` | `text` | NO | | 管理用テナントのユーザーの `user_id`（トークンの `sub`）。[data-model.md](../data-model.md) の 2.4 節の例外 |
 | `role` | `text` | NO | | `owner`・`billing`。`CHECK` |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
@@ -172,7 +172,7 @@ erDiagram
 
 ### tenants
 
-テナントの根。解決とコンテキストの設定の前に読むので RLS の外に置く。秘密を持たない。
+テナントのルート。解決とコンテキストの設定の前に読むので RLS の外に置く。シークレットを持たない。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -190,11 +190,11 @@ erDiagram
 | `log_retention_days` | `smallint` | NO | | `1`・`5`・`10`・`30`。本番の既定 30、本番以外 5（[logs-and-streams.md](../logs-and-streams.md) の 4.2 節） |
 | `webauthn_rp_id` | `text` | YES | | 最初にパスキーを有効にした時点で固定（[mfa-and-passkeys.md](../mfa-and-passkeys.md) の 5.2.1 節） |
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
-| `deleted_at` | `timestamptz` | YES | | 削除の依頼の時刻。30 日の猶予の起点（ADR-0055）。復元で NULL |
+| `deleted_at` | `timestamptz` | YES | | 削除の依頼時刻。30 日の猶予の起点（ADR-0055）。復元で NULL |
 
 - 主キー：`(id)`。
 - 一意：`UNIQUE (region, name)`。
-- 索引：`(account_id)`（アカウントのテナントの一覧）、`(status) WHERE status <> 'active'`（停止・削除のジョブ）。
+- 索引：`(account_id)`（アカウントのテナント一覧）、`(status) WHERE status <> 'active'`（停止・削除ジョブ）。
 - 検査：`CHECK (session_absolute_minutes >= session_idle_minutes)`、`environment`・`status`・`log_retention_days` の値の一覧。
 - 行の変更は、`tenant_config_versions.version` を同じトランザクションで上げる（ADR-0032）。
 - 保持：`deleting` から 30 日で、全テナントテーブルの行と鍵の暗号文を消し、最後にこの行を消す。名前は `tenant_name_tombstones` に残す。
@@ -202,7 +202,7 @@ erDiagram
 
 ### tenant_name_tombstones
 
-削除したテナントの名前。再利用を禁じる（[tenants-and-applications.md](../tenants-and-applications.md) の 3.2 節）。
+削除したテナント名。再利用を禁じる（[tenants-and-applications.md](../tenants-and-applications.md) の 3.2 節）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -210,7 +210,7 @@ erDiagram
 | `name` | `text` | NO | | |
 | `deleted_at` | `timestamptz` | NO | | |
 
-- 主キー：`(region, name)`。作成の関数が、`tenants` と両方を見る。
+- 主キー：`(region, name)`。作成の関数が `tenants` と両方を見る。
 - 保持：消さない。
 - S1 の規模：数千行。
 
@@ -226,12 +226,12 @@ erDiagram
 
 - 主キー：`(tenant_id)`。
 - 索引：`(updated_at)`（ポーリングの `updated_at > :last`）。
-- バージョンを上げる表（設定の表）：`tenants`、`clients`、`client_credentials`、`resource_servers`、`client_grants`、`connections`、`connection_clients`、`branding_themes`、`branding_texts`、`legal_documents`、`email_templates`、`email_providers`、`trigger_bindings`、`organizations` と `organization_connections`（E14）。CI で、これらへの書き込みがバージョンを上げる関数を呼ぶことを確かめる（[tenants-and-applications.md](../tenants-and-applications.md) の 10 節）。
+- バージョンを上げる表（設定の表）：`tenants`、`clients`、`client_credentials`、`resource_servers`、`client_grants`、`connections`、`connection_clients`、`branding_themes`、`branding_texts`、`legal_documents`、`email_templates`、`email_providers`、`trigger_bindings`、`organizations` と `organization_connections`（E14）。CI で、これらへの書き込みがバージョンを上げる関数を呼ぶことを確認する（[tenants-and-applications.md](../tenants-and-applications.md) の 10 節）。
 - S1 の規模：約 1 万行。
 
 ### tenant_hostnames
 
-ホスト名 → テナントの解決の正本。各タスクがメモリーに全件を持つ（ADR-0039）。持ち主は custom-domains の領域。
+ホスト名 → テナントの解決の正本。各タスクがメモリに全件を持つ（ADR-0039）。持ち主は custom-domains の領域。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -245,10 +245,10 @@ erDiagram
 | `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(hostname)`。ホスト名の一意はテナントをまたぐ。
-- 外部キー：`tenant_id` → `tenants (id)`。`custom_domain_id` には張らない（`custom_domains` は RLS の表で、主キーが複合のため。遷移の関数が整合を守る）。
+- 外部キー：`tenant_id` → `tenants (id)`。`custom_domain_id` には張らない（`custom_domains` は RLS の表で、主キーが複合のため。遷移関数が整合を守る）。
 - 索引：`(version)`（起動後の差分の読み込み）、`(tenant_id)`（テナントの削除、ダッシュボード）。
 - 検査：`CHECK ((kind = 'custom') = (custom_domain_id IS NOT NULL))`、`UNIQUE (tenant_id) WHERE kind = 'canonical'`（標準のホスト名はテナントに 1 つ）。
-- 書くのは `mgmt_app` の遷移の関数だけ。消した行は、差分の読み込みのために `outbox` の `tenant_hostname.changed` で知らせる。
+- 書くのは `mgmt_app` の遷移関数だけ。消した行は、差分の読み込みのために `outbox` の `tenant_hostname.changed` で通知する。
 - S1 の規模：約 1.3 万行（標準 1 万＋カスタムドメイン）。
 
 ## 3. テナントテーブル
@@ -280,7 +280,7 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NO | | |
-| `member_user_id` | `text` | NO | | 管理用のテナントの `user_id`（`sub`）。[data-model.md](../data-model.md) の 2.4 節の例外 |
+| `member_user_id` | `text` | NO | | 管理用テナントの `user_id`（`sub`）。[data-model.md](../data-model.md) の 2.4 節の例外 |
 | `roles` | `text[]` | NO | | `admin`・`editor_connections`・`editor_keys`・`editor_apps`・`editor_users`・`viewer_users`・`viewer_config`（E14 で `editor_organizations`） |
 | `app_ids` | `text[]` | NO | `'{}'` | `editor_apps` のときに限るアプリの `client_id` |
 | `invited_by` | `text` | YES | | 招待した管理者の `member_user_id`。最初の管理者は NULL |
@@ -345,14 +345,14 @@ erDiagram
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(tenant_id, client_id)`。
-- 検査：`app_type` × `token_endpoint_auth_method` × `grant_types` の組（[tenants-and-applications.md](../tenants-and-applications.md) の 4.1 節）は Zod と作成の関数で確かめる。DB では `CHECK (app_type IN (...))` などの値の一覧だけを持つ。
+- 検査：`app_type` × `token_endpoint_auth_method` × `grant_types` の組（[tenants-and-applications.md](../tenants-and-applications.md) の 4.1 節）は Zod と作成の関数で確認する。DB では `CHECK (app_type IN (...))` などの値の一覧だけを持つ。
 - 索引：主キーだけ（設定のスナップショットはテナント単位で全件を読む）。
 - 削除：物理削除。子の `client_credentials`・`client_grants`・`connection_clients`・`session_clients`・`grants` を同じトランザクションで消し、発行済みのリフレッシュトークンの系列を `revoke_reason = 'admin'` で失効させる。
 - S1 の規模：約 10 万行（テナントあたり平均 10）。
 
 ### client_credentials
 
-クライアントの秘密と `private_key_jwt` の公開鍵の唯一の表（2026-09-27 の統合。ADR-0007）。
+クライアントシークレットと `private_key_jwt` の公開鍵の唯一の表（2026-09-27 の統合。ADR-0007）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -420,7 +420,7 @@ M2M の許可（アプリ × API × スコープ）。
 - 一意：`(tenant_id, client_id, audience, subject_type)`。
 - 外部キー：`(tenant_id, client_id)` → `clients` `ON DELETE CASCADE`、`(tenant_id, audience)` → `resource_servers (tenant_id, identifier)` `ON DELETE CASCADE`。
 - API からスコープを消したら、同じトランザクションで含む許可から外し、監査に残す。
-- Management API は、要求ごとにこの表を読んでトークンの許可を確かめる（[ADR-0034](../../decisions/0034-management-api-authorization.md)）。索引は一意の制約が受ける。
+- Management API は、リクエストごとにこの表を読んでトークンの許可を確認する（[ADR-0034](../../decisions/0034-management-api-authorization.md)）。索引は一意制約が受ける。
 - S1 の規模：約 5 万行。
 
 ### custom_domains
@@ -446,8 +446,8 @@ M2M の許可（アプリ × API × スコープ）。
 | `deleted_at` | `timestamptz` | YES | | |
 
 - 主キー：`(tenant_id, id)`。
-- 一意（テナントをまたぐ）：`CREATE UNIQUE INDEX custom_domains_active_hostname ON custom_domains (hostname) WHERE status IN ('verified','provisioning','ready','suspended')`。同じホスト名を `pending_verification` の間は複数のテナントが持てる。先に TXT を通した方だけが `verified` になる。書き込みは `mgmt_app` の遷移の関数だけ。
-- 索引：`(status, last_checked_at)`（Worker の 5 分・24 時間の確認のジョブ。`scheduler_due_items` がテナントをまたいで引き、テナントのコンテキストで読み直す）。
+- 一意（テナントをまたぐ）：`CREATE UNIQUE INDEX custom_domains_active_hostname ON custom_domains (hostname) WHERE status IN ('verified','provisioning','ready','suspended')`。同じホスト名を `pending_verification` の間は複数のテナントが持てる。先に TXT を通した方だけが `verified` になる。書き込みは `mgmt_app` の遷移関数だけ。
+- 索引：`(status, last_checked_at)`（Worker の 5 分・24 時間の確認ジョブ。`scheduler_due_items` がテナントをまたいで引き、テナントのコンテキストで読み直す）。
 - 検査：S1 は 1 テナント 1 つ（`UNIQUE (tenant_id) WHERE deleted_at IS NULL`）。S2 で外す。
 - 保持：`deleting` の後 30 日は同じテナントだけが戻せる。その後に物理削除。
 - S1 の規模：約 3,000 行。

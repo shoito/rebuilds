@@ -1,8 +1,8 @@
 # Data model: 運用
 
-送信の控え、狭める操作の記録、消す仕事、上限、段、クライアントのバージョンの方針、`legal.*` の値、保全の印。振る舞いは [infrastructure.md](../infrastructure.md)、[capacity.md](../capacity.md)、[client-release.md](../client-release.md)、[regulatory-compliance-japan.md](../regulatory-compliance-japan.md)。
+送信の記録、狭める操作の記録、消すジョブ、上限、段階、クライアントのバージョンの方針、`legal.*` の値、保全フラグ。振る舞いは [infrastructure.md](../infrastructure.md)、[capacity.md](../capacity.md)、[client-release.md](../client-release.md)、[regulatory-compliance-japan.md](../regulatory-compliance-japan.md)。
 
-全部の列が「読める」。**どの表にも、暗号文、項目の名前、メールアドレスを入れない。** 例外は `outbox` の宛先で、送ったら空にする。
+すべての列が「読める」。**どの表にも、暗号文、項目名、メールアドレスを入れない。** 例外は `outbox` の宛先で、送ったら空にする。
 
 ## 1. ER 図
 
@@ -60,29 +60,29 @@ erDiagram
     }
 ```
 
-## 2. 送信の控え
+## 2. 送信の記録
 
 **`outbox`**（メール、push、SQS へ送るもの。書くのは 3 つの API と `worker`。送るのは `worker` だけ）
 
 | 列 | 意味と制約 |
 | --- | --- |
 | `message_id`、`kind`、`created_at` | 主キー、`mail`・`push`・`event` |
-| `template`、`params` | 文面の番号と、差し込む値。**一度だけのコードとリンクは、送る直前まで `kms_sealed_params` に KMS の鍵で封じて置く** |
+| `template`、`params` | 文面の番号と、差し込む値。**一度だけのコードとリンクは、送る直前まで `kms_sealed_params` に KMS の鍵で封印して置く** |
 | `kms_sealed_params` | 上のもの。送ったら空にする |
 | `recipient` | 宛先。送ったら空にする |
-| `important` | 止められない知らせ（回復、端末の追加、手段の変更）。真のものを捨てない |
+| `important` | 止められない通知（回復、端末の追加、手段の変更）。真のものを捨てない |
 | `attempts`、`next_attempt_at`、`sent_at`、`result` | |
 
 - push の中身は「変わった」だけ。保管庫の ID も入れない。
 
-**`narrowing_outbox`**（`narrowing_journal` へ写す控え）：`operation_id`（主キー）、`scope_id`、`kind`、`target_id`、`ak_epoch`、`committed_at`、`shipped_at`。狭める操作と同じトランザクションで書く。書くのは `account-api` と `org-api`、送るのは `worker`。
+**`narrowing_outbox`**（`narrowing_journal` へコピーするバックアップ）：`operation_id`（主キー）、`scope_id`、`kind`、`target_id`、`ak_epoch`、`committed_at`、`shipped_at`。狭める操作と同じトランザクションで書く。書くのは `account-api` と `org-api`、送るのは `worker`。
 
 - `kind` は [ADR-0079](../../decisions/0079-osaka-warm-standby-and-reopen-order.md) の対象の一覧と同じ。
-- 送り終えていない行が 1 分を超えたら知らせる。
+- 送り終えていない行が 1 分を超えたら通知する。
 
 ## 3. `narrowing_journal`（DynamoDB）
 
-表ではないが、上の控えと対なので、ここに書く。
+表ではないが、上のバックアップと対なので、ここに書く。
 
 | 属性 | 意味 |
 | --- | --- |
@@ -92,10 +92,10 @@ erDiagram
 | `ak_epoch` | `account_rekey` の時だけ。切り替えた後の番号 |
 | `expires_at` | 35 日。TTL |
 
-- 東京で書き、大阪へ写す。写しの遅れの分は失いうる。
-- **2 度当てても同じ結果になる操作だけを入れる。** 「止める・外す・消す求め」で、「足す・戻す」は入れない。例外は、消す求めの取り消しである。対象ごとに最後の 1 つだけを見て、取り消しなら何もしない。求めだけを入れると、取り消した人のアカウントが、戻した後にまた止まり、消える（2026-12-24 に足した。使い捨てのモデルで確かめた）。
+- 東京で書き、大阪へコピーする。コピーの遅れの分は失いうる。
+- **2 度当てても同じ結果になる操作だけを入れる。** 「停止・除外・削除の依頼」で、「追加する・戻す」は入れない。例外は、削除依頼の取り消しである。対象ごとに最後の 1 つだけを見て、取り消しなら何もしない。求めだけを入れると、取り消した人のアカウントが、戻した後にまた止まり、消える（使い捨てのモデルで確認した）。
 - マスターパスワードの変更は「古い登録を止める」として入れる。新しい登録の記録は入れない。推測の材料を、もう 1 か所に増やさないためである。
-- `account_rekey` は「古い登録と、古い包みを止める」として入れる。当てるのは、DB の `ak_epoch` がその番号より小さい時だけである。古い登録に `login_blocked_at` を付け、`accounts.lost_ak_epoch` に番号を入れる。行は消さない。
+- `account_rekey` は「古い登録と、古いラップ済みの鍵を止める」として入れる。適用するのは、DB の `ak_epoch` がその番号より小さい時だけである。古い登録に `login_blocked_at` を付け、`accounts.lost_ak_epoch` に番号を入れる。行は消さない。
 - **これだけを盗まれると**：誰が抜けたか、誰が手段を変えたかの ID と時刻が分かる。名前とメールアドレスは分からない。
 
 ## 4. 消す仕事
@@ -107,10 +107,10 @@ erDiagram
 | `job_id` | 主キー |
 | `target_type`、`target_id` | `account`・`sealed_vault`・`org_content` |
 | `trigger` | `requested`・`expired`・`unpaid` |
-| `not_before` | 取り消せる待ちの終わり。アカウントの本人の求めは 72 時間後。大阪へ切り替えるか、バックアップから戻した時は、知らせ直した時刻の 72 時間後より前にしない |
+| `not_before` | 取り消せる待ちの終わり。アカウントの本人の求めは 72 時間後。大阪へ切り替えるか、バックアップから戻した時は、通知し直した時刻の 72 時間後より前にしない |
 | `cancelled_at` | 待ちの間に取り消した時刻。段 1 より先へ進んだ仕事には入れられない |
 | `stage` | 0〜5。増やすだけ。段 2 が終わるまで 3 にできない |
-| `held_by_hold_id` | 保全の印で止まっている時だけ |
+| `held_by_hold_id` | 保全フラグで止まっている時だけ |
 | `counts` | 表ごとに消した行の数 |
 | `finished_at` | 3 年残す（仮） |
 
@@ -118,15 +118,15 @@ erDiagram
 
 **`preservation_holds`**：`hold_id`、`case_id`、`target_type`、`target_id`、`placed_at`、`placed_by`、`released_at`、`released_by`。解けるのは法務の役割だけ。
 
-- **消す文は、全部この表を見る。** 消す関数を 1 つにまとめ、アプリの役割から、対象の表の `DELETE` を直接には与えない。例外は、利用者の端末が行う項目の完全な削除と、`account_rekey` の置き換えである。保全の間にこれを止めるべきかは L4 で決める。
+- **消す文は、すべてこの表を見る。** 消す関数を 1 つにまとめ、アプリの役割から、対象の表の `DELETE` を直接には与えない。例外は、利用者の端末が行う項目の完全な削除と、`account_rekey` の置き換えである。保全の間にこれを止めるべきかは L4 で決める。
 
-## 5. 上限と段
+## 5. 上限と段階
 
-**`rate_counters`**：主キー `(subject, kind, window_start)`。`count`。`UNLOGGED` の表。DB の切り替えで空になってよい。空になると、上限が一度だけゆるむ。**ログインの失敗の数はここに置かない**（`login_counters`）。1 日で消す。
+**`rate_counters`**：主キー `(subject, kind, window_start)`。`count`。`UNLOGGED` の表。DB の切り替えで空になってよい。空になると、上限が一度だけゆるむ。**ログインの失敗数はここに置かない**（`login_counters`）。1 日で消す。
 
 **`service_state`**：主キー `state_key`（`global` の 1 行）。`shed_level`（`normal`・`shed_bulk`・`shed_background`・`shed_user`）、`raised_at`、`reason_code`。
 
-**`client_version_policy`**：主キー `policy_no`（増やすだけ）。`client_kind`、`min_version`、`blocked_versions`、`reason_code`、`approved_by_1`、`approved_by_2`、`effective_at`。追記だけ。今の値は、`client_kind` ごとの最大の番号の行。
+**`client_version_policy`**：主キー `policy_no`（増やすだけ）。`client_kind`、`min_version`、`blocked_versions`、`reason_code`、`approved_by_1`、`approved_by_2`、`effective_at`。追記だけ。現在の値は、`client_kind` ごとの最大の番号の行。
 
 ## 6. `legal.*`
 
@@ -134,4 +134,4 @@ erDiagram
 
 **`legal_config_changes`**：`change_id`、`config_key`、`old_value`、`new_value`、`applied_by`、`applied_at`、`approval_ref`。追記だけ。
 
-- 暗号、回復の権限、知らせを変える鍵は、一覧にない（[ADR-0070](../../decisions/0070-legal-config-catalog.md)）。
+- 暗号、回復の権限、通知を変える鍵は、一覧にない（[ADR-0070](../../decisions/0070-legal-config-catalog.md)）。

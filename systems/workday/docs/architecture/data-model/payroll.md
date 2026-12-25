@@ -1,8 +1,8 @@
-# Data model: 給与の計算
+# Data model: 給与計算
 
-給与のグループと期間、営業日の暦、実行と里程標、設定のバージョン、入力の固定、バッチ、項目、個別の調整、結果、遡及の候補、並行稼働、移行の期首の値。日本の法令の規則表と給与の facet は [payroll-jp.md](payroll-jp.md)、支払・明細・仕訳は [payments.md](payments.md)。振る舞いは [payroll-engine.md](../payroll-engine.md)、決定は [ADR-0004](../../decisions/0004-payroll-engine.md)、[ADR-0026](../../decisions/0026-payroll-run-stages-and-input-snapshot.md)〜[ADR-0029](../../decisions/0029-parallel-run-and-compute-partitioning.md)、[ADR-0043](../../decisions/0043-migration-history-and-parallel-run-inputs.md)、[ADR-0059](../../decisions/0059-payroll-run-slo-and-synthetic-run.md)、[ADR-0063](../../decisions/0063-payroll-flags-pinning-and-freeze-windows.md)。規約は [data-model.md](../data-model.md) の 3 節。
+給与のグループと期間、営業日カレンダー、実行と里程標、設定のバージョン、入力の固定、バッチ、項目、個別の調整、結果、遡及の候補、並行稼働、移行の期首の値。日本の法令の規則表と給与の facet は [payroll-jp.md](payroll-jp.md)、支払・明細・仕訳は [payments.md](payments.md)。振る舞いは [payroll-engine.md](../payroll-engine.md)、決定は [ADR-0004](../../decisions/0004-payroll-engine.md)、[ADR-0026](../../decisions/0026-payroll-run-stages-and-input-snapshot.md)〜[ADR-0029](../../decisions/0029-parallel-run-and-compute-partitioning.md)、[ADR-0043](../../decisions/0043-migration-history-and-parallel-run-inputs.md)、[ADR-0059](../../decisions/0059-payroll-run-slo-and-synthetic-run.md)、[ADR-0063](../../decisions/0063-payroll-flags-pinning-and-freeze-windows.md)。規約は [data-model.md](../data-model.md) の 3 節。
 
-- 保存：実行・入力・結果・調整・遡及は「給与の実行の入力の文書・結果・エンジンのイメージ」（支給日から、既定 7 年）。並行稼働は DM-4。
+- 保存：実行・入力・結果・調整・遡及は「給与計算の実行の入力文書・結果・エンジンのイメージ」（支給日から既定 7 年）。並行稼働は DM-4。
 - 金額は円の `bigint`、率は 10 進の文字列（[data-model.md](../data-model.md) の 3.6 節）。
 
 ## 1. ER 図
@@ -255,7 +255,7 @@ erDiagram
 
 ### 2.1 `pay_groups`
 
-給与のグループ（期間つきの設定。頻度・締日・支給日）。定義元：[payroll-engine.md](../payroll-engine.md) の 3.1 節、[integrations-and-bulk.md](../integrations-and-bulk.md) の 4.2 節。
+給与のグループ（期間付きの設定。頻度・締日・支給日）。定義元：[payroll-engine.md](../payroll-engine.md) の 3.1 節、[integrations-and-bulk.md](../integrations-and-bulk.md) の 4.2 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -268,21 +268,21 @@ erDiagram
 | `pay_date_rule` | `jsonb` | NOT NULL | — | `{"month_offset": 0, "day": 25, "if_holiday": "previous_business_day"}` |
 | `time_period_link` | `text` | NOT NULL | `'same_as_payroll'` | `same_as_payroll`・`previous_period` |
 | `si_deduction_timing` | `text` | NOT NULL | `'next_month'` | `next_month`・`same_month`（DT-JP-004。`same_month` は警告。L33） |
-| `payslip_publish_rule` | `jsonb` | NOT NULL | — | 明細の公開の時刻（既定：振込指定日の前の営業日の 12 時） |
+| `payslip_publish_rule` | `jsonb` | NOT NULL | — | 明細の公開時刻（既定：振込指定日の前の営業日の 12 時） |
 | `calendar_id` | `uuid` | NOT NULL | — | → `business_calendars` |
 | `go_live_on` | `date` | NULL | — | 本番の開始日。この日より前の期間に遡及の候補を作らない（[ADR-0043](../../decisions/0043-migration-history-and-parallel-run-inputs.md)） |
 | `valid` | `daterange` | NOT NULL | — | グループの有効期間 |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, code)`。FK `(tenant_id, company_id)` → `organizations`、`(tenant_id, calendar_id)` → `business_calendars`。
-- CHECK：`frequency = 'monthly'`、`si_deduction_timing IN (...)`、`time_period_link IN (...)`。支給日が締日より後にならない規則は、保存の時にアプリが拒む（[payroll-engine.md](../payroll-engine.md) の 3.1 節）。
-- 更新：規則の変更は新しい期間から効かせる（作った `pay_periods` は変えない）。`go_live_on` は切り替えの手順で 1 回だけ設定（トリガー）。
+- CHECK：`frequency = 'monthly'`、`si_deduction_timing IN (...)`、`time_period_link IN (...)`。支給日が締日より後にならない規則は、保存時にアプリが拒否する（[payroll-engine.md](../payroll-engine.md) の 3.1 節）。
+- 更新：規則変更は新しい期間から適用する（作った `pay_periods` は変えない）。`go_live_on` は切り替えの手順で 1 回だけ設定（トリガー）。
 - 運用：RLS。保存はテナントの契約の間。
 
 ### 2.2 `employment_pay_group`（facet。主体：`employments`、gapped）
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
-| `pay_group_id` | `uuid` | NOT NULL | → `pay_groups`。写す。雇用の会社のグループだけ（トリガー） |
+| `pay_group_id` | `uuid` | NOT NULL | → `pay_groups`。コピーする。雇用の会社のグループだけ（トリガー） |
 
 - 1 人は日ごとに高々 1 つのグループに属する（重なりの制約）。月の途中の移動は、前後の期間でそれぞれ日割りにする。
 
@@ -311,7 +311,7 @@ erDiagram
 
 ### 2.4 `business_calendars`・`business_calendar_days`
 
-営業日の暦（業務プロセスの期限と共通）。国民の祝日は規則表 `holidays_jp`（テナントの外）から読み、テナントの休日と銀行の休業日の差だけを日の表に持つ。定義元：[payroll-engine.md](../payroll-engine.md) の 3.2 節。`business_calendar_days` は [data-model.md](../data-model.md) の 6 節の DM-14 で定義した。
+営業日カレンダー（業務プロセスの期限と共通）。国民の祝日は規則表 `holidays_jp`（テナントの外）から読み、テナントの休日と銀行の休業日の差だけを日の表に持つ。定義元：[payroll-engine.md](../payroll-engine.md) の 3.2 節。`business_calendar_days` は [data-model.md](../data-model.md) の 6 節の DM-14 で定義した。
 
 | 表 | 列 | キー・制約 |
 | --- | --- | --- |
@@ -325,7 +325,7 @@ erDiagram
 
 ### 3.1 `payroll_runs`
 
-給与の実行（ステートマシン）。定義元：[payroll-engine.md](../payroll-engine.md) の 4・5 節（DT-PAY-001）。
+給与計算の実行（ステートマシン）。定義元：[payroll-engine.md](../payroll-engine.md) の 4・5 節（DT-PAY-001）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -333,18 +333,18 @@ erDiagram
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `pay_group_id` | `uuid` | NOT NULL | — | |
 | `pay_period_id` | `uuid` | NOT NULL | — | |
-| `run_type` | `text` | NOT NULL | — | `regular`・`bonus`・`off_cycle`・`parallel`（確定しない比較。影の比較にも使う） |
+| `run_type` | `text` | NOT NULL | — | `regular`・`bonus`・`off_cycle`・`parallel`（確定しない比較。シャドー比較にも使う） |
 | `pay_date` | `date` | NOT NULL | — | 賞与・臨時は期間の支給日と違いうる |
 | `population` | `jsonb` | NOT NULL | `'{}'` | 対象者の条件（`off_cycle` は雇用の一覧） |
-| `pays_period` | `boolean` | NOT NULL | — | 期間の全額を払う実行か（DT-PAY-006）。`off_cycle` は作るときに決める |
+| `pays_period` | `boolean` | NOT NULL | — | 期間の全額を支払う実行か（DT-PAY-006）。`off_cycle` は作るときに決める |
 | `state` | `text` | NOT NULL | `'draft'` | `draft`・`frozen`・`computing`・`computed`・`in_review`・`finalized`・`released`・`cancelled` |
 | `known_at` | `timestamptz` | NULL | — | 入力の固定の時刻 − 10 秒 |
 | `engine_digest` | `text` | NULL | — | Payroll Compute のイメージのダイジェスト（固定のときに記録。[ADR-0063](../../decisions/0063-payroll-flags-pinning-and-freeze-windows.md)） |
 | `rule_versions` | `jsonb` | NULL | — | 規則表の種類 → `rule_tables.id`。固定のときに記録 |
 | `rule_versions_hash` | `bytea` | NULL | — | |
 | `config_snapshot_id` | `uuid` | NULL | — | → `payroll_config_snapshots` |
-| `input_source` | `text` | NOT NULL | `'native'` | 並行稼働の入力の元：`native`・`legacy_time`（[integrations-and-bulk.md](../integrations-and-bulk.md) の 5 節） |
-| `excluded` | `jsonb` | NOT NULL | `'[]'` | 人事が理由つきで除外した雇用（勤怠の未確定など） |
+| `input_source` | `text` | NOT NULL | `'native'` | 並行稼働の入力元：`native`・`legacy_time`（[integrations-and-bulk.md](../integrations-and-bulk.md) の 5 節） |
+| `excluded` | `jsonb` | NOT NULL | `'[]'` | 人事が理由付きで除外した雇用（勤怠の未確定など） |
 | `review_summary` | `jsonb` | NULL | — | 確認の検査（DT-PAY-004）の件数 |
 | `finalize_case_id`・`release_case_id`・`cancel_case_id` | `uuid` | NULL | — | `payroll_finalize`・`payroll_payment_release`・`payroll_cancel` の案件 |
 | `created_by`・`created_at` | `uuid`・`timestamptz` | NOT NULL | — | |
@@ -354,19 +354,19 @@ erDiagram
 - 一意：`(tenant_id, pay_group_id, pay_period_id) WHERE run_type = 'regular' AND state <> 'cancelled'`（[data-model.md](../data-model.md) の 5 節）。
 - 索引：`(tenant_id, pay_group_id, pay_date DESC)`。`(state, pay_date) WHERE state NOT IN ('released','cancelled')` — 里程標の監視（`scheduler`）。
 - CHECK：`run_type IN (...)`、`state IN (...)`、`run_type NOT IN ('regular','parallel') OR pays_period`、`run_type <> 'bonus' OR NOT pays_period`、`run_type <> 'parallel' OR state NOT IN ('finalized','released')`、`state NOT IN ('frozen','computing','computed','in_review','finalized','released') OR (known_at IS NOT NULL AND engine_digest IS NOT NULL AND config_snapshot_id IS NOT NULL)`。
-- 更新：状態は遷移関数だけ（楽観ロック）。`finalized` と、そこからの `cancelled` への遷移は、会社の行（`organizations`）をロックして 1 つずつ行い、先に `payroll_inputs.read_result_ids` を確かめる（[payroll-engine.md](../payroll-engine.md) の 4.1 節）。`known_at`・`engine_digest`・`rule_versions`・`config_snapshot_id` は固定の後に変えない（トリガー。固定のやり直しは `draft` に戻して全部を書き直す）。
+- 更新：状態は遷移関数だけ（楽観ロック）。`finalized` と、そこからの `cancelled` への遷移は、会社の行（`organizations`）をロックして 1 つずつ行い、先に `payroll_inputs.read_result_ids` を確認する（[payroll-engine.md](../payroll-engine.md) の 4.1 節）。`known_at`・`engine_digest`・`rule_versions`・`config_snapshot_id` は固定の後に変えない（トリガー。固定のやり直しは `draft` に戻してすべてを書き直す）。
 - 運用：RLS。保存は給与の入力・結果。
 - S1 の量：テナント × グループ × 月 ＋ 賞与。年 1 万行ほど。
 
 ### 3.2 `payroll_config_snapshots`
 
-実行の「設定のバージョン」（内容のアドレス）。テナントの計算の設定（`company_payroll_settings` のバージョン）、項目の組のバージョン、給与に効くフラグの値をまとめて固定する。[data-model.md](../data-model.md) の 6 節の DM-14 で定義した。定義元：[payroll-engine.md](../payroll-engine.md) の 5.1 節、[delivery.md](../delivery.md) の 8 節。
+実行の「設定のバージョン」（内容のアドレス）。テナントの計算設定（`company_payroll_settings` のバージョン）、項目の組のバージョン、給与に効くフラグの値をまとめて固定する。[data-model.md](../data-model.md) の 6 節の DM-14 で定義した。定義元：[payroll-engine.md](../payroll-engine.md) の 5.1 節、[delivery.md](../delivery.md) の 8 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `content_sha256` | `bytea` | NOT NULL | — | `body` の RFC 8785 の正規の形のハッシュ |
+| `content_sha256` | `bytea` | NOT NULL | — | `body` の RFC 8785 の正規形のハッシュ |
 | `body` | `jsonb` | NOT NULL | — | `{"company_payroll_settings": "<id>", "pay_item_set": "<id>", "gl_account_map": "<id>", "flags": {"payroll.xxx": true}}` |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
@@ -385,7 +385,7 @@ erDiagram
 | `planned_at` | `timestamptz` | NOT NULL | — | 支給日と `lead_business_days` から逆算 |
 | `actual_at` | `timestamptz` | NULL | — | |
 | `delay_cause` | `text` | NULL | — | `system`・`tenant` |
-| `waiting_seconds` | `int` | NOT NULL | `0` | 段の中で人の操作を待った時間 |
+| `waiting_seconds` | `int` | NOT NULL | `0` | 段階の中で人の操作を待った時間 |
 
 - キー：PK `(tenant_id, run_id, milestone)`。
 - 索引：`(planned_at) WHERE actual_at IS NULL` — 30 分の遅れの呼び出し（`scheduler`）。
@@ -400,12 +400,12 @@ erDiagram
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `run_id` | `uuid` | NOT NULL | — | |
 | `employment_id` | `uuid` | NOT NULL | — | |
-| `input_hash` | `bytea` | NOT NULL | — | 正規の形（RFC 8785）の SHA-256 |
+| `input_hash` | `bytea` | NOT NULL | — | 正規形（RFC 8785）の SHA-256 |
 | `known_at` | `timestamptz` | NOT NULL | — | 1 人の再計算は新しい `known_at` |
 | `s3_key` | `text` | NOT NULL | — | `payroll-inputs/{tenant}/{sha256}.json` |
 | `time_summary_id` | `uuid` | NULL | — | 使った勤怠の集計のバージョン |
 | `candidate_ids` | `uuid[]` | NOT NULL | `'{}'` | 使った遡及の候補。確定のときに、確定する結果の `input_hash` の行のものだけを閉じる |
-| `read_result_ids` | `uuid[]` | NOT NULL | `'{}'` | 固定した時に有効だった、その人の結果（[payroll-engine.md](../payroll-engine.md) の 5.2 節）。確定の前に引き直して比べる。取消の前に、ほかの実行の一覧にないかを見る |
+| `read_result_ids` | `uuid[]` | NOT NULL | `'{}'` | 固定した時に有効だった、その人の結果（[payroll-engine.md](../payroll-engine.md) の 5.2 節）。確定前に引き直して比べる。取消の前に、ほかの実行の一覧にないかを見る |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `superseded_at` | `timestamptz` | NULL | — | 1 人の再計算で置き換えた |
 
@@ -429,7 +429,7 @@ erDiagram
 | `state` | `text` | NOT NULL | `'queued'` | `queued`・`computing`・`computed`・`loaded`・`failed` |
 | `attempts` | `smallint` | NOT NULL | `0` | 3 回まで |
 | `result_s3_key` | `text` | NULL | — | `payroll-results/{tenant}/{run}/{chunk}.jsonl` |
-| `result_sha256` | `bytea` | NULL | — | Loader が確かめる |
+| `result_sha256` | `bytea` | NULL | — | Loader が確認する |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, run_id, chunk_no)`。
@@ -451,8 +451,8 @@ erDiagram
 | `phase` | `smallint` | NOT NULL | — | 0 中間、1 支給、2 欠勤控除、3 総支給、4 社会保険、5 雇用保険、6 源泉所得税、7 住民税、8 その他の控除、9 差引 |
 | `kind` | `text` | NOT NULL | — | `earning`・`deduction`・`intermediate`・`employer_cost`・`info` |
 | `owner` | `text` | NOT NULL | — | `system`・`tenant` |
-| `formula` | `jsonb` | NOT NULL | — | テナントは式の木、システムは組み込みの ID |
-| `depends_on` | `text[]` | NOT NULL | `'{}'` | 参照する項目のコード（保存のときに段の順と循環を検査） |
+| `formula` | `jsonb` | NOT NULL | — | テナントは式のツリー、システムは組み込みの ID |
+| `depends_on` | `text[]` | NOT NULL | `'{}'` | 参照する項目のコード（保存のときに段階の順と循環を検査） |
 | `flags` | `text[]` | NOT NULL | `'{}'` | `taxable`・`si_remuneration`・`ei_wage`・`overtime_base`・`fixed_wage`・`non_taxable_commute`・`requires_art24_agreement`・`retro_eligible` |
 | `rounding` | `text` | NULL | — | 名前付きの丸め（DT-JP-010） |
 | `payslip_section` | `text` | NULL | — | 明細の欄 |
@@ -463,7 +463,7 @@ erDiagram
 
 - キー：PK `(id)`。一意：`UNIQUE NULLS NOT DISTINCT (tenant_id, code, version)`。
 - 排他：`EXCLUDE USING gist (coalesce(tenant_id, '00000000-0000-0000-0000-000000000000'::uuid) WITH =, code WITH =, valid WITH &&) WHERE (status = 'active')`。
-- CHECK：`(tenant_id IS NULL) = (owner = 'system')`、`(tenant_id IS NULL) = (code LIKE 'jp.%')`、`phase BETWEEN 0 AND 9`、`kind IN (...)`。`requires_art24_agreement` の項目は、`company_payroll_settings` に労使協定の記録がなければ有効化を拒む（トリガー）。
+- CHECK：`(tenant_id IS NULL) = (owner = 'system')`、`(tenant_id IS NULL) = (code LIKE 'jp.%')`、`phase BETWEEN 0 AND 9`、`kind IN (...)`。`requires_art24_agreement` の項目は、`company_payroll_settings` に労使協定の記録がなければ有効化を拒否する（トリガー）。
 - 運用：部分の RLS（3.3.1 節）。保存はテナントの契約の間（結果がバージョンを指す）。
 - S1 の量：システム 100 行ほど、テナントあたり数百行。
 
@@ -478,16 +478,16 @@ erDiagram
 | `pay_group_id` | `uuid` | NOT NULL | — | |
 | `version` | `int` | NOT NULL | — | |
 | `item_refs` | `jsonb` | NOT NULL | — | `[{"code": "base", "version": 3}]`（システムの項目を含む） |
-| `graph_check` | `jsonb` | NOT NULL | — | 段の順・循環（`CYCLE`）の検査の結果 |
+| `graph_check` | `jsonb` | NOT NULL | — | 段階の順・循環（`CYCLE`）の検査結果 |
 | `status` | `text` | NOT NULL | `'draft'` | `draft`・`active`・`retired` |
-| `activated_at`・`activated_by` | `timestamptz`・`uuid` | NULL | — | 給与の担当の承認 |
+| `activated_at`・`activated_by` | `timestamptz`・`uuid` | NULL | — | 給与担当の承認 |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, pay_group_id, version)`。一意 `(tenant_id, pay_group_id) WHERE status = 'active'`。
 - 運用：RLS。
 
 ### 4.3 `payroll_adjustments`
 
-個別の調整（手の支給・控除）と賞与の支給額の入力。次の実行の入力の固定で読む。`for_period_start` があるものは、その期間の実行と、その期間の計算し直しだけが読む。[data-model.md](../data-model.md) の 6 節の DM-14 で定義した。定義元：[payroll-engine.md](../payroll-engine.md) の 5.1・7.1・8 節。
+個別の調整（手の支給・控除）と賞与の支給額の入力。次の実行の入力の固定で読む。`for_period_start` があるものは、その期間の実行と、その期間の再計算だけが読む。[data-model.md](../data-model.md) の 6 節の DM-14 で定義した。定義元：[payroll-engine.md](../payroll-engine.md) の 5.1・7.1・8 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -501,7 +501,7 @@ erDiagram
 | `target_run_type` | `text` | NOT NULL | — | `regular`・`bonus`・`off_cycle` |
 | `target_pay_date` | `date` | NULL | — | 賞与の支給日など |
 | `for_period_start` | `date` | NULL | — | 過去の期間への入力（`payroll.adjustment_retro` を出す）。当月の調整としては読まない |
-| `bonus_period_months` | `smallint` | NULL | — | 賞与の計算の期間の月数（源泉の 6・12 の判定） |
+| `bonus_period_months` | `smallint` | NULL | — | 賞与の計算期間の月数（源泉の 6・12 の判定） |
 | `case_id` | `uuid` | NOT NULL | — | `bonus_entry`・個別の調整の案件・`bulk_import` の子 |
 | `consumed_by_run_id` | `uuid` | NULL | — | 読んだ実行。その実行の期間を計算し直すときも、この行を読む |
 | `cancelled_at` | `timestamptz` | NULL | — | |
@@ -517,17 +517,17 @@ erDiagram
 
 ### 5.1 `payroll_results`
 
-1 人 × 実行の結果。`finalized` の後は書き換えない。定義元：[payroll-engine.md](../payroll-engine.md) の 6.4 節。
+1 人 × 実行結果。`finalized` の後は書き換えない。定義元：[payroll-engine.md](../payroll-engine.md) の 6.4 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `pay_date` | `date` | NOT NULL | — | パーティションの鍵（実行の支給日。DM-15） |
+| `pay_date` | `date` | NOT NULL | — | パーティションキー（実行の支給日。DM-15） |
 | `run_id` | `uuid` | NOT NULL | — | |
 | `employment_id` | `uuid` | NOT NULL | — | |
 | `status` | `text` | NOT NULL | — | `ok`・`error`・`excluded` |
-| `error` | `jsonb` | NULL | — | 項目と理由のコード（値は入れない） |
+| `error` | `jsonb` | NULL | — | 項目と理由コード（値は入れない） |
 | `input_hash` | `bytea` | NOT NULL | — | |
 | `rule_versions_hash` | `bytea` | NOT NULL | — | |
 | `engine_digest` | `text` | NOT NULL | — | |
@@ -538,13 +538,13 @@ erDiagram
 | `net` | `bigint` | NOT NULL | — | 差引の支給額。P2 |
 | `review_flags` | `text[]` | NOT NULL | `'{}'` | DT-PAY-004 の当たった行 |
 | `computed_at` | `timestamptz` | NOT NULL | — | |
-| `superseded_by` | `uuid` | NULL | — | 確定の前の 1 人の再計算で置き換えた結果 |
+| `superseded_by` | `uuid` | NULL | — | 確定前の 1 人の再計算で置き換えた結果 |
 
 - キー：PK `(tenant_id, id, pay_date)`。FK `(tenant_id, run_id)` → `payroll_runs`、`(tenant_id, employment_id)` → `employments`。
 - 一意：`(tenant_id, run_id, employment_id, pay_date) WHERE superseded_by IS NULL` — Loader の二重の取り込みの防止。
 - 索引：`(tenant_id, employment_id, pay_date DESC)` — 明細の一覧、前月の値（賞与の税率）。
 - CHECK：`net = gross - total_deductions`（`status = 'ok'` のとき）、`status IN (...)`。
-- 更新：実行が `finalized` の後は `UPDATE`・`DELETE` をトリガーで拒む（実行の状態を見る）。
+- 更新：実行が `finalized` の後は `UPDATE`・`DELETE` をトリガーで拒否する（実行の状態を見る）。
 - 運用：RLS。`pay_date` の月ごとのパーティション。保存は既定 7 年。
 - S1 の量：月 100 万行（賞与の月は 200 万行）。
 
@@ -566,7 +566,7 @@ erDiagram
 | `basis` | `jsonb` | NULL | — | 計算の根拠（表の行、等級、基礎の額）。P2 |
 | `retro_period` | `date` | NULL | — | 遡及の差の行の元の期間（期間の始まり） |
 | `retro_of_result_id` | `uuid` | NULL | — | 元の結果 |
-| `excluded` | `boolean` | NOT NULL | `false` | 払わない遡及の差（理由つきの除外）。合計、仕訳、明細に入れない。前の差額の合計には数える |
+| `excluded` | `boolean` | NOT NULL | `false` | 支払わない遡及の差（理由付きの除外）。合計、仕訳、明細に入れない。前の差額の合計には数える |
 
 - キー：PK `(tenant_id, result_id, seq, pay_date)`。FK `(tenant_id, result_id, pay_date)` → `payroll_results`。
 - 索引：`(tenant_id, item_code, pay_date)` — 項目ごとの集計（賃金台帳、レポートの `payroll_result_lines`）。`(tenant_id, retro_of_result_id) WHERE retro_of_result_id IS NOT NULL` — 期間 P の前の差額の合計（`finalized`・`released` の実行の行だけを数える）。
@@ -584,20 +584,20 @@ erDiagram
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `employment_id` | `uuid` | NOT NULL | — | |
 | `period_start` | `date` | NOT NULL | — | 影響を受ける期間（もう始まったもの。確定したかは問わない） |
-| `source` | `text` | NOT NULL | — | `temporal`・`time_summary`・`absence`・`rule_table`・`adjustment`・`no_result`（全額の結果がない期間を払わないと決めた記録。`excluded` で作る。DT-PAY-004 の 12） |
-| `source_ref` | `jsonb` | NOT NULL | — | 事象の ID、facet、案件 |
+| `source` | `text` | NOT NULL | — | `temporal`・`time_summary`・`absence`・`rule_table`・`adjustment`・`no_result`（全額の結果がない期間を支払わないと決めた記録。`excluded` で作る。DT-PAY-004 の 12） |
+| `source_ref` | `jsonb` | NOT NULL | — | イベントの ID、facet、案件 |
 | `detected_at` | `timestamptz` | NOT NULL | `now()` | |
 | `state` | `text` | NOT NULL | `'open'` | `open`・`excluded`・`consumed`・`outside_window`・`pre_go_live` |
 | `exclusion_reason` | `text` | NULL | — | 除外の理由（監査の報告に出る）。確定までは、`open` のまま理由だけを書く |
 | `consumed_by_run_id` | `uuid` | NULL | — | 閉じた実行。`payroll_cancel` で空に戻し、`open` に戻す |
 
 - キー：PK `(tenant_id, id)`。FK `(tenant_id, consumed_by_run_id)` → `payroll_runs`。
-- 一意：`(tenant_id, employment_id, period_start, source, (source_ref->>'event_id'))` — 同じ事象の重複の候補を作らない。
+- 一意：`(tenant_id, employment_id, period_start, source, (source_ref->>'event_id'))` — 同じイベントの重複の候補を作らない。
 - 索引：`(tenant_id, employment_id) WHERE state = 'open'` — 入力の固定での読み取り。
 - CHECK：`state <> 'excluded' OR exclusion_reason IS NOT NULL`。
 - 運用：RLS。保存は給与の入力・結果。
 
-> 2026-12-24 の注記：`affected_result_id`（元の結果、NOT NULL）を消した。元の結果の実行を取り消して作り直すと、候補が、消えた結果を指したままになった。結果がない期間には、候補を作れなかった。元の結果は、固定のたびに引く。
+> 2026-12-24 の注記：`affected_result_id`（元の結果、NOT NULL）を消した。元の結果の実行を取り消して作り直すと、候補が、消えた結果を指したままになった。結果がない期間には、候補を作れなかった。元の結果は固定のたびに引く。
 
 ## 6. 並行稼働と移行
 
@@ -611,7 +611,7 @@ erDiagram
 | `legacy_item_map` | `tenant_id`、`legacy_item_code text NOT NULL`、`item_code text NULL`（NULL は「比べない」）、`note text NULL` | PK `(tenant_id, legacy_item_code)` |
 
 - 取り込みの検査：現行の給与の一覧表の合計（支給・控除・差引の総額、人数）と一致。
-- 運用：RLS。本番の環境の中だけ。保存は本番の開始から 1 年（DM-4）。
+- 運用：RLS。本番環境の中だけ。保存は本番の開始から 1 年（DM-4）。
 
 ### 6.2 `parallel_diffs`
 
@@ -628,7 +628,7 @@ erDiagram
 | `ours` | `bigint` | NOT NULL | — | P2 |
 | `legacy` | `bigint` | NOT NULL | — | P2 |
 | `classification` | `text` | NULL | — | `our_bug`・`legacy_bug`・`config_diff`・`rounding_rule_diff`・`input_diff`・`timing_diff` |
-| `explanation` | `text` | NULL | — | 給与の担当の説明 |
+| `explanation` | `text` | NULL | — | 給与担当の説明 |
 | `approved_by`・`approved_at` | `uuid`・`timestamptz` | NULL | — | QA の承認 |
 | `closed_at` | `timestamptz` | NULL | — | `our_bug` は計算し直しで差が消えたときだけ |
 
@@ -665,7 +665,7 @@ erDiagram
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `data_kind` | `text` | NOT NULL | — | `org`・`worker_history`・`si_history`・`payroll_ytd`・`leave_balances`・`resident_tax`・`overtime_ytd`・`legacy_results`・`legacy_time` |
 | `target` | `text` | NOT NULL | — | `sandbox`・`production`（テナントの `environment` と一致） |
-| `bulk_batch_id` | `uuid` | NULL | — | 業務プロセスを通す種類の一括の取り込み |
+| `bulk_batch_id` | `uuid` | NULL | — | 業務プロセスを通す種類の一括取り込み |
 | `state` | `text` | NOT NULL | `'uploaded'` | `uploaded`・`validated`・`applied`・`failed` |
 | `verification` | `jsonb` | NULL | — | 件数・合計・時点の人員の一致（個人を特定する値を持たない） |
 | `run_by`・`started_at`・`finished_at` | `uuid`・`timestamptz`・`timestamptz` | — | — | 導入の担当 |

@@ -1,10 +1,10 @@
 # Data model: 辞書と機種の表
 
-辞書の元とパック、電子ペーパーの機種の能力を持つ。振る舞いは [search-and-dictionary.md](../search-and-dictionary.md) と [epaper.md](../epaper.md)、決定は [ADR-0036](../../decisions/0036-display-caps-table-and-unknown-devices.md)、[ADR-0038](../../decisions/0038-epaper-device-admission.md)、[ADR-0064](../../decisions/0064-dictionary-packs-and-licences.md)。規約・道筋・横断の不変条件は [data-model.md](../data-model.md) にある。
+辞書の元とパック、電子ペーパーの機種の対応機能を持つ。振る舞いは [search-and-dictionary.md](../search-and-dictionary.md) と [epaper.md](../epaper.md)、決定は [ADR-0036](../../decisions/0036-display-caps-table-and-unknown-devices.md)、[ADR-0038](../../decisions/0038-epaper-device-admission.md)、[ADR-0064](../../decisions/0064-dictionary-packs-and-licences.md)。規約・流れ・横断的な不変条件は [data-model.md](../data-model.md) にある。
 
 - 読者の行を持たない。どの辞書を引いたか、どの語を引いたかを、サーバーに送らない。
-- 本の中の検索の索引は、表ではなくパッケージの `search` の部分である（[ADR-0062](../../decisions/0062-in-book-search-by-scanning.md)）。サーバーに、本文を横断する索引を置かない。
-- 売り場の検索は、`metadata_revisions` の題・著者・ISBN だけを引く（P18）。別の検索の基盤を置かない。
+- 本の中の検索用索引は、表ではなくパッケージの `search` の部分である（[ADR-0062](../../decisions/0062-in-book-search-by-scanning.md)）。サーバーに、本文を横断する索引を置かない。
+- 売り場の検索は、`metadata_revisions` の題・著者・ISBN だけを引く（P18）。別の検索基盤を置かない。
 
 ## 1. ER 図
 
@@ -40,7 +40,7 @@ erDiagram
 
 辞書の元のデータと条件（[ADR-0064](../../decisions/0064-dictionary-packs-and-licences.md)）。
 
-- 置き場：`rights`。書くのは `catalog-service` だけ。
+- 保存先：`rights`。書くのは `catalog-service` だけ。
 - 読者の行ではない。運用者に読書が見えるか：読書を含まない。
 - 量：数行。分割：しない。保持：消さない。
 
@@ -57,7 +57,7 @@ erDiagram
 
 端末に配る辞書パック。
 
-- 置き場：`rights`。書くのは `catalog-service` だけ。
+- 保存先：`rights`。書くのは `catalog-service` だけ。
 - 読者の行ではない。運用者に読書が見えるか：読書を含まない。
 - 量：年 数十。分割：しない。保持：公開をやめてから 2 年（案）。
 
@@ -79,9 +79,9 @@ erDiagram
 
 ### 2.3 `display_caps`
 
-電子ペーパーの機種の能力（[ADR-0036](../../decisions/0036-display-caps-table-and-unknown-devices.md)）。
+電子ペーパーの機種の対応機能（[ADR-0036](../../decisions/0036-display-caps-table-and-unknown-devices.md)）。
 
-- 置き場：`rights`。書くのは `catalog-service` だけ。
+- 保存先：`rights`。書くのは `catalog-service` だけ。
 - 読者の行ではない。運用者に読書が見えるか：読書を含まない。
 - 量：数十。分割：しない。保持：消さない。
 
@@ -96,9 +96,9 @@ erDiagram
 
 ### 2.4 `device_admissions`
 
-機種の確かめの結果（DT-DEVICE）。
+機種の確認結果（DT-DEVICE）。
 
-- 置き場：`rights`。書くのは `catalog-service` だけ。
+- 保存先：`rights`。書くのは `catalog-service` だけ。
 - 読者の行ではない。運用者に読書が見えるか：読書を含まない。
 - 量：数百。分割：しない。保持：消さない。
 

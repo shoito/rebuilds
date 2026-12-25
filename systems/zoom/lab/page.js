@@ -26,9 +26,9 @@ function sender(s, design) {
   const lost = s.request === 'lost';
   const missing = s.known === 'thin' && !s.sends.includes('small') && design.sizes;
   let below = '';
-  if (missing) below = text(75, 86, '小さい映像が要るのに、ない', 'red');
+  if (missing) below = text(75, 86, '必要な小さい映像がない', 'red');
   if (s.request) below = `<path class="ask" d="M148 74H${lost ? 96 : '30v-18'}"/>${lost ? '<path class="cross" d="M84 68l12 12m0-12l-12 12"/>' : '<path d="M30 49l5 8h-10z"/>'}${text(75, 92, wish)}${lost ? text(75, 108, '届いていない', 'red') : ''}`;
-  const says = [`${s.sends.map((is) => word[is]).join('と')}を送っている。`, s.request ? `サーバーの頼み：${wish}。` : '', lost ? '届いていない。' : '', missing ? '小さい映像が要るのに、ない。' : ''].join('');
+  const says = [`${s.sends.map((is) => word[is]).join('と')}を送っている。`, s.request ? `サーバーの依頼：${wish}。` : '', lost ? '届いていない。' : '', missing ? '必要な小さい映像がない。' : ''].join('');
   return `<svg viewBox="0 0 150 116" role="img" aria-label="${says}"><g transform="translate(0 12) scale(.625)">${clear}</g>${stream('large', 20)}${stream('small', 40)}${below}</svg>`;
 }
 
@@ -50,28 +50,28 @@ export const page = {
       why: { 'Suzuki sees a coarse picture, too': 'サーバーは、映像を小さく作り直しません。遅れと費用が増えるからです。佐藤さんの 1 つの映像を、そのまま 2 人に渡すので、田中さんの回線に合わせると、鈴木さんの分も小さくなります。' },
     },
     {
-      id: 'at-once', name: '大きい映像と小さい映像を、両方送る',
+      id: 'at-once', name: '大きい映像と小さい映像を両方送る',
       text: '佐藤さんは、同じ映像を 2 つの大きさで送ります。サーバーは、回線に合う方を 1 人ずつ選び、すぐに切り替えます。',
       hint: '切り替えた後の、田中さんの画面は？',
       why: { "Tanaka's picture is broken": '映像は、次々に届く絵でできています。ほとんどの絵は、前の絵から変わった所しか伝えません。途中から受け取った田中さんの手元には、もとになる絵がありません。' },
     },
     {
-      id: 'once', name: '先に、1 枚まるごとの絵を頼む',
+      id: 'once', name: '先に 1 枚まるごとの絵を頼む',
       text: '切り替える前に、サーバーは佐藤さんに「1 枚まるごとの絵」を頼みます。届くまでは、前の大きさのまま渡し続けます。',
-      hint: '頼みが、佐藤さんに届かなかったら？',
+      hint: '依頼が、佐藤さんに届かなかったら？',
       why: {
-        "Tanaka's picture stands still": '頼みは、佐藤さんに届きませんでした。サーバーはそれを知らずに、まるごとの絵を待っています。その間も渡しているのは、細い回線に入りきらない、大きい映像です。',
-        "Tanaka's picture stays coarse": '回線が戻ったので、サーバーは大きい映像の、まるごとの絵を頼みました。その頼みが届かなかったことを知らずに、待ち続けています。',
+        "Tanaka's picture stands still": '依頼は、佐藤さんに届きませんでした。サーバーはそれを知らずに、まるごとの絵を待っています。その間も渡しているのは、細い回線に入りきらない、大きい映像です。',
+        "Tanaka's picture stays coarse": '回線が戻ったので、サーバーは、大きい映像のまるごとの絵を頼みました。その依頼が届かなかったことを知らずに、待ち続けています。',
       },
     },
     {
-      id: 'written', name: 'だれも見ていない映像は、止める',
+      id: 'written', name: 'だれも見ていない映像は止める',
       text: 'だれも見ていない映像は、5 秒たったら止めます。佐藤さんの回線を、むだに使わないためです。まるごとの絵が届かなければ、もう一度だけ頼みます。',
-      hint: 'だれも見ていない映像は、本当に要らないでしょうか。',
+      hint: 'だれも見ていない映像は、本当に不要なでしょうか。',
       why: { "Tanaka's picture stands still": '小さい映像は、だれも見ていなかったので、止めてありました。細くなった回線に合うのは、その映像だけです。佐藤さんが送っていない映像は、サーバーにも渡せません。' },
     },
     {
-      id: 'now', name: '小さい映像は、いつも送る',
+      id: 'now', name: '小さい映像はいつも送る',
       text: 'だれも見ていなくても、小さい映像は送り続けます。まるごとの絵は、届くまで何度でも頼みます。',
       hint: '今度は、小さい映像があります。最後まで進めてください。',
       why: {},
@@ -80,16 +80,16 @@ export const page = {
   moves: {
     'nobody has watched the small one for 5 seconds': 'だれも見ないので、小さい映像を止める',
     "Tanaka's line gets thin": '田中さんの回線が細くなる',
-    "Tanaka's line gets good again": '田中さんの回線が、元に戻る',
-    'the server tells Sato to change the size': 'サーバーが、大きさを変えるよう頼む',
-    'Sato changes the size for everybody': '佐藤さんが、送る大きさを変える',
-    'the server changes the size for Tanaka': 'サーバーが、田中さんの分を切り替える',
-    'the server has nothing to change': 'サーバーは、今の大きさのままにする',
-    'the server asks Sato for a full picture': 'サーバーが、まるごとの絵を頼む',
+    "Tanaka's line gets good again": '田中さんの回線が元に戻る',
+    'the server tells Sato to change the size': 'サーバーが大きさを変えるよう頼む',
+    'Sato changes the size for everybody': '佐藤さんが送る大きさを変える',
+    'the server changes the size for Tanaka': 'サーバーが田中さんの分を切り替える',
+    'the server has nothing to change': 'サーバーは今の大きさのままにする',
+    'the server asks Sato for a full picture': 'サーバーがまるごとの絵を頼む',
     'the server looks for the small one, but Sato does not send it': 'サーバーが探しても、小さい映像がない',
     'the full picture arrives: Tanaka gets the other size': 'まるごとの絵が届き、切り替わる',
-    'the request gets lost': 'サーバーの頼みが、途中で消える',
-    'nothing comes: the server asks again': 'サーバーが、もう一度頼む',
+    'the request gets lost': 'サーバーの依頼が途中で消える',
+    'nothing comes: the server asks again': 'サーバーがもう一度頼む',
   },
   wrongs: {
     'Suzuki sees a coarse picture, too': '鈴木さんの映像まで、粗くなりました。',
@@ -100,7 +100,7 @@ export const page = {
   fine: (s) => (s.line === 'thin'
     ? '田中さんの映像は粗いですが、動いています。鈴木さんの映像は、くっきりしたままです。'
     : '鈴木さんも田中さんも、くっきりした映像を見ています。'),
-  promise: 'どの順番でも、鈴木さんの映像は、くっきりしたままです。田中さんの映像は、崩れることも、止まったままになることもなく、回線が戻ればくっきりします。',
+  promise: 'どの順番でも、鈴木さんの映像はくっきりしたままです。田中さんの映像は、崩れることも、止まったままになることもなく、回線が戻ればくっきりします。',
   cards(s, design) {
     const { moves, wrong, sees } = model(design);
     const rest = moves(s).every((m) => m.failure || m.outside);

@@ -126,14 +126,14 @@ erDiagram
 
 ### 2.2 `auth.auth_identities`
 
-ログインの手段（メールの OTP、Google）。Better Auth の `account` モデルを、加盟店のアカウントと紛らわしいので改名したもの。
+ログイン手段（メールの OTP、Google）。Better Auth の `account` モデルを、加盟店のアカウントと紛らわしいので改名したもの。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `user_id` | `uuid` | NOT NULL | — | → `auth.users` |
 | `provider_id` | `text` | NOT NULL | — | `email_otp`・`google` |
-| `provider_account_id` | `text` | NOT NULL | — | 提供者の側の ID（Google の `sub`） |
+| `provider_account_id` | `text` | NOT NULL | — | 提供者側の ID（Google の `sub`） |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | — | |
 
 - キー：PK `(id)`。UK `(provider_id, provider_account_id)` — ログインで利用者を引く。FK `user_id` → `auth.users(id)` `ON DELETE CASCADE`。
@@ -159,7 +159,7 @@ erDiagram
 | `revoked_at` | `timestamptz` | NULL | — | 取り消し |
 | `created_at` | `timestamptz` | NOT NULL | — | |
 
-- キー：PK `(id)`。UK `(token_hash)` — 要求ごとのセッションの検証。FK `user_id` → `auth.users(id)`。
+- キー：PK `(id)`。UK `(token_hash)` — リクエストごとのセッションの検証。FK `user_id` → `auth.users(id)`。
 - 索引：`(user_id, expires_at)` — セッションの一覧と一括の取り消し。`(expires_at)` — 期限切れの削除。
 - CHECK：`expires_at <= created_at + interval '7 days'`。
 - 保持：期限切れ・取り消しから 30 日で削除。S1 の量：約 5 万行。
@@ -192,7 +192,7 @@ TOTP とバックアップコード。Better Auth の `twoFactor` モデル。
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `user_id` | `uuid` | NOT NULL | — | → `auth.users` |
-| `totp_secret_ciphertext` | `bytea` | NOT NULL | — | TOTP の秘密。KMS の `secrets` で暗号化 |
+| `totp_secret_ciphertext` | `bytea` | NOT NULL | — | TOTP のシークレット。KMS の `secrets` で暗号化 |
 | `backup_code_hashes` | `text[]` | NOT NULL | — | 10 個のバックアップコードのハッシュ。使ったものは消す |
 | `created_at` | `timestamptz` | NOT NULL | — | |
 
@@ -216,7 +216,7 @@ TOTP とバックアップコード。Better Auth の `twoFactor` モデル。
 
 ### 2.7 `accounts`
 
-加盟店のアカウント。テナントの根。定義元：[auth-and-keys.md](../auth-and-keys.md) の 2.2 節、[merchant-onboarding.md](../merchant-onboarding.md) の 5 節、[api.md](../api.md) の 6.3・11 節。
+加盟店のアカウント。テナントのルート。定義元：[auth-and-keys.md](../auth-and-keys.md) の 2.2 節、[merchant-onboarding.md](../merchant-onboarding.md) の 5 節、[api.md](../api.md) の 6.3・11 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -225,7 +225,7 @@ TOTP とバックアップコード。Better Auth の `twoFactor` モデル。
 | `business_type` | `text` | NULL | — | `individual`・`company`。登録の途中は NULL |
 | `country` | `text` | NOT NULL | `'JP'` | ISO 3166-1 |
 | `default_currency` | `text` | NOT NULL | `'jpy'` | |
-| `default_api_version` | `text` | NULL | — | 最初の API の要求で固定する（[ADR-0007](../../decisions/0007-date-based-api-versions.md)） |
+| `default_api_version` | `text` | NULL | — | 最初の API のリクエストで固定する（[ADR-0007](../../decisions/0007-date-based-api-versions.md)） |
 | `api_version_upgraded_at` | `timestamptz` | NULL | — | バージョンを上げた時刻。72 時間は戻せる |
 | `previous_api_version` | `text` | NULL | — | 戻すときのバージョン |
 | `charges_enabled` | `boolean` | NOT NULL | `false` | 本番の決済ができるか。テストのクラスタでは常に `true` |
@@ -240,7 +240,7 @@ TOTP とバックアップコード。Better Auth の `twoFactor` モデル。
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | — | |
 
 - キー：PK `(id)`。他のテナントテーブルは `account_id` → `accounts(id)` の外部キーを持つ。
-- 索引：`(parent_account_id)` — 本番のアカウントからサンドボックスを引く（test のクラスタ）。`(current_deadline) WHERE current_deadline IS NOT NULL` — 期限の判定のジョブ。
+- 索引：`(parent_account_id)` — 本番のアカウントからサンドボックスを引く（test のクラスタ）。`(current_deadline) WHERE current_deadline IS NOT NULL` — 期限の判定ジョブ。
 - CHECK：`status IN (...)`、`business_type IN ('individual','company')`。
 - テナント・RLS：`USING (id = current_setting('app.account_id')::uuid)`。
 - 保持：終了の後も取引の記録と同じ期間（7 年）残す。`business_profile` の個人情報は期限で除く。
@@ -260,7 +260,7 @@ TOTP とバックアップコード。Better Auth の `twoFactor` モデル。
 | `deactivated_at` | `timestamptz` | NULL | — | 削除（行は監査のために残す）。これより前に作った招待では戻れない |
 
 - キー：PK `(account_id, user_id)`。FK `account_id` → `accounts(id)`、`user_id` → `auth.users(id)`。
-- 索引：`(user_id) WHERE deactivated_at IS NULL` — 利用者が入れるアカウントの一覧。RLS の前に要るので `SECURITY DEFINER` の `auth_list_member_accounts(user_id)` だけで引く。
+- 索引：`(user_id) WHERE deactivated_at IS NULL` — 利用者が入れるアカウントの一覧。RLS の前に必要なので `SECURITY DEFINER` の `auth_list_member_accounts(user_id)` だけで引く。
 - CHECK：`cardinality(roles) >= 1`、各値がロールの一覧に含まれる。
 - テナント・RLS：テナントテーブル。保持：アカウントの終了から 30 日で行を消す。S1 の量：約 3 万行。
 
@@ -287,13 +287,13 @@ TOTP とバックアップコード。Better Auth の `twoFactor` モデル。
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `email` | `text` | NOT NULL | — | 招待先。PII |
 | `roles` | `text[]` | NOT NULL | — | 付与するロール（招待者より強いロールは付与できない） |
-| `token_hash` | `text` | NOT NULL | — | 招待のリンクのトークンの SHA-256 |
+| `token_hash` | `text` | NOT NULL | — | 招待リンクのトークンの SHA-256 |
 | `invited_by_user_id` | `uuid` | NOT NULL | — | |
 | `expires_at` | `timestamptz` | NOT NULL | — | 作成から 7 日 |
 | `accepted_at`・`revoked_at` | `timestamptz` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | — | |
 
-- キー：PK `(account_id, id)`。UK `(token_hash)` — 招待の受け取り。RLS の前に要るので `SECURITY DEFINER` の `auth_resolve_invitation(token_hash)` で引く。
+- キー：PK `(account_id, id)`。UK `(token_hash)` — 招待の受け取り。RLS の前に必要なので `SECURITY DEFINER` の `auth_resolve_invitation(token_hash)` で引く。
 - 索引：`(account_id, email) WHERE accepted_at IS NULL AND revoked_at IS NULL` — 同じ人への重複の招待を防ぐ（UNIQUE）。
 - 保持：受け取り・期限切れから 90 日で削除。S1 の量：数千行。
 
@@ -321,8 +321,8 @@ API キー。live・test の各クラスタのテナントテーブル。定義�
 | `id` | `uuid` | NOT NULL | `uuidv7()` | `rak_`。キーの値の前半 |
 | `kind` | `text` | NOT NULL | — | `publishable`・`secret`・`restricted` |
 | `name`・`note` | `text` | NULL | — | |
-| `publishable_secret` | `text` | NULL | — | 公開可能キーの秘密の部分（公開してよいのでそのまま） |
-| `secret_hash` | `bytea` | NULL | — | 秘密の SHA-256。live の `secret`・`restricted` |
+| `publishable_secret` | `text` | NULL | — | 公開可能キーのシークレットの部分（公開してよいのでそのまま） |
+| `secret_hash` | `bytea` | NULL | — | シークレットの SHA-256。live の `secret`・`restricted` |
 | `secret_ciphertext` | `bytea` | NULL | — | test の `secret`・`restricted` だけ。KMS の `secrets` で暗号化 |
 | `permissions` | `jsonb` | NULL | — | `restricted` だけ。`{"payment_intents": "write", ...}` |
 | `access_policy_id` | `uuid` | NULL | — | → `access_policies` |
@@ -332,14 +332,14 @@ API キー。live・test の各クラスタのテナントテーブル。定義�
 | `last_used_at` | `timestamptz` | NULL | — | 1 分に 1 回までまとめて書く |
 | `last_money_movement_at` | `timestamptz` | NULL | — | 入金の作成・入金先の更新に最後に使った時刻（180 日の判定） |
 | `money_movement_restricted_at` | `timestamptz` | NULL | — | 使われないキーの制限 |
-| `rolled_from_key_id` | `uuid` | NULL | — | ローテーションの元のキー |
-| `revealed_at` | `timestamptz` | NULL | — | live の秘密を 1 回だけ表示した時刻 |
+| `rolled_from_key_id` | `uuid` | NULL | — | ローテーション元のキー |
+| `revealed_at` | `timestamptz` | NULL | — | live のシークレットを 1 回だけ表示した時刻 |
 | `created_at` | `timestamptz` | NOT NULL | — | |
 
 - キー：PK `(account_id, id)`。FK `(account_id, access_policy_id)` → `access_policies`、`(account_id, rolled_from_key_id)` → `api_keys`。
 - 索引：`(id)` の UK — `auth_resolve_api_key(key_id)` がキーの値から行を引く（RLS の前）。`(account_id, created_at DESC)` — 一覧。`(expires_at) WHERE expired_at IS NULL AND expires_at IS NOT NULL` — 期限切れのジョブ。
 - CHECK：`kind IN (...)`。`(kind = 'publishable') = (publishable_secret IS NOT NULL)`。`kind <> 'restricted' OR permissions IS NOT NULL`。`secret_hash` と `secret_ciphertext` のどちらか一方（公開可能キーは両方 NULL）。
-- テナント・RLS：テナントテーブル。live のクラスタでは `secret_ciphertext` を CHECK で NULL に固定する（本番の秘密を復号できる形で持たない）。
+- テナント・RLS：テナントテーブル。live のクラスタでは `secret_ciphertext` を CHECK で NULL に固定する（本番のシークレットを復号できる形で持たない）。
 - 保持：期限切れから 1 年は残し（監査の突き合わせ）、その後に削除。S1 の量：約 5 万行。
 
 ### 2.13 `access_policies`

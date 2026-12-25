@@ -185,7 +185,7 @@ erDiagram
 | `bank_code`・`branch_code` | `text` | NOT NULL | — | 4 桁・3 桁 |
 | `bank_name_kana`・`branch_name_kana` | `text` | NOT NULL | — | |
 | `account_type` | `text` | NOT NULL | — | `1`・`2` |
-| `account_number` | `text` | NOT NULL | — | 会社の口座（7 桁）。個人の情報ではない（P0） |
+| `account_number` | `text` | NOT NULL | — | 会社の口座（7 桁）。個人情報ではない（P0） |
 | `company_code` | `text` | NOT NULL | — | 振込依頼人の会社コード（10 桁） |
 | `requester_name_kana` | `text` | NOT NULL | — | 依頼人名 |
 | `file_options` | `jsonb` | NOT NULL | — | コード区分（`0` JIS・`1` EBCDIC）、レコードの区切り（`crlf`・`lf`・`none`）、EOF の扱い |
@@ -211,7 +211,7 @@ erDiagram
 | `published_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, kind, version)`。
-- 更新：公開の後は変えない。運用：RLS。保存は同意の記録と同じ。
+- 更新：公開後は変えない。運用：RLS。保存は同意の記録と同じ。
 
 ### 2.3 `wage_payment_consents`
 
@@ -306,7 +306,7 @@ erDiagram
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `result_id` | `uuid` | NOT NULL | — | |
-| `instruction_id` | `uuid` | NULL | — | 代わりに払った指示。同意か口座がなく、指示がない人は空 |
+| `instruction_id` | `uuid` | NULL | — | 代わりに支払った指示。同意か口座がなく、指示がない人は空 |
 | `pay_date` | `date` | NOT NULL | — | |
 | `employment_id` | `uuid` | NOT NULL | — | |
 | `reason` | `text` | NOT NULL | — | `no_consent`・`account_invalid`・`returned` |
@@ -321,7 +321,7 @@ erDiagram
 - 一意：`(tenant_id, result_id, instruction_id) NULLS NOT DISTINCT WHERE voided_at IS NULL` — 1 つの指示（指示がなければ 1 つの結果）に、生きている記録は 1 件。
 - 更新：`receipt_confirmed` と `voided_at` を付けるだけ。記録と、指示を `paid_manually` にする更新は、1 つのトランザクション（[payments-and-accounting.md](../payments-and-accounting.md) の DT-PMT-005）。運用：RLS。保存は賃金に関する書類。
 
-> 2026-12-24 の注記：前は、指示とのつながりも一意の制約もなく、渡した後に記録していた。再支払いの指示と現金の両方で払えた（使い捨てのモデルで確かめた）。
+> 2026-12-24 の注記：前は、指示とのつながりも一意制約もなく、渡した後に記録していた。再支払いの指示と現金の両方で支払えた（使い捨てのモデルで確認した）。
 
 ## 3. 明細
 
@@ -344,7 +344,7 @@ erDiagram
 | `delivery` | `text` | NOT NULL | — | `electronic`・`paper`（承諾の台帳から） |
 | `publish_at` | `timestamptz` | NOT NULL | — | 公開の予定 |
 | `published_at` | `timestamptz` | NULL | — | |
-| `revoked_at` | `timestamptz` | NULL | — | `payroll_cancel`（支払の前か、振込が全部戻った時） |
+| `revoked_at` | `timestamptz` | NULL | — | `payroll_cancel`（支払の前か、振込がすべて戻った時） |
 | `revoked_reason` | `text` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
@@ -356,7 +356,7 @@ erDiagram
 
 ### 3.2 `payslip_delivery_consents`・`payslip_paper_requests`
 
-電子交付の承諾（追記のみ）と、承諾の後の書面の請求（追記のみ）。定義元：[payments-and-accounting.md](../payments-and-accounting.md) の 4.3 節。
+電子交付の承諾（追記のみ）と、承諾後の書面の請求（追記のみ）。定義元：[payments-and-accounting.md](../payments-and-accounting.md) の 4.3 節。
 
 | 表 | 列（`tenant_id`・`id` に加えて） | キー・索引 |
 | --- | --- | --- |
@@ -386,11 +386,11 @@ erDiagram
 | `activated_at`・`activated_by` | `timestamptz`・`uuid` | NULL | — | |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, company_id, version)`。排他 `(tenant_id =, company_id =, valid &&) WHERE status = 'active'`。
-- 確定の前の検査：鍵のない項目があれば止める。運用：RLS。保存は給与の仕訳（既定 10 年）。
+- 確定前の検査：鍵のない項目があれば止める。運用：RLS。保存は給与の仕訳（既定 10 年）。
 
 ### 4.2 `payroll_journal_entries`・`payroll_journal_lines`
 
-給与の仕訳（追記のみ、釣り合う）。定義元：[payments-and-accounting.md](../payments-and-accounting.md) の 7.2・7.3 節、[ADR-0037](../../decisions/0037-payroll-journal-export.md)。
+給与の仕訳（追記のみ、貸借が一致する）。定義元：[payments-and-accounting.md](../payments-and-accounting.md) の 7.2・7.3 節、[ADR-0037](../../decisions/0037-payroll-journal-export.md)。
 
 `payroll_journal_entries`：
 
@@ -424,7 +424,7 @@ erDiagram
 - 一意：`(tenant_id, reverses_entry_id) WHERE reverses_entry_id IS NOT NULL`（逆仕訳は 1 回）。
 - 索引：`(tenant_id, company_id, created_at, id) WHERE exported_batch_id IS NULL` — 未出力の仕訳のバッチの組み立て。`(tenant_id, run_id)`。
 - CHECK：`amount <> 0`、`entry_type IN (...)`。
-- 遅延制約のトリガー：仕訳ごとに行の合計が 0、行が 2 つ以上（[data-model.md](../data-model.md) の 5 節）。
+- 遅延制約トリガー：仕訳ごとに行の合計が 0、行が 2 つ以上（[data-model.md](../data-model.md) の 5 節）。
 - 更新：追記のみ（`exported_batch_id` の埋め込みだけ例外）。確定の遷移と確定の仕訳、取消と逆仕訳は同じトランザクション。
 - 運用：RLS。保存は給与の仕訳（既定 10 年。L5・L9）。S1 の量：1 実行 数百〜数千行。年 数千万行。
 
@@ -475,4 +475,4 @@ erDiagram
 
 ### 5.1 `wage_ledger`
 
-賃金台帳（労基法 108 条、施行規則 54 条）の射影。行は事業場（`location`）× 雇用 × 実行。列：`tenant_id`、`location_id`（実行の期間の末日の主たる職務の事業所。L39）、`employment_id`、氏名・性別（`worker_personal` を `known_at` で読む）、賃金計算期間、労働日数・労働時間数・延長の時間数（`statutory_ot`）・休日の時間数（`legal_holiday_work`）・深夜の時間数（`night`）（`time_period_summaries` から。`managerial` の印の人は深夜以外を空欄）、項目の種類ごとの額（`payroll_result_lines`）。`contingent` の雇用は出さない。出力は [reporting.md](../reporting.md) の 5.1 節の仕組み。保存の対象は元のデータ（賃金台帳の規則。既定 5 年）。
+賃金台帳（労基法 108 条、施行規則 54 条）の射影。行は事業場（`location`）× 雇用 × 実行。列：`tenant_id`、`location_id`（実行期間の末日の主たる職務の事業所。L39）、`employment_id`、氏名・性別（`worker_personal` を `known_at` で読む）、賃金計算期間、労働日数・労働時間数・延長の時間数（`statutory_ot`）・休日の時間数（`legal_holiday_work`）・深夜の時間数（`night`）（`time_period_summaries` から。`managerial` の印の人は深夜以外を空欄）、項目の種類ごとの額（`payroll_result_lines`）。`contingent` の雇用は出さない。出力は [reporting.md](../reporting.md) の 5.1 節の仕組み。保存の対象は元のデータ（賃金台帳の規則。既定 5 年）。

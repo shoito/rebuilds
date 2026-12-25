@@ -1,8 +1,8 @@
 # Data model: API・取り込み・Webhook・outbox
 
-[data-model.md](../data-model.md) の一部。API のクライアントと秘密・トークン、API の冪等のキー、取り込み（取り込み元・変換の対応とバージョン・実行・原本の行）、Webhook の購読・署名の秘密・配達、outbox を定義する。振る舞い（クライアントの種類とスコープ、テーブルの API、DT-IMP-001、Webhook の本文と署名と配達、レート制限）は [api-and-integrations.md](../api-and-integrations.md) を正とする。本文と外に出すファイルの形は [stores.md](stores.md) の 4〜6 節。
+[data-model.md](../data-model.md) の一部。API のクライアントとシークレット・トークン、API の冪等キー、取り込み（取り込み元・変換の対応とバージョン・実行・原本の行）、Webhook の購読・署名シークレット・配達、outbox を定義する。振る舞い（クライアントの種類とスコープ、テーブルの API、DT-IMP-001、Webhook の本文と署名と配達、レート制限）は [api-and-integrations.md](../api-and-integrations.md) を正とする。本文と外に出すファイルの形式は [stores.md](stores.md) の 4〜6 節。
 
-- **秘密とトークンは SHA-256 のハッシュだけを持つ**（クライアントシークレット `<brand>_cs_`、アクセストークン `<brand>_at_`）。リフレッシュトークンは、1 つ前のトークンでしか開けない暗号文も持つ（下の `current_ciphertext`）。Webhook の署名の秘密だけは送るときに要るので、テナントの DEK で暗号化して持つ（[security.md](../security.md) の 7 節）。
+- **シークレットとトークンは SHA-256 のハッシュだけを持つ**（クライアントシークレット `<brand>_cs_`、アクセストークン `<brand>_at_`）。リフレッシュトークンは、1 つ前のトークンでしか開けない暗号文も持つ（下の `current_ciphertext`）。Webhook の署名シークレットだけは送るときに必要なので、テナントの DEK で暗号化して持つ（[security.md](../security.md) の 7 節）。
 - API のクライアントの主体は `kind = integration` の利用者。スコープは主体の ACL を広げない。
 
 ## 1. ER 図
@@ -162,18 +162,18 @@ erDiagram
 | `scopes` | `text[]` | NOT NULL | — | `records:read`・`records:write`・`imports:write`・`cmdb:ingest`・`webhooks:manage` |
 | `table_allowlist` | `uuid[]` | NULL | — | 使えるテーブル。NULL は全テーブル |
 | `api_version` | `date` | NOT NULL | — | 固定した振る舞いのバージョン（`<Brand>-Api-Version`） |
-| `rate_share` | `integer` | NULL | — | テナントの中の取り分の上書き（NULL は既定の 1 秒 50） |
+| `rate_share` | `integer` | NULL | — | テナント内の取り分の上書き（NULL は既定の 1 秒 50） |
 | `active` | `boolean` | NOT NULL | `true` | |
 | レコードの共通の列 | | | | |
 
 - キー：PK `(tenant_id, id)`。FK `(tenant_id, user_id)` → `user`。
 - CHECK：`(kind = 'client_credentials') = (user_id IS NOT NULL)`、`scopes <@ ARRAY[...]`、`kind <> 'user_app' OR cardinality(redirect_uris) > 0`。
-- 作成と秘密の発行は `tenant_admin`。発行・失効は `tenant_audit_event` に残す。
+- 作成とシークレットの発行は `tenant_admin`。発行・失効は `tenant_audit_event` に残す。
 - 保持：テナント。S1 の量：数千行。
 
 ### 2.2 `api_client_secret`
 
-クライアントシークレット（作成の時に 1 回だけ見せる）。
+クライアントシークレット（作成時に 1 回だけ表示する）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -197,7 +197,7 @@ erDiagram
 | 表 | 列 |
 | --- | --- |
 | `oauth_token` | `tenant_id`、`id`、`client_id`、`user_id`（主体）、`token_hash`（`bytea`）、`scopes`（`text[]`）、`family_id`（NULL。`user_app` のとき）、`issued_at`、`expires_at`、`revoked_at` |
-| `oauth_refresh_family` | `tenant_id`、`id`、`client_id`、`user_id`、`current_hash`（`bytea`。今のリフレッシュトークン）、`current_ciphertext`（`bytea`、NULL。今のリフレッシュトークンと、同時に発行したアクセストークンを、1 つ前のトークンから導出した鍵で暗号化した値。鍵は保存しない。2026-12-25 に追加）、`issued_at`、`rotated_at`（最後に入れ替えた時刻。ここから 60 秒以内に 1 つ前のトークンが届いたら、同じ応答を返す）、`expires_at`（今のリフレッシュトークンの期限。発行から 100 日）、`revoked_at`、`revoke_reason`（`reuse_detected`・`user`・`admin`・`user_disabled`） |
+| `oauth_refresh_family` | `tenant_id`、`id`、`client_id`、`user_id`、`current_hash`（`bytea`。現在のリフレッシュトークン）、`current_ciphertext`（`bytea`、NULL。現在のリフレッシュトークンと、同時に発行したアクセストークンを、1 つ前のトークンから導出した鍵で暗号化した値。鍵は保存しない）、`issued_at`、`rotated_at`（最後に入れ替えた時刻。ここから 60 秒以内に 1 つ前のトークンが届いたら、同じ応答を返す）、`expires_at`（現在のリフレッシュトークンの期限。発行から 100 日）、`revoked_at`、`revoke_reason`（`reuse_detected`・`user`・`admin`・`user_disabled`） |
 | `oauth_used_refresh_token` | `tenant_id`、`token_hash`（`bytea`。使用済みのリフレッシュトークン）、`family_id`、`used_at`（最初に使った時刻。系列の `rotated_at` と等しい行が、1 つ前のトークン）、`expires_at`（そのトークン自身の期限）。2026-12-25 に追加。以前は、直近の 10 個だけを `oauth_refresh_family.previous_hashes` に持っていた |
 
 - キー：`oauth_token` と `oauth_refresh_family` は PK `(tenant_id, id)`、`oauth_used_refresh_token` は PK `(tenant_id, token_hash)`、FK `(tenant_id, family_id)` → `oauth_refresh_family`。`oauth_token` UK `(token_hash)`、`oauth_refresh_family` UK `(current_hash)`。トークンは要求のホスト名でテナントを解決した後に、そのテナントのコンテキストで引く。
@@ -206,18 +206,18 @@ erDiagram
 
 ### 2.4 `idempotency_key`
 
-`POST` の冪等のキー（24 時間）。作成と同じトランザクションで書く。定義元：同じ文書の 4.5 節。
+`POST` の冪等キー（24 時間）。作成と同じトランザクションで書く。定義元：同じ文書の 4.5 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `client_id` | `uuid` | NOT NULL | — | 画面の要求は利用者の ID、`async` のルールはルールの ID を入れる |
-| `key` | `text` | NOT NULL | — | 255 文字まで。`async` のルールは事象の ID（[workflow-engine.md](../workflow-engine.md) の 6.1 節） |
-| `created_at` | `timestamptz` | NOT NULL | `now()` | パーティションのキー（日） |
+| `key` | `text` | NOT NULL | — | 255 文字まで。`async` のルールはイベントの ID（[workflow-engine.md](../workflow-engine.md) の 6.1 節） |
+| `created_at` | `timestamptz` | NOT NULL | `now()` | パーティションキー（日） |
 | `request_hash` | `bytea` | NOT NULL | — | 本文のハッシュ（違えば 422 `idempotency_key_reused`） |
 | `state` | `text` | NOT NULL | `'in_progress'` | `in_progress`（409 `idempotency_in_progress`）・`completed` |
 | `response_status` | `smallint` | NULL | — | |
-| `response_head` | `bytea` | NULL | — | 応答の本文の先頭 64 KB |
+| `response_head` | `bytea` | NULL | — | 応答本文の先頭 64 KB |
 | `created_record_id` | `uuid` | NULL | — | |
 | `completed_at` | `timestamptz` | NULL | — | |
 
@@ -246,7 +246,7 @@ erDiagram
 
 ### 3.2 `transform_map`・`transform_map_version`
 
-変換の対応と、公開で不変のバージョン。実行は開始の時のバージョンに固定する。2026-09-28 の統合で、バージョンを別の表に分けた（`flow_def`・`flow_version` と同じ形）。定義元：同じ文書の 5.2・5.3・5.5 節。
+変換の対応と、公開で不変のバージョン。実行は開始時のバージョンに固定する。2026-09-28 の統合で、バージョンを別の表に分けた（`flow_def`・`flow_version` と同じ形）。定義元：同じ文書の 5.2・5.3・5.5 節。
 
 | 表 | 列 |
 | --- | --- |
@@ -254,8 +254,8 @@ erDiagram
 | `transform_map_version` | `tenant_id`、`id`、`map_id`、`version_no`、`definition`（`jsonb`：フィールドの対応（対象 ← 式）、一致のキー、`on_match`（`update`・`skip`）、`on_no_match`（`insert`・`skip`）、選択肢の値の対応、`run_as`、空の値の扱い（`ignore`・`clear`））、`coalesce_field_ids`（`uuid[]`。索引のあるフィールドだけ）、`run_as_user_id`、`content_hash`、`published_at`、`published_by` |
 
 - キー：どちらも PK `(tenant_id, id)`。`transform_map` UK `(tenant_id, stable_key)`。`transform_map_version` UK `(tenant_id, map_id, version_no)`。
-- CHECK：`(target_kind = 'table') = (target_table_id IS NOT NULL)`。対象のクラスが `ci` の階層なら公開で拒否する（アプリ）。一致のキーの索引の有無も公開の時に確かめる。
-- バージョンは `UPDATE` を与えない。保持：バージョンを消さない（実行が指すため。実行の保持の後は消せる）。S1 の量：1 テナント 数十行。
+- CHECK：`(target_kind = 'table') = (target_table_id IS NOT NULL)`。対象のクラスが `ci` の階層なら公開で拒否する（アプリ）。一致のキーの索引の有無も公開時に確認する。
+- バージョンは `UPDATE` を与えない。保持：バージョンを消さない（実行が指すため。実行の保持後は消せる）。S1 の量：1 テナント 数十行。
 
 ### 3.3 `import_run`
 
@@ -266,8 +266,8 @@ erDiagram
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `source_id` | `uuid` | NOT NULL | — | |
-| `map_version_id` | `uuid` | NOT NULL | — | 開始の時に固定 |
-| `run_key` | `text` | NOT NULL | — | 7 日の中で一意（`pg_advisory_xact_lock` の下で 7 日を引く） |
+| `map_version_id` | `uuid` | NOT NULL | — | 開始時に固定 |
+| `run_key` | `text` | NOT NULL | — | 7 日以内に一意（`pg_advisory_xact_lock` の下で 7 日を引く） |
 | `state` | `text` | NOT NULL | `'loading'` | `loading`・`ready`・`transforming`・`completed`・`failed`・`cancelled` |
 | `file_s3_key` | `text` | NULL | — | CSV の原本 |
 | `detected_encoding` | `text` | NULL | — | |
@@ -280,7 +280,7 @@ erDiagram
 
 ### 3.4 `import_row`
 
-原本の 1 行の写しと、行ごとの結果。定義元：同じ文書の 5.2・5.3 節。
+原本の 1 行のコピーと、行ごとの結果。定義元：同じ文書の 5.2・5.3 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -297,13 +297,13 @@ erDiagram
 
 - キー：PK `(tenant_id, run_id, row_no)`。FK `(tenant_id, run_id)` → `import_run`。
 - 索引：`(tenant_id, run_id, lane, row_no) WHERE state = 'pending'` — 区画ごとの続きの処理（途中の停止の再開）。
-- 保持：30 日。日次の削除のジョブが実行ごとに 1 万行ずつ消す（パーティションを持たない。実行の単位で消すため）。S1 の量：1 日 数百万行（4 月は 1 テナントで数万〜数十万行）。
+- 保持：30 日。日次の削除ジョブが実行ごとに 1 万行ずつ消す（パーティションを持たない。実行の単位で消すため）。S1 の量：1 日 数百万行（4 月は 1 テナントで数万〜数十万行）。
 
 ## 4. Webhook
 
 ### 4.1 `webhook_subscription`・`webhook_secret`
 
-購読（1 テナント 100 まで）と署名の秘密（入れ替えの間は 2 つ）。定義元：同じ文書の 6.1・6.3 節、[ADR-0050](../../decisions/0050-signed-webhooks-and-tenant-rate-limits.md)。
+購読（1 テナント 100 まで）と署名シークレット（入れ替えの間は 2 つ）。定義元：同じ文書の 6.1・6.3 節、[ADR-0050](../../decisions/0050-signed-webhooks-and-tenant-rate-limits.md)。
 
 | 表 | 列 |
 | --- | --- |
@@ -311,25 +311,25 @@ erDiagram
 | `webhook_secret` | `tenant_id`、`id`、`subscription_id`、`ciphertext`（`bytea`。`<brand>_whsec_` ＋ 32 バイト、テナントの DEK で暗号化）、`dek_version`、`created_at`、`retire_at`（入れ替えの期間の終わり。既定 24 時間）、`revoked_at` |
 
 - キー：どちらも PK `(tenant_id, id)`。`webhook_secret` FK `(tenant_id, subscription_id)` → `webhook_subscription`、`(tenant_id, dek_version)` → `tenant_dek`。
-- 索引：`webhook_subscription (tenant_id, state) WHERE state = 'active'`、`USING gin (tenant_id, events)` — 事象に合う購読の選択。
-- CHECK：`url LIKE 'https://%'`、`events <@ ARRAY['record.created','record.updated','record.deleted','sla.warning','sla.breached','approval.requested','approval.decided','ci.held','import.completed']`。有効な秘密が 2 つを超えないことはアプリで確かめる。
+- 索引：`webhook_subscription (tenant_id, state) WHERE state = 'active'`、`USING gin (tenant_id, events)` — イベントに合う購読の選択。
+- CHECK：`url LIKE 'https://%'`、`events <@ ARRAY['record.created','record.updated','record.deleted','sla.warning','sla.breached','approval.requested','approval.decided','ci.held','import.completed']`。有効なシークレットが 2 つを超えないことはアプリで確認する。
 - 保持：テナント。S1 の量：購読 数千行。
 
 ### 4.2 `webhook_delivery`
 
-配達（事象 × 購読で 1 つ）。少なくとも 1 回、順序は約束しない。再試行は SQS の遅延を重ねて待つ（`next_attempt_at` は表示と再開の判断に使う）。定義元：同じ文書の 6.2・6.4 節。
+配達（イベント × 購読で 1 つ）。少なくとも 1 回、順序は約束しない。再試行は SQS の遅延を重ねて待つ（`next_attempt_at` は表示と再開の判断に使う）。定義元：同じ文書の 6.2・6.4 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
-| `id` | `uuid` | NOT NULL | `uuidv7()` | 配達の ID（`whd_` ＋ base62 で外に出す。送り直しでも同じ） |
-| `event_id` | `uuid` | NOT NULL | — | outbox の事象の ID |
-| `event_at` | `timestamptz` | NOT NULL | — | `event_id` の時刻。パーティションのキー（日） |
+| `id` | `uuid` | NOT NULL | `uuidv7()` | 配達の ID（`whd_` ＋ base62 で外に出す。再送でも同じ） |
+| `event_id` | `uuid` | NOT NULL | — | outbox のイベントの ID |
+| `event_at` | `timestamptz` | NOT NULL | — | `event_id` の時刻。パーティションキー（日） |
 | `subscription_id` | `uuid` | NOT NULL | — | |
 | `event_type` | `text` | NOT NULL | — | |
 | `record_id` | `uuid` | NULL | — | |
 | `record_version` | `bigint` | NULL | — | |
-| `payload` | `jsonb` | NOT NULL | — | 送る本文（薄い事象。値を入れない） |
+| `payload` | `jsonb` | NOT NULL | — | 送る本文（薄いイベント。値を入れない） |
 | `state` | `text` | NOT NULL | `'pending'` | `pending`・`delivered`・`failed_permanent`・`expired`（24 時間）・`suppressed` |
 | `suppress_reason` | `text` | NULL | — | `no_read_access`・`no_readable_change`・`condition_false` |
 | `attempts` | `smallint` | NOT NULL | `0` | |
@@ -339,17 +339,17 @@ erDiagram
 | `delivered_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(tenant_id, id, event_at)`。UK `(tenant_id, event_id, subscription_id, event_at)`。
-- 索引：`(tenant_id, subscription_id, event_at DESC)` — 購読の画面と、再開の時の手での送り直し。
+- 索引：`(tenant_id, subscription_id, event_at DESC)` — 購読の画面と、再開時の手での再送。
 - パーティション：`event_at` の日。保持：7 日（`DROP`）。S1 の量：1 日 約 100 万行。
 
 ## 5. `outbox`
 
-保存・遷移と同じトランザクションで書く事象（transactional outbox）。`relay` が SQS へ送る。topic と本文の形は [stores.md](stores.md) の 4 節。定義元：[architecture/README.md](../README.md) の 1.2 節、[observability.md](../observability.md) の 2.1 節。
+保存・遷移と同じトランザクションで書くイベント（transactional outbox）。`relay` が SQS へ送る。topic と本文の形式は [stores.md](stores.md) の 4 節。定義元：[architecture/README.md](../README.md) の 1.2 節、[observability.md](../observability.md) の 2.1 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `id` | `uuid` | NOT NULL | `uuidv7()` | 事象の ID（`event_id`）。通知・配達の一意のキーに使う |
-| `created_at` | `timestamptz` | NOT NULL | `now()` | パーティションのキー（時間） |
+| `id` | `uuid` | NOT NULL | `uuidv7()` | イベントの ID（`event_id`）。通知・配達の一意のキーに使う |
+| `created_at` | `timestamptz` | NOT NULL | `now()` | パーティションキー（時間） |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `topic` | `text` | NOT NULL | — | `record.changed`・`meta.changed`・`sla.warning` など |
 | `payload` | `jsonb` | NOT NULL | — | ID とバージョンだけ（値を入れない） |

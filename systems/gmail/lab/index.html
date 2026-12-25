@@ -31,26 +31,26 @@
   <p class="lead">あなたに、メールが 1 通届きます。取引先の請求書か、差出人を偽った迷惑メールです。<strong>次に起こることを選んで、請求書をなくすか、関係のない人を困らせてください。</strong></p>
 
   <section id="play" aria-labelledby="name">
-    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#filtering">Gmail の設計の資料</a>で読めます。</p></noscript>
+    <noscript><p>動かすには JavaScript が必要です。答えだけなら、<a href="../docs/primer/index.html#filtering">Gmail の設計の資料</a>で読めます。</p></noscript>
   </section>
 
   <section>
-    <h2>起こりうる順番を、全部試す</h2>
-    <p>上では、あなたが順番を選びました。実際には、どの順番で起こるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <h2>起こりうる順番を全部試す</h2>
+    <p>上では自分で順番を選びましたが、実際にはどの順番で起こるか分かりません。そこで、同じ規則のまま、起こりうる順番をすべて試しました。</p>
     <div id="orders"></div>
     <div class="found">
-      <p><strong>工夫 3 は、この題材の設計の文書に書いてあった手順です。</strong>途中で止まったメールを調べ直すことも、2 通目を印で見分けることも、決めてありました。抜けていたのは、どの 1 通の印かを書くことです。調べ直したサーバーは、自分の印を、もう 1 通の印と取り違えます。</p>
-      <p>文書は、印がなくなる場合なら考えていました。「2 通が入りうるが、メールを失うことはない」と書いてあります。抜けていたのは逆に、印だけが残る場合です。文書は 2026 年 12 月 24 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/inbound-smtp.md">受信の設計</a>の 11.4 節）。穴はほかにもありました。たとえば、会社の管理者が、止めておいたメールを「問題なし」として出しても、「もう配った」と扱われて届かない手順でした（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+      <p><strong>工夫 3 は、この題材の設計文書に書いてあった手順です。</strong>途中で止まったメールを調べ直すことも、2 通目を記録で見分けることも、決めてありました。抜けていたのは、1 通目と 2 通目のどちらの記録かを書くことです。それがないと、調べ直したサーバーは、自分が残した記録を、もう 1 通のものと取り違えます。</p>
+      <p>文書でも、記録がなくなる場合のことは考えてありました。「2 通が入りうるが、メールを失うことはない」と書いてあります。抜けていたのは逆に、記録だけが残る場合です。文書は 2026 年 12 月 24 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/inbound-smtp.md">受信の設計</a>の 11.4 節）。ほかにも問題が見つかりました。たとえば、会社の管理者が、止めておいたメールを「問題なし」として出しても、「もう配った」とみなされて届かないようになっていました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/design-log.md">見直しの記録</a>）。</p>
     </div>
   </section>
 
   <section>
     <h2>自分の設計で確かめる 3 つのこと</h2>
-    <p>メールに限りません。外から届いた物を、「受け取った」と答えてから処理する所なら、どこでも同じです。</p>
+    <p>メールに限らず、外から届いた物に「受け取った」と答えてから処理する仕組みなら、同じことが起こります。</p>
     <ul class="plain">
-      <li><strong>知らせる先は、本物か。</strong>相手が書いた宛先へ自動で知らせを送ると、関係のない人に届くことがあります。確かめていない宛先には、送らないようにします。</li>
-      <li><strong>間違えたとき、だれが取り戻せるか。</strong>自動の判定は、いつか間違えます。消す代わりに、本人が見つけられる所に残します。</li>
-      <li><strong>「済んだ」の印を、だれが、いつ書いたか。</strong>始める前に書いた印は、「終わった」ではなく「始めた」という意味です。自分の印が残っていたら、続きから始めます。</li>
+      <li><strong>通知を送る先は、本物か。</strong>相手が書いた宛先へ自動で通知を送ると、関係のない人に届くことがあります。確かめていない宛先には、送らないようにします。</li>
+      <li><strong>間違えたとき、だれが取り戻せるか。</strong>自動判定は、いつか間違えます。消す代わりに、本人が見つけられる所に残します。</li>
+      <li><strong>「済んだ」という記録を、だれがいつ書いたか。</strong>始める前に書いた記録は、「終わった」ではなく「始めた」という意味です。自分の記録が残っていたら、続きから始めます。</li>
     </ul>
   </section>
 
@@ -58,8 +58,8 @@
     <h2>このプログラムで分からないこと</h2>
     <ul class="plain">
       <li><strong>どのくらいの頻度で起きるか。</strong>判定の間違いも、消える返事も、配る直前の停止も、ここでは好きなように起こせます。実際の割合は、動かして測るしかありません。</li>
-      <li><strong>「受け取った」と答える前に断ったら。</strong>断ったことは、送ってきた相手にその場で伝わります。差出人のアドレスへ、知らせを送らずに済みます。文書では、確かなものだけを、こうして断ります。中身を全部調べてから答える形にすると、返事が遅くなり、調べるサーバーが止まるとメールを受け取れなくなるからです。</li>
-      <li><strong>印がなかったら。</strong>文書では、印は 24 時間で消えます。置き場所が壊れて、なくなることもあります。見分けるための番号がないメールには、初めから印を残しません。そこへ同じメールがもう一度来ると、2 通届きます。失うより 2 通のほうがよい、という決定です。</li>
+      <li><strong>「受け取った」と答える前に断ったら。</strong>断ったことは、送ってきた相手にその場で伝わります。差出人のアドレスへ通知を送らずに済みます。文書では、断ってよいとはっきり分かるものだけを、こうして断ります。中身を全部調べてから答える形にすると、返事が遅くなり、調べるサーバーが止まるとメールを受け取れなくなるからです。</li>
+      <li><strong>記録がなかったら。</strong>文書では、記録は 24 時間で消えます。保存先が壊れて、なくなることもあります。見分けるための番号がないメールには、初めから記録を残しません。そこへ同じメールがもう一度来ると、2 通届きます。失うより 2 通のほうがよい、という決定です。</li>
       <li><strong>ここに書いていない動き。</strong>宛先が何人もいるメール、止まったのではなく遅いだけのサーバー、会社の管理者があやしいメールを止めておく仕組みは、入れていません。こちらは、別の小さなモデルで順番を試しました。</li>
     </ul>
   </section>
@@ -70,13 +70,13 @@
       <li>似た問い：<a href="../../github/lab/index.html">なぜ成功と返した push は消えないのか</a>（GitHub）。こちらも、「成功」と答えたあとで、サーバーが壊れたときの話です。</li>
       <!-- generated:next -->
       <li>次の問い：<a href="../../x/lab/index.html">フォロワー 1,000 万人へ、投稿をどう届けるのか</a>（X）</li>
-      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k9">「済み」の印だけが残る</a></li>
+      <li>同じ壊れ方を、ほかの題材で見る：<a href="../../../docs/breaking/index.html#k9">「済み」の記録だけが残る</a></li>
       <!-- /generated:next -->
       <li><a href="../docs/primer/index.html">Gmail の設計の資料</a>（約 30 分）。差出人の確かめ方、ラベルとスレッド、通信の秘密、日本語の検索まで広げて読めます。</li>
       <li><a href="model.js">このページの規則</a>（約 70 行のプログラム）。</li>
-      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0002-accept-then-filter.md">受け取ってから調べるという決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0011-spool-commit-and-sweeper.md">「受け取った」と答える前に書き残す決定</a>。文書では、「受け取った」の返事を 250、断りの知らせが関係のない人に届くことを後方散乱、止めておく仕組みを隔離と呼んでいます。</li>
+      <li>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0002-accept-then-filter.md">受け取ってから調べるという決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0011-spool-commit-and-sweeper.md">「受け取った」と答える前に書き残す決定</a>。文書では、「受け取った」の返事を 250、受け取りを断る通知が関係のない人に届くことをバックスキャッター、止めておく仕組みを隔離と呼んでいます。</li>
     </ul>
-    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Gmail の運営会社とは関係がなく、実際の Gmail の作りとも異なります。</p>
+    <p class="small">設計もこのページも、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Gmail の運営会社とは関係がなく、実際の Gmail の作りとも異なります。</p>
   </section>
 </main>
 <script type="module">

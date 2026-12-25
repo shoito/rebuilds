@@ -5,7 +5,7 @@
 - 電話は E14（MVP の後）。表は E14 のマイグレーションで作る。事業と番号に関わる部分は、法務の確認（L1・L7）の後に見直す。
 - `phone_numbers` は `global` スキーマ。`phone_calls`・`dial_out_usage_daily` はテナントの表。
 - 発信者の番号をそのまま持たない。`caller_id_hash`（HMAC）と下 4 桁だけ。
-- **会議が分からないまま切れた呼（番号の入力の誤り、パスコードを 3 回誤った、E2EE の会議）は、`phone_calls` に書かない**（組織の文脈がない行を作らない。[data-model.md](../data-model.md) の 11.2 節の 8）。数はメトリクス、流量の制限は Valkey（`rl:{axis}:{value}` の `caller_id_hash` の軸）で扱う。
+- **会議が分からないまま切れた呼（番号の入力の誤り、パスコードを 3 回誤った、E2EE の会議）は、`phone_calls` に書かない**（組織のコンテキストがない行を作らない。[data-model.md](../data-model.md) の 11.2 節の 8）。数はメトリクス、流量制限は Valkey（`rl:{axis}:{value}` の `caller_id_hash` の軸）で扱う。
 
 ## 1. ER 図
 
@@ -85,7 +85,7 @@ erDiagram
 
 ### phone_calls
 
-会議が分かった後の通話の記録（ダイヤルインは IVR で会議の番号が合った時点、ダイヤルアウトは発信の時点で作る）。
+会議が分かった後の通話の記録（ダイヤルインは IVR で会議番号が合った時点、ダイヤルアウトは発信の時点で作る）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -106,7 +106,7 @@ erDiagram
 - 外部キー：`(org_id, instance_id)` → `meeting_instances`、`number_id` → `global.phone_numbers`。
 - CHECK：`direction = 'out'` なら `dialed_by_user_id IS NOT NULL`。`caller_last4 ~ '^[0-9]{4}$'`。
 - 索引：`(org_id, instance_id)`（会議の詳細）、`(org_id, started_at)`（集計と組織の平均の 5 倍の検知）。
-- 書く主体：API の内部の口（`/internal/phone/join`、ダイヤルアウト）。E2EE の会議では作らない（I-12。サービス関数で `meeting_instances.e2ee` を確かめる）。
+- 書く主体：API の内部エンドポイント（`/internal/phone/join`、ダイヤルアウト）。E2EE の会議では作らない（I-12。サービス関数で `meeting_instances.e2ee` を確認する）。
 - 保持：12 か月（[security.md](../security.md) の 9 節）。
 - S1 の規模：E14 の実績で見積もる。
 

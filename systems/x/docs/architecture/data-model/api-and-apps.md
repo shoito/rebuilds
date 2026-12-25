@@ -1,6 +1,6 @@
 # Data model: 公開 API とアプリ
 
-開発者のアカウント、アプリ、アプリの秘密、利用者の認可、OAuth のトークン、日ごとの計量。振る舞いは [api-and-rate-limits.md](../api-and-rate-limits.md)、決定は [ADR-0046](../../decisions/0046-public-api-shape-and-oauth.md)（API の形と OAuth）、[ADR-0047](../../decisions/0047-rate-limit-token-buckets.md)（レート制限）、[ADR-0048](../../decisions/0048-usage-plans-and-metering.md)（計量とプラン）にある。レート制限の桶・月の計量・トークンの写し・認可コードは Valkey（[stores.md](stores.md) の 1.4 節）。規約は [data-model.md](../data-model.md) の 3 節。
+開発者のアカウント、アプリ、アプリシークレット、利用者の認可、OAuth のトークン、日次の使用量。振る舞いは [api-and-rate-limits.md](../api-and-rate-limits.md)、決定は [ADR-0046](../../decisions/0046-public-api-shape-and-oauth.md)（API の形と OAuth）、[ADR-0047](../../decisions/0047-rate-limit-token-buckets.md)（レート制限）、[ADR-0048](../../decisions/0048-usage-plans-and-metering.md)（使用量の計測とプラン）にある。レート制限のバケット・月間使用量・トークンのキャッシュ・認可コードは Valkey（[stores.md](stores.md) の 1.4 節）。規約は [data-model.md](../data-model.md) の 3 節。
 
 ## 1. ER 図
 
@@ -63,8 +63,8 @@ erDiagram
 ## 2. 共通
 
 - ID は UUIDv7。公開の ID として出すアプリの ID も UUIDv7 の文字列（[api-and-rate-limits.md](../api-and-rate-limits.md) の 10 節）。
-- 秘密とトークンは、照合には SHA-256 のハッシュだけを持つ。平文は発行の応答で返す。同じ応答をもう一度返すのは、入れ替えの送り直しの 60 秒の中だけである（3.5 節の `token_ct`。2026-12-25 に足した）。形（`<brand>_oat_`・`<brand>_ort_`・`<brand>_app_`・`<brand>_ocs_` ＋ 乱数 32 文字 ＋ チェックサム 6 文字）は [api-and-rate-limits.md](../api-and-rate-limits.md) の 4.2 節。
-- トークンの照合は `public_api` のロールの `SECURITY DEFINER` の関数 `oauth_resolve_token(hash)` で行い、`(user_id, app_id, scopes, kind, expires_at)` だけを返す。写しは Valkey の `tok:{sha256}`（5 分）。
+- シークレットとトークンは、照合には SHA-256 のハッシュだけを持つ。平文は発行の応答で返す。同じ応答をもう一度返すのは、入れ替えの再送の 60 秒の中だけである（3.5 節の `token_ct`）。形（`<brand>_oat_`・`<brand>_ort_`・`<brand>_app_`・`<brand>_ocs_` ＋ 乱数 32 文字 ＋ チェックサム 6 文字）は [api-and-rate-limits.md](../api-and-rate-limits.md) の 4.2 節。
+- トークンの照合は `public_api` のロールの `SECURITY DEFINER` の関数 `oauth_resolve_token(hash)` で行い、`(user_id, app_id, scopes, kind, expires_at)` だけを返す。キャッシュは Valkey の `tok:{sha256}`（5 分）。
 
 ## 3. 表
 
@@ -74,7 +74,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `user_id` | `bigint` | NOT NULL | — | `active` で電話の確認済みの利用者 |
-| `purpose` | `text` | NOT NULL | — | 利用の目的（自由の記述、1,000 文字まで） |
+| `purpose` | `text` | NOT NULL | — | 利用目的（自由記述、1,000 文字まで） |
 | `state` | `text` | NOT NULL | `'active'` | `active`・`suspended` |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
@@ -98,7 +98,7 @@ erDiagram
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `id`。FK `developer_id` → `developer_accounts`。
-- 索引：`(developer_id)` — 1 つの開発者のアカウントで 10 まで（書き込みの側で数える）。
+- 索引：`(developer_id)` — 1 つの開発者のアカウントで 10 まで（書き込み側で数える）。
 - CHECK：値の一覧、`cardinality(redirect_uris) BETWEEN 1 AND 10`、`scopes <@ ARRAY[...4.4 節の範囲...]`。
 - 停止は `audit_events` に書く。S1 の量：数万行。
 
@@ -110,7 +110,7 @@ erDiagram
 | `app_id` | `uuid` | NOT NULL | — | |
 | `kind` | `text` | NOT NULL | — | `client_secret`（`<brand>_ocs_`）・`app_token`（`<brand>_app_`） |
 | `secret_hash` | `bytea` | NOT NULL | — | SHA-256 |
-| `last4` | `text` | NOT NULL | — | 画面の表示用の末尾 4 文字 |
+| `last4` | `text` | NOT NULL | — | 画面の表示用末尾 4 文字 |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `revoked_at` | `timestamptz` | NULL | — | 作り直し、シークレットスキャンの通報 |
 
@@ -120,7 +120,7 @@ erDiagram
 
 ### 3.4 `oauth_grants`
 
-利用者がアプリに与えた認可。本人だけの表（本人は自分の認可の一覧を見て取り消す）。
+利用者がアプリに与えた認可。本人だけの表（本人は自分の認可一覧を見て取り消す）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -134,8 +134,8 @@ erDiagram
 
 - キー：PK `(owner_id, id)`。UK `family_id`。FK `owner_id` → `users`、`app_id` → `apps`。
 - 一意：`UNIQUE (owner_id, app_id) WHERE revoked_at IS NULL`（1 つのアプリに有効な認可は 1 つ。範囲を広げるときは作り直す）。
-- 索引：`(app_id) WHERE revoked_at IS NULL` — アプリの停止で全部を取り消す（`public_api` の関数）。
-- RLS：本人。アカウントが `locked`・`suspended`・`deactivated` に入ったら全部を取り消す（`accounts` の関数）。
+- 索引：`(app_id) WHERE revoked_at IS NULL` — アプリの停止ですべてを取り消す（`public_api` の関数）。
+- RLS：本人。アカウントが `locked`・`suspended`・`deactivated` に入ったらすべてを取り消す（`accounts` の関数）。
 - 保持：取り消しから 90 日で消す（この文書で決めた）。S1 の量：数十万行。
 
 ### 3.5 `oauth_tokens`
@@ -151,8 +151,8 @@ erDiagram
 | `kind` | `text` | NOT NULL | — | `access`（2 時間）・`refresh`（使わないまま 90 日） |
 | `family_id` | `uuid` | NOT NULL | — | |
 | `expires_at` | `timestamptz` | NOT NULL | — | |
-| `used_at` | `timestamptz` | NULL | — | リフレッシュトークンを最初に使った時刻。60 秒の中の送り直しには同じ答えを返し、ほかの 2 回目は再使用とみなす |
-| `token_ct` | `bytea` | NULL | — | `refresh` の行だけ。このトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[api-and-rate-limits.md](../api-and-rate-limits.md) の 4.3 節。2026-12-25 に足した） |
+| `used_at` | `timestamptz` | NULL | — | リフレッシュトークンを最初に使った時刻。60 秒以内の再送には同じ応答を返し、ほかの 2 回目は再使用とみなす |
+| `token_ct` | `bytea` | NULL | — | `refresh` の行だけ。このトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[api-and-rate-limits.md](../api-and-rate-limits.md) の 4.3 節） |
 | `revoked_at` | `timestamptz` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
@@ -163,7 +163,7 @@ erDiagram
 
 ### 3.6 `api_usage_daily`
 
-日ごとの計量（[api-and-rate-limits.md](../api-and-rate-limits.md) の 6.1 節）。Firehose `api-usage` の記録を Athena で集計して書く。
+日次の使用量（[api-and-rate-limits.md](../api-and-rate-limits.md) の 6.1 節）。Firehose `api-usage` の記録を Athena で集計して書く。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -175,4 +175,4 @@ erDiagram
 
 - キー：PK `(app_id, day, unit)`。FK `app_id` → `apps`。
 - 書き込み：`INSERT ... ON CONFLICT DO UPDATE`（集計のやり直しで上書き）。
-- 保持：25 か月（この文書で決めた。請求の連携の前の比べ）。S1 の量：1 日 数万行。
+- 保持：25 か月（この文書で決めた。請求の連携の前の比較）。S1 の量：1 日 数万行。

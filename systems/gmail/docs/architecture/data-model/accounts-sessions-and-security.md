@@ -10,8 +10,8 @@
 | `signin_events`・`account_risk_events` | directory `public` | `accounts` |
 | `recovery_methods`・`recovery_requests`・`send_as_identities` | directory `public` | `accounts` |
 
-- 秘密はハッシュか包んだ形だけで持つ：セッションとトークンは SHA-256（256 ビットの乱数なので塩なし）、パスワードは Argon2id、TOTP の種は列の暗号化。
-- セッションとトークンの行を足すトランザクションは、先に `accounts` の行を `FOR SHARE` で取り、`risk_state` を見る。錠をかける側は、`risk_state` を先に書き、その後の文で失効させる（[accounts-and-security.md](../accounts-and-security.md) の 5.4・9.2 節）。
+- シークレットはハッシュかラップした形だけで持つ：セッションとトークンは SHA-256（256 ビットの乱数なので塩なし）、パスワードは Argon2id、TOTP のシードは列の暗号化。
+- セッションとトークンの行を追加するトランザクションは、先に `accounts` の行を `FOR SHARE` で取り、`risk_state` を見る。ロックをかける側は、`risk_state` を先に書き、その後の文で失効させる（[accounts-and-security.md](../accounts-and-security.md) の 5.4・9.2 節）。
 - `accounts.risk_state` を書くのは `accounts` の 1 つの処理だけで、変わるたびに `account_risk_events` を同じトランザクションで書く（[ADR-0057](../../decisions/0057-account-takeover-response.md)）。
 
 ## 1. ER 図
@@ -107,7 +107,7 @@ erDiagram
 ```
 
 - `accounts ||--|{ credentials`：`active` のアカウントは要素を 1 つ以上持つ（パスキーか、パスワードと 2 つ目の要素）。SSO だけのアカウントはパスキーの予備を持つ管理者を除き 0 になりうるが、図は既定の形を描く。
-- `accounts ||--o{ device_authorizations`：承認の前は `approved_account_id` が NULL（任意）。
+- `accounts ||--o{ device_authorizations`：承認前は `approved_account_id` が NULL（任意）。
 - `sessions`・`oauth_tokens_index`・`device_authorizations` は RLS の外なので、`accounts` への外部キーを張らない（アカウントの削除は `accounts` の処理が行を消す）。
 
 ## 2. 表
@@ -120,10 +120,10 @@ erDiagram
 | `account_id` | `uuid` | NOT NULL | — | |
 | `kind` | `text` | NOT NULL | — | `passkey`・`security_key`・`totp`・`password`・`recovery_codes` |
 | `webauthn_credential_id` | `bytea` | NULL | — | パスキー・セキュリティキー |
-| `public_key` | `bytea` | NULL | — | COSE の公開の鍵 |
+| `public_key` | `bytea` | NULL | — | COSE の公開鍵 |
 | `sign_count` | `bigint` | NULL | — | |
-| `totp_secret_enc` | `bytea` | NULL | — | TOTP の種（列の暗号化） |
-| `totp_last_step` | `bigint` | NULL | — | 同じ値の再使用を拒む |
+| `totp_secret_enc` | `bytea` | NULL | — | TOTP のシード（列の暗号化） |
+| `totp_last_step` | `bigint` | NULL | — | 同じ値の再使用を拒否する |
 | `password_hash` | `text` | NULL | — | Argon2id の PHC の文字列 |
 | `hash_params` | `jsonb` | NULL | — | 後で上げられるよう、作った時の値 |
 | `recovery_code_hashes` | `bytea[]` | NULL | — | 10 個の SHA-256。使ったものを外す |
@@ -131,12 +131,12 @@ erDiagram
 | `state` | `text` | NOT NULL | `'active'` | `active`・`suspended_pending_review`（乗っ取りの見直し）・`revoked` |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `last_used_at` | `timestamptz` | NULL | — | |
-| `revoked_at` | `timestamptz` | NULL | — | 外した時刻。錠の前の 7 日に外されたかの判定（[accounts-and-security.md](../accounts-and-security.md) の 7.1 節） |
+| `revoked_at` | `timestamptz` | NULL | — | 外した時刻。ロックの前の 7 日に外されたかの判定（[accounts-and-security.md](../accounts-and-security.md) の 7.1 節） |
 
 - キー：PK `(tenant_id, credential_id)`。UK `(webauthn_credential_id) WHERE webauthn_credential_id IS NOT NULL`。UK `(tenant_id, account_id) WHERE kind = 'password' AND state = 'active'`。
 - 索引：`(tenant_id, account_id, kind)`。
 - CHECK：`kind IN (…)`、`state IN (…)`、`kind <> 'password' OR password_hash IS NOT NULL`、`kind <> 'totp' OR totp_secret_enc IS NOT NULL`、`(state = 'revoked') = (revoked_at IS NOT NULL)`。
-- 保持：外した行は 7 日残してから消す。アカウントに錠がかかっている間は消さない。S1 の量：約 300 万行。
+- 保持：外した行は 7 日残してから消す。アカウントにロックがかかっている間は消さない。S1 の量：約 300 万行。
 
 ### 2.2 `sessions`
 
@@ -166,24 +166,24 @@ Web のセッション（`__Host-<brand>_sid`）。RLS の外。
 | `kind` | `text` | NOT NULL | — | `access`・`refresh` |
 | `tenant_id`・`account_id` | `uuid` | NOT NULL | — | |
 | `client_id` | `text` | NOT NULL | — | |
-| `scopes` | `text[]` | NOT NULL | — | 許したスコープ（部分の同意の後） |
-| `session_family` | `text` | NOT NULL | — | 回す更新のトークンの連なり。古いものの再使用で連なりごと失効 |
-| `parent_hash` | `bytea` | NULL | — | 回す前の更新のトークン |
-| `used_at` | `timestamptz` | NULL | — | 更新のトークンを最初に使った時刻。60 秒の中の送り直しには、同じ答えを返す（2026-12-25 に足した） |
-| `token_enc` | `bytea` | NULL | — | 更新のトークンの行だけ。このトークンと、一緒に出したアクセスのトークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[accounts-and-security.md](../accounts-and-security.md) の 5.4 節。2026-12-25 に足した） |
+| `scopes` | `text[]` | NOT NULL | — | 許したスコープ（部分の同意後） |
+| `session_family` | `text` | NOT NULL | — | 使うたびに入れ替えるリフレッシュトークンの連なり。古いものの再使用で連なりごと失効 |
+| `parent_hash` | `bytea` | NULL | — | 回す前のリフレッシュトークン |
+| `used_at` | `timestamptz` | NULL | — | リフレッシュトークンを最初に使った時刻。60 秒以内の再送には、同じ応答を返す |
+| `token_enc` | `bytea` | NULL | — | リフレッシュトークンの行だけ。このトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[accounts-and-security.md](../accounts-and-security.md) の 5.4 節） |
 | `device_id` | `uuid` | NULL | — | モバイルの端末（`devices`） |
 | `expires_at` | `timestamptz` | NOT NULL | — | アクセス 1 時間、更新は 90 日の無使用 |
 | `last_used_at` | `timestamptz` | NULL | — | |
 | `revoked_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(token_hash)`。索引：`(session_family)` — 連なりの失効。`(account_id, client_id)` — アプリの取り消し、組織のアプリの禁止。`(expires_at)` — 削除。
-- CHECK：`used_at IS NULL OR token_enc IS NULL`（2026-12-25 に足した）。
+- CHECK：`used_at IS NULL OR token_enc IS NULL`。
 - RLS：なし（`xt`）。検証は Valkey の `tok:{token_hash}`（60 秒）で行い、外れたらこの表。
 - 保持：期限か失効から 7 日で消す。S1 の量：約 1,000 万行。
 
 ### 2.4 `device_authorizations`
 
-端末の認可のフロー（RFC 8628。8 文字・15 分）。
+端末の認可フロー（RFC 8628。8 文字・15 分）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -191,13 +191,13 @@ Web のセッション（`__Host-<brand>_sid`）。RLS の外。
 | `user_code_hash` | `bytea` | NOT NULL | — | 利用者が入れる 8 文字の SHA-256 |
 | `client_id` | `text` | NOT NULL | — | |
 | `scopes` | `text[]` | NOT NULL | — | 機器が求めたスコープ |
-| `approved_tenant_id`・`approved_account_id` | `uuid` | NULL | — | 承認の後 |
+| `approved_tenant_id`・`approved_account_id` | `uuid` | NULL | — | 承認後 |
 | `state` | `text` | NOT NULL | `'pending'` | `pending`・`approved`・`denied`・`consumed` |
 | `expires_at` | `timestamptz` | NOT NULL | — | 15 分 |
 
 - キー：PK `(device_code_hash)`。UK `(user_code_hash) WHERE state = 'pending'`。
-- アカウントに錠をかける時に、`approved_account_id` がそのアカウントの `approved` の行を `denied` にする。トークンに替える時は、`accounts` の行を `FOR SHARE` で取り、`risk_state` を見る（[accounts-and-security.md](../accounts-and-security.md) の 5.4・9.2 節）。
-- RLS：なし（`xt`）。承認の前はアカウントが決まらないので、`tenant_id` の RLS に置けない。ADR-0007 の RLS の外の一覧の「`sessions`、`oauth_tokens_index`（トークンのハッシュ → アカウント）」と同じ区分として扱う（D-20。[ADR-0007](../../decisions/0007-tenancy-accounts-orgs-and-rls.md) の 2026-10-10 の注記）。
+- アカウントにロックをかける時に、`approved_account_id` がそのアカウントの `approved` の行を `denied` にする。トークンに替える時は、`accounts` の行を `FOR SHARE` で取り、`risk_state` を見る（[accounts-and-security.md](../accounts-and-security.md) の 5.4・9.2 節）。
+- RLS：なし（`xt`）。承認前はアカウントが決まらないので、`tenant_id` の RLS に置けない。ADR-0007 の RLS の外の一覧の「`sessions`、`oauth_tokens_index`（トークンのハッシュ → アカウント）」と同じ区分として扱う（D-20。[ADR-0007](../../decisions/0007-tenancy-accounts-orgs-and-rls.md) の 2026-10-10 の注記）。
 - 保持：期限から 1 日で消す。S1 の量：常に数千行。
 
 ### 2.5 `signin_events`
@@ -205,12 +205,12 @@ Web のセッション（`__Host-<brand>_sid`）。RLS の外。
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id`・`account_id` | `uuid` | NOT NULL | — | |
-| `at` | `timestamptz` | NOT NULL | `now()` | 分割の鍵 |
+| `at` | `timestamptz` | NOT NULL | `now()` | パーティションキー |
 | `event_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `ip` | `inet` | NOT NULL | — | |
 | `asn` | `integer` | NULL | — | |
-| `country`・`region_code` | `text` | NULL | — | 手元の地理の DB |
-| `device_summary` | `text` | NULL | — | OS とブラウザーの種類 |
+| `country`・`region_code` | `text` | NULL | — | ローカルの地理の DB |
+| `device_summary` | `text` | NULL | — | OS とブラウザの種類 |
 | `method` | `text` | NOT NULL | — | `passkey`・`password_totp`・`password_key`・`sso`・`recovery`・`oauth` |
 | `score` | `real` | NULL | — | |
 | `risk_version` | `integer` | NULL | — | |
@@ -263,26 +263,26 @@ Web のセッション（`__Host-<brand>_sid`）。RLS の外。
 | `tenant_id`・`identity_id` | `uuid` | NOT NULL | `identity_id` は `uuidv7()` | JMAP の `Identity` の ID |
 | `account_id` | `uuid` | NOT NULL | — | |
 | `address_enc` | `bytea` | NOT NULL | — | 外のアドレス（列の暗号化） |
-| `address_hmac` | `bytea` | NOT NULL | — | 重複の除きと submission の `MAIL FROM` の照合 |
+| `address_hmac` | `bytea` | NOT NULL | — | 重複排除と submission の `MAIL FROM` の照合 |
 | `display_name_enc` | `bytea` | NULL | — | |
 | `state` | `text` | NOT NULL | `'pending'` | `pending`・`verified`・`suspended_pending_review`・`removed` |
 | `code_hash` | `bytea` | NULL | — | 9 桁・24 時間 |
-| `dmarc_policy_seen` | `text` | NULL | — | `none`・`quarantine`・`reject`・`absent`（追加の判定の結果） |
+| `dmarc_policy_seen` | `text` | NULL | — | `none`・`quarantine`・`reject`・`absent`（追加の判定結果） |
 | `created_at`・`verified_at` | `timestamptz` | | | |
 
 - キー：PK `(tenant_id, identity_id)`。UK `(tenant_id, account_id, address_hmac) WHERE state <> 'removed'`。1 アカウント 10 まで。
-- CHECK：`state IN (…)`。DMARC が `quarantine`・`reject` のアドレスは作らない（`accounts` が断る）。S1 の量：約 10 万行。
+- CHECK：`state IN (…)`。DMARC が `quarantine`・`reject` のアドレスは作らない（`accounts` が拒否する）。S1 の量：約 10 万行。
 
 ### 2.8 `account_risk_events`
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id`・`account_id` | `uuid` | NOT NULL | — | |
-| `at` | `timestamptz` | NOT NULL | `now()` | 分割の鍵 |
-| `event_id` | `uuid` | NOT NULL | `uuidv7()` | SNS `account-risk` の出来事の ID（重複の除き） |
+| `at` | `timestamptz` | NOT NULL | `now()` | パーティションキー |
+| `event_id` | `uuid` | NOT NULL | `uuidv7()` | SNS `account-risk` のイベントの ID（重複排除） |
 | `source` | `text` | NOT NULL | — | `accounts`・`outbound-gate`・`mailstore`・`user`・`operator` |
 | `reason_code` | `text` | NOT NULL | — | `signin_medium`・`send_score_high`・`forward_added`・`not_me` など |
 | `from_state`・`to_state` | `text` | NOT NULL | — | `normal`・`at_risk`・`locked`・`recovering` |
 
-- キー：PK `(tenant_id, account_id, at, event_id)`。UK はつけない（分割の鍵を含めると重複の除きにならないので、`event_id` の重複は Valkey の 24 時間の印で除く）。
-- 追記だけ。`locked` の 5 段は、各段が対象の状態を見て冪等に動くので、進みを表に持たない（途中で止まったら同じ出来事で再び回す）。分割：`at` の月。保持：2 年（法務の L6）。S1 の量：1 日約 1 万行。
+- キー：PK `(tenant_id, account_id, at, event_id)`。UK はつけない（パーティションキーを含めると重複排除にならないので、`event_id` の重複は Valkey の 24 時間の印で除く）。
+- 追記だけ。`locked` の 5 段は、各段階が対象の状態を見て冪等に動くので、進みを表に持たない（途中で止まったら同じイベントで再び回す）。分割：`at` の月。保持：2 年（法務の L6）。S1 の量：1 日約 1 万行。

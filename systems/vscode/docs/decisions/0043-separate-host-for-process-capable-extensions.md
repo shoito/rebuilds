@@ -14,7 +14,7 @@ Wasmtime に、実体の外に出られる欠陥があったとする。権限�
 ## Options
 
 1. **`process` を持つ拡張だけを、2 つ目の `extension-host` に置く**
-2. 全部を 1 つに置く（ADR-0006 のまま）
+2. すべてを 1 つに置く（ADR-0006 のまま）
 3. 拡張ごとにプロセスを分ける
 
 ## Decision
@@ -22,9 +22,9 @@ Wasmtime に、実体の外に出られる欠陥があったとする。権限�
 1 を採用する。
 
 - ワークスペースごとに、`process` を持たない拡張の `extension-host` と、持つ拡張の `extension-host` の最大 2 つ。該当する拡張がなければ、そのプロセスは作らない。
-- `workspace-host` は、どちらのプロセスにどの拡張がいるかを自分の表で持つ。1 つ目から来た `process` の要求は、付いている ID が何でも拒む。
-- manifest で言語サーバーを宣言するだけの拡張は、起動を `workspace-host` が行う（[language-features.md](../architecture/language-features.md)）。コードが `process` の API を輸入していなければ、1 つ目に置く。見せる権限の重さは変わらない（ADR-0006）。
-- 更新で `process` が増えたら、同意の後に 2 つ目へ移す。
+- `workspace-host` は、どちらのプロセスにどの拡張がいるかを自分の表で持つ。1 つ目から来た `process` のリクエストは、付いている ID が何でも拒否する。
+- manifest で言語サーバーを宣言するだけの拡張は、起動を `workspace-host` が行う（[language-features.md](../architecture/language-features.md)）。コードが `process` の API を輸入していなければ、1 つ目に置く。表示する権限の重さは変わらない（ADR-0006）。
+- 更新で `process` が増えたら、同意後に 2 つ目へ移す。
 
 2 を採らない理由：サンドボックスの欠陥 1 つで、権限のない拡張が何でもできる。3 は、[ADR-0001](0001-stack-process-model-and-original-parts.md) のとおり、メモリを払いすぎる。
 
@@ -36,5 +36,5 @@ Wasmtime に、実体の外に出られる欠陥があったとする。権限�
 
 ## Confirmation
 
-- 1 つ目の `extension-host` から、2 つ目の拡張の ID を付けた `process` の要求を送り、起動 0。
+- 1 つ目の `extension-host` から、2 つ目の拡張の ID を付けた `process` のリクエストを送り、起動 0。
 - 性能：2 つに分けても、拡張 20 個の合計が 600 MB 以内（NFR-004）。

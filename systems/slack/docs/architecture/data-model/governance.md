@@ -67,7 +67,7 @@ erDiagram
     }
 ```
 
-`platform_audit_events` はテナントの外の表で、他の表と外部キーを持たない。
+`platform_audit_events` はテナント外の表で、他の表と外部キーを持たない。
 
 ### 1.2 保持・リーガルホールド・エクスポート
 
@@ -147,7 +147,7 @@ erDiagram
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `code` | `text` | NO | | `free` / `pro` / `business_plus` / `enterprise`（ADR-0033）と、開発用のワークスペースの `developer`（[public-api.md](../public-api.md) の 11 節） |
+| `code` | `text` | NO | | `free` / `pro` / `business_plus` / `enterprise`（ADR-0033）と、開発用ワークスペースの `developer`（[public-api.md](../public-api.md) の 11 節） |
 | `name` | `text` | NO | | 表示名 |
 | `defaults` | `jsonb` | NO | | 各上限と機能の既定値。`packages/entitlements` の型で検証する |
 | `version` | `integer` | NO | `1` | 定義を変えるたびに増やす |
@@ -182,7 +182,7 @@ erDiagram
 | `key` | `text` | NO | | `limit.*` / `feature.*` の名前。`packages/entitlements` に定義のあるものだけ |
 | `value` | `jsonb` | NO | | |
 | `reason` | `text` | NO | | |
-| `expires_at` | `timestamptz` | YES | | 期限切れは日次で検出して Ops に知らせる |
+| `expires_at` | `timestamptz` | YES | | 期限切れは日次で検出して Ops に通知する |
 | `created_by_operator_id` | `text` | NO | | |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
@@ -198,7 +198,7 @@ erDiagram
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `workspace_id`、`id` | `uuid` | NO | | `id` は分割キー |
+| `workspace_id`、`id` | `uuid` | NO | | `id` はパーティションキー |
 | `occurred_at` | `timestamptz` | NO | `now()` | |
 | `actor_type` | `text` | NO | | `human` / `bot` / `agent` / `operator` / `system` |
 | `actor_member_id` | `uuid` | YES | | テナントの中は `member_id`（ADR-0010） |
@@ -223,11 +223,11 @@ erDiagram
 
 ### platform_audit_events
 
-ワークスペースに属さない記録（テナントの外）。アカウントのログイン、ワークスペースを特定しない運用者の操作、ワークスペースの消去の完了、プランの定義の変更。
+ワークスペースに属さない記録（テナントの外）。アカウントのログイン、ワークスペースを特定しない運用者の操作、ワークスペースの消去完了、プランの定義変更。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `id` | `uuid` | NO | `uuidv7()` | 分割キー |
+| `id` | `uuid` | NO | `uuidv7()` | パーティションキー |
 | `workspace_id` | `uuid` | YES | | 関係するワークスペース（消去の完了など）。外部キーは張らない |
 | `actor_account_id` | `uuid` | YES | | アカウントのログインなど |
 | `occurred_at`、`actor_type`、`actor_operator_id`、`action`、`target_type`、`target_id`、`result`、`ip`、`user_agent`、`request_id`、`metadata` | | | | `audit_events` と同じ |
@@ -239,7 +239,7 @@ erDiagram
 
 ### audit_export_checkpoints
 
-監査ログのエクスポーターの進み具合と、ハッシュの連鎖の直前の値（テナントの外）。細かい方式は、実装の `plan.md` で決める（ADR-0018）。
+監査ログのエクスポーターの進み具合と、ハッシュチェーンの直前の値（テナントの外）。細かい方式は、実装の `plan.md` で決める（ADR-0018）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -271,7 +271,7 @@ erDiagram
 
 - 主キー：`(workspace_id, id)`。一意：`UNIQUE NULLS NOT DISTINCT (workspace_id, channel_id)`。
 - CHECK：`duration_days IS NULL OR duration_days >= 1`。
-- 効いている日数（チャンネルの上書き、なければワークスペースの既定）は、チャンネルの一覧の応答で端末にも渡す。端末が、手元の写しを消すのに使う（[client.md](../client.md) の 3.7 節）。
+- 効いている日数（チャンネルの上書き、なければワークスペースの既定）は、チャンネル一覧の応答で端末にも渡す。端末が、ローカルコピーを消すのに使う（[client.md](../client.md) の 3.7 節）。
 - 変更は監査ログに残す。
 - S1 の規模：数万行。
 
@@ -287,8 +287,8 @@ erDiagram
 | `released_at` | `timestamptz` | YES | | 解除するまで有効 |
 | `released_by_member_id` | `uuid` | YES | | |
 
-- 索引：`(workspace_id) WHERE released_at IS NULL`（有効なホールドがあるか。ワークスペースの削除を拒む）。
-- **ホールドと削除は、順番を付ける。** ホールドを作る・対象を足すトランザクションは、ワークスペースごとの advisory lock を排他で取る。編集・削除・保持の Worker は、同じ lock を共有で取ってから、ホールドの対象かを確かめる。順番を付けないと、確かめた直後に始まったホールドの対象を、退避せずに消してしまう。
+- 索引：`(workspace_id) WHERE released_at IS NULL`（有効なホールドがあるか。ワークスペースの削除を拒否する）。
+- **ホールドと削除は、順番を付ける。** ホールドを作る・対象を追加するトランザクションは、ワークスペースごとの advisory lock を排他で取る。編集・削除・保持の Worker は、同じ lock を共有で取ってから、ホールドの対象かを確認する。順番を付けないと、確認した直後に始まったホールドの対象を、退避せずに消してしまう。
 - S1 の規模：数百行。
 
 ### legal_hold_targets
@@ -323,9 +323,9 @@ erDiagram
 | `file_ids` | `uuid[]` | NO | `'{}'` | 付いていた添付。ここにある間、file Worker は S3 から消さない（[files.md](../files.md) の 8 節） |
 | `captured_at` | `timestamptz` | NO | `now()` | |
 
-- 外部キー：`(workspace_id, message_id)` → `messages`（墓標の行は残るので張れる）。
+- 外部キー：`(workspace_id, message_id)` → `messages`（トゥームストーンの行は残るので張れる）。
 - 索引：`(workspace_id, message_id, captured_at)`。
-- 編集・削除・保持の Worker のトランザクションの中で、対象がホールドされていれば書く。保持の Worker は、期限を過ぎた投稿をここに移してから、元の行を墓標にする。元の行に本文を残すと、履歴の API から読めてしまう。
+- 編集・削除・保持の Worker のトランザクションの中で、対象がホールドされていれば書く。保持の Worker は、期限を過ぎた投稿をここに移してから、元の行をトゥームストーンにする。元の行に本文を残すと、履歴の API から読めてしまう。
 - 保持：どのホールドの対象でもなくなったら、保持の Worker が消す。元の投稿の行と添付は、その後で消す。
 - S1 の規模：ホールドの利用に比例。
 

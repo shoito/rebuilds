@@ -1,17 +1,17 @@
 # Data model: アプリと Admin API
 
-[data-model.md](../data-model.md) の一部。規約はそちらの 3 節に従う。振る舞いは [app-platform-and-apis.md](../app-platform-and-apis.md)（4〜7・9 節）を正とする。決定は [ADR-0009](../../decisions/0009-admin-api-graphql-and-cost-limits.md)（Admin API、費用、一括の操作）、[ADR-0054](../../decisions/0054-oauth-install-and-expiring-tokens.md)（OAuth、期限つきのトークン）、[ADR-0055](../../decisions/0055-scopes-and-protected-customer-data.md)（スコープと保護のデータ）、[ADR-0056](../../decisions/0056-admin-embedding-and-session-tokens.md)（埋め込み）。課金は [billing.md](billing.md)、関数は [functions.md](functions.md)、Webhook は [webhooks.md](webhooks.md)。
+[data-model.md](../data-model.md) の一部。規約はそちらの 3 節に従う。振る舞いは [app-platform-and-apis.md](../app-platform-and-apis.md)（4〜7・9 節）を正とする。決定は [ADR-0009](../../decisions/0009-admin-api-graphql-and-cost-limits.md)（Admin API、費用、一括操作）、[ADR-0054](../../decisions/0054-oauth-install-and-expiring-tokens.md)（OAuth、期限付きのトークン）、[ADR-0055](../../decisions/0055-scopes-and-protected-customer-data.md)（スコープと保護対象データ）、[ADR-0056](../../decisions/0056-admin-embedding-and-session-tokens.md)（埋め込み）。課金は [billing.md](billing.md)、関数は [functions.md](functions.md)、Webhook は [webhooks.md](webhooks.md)。
 
 | 表 | 置き場所 | 書く |
 | --- | --- | --- |
 | `developer_orgs`、`developer_members`、`apps`、`app_versions`、`app_embeds`、`app_reviews` | 全体 `registry` | `app-registry` |
-| `app_definitions_replica` | ポッド `sys`（P5） | `workers`（P5 の当て） |
+| `app_definitions_replica` | ポッド `sys`（P5） | `workers`（P5 の適用） |
 | `app_installations`、`app_tokens`、`oauth_codes` | ポッド `public` | `admin-api`（OAuth） |
-| `api_idempotency`、`bulk_operations` | ポッド `public` | `admin-api`、`workers`（一括の操作） |
+| `api_idempotency`、`bulk_operations` | ポッド `public` | `admin-api`、`workers`（一括操作） |
 
-- 全体の `registry` の表は、開発者の画面の経路だけ RLS（`developer_org_id = current_setting('app.developer_org_id')::uuid`）を付ける（D-2）。審査と P5 の配りは `app-registry` のシステムのロールで読む。
-- `developer_members`・`app_reviews` はこの工程で最小の形を決めた（D-19）。
-- アクセストークン・リフレッシュトークン・`client_secret`・Storefront のトークンは 256 ビットの乱数で、照合には SHA-256 のハッシュだけを持つ（[security.md](../security.md) の 5.4 節）。リフレッシュトークンは、送り直しのための暗号文も持つ（2.8 節。2026-12-25 に足した）。
+- 全体の `registry` の表は、開発者の画面の経路だけ RLS（`developer_org_id = current_setting('app.developer_org_id')::uuid`）を付ける（D-2）。審査と P5 の配布は `app-registry` のシステムのロールで読む。
+- `developer_members`・`app_reviews` はこの工程で最小構成を決めた（D-19）。
+- アクセストークン・リフレッシュトークン・`client_secret`・Storefront のトークンは 256 ビットの乱数で、照合には SHA-256 のハッシュだけを持つ（[security.md](../security.md) の 5.4 節）。リフレッシュトークンは、再送のための暗号文も持つ（2.8 節）。
 
 ## 1. ER 図
 
@@ -108,7 +108,7 @@ erDiagram
     }
 ```
 
-- `apps` → `app_definitions_replica`、写し → `app_installations` は別の DB をまたぐ（写しへの外部キーは張らない。導入の作成で写しの存在を確かめる）。
+- `apps` → `app_definitions_replica`、コピー → `app_installations` は別の DB をまたぐ（コピーへの外部キーは張らない。導入の作成でコピーの存在を確認する）。
 - `app_tokens` の自分への線は、リフレッシュトークンの入れ替えの元（`rotated_from`、任意）。
 - `developer_members.account_id` は全体の `identity.accounts` を指す（同じ全体の DB の別のスキーマ。外部キーを張る）。
 
@@ -120,7 +120,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `developer_org_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `name` | `text` | NOT NULL | — | |
-| `contact_email` | `text` | NOT NULL | — | Webhook の停止・トークンの漏れの知らせの宛先 |
+| `contact_email` | `text` | NOT NULL | — | Webhook の停止・トークンの漏れの通知の宛先 |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 | `developer_members` の列 | 型 | NULL | 既定 | 説明 |
@@ -141,8 +141,8 @@ erDiagram
 | `name` | `text` | NOT NULL | — | |
 | `client_id` | `text` | NOT NULL | — | 公開の ID |
 | `client_secret_hash` | `bytea` | NOT NULL | — | SHA-256 |
-| `webhook_secret_ciphertext` | `text[]` | NOT NULL | — | Webhook の署名の秘密（今と前の 2 つまで。`kms-global-storage` の封筒の暗号） |
-| `webhook_secret_rotated_at` | `timestamptz` | NULL | — | 前の秘密は 24 時間で消す |
+| `webhook_secret_ciphertext` | `text[]` | NOT NULL | — | Webhook の署名シークレット（今と前の 2 つまで。`kms-global-storage` のエンベロープ暗号化） |
+| `webhook_secret_rotated_at` | `timestamptz` | NULL | — | 前のシークレットは 24 時間で消す |
 | `distribution` | `text` | NOT NULL | — | `custom`・`public` |
 | `custom_shop_id` | `uuid` | NULL | — | `custom` の 1 つのショップ |
 | `current_version_id` | `uuid` | NULL | — | 最新の公開したバージョン |
@@ -155,7 +155,7 @@ erDiagram
 
 ### 2.3 `app_versions`（全体 `registry`）
 
-不変のアプリのバージョン。スコープを増やすバージョンは、事業者の再承認まで増やした分を効かせない。
+不変のアプリのバージョン。スコープを増やすバージョンは、事業者の再承認まで増やした分を適用しない。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -166,12 +166,12 @@ erDiagram
 | `redirect_uris` | `text[]` | NOT NULL | — | 完全一致だけ |
 | `scopes` | `text[]` | NOT NULL | — | `read_products` の形 |
 | `protected_data` | `jsonb` | NOT NULL | `'{"level":0}'` | 段階（0〜2）、段階 2 の項目（`NAME`・`EMAIL`・`PHONE`・`ADDRESS`）、申請の理由 |
-| `webhook_declarations` | `jsonb` | NOT NULL | `'[]'` | 宣言の購読（話題、送り先、API のバージョン、絞り込み、項目の選択） |
+| `webhook_declarations` | `jsonb` | NOT NULL | `'[]'` | 宣言の購読（トピック、送信先、API のバージョン、絞り込み、項目の選択） |
 | `billing_plans` | `jsonb` | NOT NULL | `'[]'` | 課金の計画（表示用。実際の購読はポッドの行） |
 | `released_at` | `timestamptz` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `app_version_id`。UK `(app_id, version_seq)`。FK → `apps`。UPDATE を拒む（`released_at` を入れる 1 回を除く）。
+- キー：PK `app_version_id`。UK `(app_id, version_seq)`。FK → `apps`。UPDATE を拒否する（`released_at` を入れる 1 回を除く）。
 - 関数は `app_functions`（[functions.md](functions.md)）、埋め込みは `app_embeds` に持つ。S1 の量：約 10 万行。
 
 ### 2.4 `app_embeds`（全体 `registry`）
@@ -192,7 +192,7 @@ erDiagram
 
 ### 2.5 `app_reviews`（全体 `registry`）
 
-公開のアプリの一覧への掲載と、保護のデータの段階 2 の審査（[ADR-0055](../../decisions/0055-scopes-and-protected-customer-data.md)）。
+公開のアプリ一覧への掲載と、保護対象データの段階 2 の審査（[ADR-0055](../../decisions/0055-scopes-and-protected-customer-data.md)）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -200,7 +200,7 @@ erDiagram
 | `app_version_id` | `uuid` | NOT NULL | — | |
 | `kind` | `text` | NOT NULL | — | `listing`・`protected_data_level2` |
 | `state` | `text` | NOT NULL | `'pending'` | `pending`・`approved`・`rejected` |
-| `declarations` | `jsonb` | NOT NULL | — | 保持の期間、削除の依頼への対応、暗号化の宣言 |
+| `declarations` | `jsonb` | NOT NULL | — | 保持期間、削除の依頼への対応、暗号化の宣言 |
 | `reviewer_id` | `text` | NULL | — | 運用者 |
 | `notes` | `text` | NULL | — | |
 | `created_at`・`decided_at` | `timestamptz` | — | — | |
@@ -209,7 +209,7 @@ erDiagram
 
 ### 2.6 `app_definitions_replica`（ポッド `sys`、P5）
 
-トークンの発行とスコープの判定に要る列だけの写し（[ADR-0010](../../decisions/0010-shop-routing-hot-set-and-custom-domains.md)）。ショップのデータの列を持たない。
+トークンの発行とスコープの判定に必要な列だけのコピー（[ADR-0010](../../decisions/0010-shop-routing-hot-set-and-custom-domains.md)）。ショップのデータの列を持たない。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -227,7 +227,7 @@ erDiagram
 | `distribution` | `text` | NOT NULL | — | |
 | `custom_shop_id` | `uuid` | NULL | — | |
 | `state` | `text` | NOT NULL | — | |
-| `source_version` | `bigint` | NOT NULL | — | 全体の配りの番号。小さい事象を捨てる |
+| `source_version` | `bigint` | NOT NULL | — | 全体の配布番号。小さいイベントを捨てる |
 | `replicated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `app_id`。UK `client_id`。RLS：なし（`sys`）。全ポッドに全アプリの行（S1 で約 1 万行）。
@@ -252,7 +252,7 @@ erDiagram
 
 - キー：PK `(shop_id, installation_id)`。UK `(shop_id, app_id)`。
 - CHECK：`state IN (…)`、`state <> 'uninstalled' OR uninstalled_at IS NOT NULL`。
-- 削除の 1 つのトランザクション：導入を `uninstalled`、トークンを全部取り消し、購読を消し、関数の設定を外し、outbox に `app/uninstalled`（Valkey の写しは、コミットの後と、事象を受けた時の 2 回消す）。
+- 削除の 1 つのトランザクション：導入を `uninstalled`、トークンをすべて取り消し、購読を消し、関数の設定を外し、outbox に `app/uninstalled`（Valkey のキャッシュは、コミット後と、イベントを受けた時の 2 回消す）。
 - 保持：`redacted` の 30 日後に消す。S1 の量：約 30 万行。
 
 ### 2.8 `app_tokens`（ポッド）
@@ -266,19 +266,19 @@ erDiagram
 | `family_id` | `uuid` | NOT NULL | — | 同じ導入の一式（再利用の検出で一式を取り消す） |
 | `staff_account_id` | `uuid` | NULL | — | オンラインのトークン |
 | `admin_session_id` | `uuid` | NULL | — | `admin_ui` のトークンの元の管理のセッション（入場の主張の `sid`） |
-| `scopes` | `text[]` | NOT NULL | — | 発行の時の効く範囲（オンラインはスコープと権限の交わりを実行の時に計算） |
+| `scopes` | `text[]` | NOT NULL | — | 発行時の効く範囲（オンラインはスコープと権限の共通部分を実行時に計算） |
 | `expires_at` | `timestamptz` | NOT NULL | — | |
 | `rotated_from` | `uuid` | NULL | — | 入れ替えの元のリフレッシュトークン |
-| `used_at` | `timestamptz` | NULL | — | リフレッシュトークンを最初に使った時刻。60 秒の中の送り直しには同じ答えを返し、ほかの 2 回目は盗難の印とみなす |
-| `token_ciphertext` | `bytea` | NULL | — | リフレッシュトークンの行だけ。このトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[app-platform-and-apis.md](../app-platform-and-apis.md) の 4.3 節。2026-12-25 に足した） |
+| `used_at` | `timestamptz` | NULL | — | リフレッシュトークンを最初に使った時刻。60 秒以内の再送には同じ応答を返し、ほかの 2 回目は盗難の印とみなす |
+| `token_ciphertext` | `bytea` | NULL | — | リフレッシュトークンの行だけ。このトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[app-platform-and-apis.md](../app-platform-and-apis.md) の 4.3 節） |
 | `revoked_at` | `timestamptz` | NULL | — | |
 | `revoke_reason` | `text` | NULL | — | `uninstalled`・`reuse_detected`・`leak_report`・`staff_removed`・`code_reuse` |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(shop_id, token_id)`。UK `token_hash`（ショップをまたいで一意）。要求は URL のホストのショップで `SET LOCAL app.shop_id` してからハッシュで引く。別のショップのトークンは RLS で見えず 0 行になり 401（[ADR-0003](../../decisions/0003-tenancy-and-rls.md) の「URL のショップと一致しなければ 401」と同じ結果）。FK → `app_installations`（`ON DELETE CASCADE`）。
-- 索引：`(shop_id, family_id) WHERE revoked_at IS NULL` — 一式の取り消し。`(admin_session_id) WHERE admin_session_id IS NOT NULL` — 終わった管理のセッションの写しを消す（`sys` の関数が、ショップの ID とハッシュだけを返す）。`(expires_at)` — 掃除。
+- キー：PK `(shop_id, token_id)`。UK `token_hash`（ショップをまたいで一意）。リクエストは URL のホストのショップで `SET LOCAL app.shop_id` してからハッシュで引く。別のショップのトークンは RLS で見えず 0 行になり 401（[ADR-0003](../../decisions/0003-tenancy-and-rls.md) の「URL のショップと一致しなければ 401」と同じ結果）。FK → `app_installations`（`ON DELETE CASCADE`）。
+- 索引：`(shop_id, family_id) WHERE revoked_at IS NULL` — 一式の取り消し。`(admin_session_id) WHERE admin_session_id IS NOT NULL` — 終わった管理のセッションのキャッシュを消す（`sys` の関数が、ショップの ID とハッシュだけを返す）。`(expires_at)` — 掃除。
 - CHECK：`kind IN (…)`、`(kind = 'admin_ui') = (admin_session_id IS NOT NULL)`、`octet_length(token_hash) = 32`、`kind NOT IN ('online_access','admin_ui') OR staff_account_id IS NOT NULL`、`used_at IS NULL OR token_ciphertext IS NULL`。
-- 読み出しは Valkey の写し（`{<shop_id>}:tok:<hash>`、60 秒）を先に見る。写しの作り方は [app-platform-and-apis.md](../app-platform-and-apis.md) の 4.3 節。保持：期限か取り消しの 1 日後に消す。S1 の量：約 300 万行。
+- 読み出しは Valkey のキャッシュ（`{<shop_id>}:tok:<hash>`、60 秒）を先に見る。コピーの作り方は [app-platform-and-apis.md](../app-platform-and-apis.md) の 4.3 節。保持：期限か取り消しの 1 日後に消す。S1 の量：約 300 万行。
 
 ### 2.9 `oauth_codes`（ポッド）
 
@@ -291,14 +291,14 @@ erDiagram
 | `scopes` | `text[]` | NOT NULL | — | |
 | `staff_account_id` | `uuid` | NOT NULL | — | 承認した人 |
 | `expires_at` | `timestamptz` | NOT NULL | `now() + interval '60 seconds'` | |
-| `used_at` | `timestamptz` | NULL | — | 2 回目の使用で、このコードから出したトークンを全部取り消す |
+| `used_at` | `timestamptz` | NULL | — | 2 回目の使用で、このコードから出したトークンをすべて取り消す |
 | `issued_family_id` | `uuid` | NULL | — | |
 
 - キー：PK `(shop_id, code_hash)`。FK → `app_installations`。保持：1 日。S1 の量：数千行。
 
 ### 2.10 `api_idempotency`（ポッド）
 
-Admin API のミューテーションの `Idempotency-Key`（24 時間）。行は、ミューテーションの変更と同じトランザクションで書く。一括の書き込みの行（鍵 `<bulk_operation_id>:<行の番号>`）と、在庫の CSV のまとまり（鍵 `<import_id>:<まとまりの番号>`）も、ここに持つ。
+Admin API のミューテーションの `Idempotency-Key`（24 時間）。行は、ミューテーションの変更と同じトランザクションで書く。一括書き込みの行（鍵 `<bulk_operation_id>:<行の番号>`）と、在庫の CSV のまとまり（鍵 `<import_id>:<まとまりの番号>`）も、ここに持つ。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -309,7 +309,7 @@ Admin API のミューテーションの `Idempotency-Key`（24 時間）。行�
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `expires_at` | `timestamptz` | NOT NULL | `now() + interval '24 hours'` | |
 
-- キー：PK `(shop_id, installation_id, idem_key)`。索引：`(expires_at)` — 掃除。保持：24 時間。S1 の量：約 1,000 万行（24 時間分。一括の書き込みの行を除く）。
+- キー：PK `(shop_id, installation_id, idem_key)`。索引：`(expires_at)` — 掃除。保持：24 時間。S1 の量：約 1,000 万行（24 時間分。一括書き込みの行を除く）。
 
 ### 2.11 `bulk_operations`（ポッド）
 

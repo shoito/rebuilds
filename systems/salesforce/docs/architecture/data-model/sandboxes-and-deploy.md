@@ -79,7 +79,7 @@ erDiagram
 
 ### 2.1 `sandbox_requests`
 
-本番の組織の側に持つ Sandbox の作成・再作成の申し込み（`manage_sandboxes`）。複製は `cross-org-worker`（`admin_cross_org`）が行う。
+本番の組織側に持つ Sandbox の作成・再作成の申し込み（`manage_sandboxes`）。複製は `cross-org-worker`（`admin_cross_org`）が行う。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -92,7 +92,7 @@ erDiagram
 | `target_org_id` | `uuid` | NULL | — | 作った Sandbox の組織 |
 | `replaces_org_id` | `uuid` | NULL | — | 再作成で消す古い Sandbox |
 | `state` | `text` | NOT NULL | `'queued'` | `queued`・`copying`・`ready`・`failed`・`cancelled` |
-| `progress` | `jsonb` | NOT NULL | `'{}'` | オブジェクトごとの済んだ範囲、落とした参照の数、マスキングの警告 |
+| `progress` | `jsonb` | NOT NULL | `'{}'` | オブジェクトごとの済んだ範囲、落とした参照数、マスキングの警告 |
 | `requested_by`・`requested_at`・`finished_at` | | | | |
 
 - キー：PK `(org_id, id)`。部分一意 `(org_id, name) WHERE state IN ('queued','copying')`。索引 `(org_id, requested_at DESC)`。
@@ -124,7 +124,7 @@ erDiagram
 
 ### 2.4 `metadata_deploys`
 
-検証・適用・すばやいデプロイ・戻し。計画は S3 に置く。
+検証・適用・すばやいデプロイ・ロールバック。計画は S3 に置く。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -140,7 +140,7 @@ erDiagram
 | `quick_until` | `timestamptz` | NULL | — | `validated_at` ＋ 10 日 |
 | `rollback_of` | `uuid` | NULL | — | 戻す元のデプロイ |
 | `errors`・`warnings` | `jsonb` | NOT NULL | `'[]'` | |
-| `post_jobs` | `jsonb` | NOT NULL | `'[]'` | 後の仕事（型の変換、索引、共有、照合の鍵、積み上げ集計、検索）の進み |
+| `post_jobs` | `jsonb` | NOT NULL | `'[]'` | 後の仕事（型変換、索引、共有、照合キー、積み上げ集計、検索）の進み |
 | `requested_by`・`created_at`・`finished_at` | | | | |
 
 - キー：PK `(org_id, id)`。部分一意 `(org_id) WHERE state = 'applying'`（適用は組織で 1 つ）。FK `(org_id, rollback_of)` → `metadata_deploys`。索引 `(org_id, created_at DESC)`、`(org_id, result_version)`。

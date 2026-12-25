@@ -10,10 +10,10 @@
 | `ledger_entries`、`ledger_lines`、`closed_months` | `money` | `svc_ledger` だけ（追記だけ） |
 | `payout_accounts`、`payouts`、`statements`、`tax_profiles`、`withholding_rules` | `money` | `svc_ledger`、`svc_api`（所有者の操作。`can()` と再確認） |
 
-- **積み上げは確定の数だけから作る**。広告の分配は、D から D＋2 までの 1 日の確定（`view_counts_daily`）と有効な表示（B07 の後）と広告サーバーの確定の報告（D＋3）が揃った動画・日だけを積む（ADR-0007、[data-model.md](../data-model.md) の 6 節）。
+- **積み上げは確定数だけから作る**。広告の分配は、D から D＋2 までの 1 日の確定（`view_counts_daily`）と有効な表示（B07 の後）と広告サーバーの確定の報告（D＋3）が揃った動画・日だけを積む（ADR-0007、[data-model.md](../data-model.md) の 6 節）。
 - 金額はマイクロ円の整数（`*_micro_jpy`、1 円 ＝ 1,000,000）。支払いと明細だけ円の整数（`*_jpy`）。率は基本点（`*_bps`）。浮動小数点を使わない（3.5 節）。
-- 締めた月の仕訳は書き換えない。直しは知った日の調整の仕訳にする（ADR-0057）。
-- カードの情報・口座の番号は持たない。事業者の ID と状態だけ（ADR-0056、ADR-0058）。
+- 締めた月の仕訳は書き換えない。修正は知った日の調整の仕訳にする（ADR-0057）。
+- カード情報・口座番号は持たない。事業者の ID と状態だけ（ADR-0056、ADR-0058）。
 
 ## 1. ER 図
 
@@ -141,8 +141,8 @@ erDiagram
 ```
 
 - `party` は相手の文字列：`creator:{channel_id}`・`owner:{rights_owner_id}`（3.5 節）。`payout_accounts`・`payouts`・`statements`・`tax_profiles` は RLS のために `channel_id`・`rights_owner_id` のどちらか 1 つも持つ。
-- `provider_events ||--o{ memberships` は「事業者の出来事が会員の状態を進める」の論理の関係（出来事の本文の参照の ID で結ぶ。外部キーを張らない）。
-- `payouts ||--o{ ledger_entries`：支払いの仕訳（送金、入金の完了、組戻し）の `source_ref` が `payout_id` を持つ論理の参照。
+- `provider_events ||--o{ memberships` は「事業者のイベントが会員の状態を進める」の論理の関係（イベントの本文の参照の ID で結ぶ。外部キーを張らない）。
+- `payouts ||--o{ ledger_entries`：支払いの仕訳（送金、入金の完了、組戻し）の `source_ref` が `payout_id` を持つ論理参照。
 - `ledger_entries`・`ledger_lines` は `yyyymm` で分割し、外部キーは同じ分割の中の `(yyyymm, entry_id)` の複合。
 
 ## 2. 表
@@ -157,7 +157,7 @@ erDiagram
 | `share_bps_commerce` | `integer` | NOT NULL | `7000` | メンバーシップ |
 | `contract_version` | `integer` | NOT NULL | `1` | 契約の文のバージョン |
 | `applied_at`・`activated_at` | `timestamptz` | NULL | — | |
-| `suspended_reasons` | `text[]` | NOT NULL | `'{}'` | 止めている理由の要約：`policy`・`standing`・`creator_left`。正は、この表の下に書く 3 つの置き場 |
+| `suspended_reasons` | `text[]` | NOT NULL | `'{}'` | 止めている理由の要約：`policy`・`standing`・`creator_left`。正は、この表の下に書く 3 つの保存先 |
 | `left_at` | `timestamptz` | NULL | — | 創作者が退出した時刻。もう一度の審査で NULL に戻す |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
@@ -172,7 +172,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `channel_id` | `uuid` | NOT NULL | — | |
 | `day` | `date` | NOT NULL | — | |
-| `subscribers_verified` | `bigint` | NOT NULL | — | 確かめの後の登録者の数 |
+| `subscribers_verified` | `bigint` | NOT NULL | — | 確認後の登録者の数 |
 | `public_watch_ms_12m` | `bigint` | NOT NULL | — | 直近 12 か月の公開の動画の 1 日の確定の総再生時間 |
 | `meets` | `boolean` | NOT NULL | — | 登録者 1,000 と 4,000 時間の両方 |
 
@@ -182,21 +182,21 @@ erDiagram
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `imp_id` | `uuid` | NOT NULL | — | `ad-decision` が VAST の要求の時に作る（UUIDv7） |
-| `day` | `date` | NOT NULL | — | 要求の JST の日（分割の鍵） |
+| `imp_id` | `uuid` | NOT NULL | — | `ad-decision` が VAST のリクエスト時に作る（UUIDv7） |
+| `day` | `date` | NOT NULL | — | リクエストの JST の日（パーティションキー） |
 | `video_id` | `uuid` | NOT NULL | — | |
 | `channel_id` | `uuid` | NOT NULL | — | |
 | `sid` | `uuid` | NOT NULL | — | 再生のセッション（`view-verifier` が視聴の有効と結ぶ） |
 | `ad_break` | `text` | NOT NULL | — | `pre`・`mid`・`post` |
 | `position_ms` | `bigint` | NOT NULL | `0` | 途中の枠の位置 |
 | `requested_at` | `timestamptz` | NOT NULL | `now()` | |
-| `valid` | `boolean` | NULL | — | 表示の出来事を受けた日の 1 日の確定で決める（B07 と視聴の規則）。`day` より後の日になることがある（D＋2 まで）。NULL は出来事が来なかった表示で、有効でない。作り直しで書き換える |
+| `valid` | `boolean` | NULL | — | 表示のイベントを受けた日の 1 日の確定で決める（B07 と視聴の規則）。`day` より後の日になることがある（D＋2 まで）。NULL はイベントが来なかった表示で、有効でない。作り直しで書き換える |
 | `billed_micro_jpy` | `bigint` | NULL | — | 広告サーバーの確定の請求 |
 | `reconciled` | `text` | NULL | — | `revenue`（請求あり・有効）・`ivt`（請求あり・無効）・`unbilled`（請求なし・有効） |
 
-- キー：PK `(day, imp_id)`（分割の鍵を含む）。索引 `(video_id, day)` — 動画・日の積み上げ。`(day) WHERE reconciled IS NULL` — 突き合わせの残り。
+- キー：PK `(day, imp_id)`（パーティションキーを含む）。索引 `(video_id, day)` — 動画・日の積み上げ。`(day) WHERE reconciled IS NULL` — 突き合わせの残り。
 - CHECK：`billed_micro_jpy IS NULL OR billed_micro_jpy >= 0`、`reconciled IS NULL OR valid IS NOT NULL`。
-- 分割：`day` の日。保持：13 か月（調整の窓。L7 で見直す）。RLS：なし（システムの表。利用者の識別子を持たない）。
+- 分割：`day` の日。保持：13 か月（調整のウィンドウ。L7 で見直す）。RLS：なし（システムの表。利用者の識別子を持たない）。
 - S1 の量：1 日 約 1,000 万行（再生 1 回に約 1 枠）、13 か月で約 40 億行。E14 の前に量を測り、Aurora に置く期間を縮めるかを決める（[data-model.md](../data-model.md) の 9 節）。
 
 ### 2.4 `ad_server_reports`
@@ -239,7 +239,7 @@ erDiagram
 | `valid_until` | `timestamptz` | NULL | — | 会員とみなす期限（`past_due` は 3 日の猶予を含む） |
 | `provider_subscription_id` | `text` | NULL | — | 事業者の定期の契約の ID |
 | `started_at`・`canceled_at` | `timestamptz` | NULL | — | |
-| `version` | `bigint` | NOT NULL | `0` | 遷移ごとに 1 上げる（`mem:` の写しの順） |
+| `version` | `bigint` | NOT NULL | `0` | 遷移ごとに 1 上げる（`mem:` のコピーの順） |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(membership_id)`。UK `(provider_subscription_id)`。UK `(user_id, channel_id) WHERE state IN ('pending','active','past_due','canceling')`。
@@ -250,15 +250,15 @@ erDiagram
 
 ### 2.7 `provider_events`
 
-決済の事業者の webhook の受け取り（重複を除く）。
+決済事業者の webhook の受け取り（重複を除く）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `provider_event_id` | `text` | NOT NULL | — | 事業者の出来事の ID |
+| `provider_event_id` | `text` | NOT NULL | — | 事業者のイベントの ID |
 | `provider` | `text` | NOT NULL | — | |
 | `type` | `text` | NOT NULL | — | 支払いの成功・失敗・定期の契約の終わり・返金・送金の結果など |
 | `object_ref` | `text` | NOT NULL | — | 事業者の対象の ID（定期の契約・請求・送金） |
-| `payload_digest` | `bytea` | NOT NULL | — | 本文の SHA-256（本文は保存しない。カードの情報が入りうるため） |
+| `payload_digest` | `bytea` | NOT NULL | — | 本文の SHA-256（本文は保存しない。カード情報が入りうるため） |
 | `received_at` | `timestamptz` | NOT NULL | `now()` | |
 | `processed_at` | `timestamptz` | NULL | — | |
 | `result` | `text` | NULL | — | `applied`・`ignored`・`failed` |
@@ -272,7 +272,7 @@ erDiagram
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `ledger_entries.yyyymm` | `integer` | NOT NULL | — | 仕訳の月（`day` の年月。分割の鍵） |
+| `ledger_entries.yyyymm` | `integer` | NOT NULL | — | 仕訳の月（`day` の年月。パーティションキー） |
 | `entry_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `idempotency_key` | `text` | NOT NULL | — | `accrual:{video_id}:{day}:{kind}`、`membership:{provider_invoice_id}`、`close:{party}:{yyyymm}`、`payout:{party}:{yyyymm}:{step}`、`escrow:{claim_id}:{day}`、`adjust:recompute:{recompute_no}:{video_id}:{view_day}`、`adjust:{source}:{id}` |
 | `kind` | `text` | NOT NULL | — | `ad_accrual`・`membership_accrual`・`escrow_release`・`month_close`・`payout`・`payout_return`・`withholding`・`adjustment` |
@@ -289,9 +289,9 @@ erDiagram
 - キー：`ledger_entries` PK `(yyyymm, entry_id)`、UK `(idempotency_key, yyyymm)`（同じ鍵の仕訳は 1 つ。月をまたぐ鍵は鍵に月を含めて作る）。`ledger_lines` PK `(yyyymm, entry_id, line_no)`、FK `(yyyymm, entry_id) → ledger_entries`。
 - 索引：`ledger_lines (yyyymm, party) WHERE party IS NOT NULL` — 月の締めの相手ごとの和。`ledger_lines (account, yyyymm)` — 勘定の残高と日次の照合。`ledger_entries (video_id, day)` — 動画の明細。`ledger_entries (video_id, view_day)` — 作り直しの差を出す時の、計上した額。
 - CHECK：`debit_micro_jpy >= 0 AND credit_micro_jpy >= 0 AND (debit_micro_jpy = 0) <> (credit_micro_jpy = 0)`、`account ~ '^(ad_revenue_clearing|membership_clearing|platform_revenue|ivt_reserve|withholding_payable|payout_in_transit|(creator_accrued|owner_accrued|claim_escrow|payable):[0-9a-z:-]+)$'`。
-- **借方と貸方の和が一致**：遅延の制約のトリガー（`DEFERRABLE INITIALLY DEFERRED`）がコミットの時に仕訳ごとに `Σ debit = Σ credit` を確かめる。
-- **締めた月に書かない**：`closed_months` にある `yyyymm` への INSERT をトリガーで拒む。追記だけ（UPDATE・DELETE をどのロールにも与えない）。
-- 分割：`yyyymm` の月。保持：Aurora に 25 か月、その後は S3 の Parquet（`<records-bucket>` `ledger/`、Object Lock）に法令の保存の期間（L7）。
+- **借方と貸方の和が一致**：遅延制約トリガー（`DEFERRABLE INITIALLY DEFERRED`）がコミット時に仕訳ごとに `Σ debit = Σ credit` を確認する。
+- **締めた月に書かない**：`closed_months` にある `yyyymm` への INSERT をトリガーで拒否する。追記だけ（UPDATE・DELETE をどのロールにも与えない）。
+- 分割：`yyyymm` の月。保持：Aurora に 25 か月、その後は S3 の Parquet（`<records-bucket>` `ledger/`、Object Lock）に法令の保存期間（L7）。
 - RLS：なし（`svc_ledger` だけ。創作者と権利者は `statements` と集計の API で見る）。
 - S1 の量：`ledger_entries` 1 日 約 50 万行（収益のある動画・日と会員の支払い）、`ledger_lines` 1 日 約 200 万行、25 か月で約 15 億行。
 
@@ -310,7 +310,7 @@ erDiagram
 
 | 表 | 列 | キー | 説明 |
 | --- | --- | --- | --- |
-| `payout_accounts` | `party text`、`channel_id uuid NULL`、`rights_owner_id uuid NULL`、`provider_account_id text`、`state text`（`pending_verification`・`verified`・`restricted`・`disabled`）、`updated_at` | PK `(party)`、UK `(provider_account_id)` | 事業者の接続アカウントの ID と状態だけ。口座の番号は持たない |
+| `payout_accounts` | `party text`、`channel_id uuid NULL`、`rights_owner_id uuid NULL`、`provider_account_id text`、`state text`（`pending_verification`・`verified`・`restricted`・`disabled`）、`updated_at` | PK `(party)`、UK `(provider_account_id)` | 事業者の接続アカウントの ID と状態だけ。口座番号は持たない |
 | `tax_profiles` | `party text`、`channel_id uuid NULL`、`rights_owner_id uuid NULL`、`entity_kind text`（`individual`・`corporation`）、`residency text`（`resident`・`non_resident`）、`country text`、`registration_no_enc bytea NULL`（`T` と 13 桁。`kms-pii`）、`address_enc bytea`（`kms-pii`）、`withholding_category text`、`treaty_filed boolean`、`verified_at timestamptz NULL`、`updated_at` | PK `(party)` | 値の意味と率は L7 の後 |
 
 - CHECK（両方）：`(channel_id IS NULL) <> (rights_owner_id IS NULL)`、`party = CASE WHEN channel_id IS NOT NULL THEN 'creator:' || channel_id ELSE 'owner:' || rights_owner_id END`。
@@ -337,7 +337,7 @@ erDiagram
 
 - キー：PK `(payout_id)`。UK `(party, yyyymm)`、UK `(idempotency_key)`。索引 `(state, scheduled_for)` — 送金の作業と照合。
 - CHECK：`net_jpy = gross_jpy - withholding_jpy`、`gross_jpy >= 1000`（1,000 円未満は行を作らず繰り越す）、`withholding_jpy >= 0`、`state = 'scheduled' OR provider_transfer_id IS NOT NULL OR state = 'failed'`。
-- 状態の遷移ごとに台帳の仕訳（`payout:{party}:{yyyymm}:{step}`）を同じトランザクションで書く。`failed`・`returned` は終わりの状態で、`scheduled` に戻さない。額は `payable` に戻り、翌月の行が送る。
+- 状態遷移ごとに台帳の仕訳（`payout:{party}:{yyyymm}:{step}`）を同じトランザクションで書く。`failed`・`returned` は終わりの状態で、`scheduled` に戻さない。額は `payable` に戻り、翌月の行が送る。
 - RLS（FORCE）：チャンネルの表か権利者の表。保持：7 年（L7）。S1 の量：約 3 万行/月。
 
 ### 2.12 `statements`・`withholding_rules`

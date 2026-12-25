@@ -31,25 +31,25 @@
   <p class="lead">1 部屋だけの宿に、ゲストが 2 人います。<strong>次に起こることを選んで、同じ夜を 2 組に売ってください。</strong></p>
 
   <section id="play" aria-labelledby="name">
-    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#double-booking">Airbnb の設計の資料</a>で読めます。</p></noscript>
+    <noscript><p>動かすには JavaScript が必要です。答えだけなら、<a href="../docs/primer/index.html#double-booking">Airbnb の設計の資料</a>で読めます。</p></noscript>
   </section>
 
   <section>
-    <h2>起こりうる順番を、全部試す</h2>
-    <p>上では、あなたが順番を選びました。実際には、どの順番で起こるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <h2>起こりうる順番を全部試す</h2>
+    <p>上では自分で順番を選びましたが、実際にはどの順番で起こるか分かりません。そこで、同じ規則のまま、起こりうる順番をすべて試しました。</p>
     <div id="orders"></div>
     <div class="found">
-      <p><strong>工夫 1 は、この題材の設計の文書に書いてあった手順です。</strong>夜の押さえ方も、10 分の期限も、細かく決めてありました。抜けていたのは 2 つです。知らせが届いた時に行を見直すことと、返金を決める係です。支払いの文書には「予約が終わっていたら返す」、予約の文書には「返金は支払いの係がする」とありました。別々に読むと、どちらも正しく見えます。</p>
-      <p>「どの順番で壊れるか」だけを探して読み直し、見つけました。文書は 2026 年 12 月 23 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/booking-and-holds.md">予約と仮押さえの 7.2 節</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/payments-and-fx.md">支払いの 6.4 節</a>）。日程の変更と、ほかの予約サイトとの同期にも、似た穴がありました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+      <p><strong>工夫 1 は、この題材の設計文書に書いてあった手順です。</strong>夜の押さえ方も、10 分の期限も、細かく決めてありました。抜けていたのは 2 つです。通知が届いた時に行を見直すことと、返金をどちらが決めるかです。支払いの文書には「予約が終わっていたら返す」、予約の文書には「返金は支払い側でする」とありました。別々に読むと、どちらも正しく見えます。</p>
+      <p>「どの順番で壊れるか」だけに絞って読み直し、見つけました。文書は 2026 年 12 月 23 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/booking-and-holds.md">予約と仮押さえの 7.2 節</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/payments-and-fx.md">支払いの 6.4 節</a>）。日程変更と、ほかの予約サイトとの同期にも、似た問題がありました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/design-log.md">見直しの記録</a>）。</p>
     </div>
   </section>
 
   <section>
     <h2>自分の設計で確かめる 3 つのこと</h2>
-    <p>宿に限りません。期限つきで何かを取り置く所なら、どこでも同じです。</p>
+    <p>宿の予約に限らず、期限付きで何かを取り置く仕組みなら、同じことが起こります。</p>
     <ul class="plain">
       <li><strong>期限が切れたあとに、成功が届いたらどうなるか。</strong>取り置いた物は、もう人の手に渡っているかもしれません。</li>
-      <li><strong>片づける係を、1 人に決めているか。</strong>「相手がやるはず」が 2 つ並ぶと、だれもやりません。</li>
+      <li><strong>後始末をどこがするか、1 つに決めているか。</strong>どちらも「相手がやるはず」で作られていると、だれもやりません。</li>
       <li><strong>聞いた答えを、いつ使うか。</strong>聞いてから決めるまでの間にも、状態は変わります。</li>
     </ul>
   </section>
@@ -58,8 +58,8 @@
     <h2>このプログラムで分からないこと</h2>
     <ul class="plain">
       <li><strong>どのくらいの頻度で起きるか。</strong>実際には数秒しかないすき間を、ここでは好きなだけ広げられます。</li>
-      <li><strong>速さ。</strong>人気の夜に何百人も来たとき、データベースがどれだけ待たせるかは、実物で測るしかありません。</li>
-      <li><strong>ここに書いていない動き。</strong>何泊かのうち 1 泊だけ重なる予約、掃除のための空き日、ホストの承認を待つ予約、日程の変更は入れていません。</li>
+      <li><strong>速さ。</strong>人気の夜に何百人も来たとき、データベースがどれだけ待たせるかは、実際に動かして測るしかありません。</li>
+      <li><strong>ここに書いていない動き。</strong>何泊かのうち 1 泊だけ重なる予約、掃除のための空き日、ホストの承認を待つ予約、日程変更は入れていません。</li>
     </ul>
   </section>
 
@@ -69,13 +69,13 @@
       <li>似た問い：<a href="../../stripe/lab/index.html">なぜタイムアウトした決済を失敗と言わないのか</a>（Stripe）。カード会社から返事が来ないときの話です。</li>
       <!-- generated:next -->
       <li>次の問い：<a href="../../mercari/lab/index.html">数千人が同時に押しても、なぜ一人にだけ売れるのか</a>（メルカリ）</li>
-      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k1">確かめてから書くまでの間に、変わる</a>、<a href="../../../docs/breaking/index.html#k2">決める係が、2 つある</a></li>
+      <li>同じ壊れ方を、ほかの題材で見る：<a href="../../../docs/breaking/index.html#k1">確かめてから書くまでの間に変わる</a>、<a href="../../../docs/breaking/index.html#k2">同じことを 2 か所で決めている</a></li>
       <!-- /generated:next -->
       <li><a href="../docs/primer/index.html">Airbnb の設計の資料</a>（約 30 分）。検索、税、為替、レビュー、180 日の上限まで広げて読めます。</li>
       <li><a href="model.js">このページの規則</a>（約 80 行のプログラム）。</li>
-      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0002-availability-representation-and-double-booking.md">1 つの夜に 1 組だけを守らせる方法</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0035-booking-decision-table-and-deadlines.md">予約の状態と期限</a></li>
+      <li>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0002-availability-representation-and-double-booking.md">1 つの夜を 1 組だけに売る方法</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0035-booking-decision-table-and-deadlines.md">予約の状態と期限</a></li>
     </ul>
-    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Airbnb の運営会社とは関係がなく、実際の Airbnb の作りとも異なります。</p>
+    <p class="small">設計もこのページも、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Airbnb の運営会社とは関係がなく、実際の Airbnb の作りとも異なります。</p>
   </section>
 </main>
 <script type="module">

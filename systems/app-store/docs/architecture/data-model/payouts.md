@@ -3,7 +3,7 @@
 締め、一括、承認、支払い、保留、受け取りの口座、源泉徴収、明細。振る舞いは [developer-payouts.md](../developer-payouts.md)。
 
 - 状態は `applyPayoutEvent()` だけが書き、仕訳と同じトランザクションにする。
-- 口座の番号は持たない。提供者の参照と末尾 4 桁だけを置く。
+- 口座番号は持たない。提供者の参照と末尾 4 桁だけを置く。
 
 ## 1. ER 図
 
@@ -73,20 +73,20 @@ erDiagram
 
 ## 2. 表
 
-見出しの下の行は、置き場所、書く者、区分（[data-model.md](../data-model.md) の 3.5 節）、量（S1、想定）、保持である。`created_at` は全部の表にあり、下の表では省く。
+見出しの下の行は、置き場所、書き込み元、区分（[data-model.md](../data-model.md) の 3.5 節）、量（S1、想定）、保持である。`created_at` はすべての表にあり、下の表では省く。
 
 ### 2.1 `close_periods`
 
 月の締め。
 
-- 置き場所：`ledger`。書く者：`ledger-service`。区分：money。
+- 置き場所：`ledger`。書き込み元：`ledger-service`。区分：money。
 - 量：12 行/年。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `yyyymm` | `integer` | 不可 | 主キー |
 | `state` | `text` | 不可 | `open`・`checking`・`closed` |
-| `recon_summary` | `jsonb` | 不可 | 照合 6 種の結果。差があれば閉じない |
+| `recon_summary` | `jsonb` | 不可 | 照合 6 種類の結果。差があれば閉じない |
 | `closed_by` | `text` | 可 |  |
 | `closed_at` | `timestamptz` | 可 |  |
 
@@ -96,7 +96,7 @@ erDiagram
 
 支払いの一括。
 
-- 置き場所：`ledger`。書く者：`ledger-service`。区分：money。
+- 置き場所：`ledger`。書き込み元：`ledger-service`。区分：money。
 - 量：月に 1〜3 行。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
@@ -114,7 +114,7 @@ erDiagram
 
 一括の承認。
 
-- 置き場所：`ledger`。書く者：`ledger-service`。区分：audit。
+- 置き場所：`ledger`。書き込み元：`ledger-service`。区分：audit。
 - 量：1 つの一括に 2 行。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
@@ -125,13 +125,13 @@ erDiagram
 | `signature` | `bytea` | 不可 | パスキーの署名 |
 | `signed_at` | `timestamptz` | 不可 |  |
 
-- 作った人は書けない（トリガー）。`content_hash` が一括の今の値と違えば無効。
+- 作った人は書けない（トリガー）。`content_hash` が一括の現在の値と違えば無効。
 
 ### 2.4 `payouts`
 
 開発者への 1 回の支払い。
 
-- 置き場所：`ledger`。書く者：`ledger-service`。区分：money。
+- 置き場所：`ledger`。書き込み元：`ledger-service`。区分：money。
 - 量：約 5,000 行/月。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
@@ -147,7 +147,7 @@ erDiagram
 | `withholding_rule_id` | `uuid` | 可 | 外部キー |
 | `treaty_document_id` | `uuid` | 可 | 外部キー |
 | `payout_account_id` | `uuid` | 不可 | 外部キー |
-| `request_ref` | `uuid` | 不可 | 提供者への冪等の鍵。呼ぶ前に書く。一意 |
+| `request_ref` | `uuid` | 不可 | 提供者への冪等キー。呼ぶ前に書く。一意 |
 | `payout_currency` | `char(3)` | 可 |  |
 | `fx_rate` | `numeric(20,10)` | 可 | 提供者が実行した率 |
 | `foreign_amount` | `bigint` | 可 |  |
@@ -160,7 +160,7 @@ erDiagram
 
 支払いの遷移。追記だけ。
 
-- 置き場所：`ledger`。書く者：`ledger-service`。区分：money。
+- 置き場所：`ledger`。書き込み元：`ledger-service`。区分：money。
 - 量：約 2 万行/月。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
@@ -176,7 +176,7 @@ erDiagram
 
 支払いの保留。
 
-- 置き場所：`ledger`。書く者：`ledger-service`。区分：money。
+- 置き場所：`ledger`。書き込み元：`ledger-service`。区分：money。
 - 量：月に数百行。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
@@ -195,7 +195,7 @@ erDiagram
 
 受け取りの口座の参照。番号は提供者にある。
 
-- 置き場所：`ledger`。書く者：`ledger-service`。区分：vault。
+- 置き場所：`ledger`。書き込み元：`ledger-service`。区分：vault。
 - 量：約 6,000 行。保持：契約の終わりから `legal.retention`。
 
 | 列 | 型 | NULL | 説明 |
@@ -212,7 +212,7 @@ erDiagram
 
 源泉徴収の率の表。
 
-- 置き場所：`ledger`。書く者：`ledger-service`。区分：public。
+- 置き場所：`ledger`。書き込み元：`ledger-service`。区分：public。
 - 量：数百行。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
@@ -223,13 +223,13 @@ erDiagram
 | `valid` | `tstzrange` | 不可 |  |
 | `approval_ref` | `text` | 不可 |  |
 
-- 排他の制約：鍵が同じで、期間が重ならない。
+- 排他制約：鍵が同じで、期間が重ならない。
 
 ### 2.9 `treaty_documents`
 
 租税条約の届出書の参照。
 
-- 置き場所：`ledger`。書く者：`ledger-service`。区分：vault。
+- 置き場所：`ledger`。書き込み元：`ledger-service`。区分：vault。
 - 量：数百行。保持：`legal.retention`。
 
 | 列 | 型 | NULL | 説明 |
@@ -245,7 +245,7 @@ erDiagram
 
 開発者の月の明細。
 
-- 置き場所：`ledger`。書く者：`ledger-service`。区分：money。
+- 置き場所：`ledger`。書き込み元：`ledger-service`。区分：money。
 - 量：約 5,000 行/月。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
@@ -262,7 +262,7 @@ erDiagram
 
 銀行の休業日。
 
-- 置き場所：`ledger`。書く者：`ledger-service`。区分：public。
+- 置き場所：`ledger`。書き込み元：`ledger-service`。区分：public。
 - 量：約 120 行/年。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |

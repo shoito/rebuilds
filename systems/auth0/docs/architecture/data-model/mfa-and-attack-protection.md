@@ -81,13 +81,13 @@ erDiagram
     }
 ```
 
-`breached_password_versions` はテナントの外の表で、他の表と関係を持たない。
+`breached_password_versions` はテナント外の表で、他の表と関係を持たない。
 
 ## 2. MFA とパスキー
 
 ### authenticators
 
-ユーザーの認証器の共通の行（ADR-0021）。種類ごとの秘密は子の表に持つ。
+ユーザーの認証器の共通の行（ADR-0021）。種類ごとのシークレットは子の表に持つ。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -117,15 +117,15 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NO | | |
 | `authenticator_id` | `uuid` | NO | | |
-| `secret_ciphertext` | `bytea` | NO | | 160 ビットの種。AES-256-GCM、AAD = `tenant_id|authenticator_id|'totp'` |
+| `secret_ciphertext` | `bytea` | NO | | 160 ビットのシード。AES-256-GCM、AAD = `tenant_id|authenticator_id|'totp'` |
 | `data_key_version` | `integer` | NO | | `tenant_data_keys.version` |
 | `algorithm` | `text` | NO | `'SHA1'` | |
 | `digits` | `integer` | NO | `6` | |
 | `period_seconds` | `integer` | NO | `30` | |
-| `last_used_step` | `bigint` | YES | | 同じ区間のコードの再利用を拒む |
+| `last_used_step` | `bigint` | YES | | 同じ区間のコードの再利用を拒否する |
 
 - 主キー：`(tenant_id, authenticator_id)`。外部キー：`authenticators` へ `ON DELETE CASCADE`。
-- 照合の更新は `UPDATE ... SET last_used_step = :step WHERE last_used_step IS NULL OR last_used_step < :step` の条件付きで行う（並行の二重の使用を防ぐ）。
+- 照合の更新は `UPDATE ... SET last_used_step = :step WHERE last_used_step IS NULL OR last_used_step < :step` の条件付きで行う（並行の二重使用を防ぐ）。
 
 ### webauthn_credentials
 
@@ -147,7 +147,7 @@ erDiagram
 | `usage` | `text` | NO | | `passkey`・`second_factor` |
 
 - 主キー：`(tenant_id, authenticator_id)`。
-- 一意：`(tenant_id, rp_id, credential_id)`（パスキーでのログインの引き当て。他のユーザーと重なる登録を拒む）。
+- 一意：`(tenant_id, rp_id, credential_id)`（パスキーでのログインの引き当て。他のユーザーと重なる登録を拒否する）。
 - 外部キー：`authenticators` へ `ON DELETE CASCADE`。
 - S1 の規模：約 400 万行。
 
@@ -159,7 +159,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NO | | |
 | `authenticator_id` | `uuid` | NO | | `type = 'recovery_code'` の認証器 |
-| `slot` | `smallint` | NO | | 1〜10。表示の `NN-` で秘密ではない |
+| `slot` | `smallint` | NO | | 1〜10。表示の `NN-` でシークレットではない |
 | `code_hash` | `text` | NO | | Argon2id の PHC ＋ pepper のバージョン |
 | `used_at` | `timestamptz` | YES | | |
 
@@ -179,7 +179,7 @@ erDiagram
 | `authenticator_id` | `uuid` | NO | | |
 | `code_hmac` | `bytea` | NO | | HMAC-SHA-256（pepper、`tenant_id|id|code`） |
 | `expires_at` | `timestamptz` | NO | | 作成＋5 分 |
-| `attempts` | `integer` | NO | `0` | 5 回まで。照合の前に、上限を条件にした更新で足す（[mfa-and-passkeys.md](../mfa-and-passkeys.md) の 7 節） |
+| `attempts` | `integer` | NO | `0` | 5 回まで。照合前に、上限を条件にした更新で足す（[mfa-and-passkeys.md](../mfa-and-passkeys.md) の 7 節） |
 | `consumed_at` | `timestamptz` | YES | | |
 
 - 主キー：`(tenant_id, id)`。
@@ -207,7 +207,7 @@ erDiagram
 
 ## 3. 攻撃の防御
 
-数（失敗の回数、IP のバケツ）は Valkey に持つ（[stores.md](stores.md) の 1 節）。DB に持つのはブロックの正本だけ（ADR-0024）。
+数（失敗の回数、IP のバケット）は Valkey に持つ（[stores.md](stores.md) の 1 節）。DB に持つのはブロックの正本だけ（ADR-0024）。
 
 ### brute_force_blocks
 
@@ -229,8 +229,8 @@ erDiagram
 - 一意：`(tenant_id, unblock_token_hash) WHERE unblock_token_hash IS NOT NULL`（解除のリンク）。
 - 索引：`(tenant_id, user_pk) WHERE user_pk IS NOT NULL`（再設定の完了・管理者の解除でユーザーのブロックをすべて消す）、`(expires_at)`（期限切れの削除）。
 - 外部キー：`users` へ `ON DELETE CASCADE`（ユーザーの削除でブロックも消す）。
-- 保持：`expires_at` で消す（日次のジョブ）。
-- S1 の規模：平常は数万行。攻撃の波で数百万行に増えうる（上限に達したときだけ書く）。
+- 保持：`expires_at` で消す（日次ジョブ）。
+- S1 の規模：平常は数万行。攻撃の急増で数百万行に増えうる（上限に達したときだけ書く）。
 
 ### breached_password_versions
 
@@ -239,7 +239,7 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `version` | `integer` | NO | | |
-| `source` | `text` | NO | | `range_api`（予備の案。データは持たない）・`self_hosted`（法務の確認の後） |
+| `source` | `text` | NO | | `range_api`（予備の案。データは持たない）・`self_hosted`（法務の確認後） |
 | `s3_prefix` | `text` | YES | | `pwned/v<バージョン>/`（`self_hosted` だけ） |
 | `range_count` | `bigint` | YES | | 取り込んだ範囲の数（1,048,576 のはず） |
 | `state` | `text` | NO | | `importing`・`current`・`previous`・`retired` |

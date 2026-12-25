@@ -31,26 +31,26 @@
   <p class="lead">ある街で、毎週月曜の朝 9 時に会議があります。<strong>次に起こることを選んで、カレンダーを間違えさせてください。</strong></p>
 
   <section id="play" aria-labelledby="name">
-    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#timezones">Google カレンダーの設計の資料</a>で読めます。</p></noscript>
+    <noscript><p>動かすには JavaScript が必要です。答えだけなら、<a href="../docs/primer/index.html#timezones">Google カレンダーの設計の資料</a>で読めます。</p></noscript>
   </section>
 
   <section>
-    <h2>起こりうる順番を、全部試す</h2>
-    <p>上では、あなたが順番を選びました。実際には、どの順番で起こるか分かりません。そこで同じ決まりのまま、起こりうる順番をすべて試しました。</p>
+    <h2>起こりうる順番を全部試す</h2>
+    <p>上では自分で順番を選びましたが、実際にはどの順番で起こるか分かりません。そこで、同じ決まりのまま、起こりうる順番をすべて試しました。</p>
     <div id="orders"></div>
     <div class="found">
-      <p><strong>工夫 3 は、この題材の設計の文書に書いてあった手順です。</strong>会議を街の時刻で保存することも、規則が変わったら計算し直すことも、決めてありました。見落としていたのは、最後の回です。毎週の会議をいつまで続けるかは、世界の時計で保存していました。</p>
-      <p>会議そのものは正しく 9 時に直るので、気づきにくい穴でした。カレンダーをやりとりする標準の形式では、いつまで続けるかを世界の時計で書きます。その形を、保存にもそのまま使っていました。文書は 2026 年 12 月 24 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/events-and-recurrence.md">繰り返しの設計</a>の 3.3 節）。穴はほかにもありました。たとえば、主催者が取り消した回が、行き違いで届いた「出席します」の返事でよみがえる手順でした（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+      <p><strong>工夫 3 は、この題材の設計文書に書いてあった手順です。</strong>会議を街の時刻で保存することも、規則が変わったら計算し直すことも、決めてありました。見落としていたのは、最後の回です。毎週の会議をいつまで続けるかは、UTC（世界共通の時刻）で保存していました。</p>
+      <p>会議そのものは正しく 9 時に直るので、気づきにくい問題でした。カレンダーをやりとりする標準の形式では、いつまで続けるかを UTC で書きます。その形を、保存にもそのまま使っていました。文書は 2026 年 12 月 24 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/events-and-recurrence.md">繰り返しの設計</a>の 3.3 節）。ほかにも問題が見つかりました。たとえば、主催者が取り消した回が、行き違いで届いた「出席します」の返事で復活するようになっていました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/design-log.md">見直しの記録</a>）。</p>
     </div>
   </section>
 
   <section>
     <h2>自分の設計で確かめる 3 つのこと</h2>
-    <p>カレンダーに限りません。税込みの値段や、支払いの期限のように、決めたことに規則を当てて出す値なら、どこでも同じです。</p>
+    <p>カレンダーに限りません。税込みの値段や支払い期限のように、決めた内容に規則を当てはめて計算する値なら、同じことが起こります。</p>
     <ul class="plain">
-      <li><strong>決めたことを、そのまま残しているか。</strong>計算した値だけを残すと、規則が変わったときに、元の約束へ戻れません。</li>
+      <li><strong>決めたことを、そのまま残しているか。</strong>計算した値だけを残すと、規則が変わったときに、もともと何と決めたのかが分からなくなります。</li>
       <li><strong>前に計算した値を、だれが直すか。</strong>元が正しくても、先に作っておいた値は古いままです。直す側が、その間に入った変更を消さないことも確かめます。</li>
-      <li><strong>比べる 2 つは、同じ物差しか。</strong>会議は街の時刻、最後の回は世界の時計で持っていると、規則が変わったときに、片方だけが動きます。</li>
+      <li><strong>比べる 2 つは、同じ物差しか。</strong>会議は街の時刻、最後の回は UTC で持っていると、規則が変わったときに、片方だけが動きます。</li>
     </ul>
   </section>
 
@@ -58,9 +58,9 @@
     <h2>このプログラムで分からないこと</h2>
     <ul class="plain">
       <li><strong>どのくらいの頻度で起きるか。</strong>毎年の夏時間の始まりと終わりは、前もって計算に入れられます。困るのは、国が規則そのものを変えたときです。世界の規則を集めたデータは、ふつう数か月ごとに新しくなります。</li>
-      <li><strong>係が、会議の朝までに間に合うか。</strong>このプログラムには、時計がありません。文書では、規則の変わる日が近い街から先に直します。どのくらいかかるかは、見積もりだけで、まだ測っていません。</li>
+      <li><strong>計算し直しが、会議の朝までに間に合うか。</strong>このプログラムには、時計がありません。文書では、規則の変わる日が近い街から先に直します。どのくらいかかるかは、見積もりだけで、まだ測っていません。</li>
       <li><strong>ない時刻と、2 回ある時刻。</strong>夏時間が始まる日には、飛ばされる時刻があります。終わる日には、同じ時刻が 2 回あります。その時刻の会議をどう扱うかは、入れていません。</li>
-      <li><strong>ほかの人、端末、会議室。</strong>招いた人への知らせ、前の規則のままのスマートフォン、会議室の取り合い、1 回だけ動かした会議は、入れていません。こちらは、別の小さなモデルで順番を試し、見つけた穴を文書で直しました。</li>
+      <li><strong>ほかの人、端末、会議室。</strong>招いた人への通知、前の規則のままのスマートフォン、会議室の取り合い、1 回だけ動かした会議は、入れていません。こちらは、別の小さなモデルで順番を試し、見つけた問題を文書で直しました。</li>
     </ul>
   </section>
 
@@ -70,13 +70,13 @@
       <li>似た問い：<a href="../../dropbox/lab/index.html">2 台で同時に直したファイルは、どちらが残るのか</a>（Dropbox）。こちらも、読んでから書くまでの間に、人が書き換えたときの話です。</li>
       <!-- generated:next -->
       <li>次の問い：<a href="../../servicenow/lab/index.html">金曜の夕方に来た障害の期限を、どう数えるのか</a>（ServiceNow）</li>
-      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k16">規則や時計が、後から変わる</a></li>
+      <li>同じ壊れ方を、ほかの題材で見る：<a href="../../../docs/breaking/index.html#k16">規則や時計が後から変わる</a></li>
       <!-- /generated:next -->
       <li><a href="../docs/primer/index.html">Google カレンダーの設計の資料</a>（約 25 分）。繰り返しの書き方、招待のやりとり、会議室の二重予約、端末との同期まで広げて読めます。</li>
       <li><a href="model.js">このページの決まり</a>（約 80 行のプログラム）。</li>
-      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0002-time-representation.md">時刻の持ち方の決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0012-tzdb-update-recompute-and-propagation.md">規則が変わったときに計算し直す決定</a>。文書では、街の時刻を壁時計の時刻、世界の規則を集めたデータを tzdb、最後の回の時刻を UNTIL と呼んでいます。</li>
+      <li>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0002-time-representation.md">時刻の持ち方の決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0012-tzdb-update-recompute-and-propagation.md">規則が変わったときに計算し直す決定</a>。文書では、街の時刻を現地時刻、世界の規則を集めたデータを tzdb、最後の回の時刻を UNTIL と呼んでいます。</li>
     </ul>
-    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Google カレンダーの運営会社とは関係がなく、実際の Google カレンダーの作りとも異なります。</p>
+    <p class="small">設計もこのページも、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Google カレンダーの運営会社とは関係がなく、実際の Google カレンダーの作りとも異なります。</p>
   </section>
 </main>
 <script type="module">

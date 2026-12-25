@@ -3,7 +3,7 @@
 テナント、IdP の接続、管理者と役割、break-glass、契約、事務所の IP、監査ログ、サポートの権限とその参照の記録。振る舞いは [admin-console-and-policy-lifecycle.md](../admin-console-and-policy-lifecycle.md)、[tenant-isolation.md](../tenant-isolation.md)、[identity-and-provisioning.md](../identity-and-provisioning.md) の 4.6 節、[event-logs-alerts-and-siem.md](../event-logs-alerts-and-siem.md) の 4.8 節。方針は [ADR-0007](../../decisions/0007-tenant-isolation-in-shared-proxy.md)・[ADR-0012](../../decisions/0012-identity-federation-and-user-binding.md)・[ADR-0039](../../decisions/0039-admin-roles-publish-approval-and-audit-chain.md)・[ADR-0055](../../decisions/0055-explicit-proxy-authentication.md)・[ADR-0059](../../decisions/0059-support-access-to-tenant-logs.md)・[ADR-0061](../../decisions/0061-weighted-fair-limits-per-tenant.md)。
 
 - どの表も Aurora にあり、`admin-api` が書く（`tenant_admins` の登録と IdP の接続は `identity-sync` も書く）。テナントの表は FORCE RLS（[../data-model.md](../data-model.md) の 3.3 節）。
-- 管理の操作は、どれも同じトランザクションで `admin_audit_log` に 1 行を書く。
+- 管理操作は、どれも同じトランザクションで `admin_audit_log` に 1 行を書く。
 
 ## 1. ER 図
 
@@ -110,13 +110,13 @@ erDiagram
 | `tenant_id`・`connection_id` | `uuid` | NOT NULL | 主キー |
 | `protocol` | `text` | NOT NULL | `saml`・`oidc` |
 | `issuer` | `text` | NOT NULL | |
-| `metadata` | `jsonb` | NOT NULL | 署名の証明書・JWKS の URL など（秘密を含まない。OIDC のクライアントの秘密は `secret_ref`） |
+| `metadata` | `jsonb` | NOT NULL | 署名の証明書・JWKS の URL など（シークレットを含まない。OIDC のクライアントシークレットは `secret_ref`） |
 | `secret_ref` | `text` | NULL | |
 | `state` | `text` | NOT NULL | `active`・`disabled` |
 
 ### 2.3 `tenant_admins`
 
-管理の画面に入れる社員。区分 C（氏名とメールアドレスは `users` にある）。1 テナント 数〜数十行。
+管理画面に入れる社員。区分 C（氏名とメールアドレスは `users` にある）。1 テナント 数〜数十行。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -128,7 +128,7 @@ erDiagram
 
 ### 2.4 `admin_role_bindings`
 
-管理者の役割（ADR-0039 の 7 つ）。区分 C。境界の `admin_role_replicas` に写す（[policy-and-bundles.md](policy-and-bundles.md) の 3.3 節）。
+管理者の役割（ADR-0039 の 7 つ）。区分 C。境界の `admin_role_replicas` にコピーする（[policy-and-bundles.md](policy-and-bundles.md) の 3.3 節）。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -140,11 +140,11 @@ erDiagram
 | `revoked_at` | `timestamptz` | NULL | |
 
 - 一意：`(tenant_id, admin_id, role) WHERE revoked_at IS NULL`。
-- `tenant_owner` の有効な行はテナントに 2〜5（遅延の制約のトリガー。I14）。変更は `tenant_owner` の再認証を要する。
+- `tenant_owner` の有効な行はテナントに 2〜5（遅延制約トリガー。I14）。変更は `tenant_owner` の再認証を要する。
 
 ### 2.5 `break_glass_credentials`
 
-IdP の障害の時の管理者の入口（パスキー）。区分 S（公開鍵だけ）。1 テナント 2 行まで（[ADR-0012](../../decisions/0012-identity-federation-and-user-binding.md)）。
+IdP の障害時の管理者の入口（パスキー）。区分 S（公開鍵だけ）。1 テナント 2 行まで（[ADR-0012](../../decisions/0012-identity-federation-and-user-binding.md)）。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -156,7 +156,7 @@ IdP の障害の時の管理者の入口（パスキー）。区分 S（公開�
 
 ### 2.6 `tenant_contracts`
 
-契約の利用者の数（公平な上限の重み `w`。[ADR-0061](../../decisions/0061-weighted-fair-limits-per-tenant.md)）。区分 C。バンドルのテナントの資源の設定に入る。
+契約の利用者数（公平な上限の重み `w`。[ADR-0061](../../decisions/0061-weighted-fair-limits-per-tenant.md)）。区分 C。バンドルのテナントのリソースの設定に入る。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -166,7 +166,7 @@ IdP の障害の時の管理者の入口（パスキー）。区分 S（公開�
 
 ### 2.7 `tenant_office_ranges`
 
-事務所の送り元の IP（明示のプロキシの名前のない入口のテナントの決定、場所の判定）。区分 C。1 テナント 数〜数百行。
+事務所の送信元の IP（明示型プロキシの名前のない入口のテナントの決定、場所の判定）。区分 C。1 テナント 数〜数百行。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -178,22 +178,22 @@ IdP の障害の時の管理者の入口（パスキー）。区分 S（公開�
 
 ### 2.8 `admin_audit_log`
 
-管理の操作の監査ログ。テナントごとのハッシュの鎖（[Workday の ADR-0048](../../../../workday/docs/decisions/0048-audit-log-hash-chain-and-anchoring.md) の形）。区分 A。追記だけ。月ごとの分割。Aurora に 13 か月、S3 に 5 年。S1 1 日 数千行（[capacity.md](../capacity.md) の 6 節）。
+管理操作の監査ログ。テナントごとのハッシュチェーン（[Workday の ADR-0048](../../../../workday/docs/decisions/0048-audit-log-hash-chain-and-anchoring.md) の形）。区分 A。追記だけ。月ごとの分割。Aurora に 13 か月、S3 に 5 年。S1 1 日 数千行（[capacity.md](../capacity.md) の 6 節）。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | 主キー（`seq` と） |
 | `seq` | `bigint` | NOT NULL | テナントごとの連番（抜けなし） |
-| `occurred_at` | `timestamptz` | NOT NULL | 分割の鍵 |
+| `occurred_at` | `timestamptz` | NOT NULL | パーティションキー |
 | `actor_type` | `text` | NOT NULL | `admin`・`break_glass`・`support`・`system` |
-| `actor_ref` | `text` | NOT NULL | `admin_id`、運用者の `operator_ref`、部品の名前 |
+| `actor_ref` | `text` | NOT NULL | `admin_id`、運用者の `operator_ref`、部品名 |
 | `action` | `text` | NOT NULL | `policy.publish`、`role.grant`、`identity.resolve`、`support.grant` など |
 | `target_type`・`target_id` | `text` | NOT NULL | |
-| `before`・`after` | `jsonb` | NULL | 前後の値（バージョンは内容のハッシュ。P の値と秘密を入れない） |
+| `before`・`after` | `jsonb` | NULL | 前後の値（バージョンはコンテンツハッシュ。P の値とシークレットを入れない） |
 | `reason` | `text` | NULL | 氏名への解決は必須 |
 | `prev_hash`・`hash` | `bytea` | NOT NULL | `hash = SHA-256(prev_hash ‖ 正規化した行)` |
 
-- 鎖の先頭を 1 時間ごとに `watch` のアカウントに写す（ADR-0039）。
+- チェーンの先頭を 1 時間ごとに `watch` のアカウントにコピーする（ADR-0039）。
 
 ### 2.9 `support_grants`
 
@@ -202,7 +202,7 @@ IdP の障害の時の管理者の入口（パスキー）。区分 S（公開�
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `tenant_id`・`grant_id` | `uuid` | NOT NULL | 主キー |
-| `case_id` | `text` | NOT NULL | 案件の番号 |
+| `case_id` | `text` | NOT NULL | 案件番号 |
 | `scopes` | `text[]` | NOT NULL | `settings_read`・`event_search`・`rollback` の部分集合（空でない） |
 | `event_types` | `text[]` | NULL | `event_search` を含むとき NOT NULL |
 | `range_from`・`range_to` | `timestamptz` | NULL | `event_search` を含むとき NOT NULL。`range_from >= granted_at - 30 日` |
@@ -211,17 +211,17 @@ IdP の障害の時の管理者の入口（パスキー）。区分 S（公開�
 | `granted_at` | `timestamptz` | NOT NULL | |
 | `revoked_at`・`revoked_by` | | NULL | |
 
-- 作成と取り消しは、テナントの全管理者に知らせる。`rollback` の権限での戻しは、前に署名した内容への戻しに限り、本システムの 2 人の承認（ADR-0034）。
+- 作成と取り消しは、テナントの全管理者に通知する。`rollback` の権限でのロールバックは、前に署名した内容への戻しに限り、本システムの 2 人の承認（ADR-0034）。
 
 ### 2.10 `support_access_log`
 
-サポートの参照の記録（ADR-0059）。区分 A。追記だけ。テナントごとのハッシュの鎖。月ごとの分割。保持は `admin_audit_log` と同じ。
+サポートの参照記録（ADR-0059）。区分 A。追記だけ。テナントごとのハッシュチェーン。月ごとの分割。保持は `admin_audit_log` と同じ。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | 主キー（`seq` と） |
 | `seq` | `bigint` | NOT NULL | |
-| `grant_id` | `uuid` | NULL | 許可のない参照（テナントをまたぐ事故の調べ）は NULL で、`approval_ref` を持つ |
+| `grant_id` | `uuid` | NULL | 許可のない参照（テナントをまたぐ事故の調査）は NULL で、`approval_ref` を持つ |
 | `approval_ref` | `text` | NULL | セキュリティと Ops の責任者の 2 人の承認 |
 | `operator_ref` | `text` | NOT NULL | |
 | `case_id` | `text` | NOT NULL | |

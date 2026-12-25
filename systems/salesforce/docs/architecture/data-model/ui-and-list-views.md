@@ -77,7 +77,7 @@ erDiagram
 ```
 
 - レイアウトは `layouts:<object_id>` の部品、公開のリストビューは `object:<object_id>` の部品に入る（[ADR-0007](../../decisions/0007-segmented-metadata-snapshots.md)）。
-- `definition` の中の項目は全て `field_id` で持つ。
+- `definition` の中の項目はすべて `field_id` で持つ。
 
 ## 2. 表
 
@@ -102,7 +102,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `org_id`・`id` | `uuid` | NOT NULL | — | |
 | `profile_id` | `uuid` | NOT NULL | — | |
-| `object_id` | `uuid` | NOT NULL | — | 2026-09-28 に足した（レコードタイプのないオブジェクトの割り当てを区別するため） |
+| `object_id` | `uuid` | NOT NULL | — | 2026-09-28 に追加した（レコードタイプのないオブジェクトの割り当てを区別するため） |
 | `record_type_id` | `uuid` | NULL | — | レコードタイプのないオブジェクトは空 |
 | `layout_id` | `uuid` | NOT NULL | — | |
 
@@ -110,7 +110,7 @@ erDiagram
 
 ### 2.3 `md_list_views`
 
-組織の全員か、グループに見せる公開のリストビュー（`manage_public_list_views` か `customize_application`）。
+組織の全員か、グループに表示する公開のリストビュー（`manage_public_list_views` か `customize_application`）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -136,11 +136,11 @@ erDiagram
 | `definition` | `jsonb` | NOT NULL | — | `md_list_views` と同じ形 |
 | `updated_at` | `timestamptz` | NOT NULL | — | |
 
-- キー：PK `(org_id, list_view_id)`。索引 `(org_id, user_id, object_id)`。項目の削除の下見では件数だけを数え、名前を出さない。Sandbox へは作った人の分だけ写す。
+- キー：PK `(org_id, list_view_id)`。索引 `(org_id, user_id, object_id)`。項目の削除の下見では件数だけを数え、名前を出さない。Sandbox へは作った人の分だけコピーする。
 
 ### 2.5 `recent_items`
 
-レコードのページの表示で 1 行を足す（確定の後に非同期で）。利用者 × オブジェクトで 100 件まで。
+レコードのページ表示で 1 行を足す（確定後に非同期で）。利用者 × オブジェクトで 100 件まで。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |

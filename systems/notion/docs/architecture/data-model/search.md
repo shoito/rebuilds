@@ -1,4 +1,4 @@
-# Data model: 検索の索引（OpenSearch）
+# Data model: 検索用索引（OpenSearch）
 
 ページ単位の検索の文書と、その元になる DB の表。索引は正本ではなく、DB から作り直せる（[ADR-0023](../../decisions/0023-search-engine-and-permission-filtering.md)）。検索の振る舞いは [search.md](../search.md) にある。
 
@@ -77,7 +77,7 @@ erDiagram
 ```jsonc
 {
   "settings": {
-    "index.routing_partition_size": 8,          // 仮の値。負荷試験で決める。作成時にしか決められない
+    "index.routing_partition_size": 8,          // 暫定値。負荷試験で決める。作成時にしか決められない
     "number_of_replicas": 2,
     "analysis": { "…": "1〜2 文字の N-gram、edge N-gram（1〜20）、Sudachi" }
   },
@@ -111,11 +111,11 @@ erDiagram
 
 | フィールド | 元の表・列 | 更新のきっかけ |
 | --- | --- | --- |
-| `title`、`body` | `blocks.properties` のテキスト（`normalizeForSearch` の後。メンションと数式は空。同期ブロックは元のページだけ） | `search-index` のキュー（5 秒の窓でまとめる） |
-| `teamspace_id`、`ancestor_ids` | `blocks.parent_id` の鎖 | 移動で部分木を再索引（`search-acl`） |
+| `title`、`body` | `blocks.properties` のテキスト（`normalizeForSearch` の後。メンションと数式は空。同期ブロックは元のページだけ） | `search-index` のキュー（5 秒のウィンドウでまとめる） |
+| `teamspace_id`、`ancestor_ids` | `blocks.parent_id` のチェーン | 移動で部分木を再索引（`search-acl`） |
 | `acl_source_id` | 最も近い `page_acls` を持つ祖先（自身を含む）。なければ空（最上位の暗黙の ACL） | ACL の作成・削除、移動 |
 | `access_keys` | 下の表 | `search-acl`：`acl_source_id` が同じページを再索引 |
-| `in_trash` | 祖先の鎖の `trashed_at` | ゴミ箱へ・戻す |
+| `in_trash` | 祖先のチェーンの `trashed_at` | ゴミ箱へ・戻す |
 | `index_version` | `page_seqs.last_seq` と `workspace_acl_versions.acl_version` の和 | 文書を書くたび |
 | `acl_version` | `workspace_acl_versions.acl_version` | 文書を書くたび（権限キーも、そのたびに計算する）。夜間の突き合わせは、この番号ではなく値を比べる（[search.md](../search.md) の 5.3 節） |
 
@@ -131,11 +131,11 @@ erDiagram
 | `page_general_access`（`scope = public`） | 付けない（ワークスペースの外は検索を使えない） |
 | 最上位がチームスペース（ACL を持つ祖先がない） | `team:{teamspace_id}`、既定・公開なら `ws:{workspace_id}` |
 | 最上位がプライベートの領域（`parent_type = member`） | `user:{member_id}` |
-| チームスペースの所有者（ACL を持つページ） | 付けない。所有者は ACL で外れず `full_access` を持つ（ADR-0018）が、`team:` を足すとメンバー全員が条件に当たるため。所有者が自分の入っていない ACL のページを検索で見つけられないのは、安全側の既知の制限にする（[data-model.md](../data-model.md) の 7 節） |
+| チームスペースの所有者（ACL を持つページ） | 付けない。所有者は ACL で外れず `full_access` を持つ（ADR-0018）が、`team:` を追加するとメンバー全員が条件に当たるため。所有者が自分の入っていない ACL のページを検索で見つけられないのは、安全側の既知の制限にする（[data-model.md](../data-model.md) の 7 節） |
 
 - 拒否はキーで表さない。読める主体だけを並べる。
-- `acl_source_id` を持つ文書は、その ACL の項目と一般アクセスだけからキーを作り、チームスペースの暗黙の ACL を足さない（ACL は継承を置き換える）。
+- `acl_source_id` を持つ文書は、その ACL の項目と一般アクセスだけからキーを作り、チームスペースの暗黙の ACL を追加しない（ACL は継承を置き換える）。
 
 ## S1 の規模
 
-- 文書 5,000 万（ページの数）、平均 5 KB。主シャードで約 1.2 TB、レプリカ 2 を含めて約 3.7 TB（[search.md](../search.md) の 9.1 節）。
+- 文書 5,000 万（ページ数）、平均 5 KB。主シャードで約 1.2 TB、レプリカ 2 を含めて約 3.7 TB（[search.md](../search.md) の 9.1 節）。

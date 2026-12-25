@@ -46,23 +46,23 @@
 <main class="page" id="page">
 <header class="hero">
   <h1>題材をまたぐパターンの索引</h1>
-  <p class="page-lead">同じ設計の問題が、題材を変えて何度も出てきます。テーマごとに、どの題材のどの文書から読むとよいかをまとめました。 ↗ の付いたリンクは、GitHub の設計の文書に移ります。</p>
-  <nav class="page-toc" aria-label="このページの目次"><strong>目次</strong><ol><li><a href="#s1">読む順の道筋</a></li><li><a href="#s2">ロールから探す</a></li><li><a href="#s3">テーマ別</a></li><li><a href="#s4">題材に固有の論点</a></li><li><a href="#s5">この索引を直すとき</a></li></ol></nav>
+  <p class="page-lead">同じ設計の問題が、題材を変えて何度も出てきます。テーマごとに、どの題材のどの文書から読むとよいかをまとめました。 ↗ の付いたリンクは、GitHub の設計文書に移ります。</p>
+  <nav class="page-toc" aria-label="このページの目次"><strong>目次</strong><ol><li><a href="#s1">読む順番</a></li><li><a href="#s2">ロールから探す</a></li><li><a href="#s3">テーマ別</a></li><li><a href="#s4">題材に固有の論点</a></li><li><a href="#s5">この索引を直すとき</a></li></ol></nav>
 </header>
-<p>同じ設計の問題が、いくつもの題材に形を変えて出てくる。この文書は、テーマごとに「どの題材のどの文書から読むとよいか」をまとめた索引である。設計そのものは各題材の文書と ADR にあり、ここでは説明し直さない。</p>
+<p>同じ設計の問題がいくつもの題材に形を変えて出てくる。この文書は、テーマごとに「どの題材のどの文書から読むとよいか」をまとめた索引である。設計そのものは各題材の文書と ADR にあり、ここでは説明し直さない。</p>
 <ul>
 <li>「最初に読む」は、そのテーマが題材の主な論点になっていて、いちばん詳しく書いてある題材。</li>
 <li>「資料」は前提知識の資料（GitHub Pages）の節、「ADR」は設計の決定。</li>
 <li>どの題材にも共通する土台（RLS、UUIDv7、outbox、冪等、フラグ）は、先に <a href="../primer/index.html">共通の前提知識</a> を読む。</li>
 <li>設計がどんな順番で壊れるかは、<a href="../breaking/index.html">壊れる順番の型</a> にまとめた。</li>
 </ul>
-<h2 id="s1">読む順の道筋</h2>
+<h2 id="s1">読む順番</h2>
 <p>目的に合わせて、題材を次の順に読むと、前の題材の知識が次の題材の前提になる。</p>
 <table>
 <thead>
 <tr>
-<th>道筋</th>
-<th>順</th>
+<th>目的</th>
+<th>読む順番</th>
 <th>身につくこと</th>
 </tr>
 </thead>
@@ -79,7 +79,7 @@
 <tr>
 <td>共同編集と同期</td>
 <td><a href="../../systems/figma/docs/primer/index.html">Figma</a> → <a href="../../systems/notion/docs/primer/index.html">Notion</a> → <a href="../../systems/linear/docs/primer/index.html">Linear</a> → <a href="../../systems/dropbox/docs/primer/index.html">Dropbox</a> → <a href="../../systems/kindle/docs/primer/index.html">Kindle</a> → <a href="../../systems/google-calendar/docs/primer/index.html">Google カレンダー</a></td>
-<td>権威サーバー、CRDT、ローカルファースト、ファイルの衝突、差分同期のトークン、中身が変わっても文字で指す位置</td>
+<td>権威サーバー、CRDT、ローカルファースト、ファイルの衝突、差分同期トークン、中身が変わっても文字で指す位置</td>
 </tr>
 <tr>
 <td>大量のイベント</td>
@@ -89,17 +89,17 @@
 <tr>
 <td>業務のプラットフォーム</td>
 <td><a href="../../systems/salesforce/docs/primer/index.html">Salesforce</a> → <a href="../../systems/servicenow/docs/primer/index.html">ServiceNow</a> → <a href="../../systems/workday/docs/primer/index.html">Workday</a></td>
-<td>メタデータ駆動、ワークフローと SLA、有効日付、給与の計算</td>
+<td>メタデータ駆動、ワークフローと SLA、有効日付、給与計算</td>
 </tr>
 <tr>
 <td>リアルタイムと位置</td>
 <td><a href="../../systems/slack/docs/primer/index.html">Slack</a> → <a href="../../systems/zoom/docs/primer/index.html">Zoom</a> → <a href="../../systems/uber/docs/primer/index.html">Uber</a></td>
-<td>常時の接続、メディアの中継、位置の索引とマッチング</td>
+<td>常時接続、メディアの中継、位置の索引とマッチング</td>
 </tr>
 <tr>
 <td>信頼と安全</td>
 <td><a href="../../systems/auth0/docs/primer/index.html">Auth0</a> → <a href="../../systems/bitwarden/docs/primer/index.html">Bitwarden</a> → <a href="../../systems/netskope/docs/primer/index.html">Netskope</a> → <a href="../../systems/crowdstrike/docs/primer/index.html">CrowdStrike</a> → <a href="../../systems/browser-run/docs/primer/index.html">Browser Run</a> → <a href="../../systems/app-store/docs/primer/index.html">App Store</a> → <a href="../../systems/gmail/docs/primer/index.html">Gmail</a> → <a href="../../systems/x/docs/primer/index.html">X</a> → <a href="../../systems/mercari/docs/primer/index.html">メルカリ</a></td>
-<td>認証と攻撃の防御、社員の通信の検査と障害の時の開け閉め、更新で業務を止めない端末の守り、送信者の認証と迷惑メール、モデレーション、不正、公開した後のアプリを端末で止める段と戻し、乗っ取られる前提のブラウザの隔離と、だまされた AI を外から絞る関門、サーバーが開けられない保管庫と、それでも守れないもの</td>
+<td>認証と攻撃の防御、社員の通信の検査と、障害時に通すか止めるかの判断、業務を止めないように更新する端末の保護、送信者認証と迷惑メール対策、モデレーション、不正対策、公開後のアプリを端末で段階的に止めて戻す仕組み、乗っ取られる前提のブラウザの隔離と、だまされた AI の権限を外から絞るゲート、サーバーが開けられない保管庫と、それでも守れないもの</td>
 </tr>
 <tr>
 <td>落ちても壊れない</td>
@@ -109,7 +109,7 @@
 </tbody></table>
 <h2 id="s2">ロールから探す</h2>
 <p>AI エージェントの観点（任せないこと、誤りを止める仕組み、確認ループと eval）は <a href="../agents/index.html">agents.md</a> にまとめている。</p>
-<p>PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題材の資料の最初の節「この題材から学べること」に、ロールごとの学びと、読む設計の文書（PM は intent と roadmap、Dev は architecture と ADR、QA は quality、Ops は runbooks）をまとめている。</p>
+<p>PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題材の資料の最初の節「この題材から学べること」に、ロールごとの学びと、読む設計文書（PM は intent と roadmap、Dev は architecture と ADR、QA は quality、Ops は runbooks）をまとめている。</p>
 <table>
 <thead>
 <tr>
@@ -131,22 +131,22 @@
 <tr>
 <td>PM</td>
 <td><a href="../../systems/uber/docs/primer/index.html#learn">Uber</a></td>
-<td>制度の線引き（運送の主体）から範囲を決め、法令の論点をフラグと記録で本番の関門にする</td>
+<td>制度の線引き（運送の主体）から範囲を決め、法令の論点が片付くまで、フラグと記録で本番に出せないようにする</td>
 </tr>
 <tr>
 <td>PM</td>
 <td><a href="../../systems/workday/docs/primer/index.html#learn">Workday</a></td>
-<td>誤り 0 件のゴールデンデータと 3 か月の並行稼働を、切り替えの判定にする</td>
+<td>誤り 0 件のゴールデンデータと 3 か月の並行稼働を切り替えの判定にする</td>
 </tr>
 <tr>
 <td>Dev</td>
 <td><a href="../../systems/airbnb/docs/primer/index.html#learn">Airbnb</a></td>
-<td>日付の範囲の排他の制約で、同じ夜を二度売らないことを DB が拒む</td>
+<td>日付の範囲の排他制約で、同じ夜を二度売らないことを DB が拒む</td>
 </tr>
 <tr>
 <td>Dev</td>
 <td><a href="../../systems/shopify/docs/primer/index.html#learn">Shopify</a></td>
-<td>熱い在庫の行を分け、注文をちょうど 1 回にし、他人のコードをサンドボックスで動かす</td>
+<td>ホットな在庫の行を分け、注文をちょうど 1 回にし、他人のコードをサンドボックスで動かす</td>
 </tr>
 <tr>
 <td>Dev</td>
@@ -176,27 +176,27 @@
 <tr>
 <td>QA</td>
 <td><a href="../../systems/auth0/docs/primer/index.html#learn">Auth0</a></td>
-<td>RFC から拒否の側のテストを作り、通してはいけない要求を先に決める</td>
+<td>RFC から異常系のテストを作り、通してはいけないリクエストを先に決める</td>
 </tr>
 <tr>
 <td>Ops</td>
 <td><a href="../../systems/datadog/docs/primer/index.html#learn">Datadog</a></td>
-<td>監視のサービス自身を、別のアカウントの自己監視とデッドマンスイッチで見張る</td>
+<td>監視のサービス自身を、別のアカウントの自己監視とデッドマンスイッチで監視する</td>
 </tr>
 <tr>
 <td>Ops</td>
 <td><a href="../../systems/zoom/docs/primer/index.html#learn">Zoom</a></td>
-<td>音声と映像の体感の品質を、回線の劣化の下の数値の SLO にする</td>
+<td>音声と映像の体感品質を、回線が劣化した状態での数値で SLO にする</td>
 </tr>
 <tr>
 <td>Ops</td>
 <td><a href="../../systems/gmail/docs/primer/index.html#learn">Gmail</a></td>
-<td>送信の評判、IP のブロックリスト、迷惑メールの波を運用の手順で扱う</td>
+<td>送信の評判、IP のブロックリスト、迷惑メールの急増を運用の手順で扱う</td>
 </tr>
 <tr>
 <td>Ops</td>
 <td><a href="../../systems/google-calendar/docs/primer/index.html#learn">Google カレンダー</a></td>
-<td>tz データベースの改正という、外から来る時限の変更を運用で受ける</td>
+<td>tz データベースの改正のように、期限付きで外から来る変更に運用で対応する</td>
 </tr>
 </tbody></table>
 <h2 id="s3">テーマ別</h2>
@@ -212,7 +212,7 @@
 </thead>
 <tbody><tr>
 <td><strong>Stripe</strong>（最初に読む）</td>
-<td>勘定科目、熱い口座の分割</td>
+<td>勘定科目、ホットな口座の分割</td>
 <td><a href="../../systems/stripe/docs/primer/index.html#ledger">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0003-double-entry-ledger.md" class="gh">ADR-0003</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0016-hot-accounts-and-ledger-sharding.md" class="gh">ADR-0016</a></td>
 </tr>
 <tr>
@@ -242,17 +242,17 @@
 </tr>
 <tr>
 <td>Coinbase</td>
-<td>注文の拘束、確定前の入金の出金の止め、台帳とチェーンの同じ高さでの照合</td>
+<td>注文の拘束、確定前の入金を出金させない制限、同じブロック高での台帳とチェーンの照合</td>
 <td><a href="../../systems/coinbase/docs/primer/index.html#holds">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0005-ledger-balances-and-trade-settlement.md" class="gh">ADR-0005</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0029-hold-kinds-and-withdrawal-restrictions.md" class="gh">ADR-0029</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/coinbase/docs/decisions/0031-point-in-time-reconciliation-with-in-flight.md" class="gh">ADR-0031</a></td>
 </tr>
 <tr>
 <td>App Store</td>
-<td>売上を開発者・手数料・税に分け、率を注文に写し、締めの後の返金を次に払う額から引く</td>
+<td>売上を開発者の取り分・手数料・税に分け、料率を注文に記録し、締めた後の返金は次の支払額から差し引く</td>
 <td><a href="../../systems/app-store/docs/primer/index.html#ledger">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0009-money-ledger-tax-and-payouts.md" class="gh">ADR-0009</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0071-monthly-close-and-payout-run.md" class="gh">ADR-0071</a></td>
 </tr>
 </tbody></table>
 <h3>ステートマシン</h3>
-<p>状態と遷移を決定表で決め、遷移の関数を 1 か所に置き、期限で自動に進める。</p>
+<p>状態と遷移を決定表で決め、遷移関数を 1 か所に置き、期限で自動に進める。</p>
 <table>
 <thead>
 <tr>
@@ -268,7 +268,7 @@
 </tr>
 <tr>
 <td>メルカリ</td>
-<td>取引の期限、自動の完了</td>
+<td>取引の期限、自動完了</td>
 <td><a href="../../systems/mercari/docs/primer/index.html#states">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0002-transaction-state-machine-and-single-purchase.md" class="gh">ADR-0002</a></td>
 </tr>
 <tr>
@@ -278,12 +278,12 @@
 </tr>
 <tr>
 <td>Shopify</td>
-<td>チェックアウトと注文の一意</td>
+<td>1 回のチェックアウトから注文を 1 件だけ作ること</td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0005-checkout-state-machine-and-exactly-once-orders.md" class="gh">ADR-0005</a></td>
 </tr>
 <tr>
 <td>ServiceNow</td>
-<td>インシデント・変更・問題の過程</td>
+<td>インシデント・変更・問題のライフサイクル</td>
 <td><a href="../../systems/servicenow/docs/primer/index.html#change">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0022-process-state-machines.md" class="gh">ADR-0022</a></td>
 </tr>
 <tr>
@@ -318,22 +318,22 @@
 </tr>
 <tr>
 <td>Browser Run</td>
-<td>ブラウザの操作権を 1 人だけが持ち、番号で古い命令を断る。時間切れでは誰も持たない</td>
+<td>ブラウザの操作権は 1 人だけが持ち、番号の古い命令は拒否する。期限が切れたら、誰も操作権を持たない</td>
 <td><a href="../../systems/browser-run/docs/primer/index.html#handoff">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0008-live-view-and-control-lock.md" class="gh">ADR-0008</a></td>
 </tr>
 <tr>
 <td>Bitwarden</td>
-<td>待ちと取り消しのある、保管庫の回復</td>
+<td>待機期間と取り消しの機会を設けた、保管庫の回復</td>
 <td><a href="../../systems/bitwarden/docs/primer/index.html#recovery">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0035-recovery-waits-and-sealed-vault.md" class="gh">ADR-0035</a></td>
 </tr>
 <tr>
 <td>CrowdStrike</td>
-<td>試す前に印を書き、失敗したら自分で前に戻る端末の復旧</td>
+<td>新しいバージョンを試す前に記録を残し、失敗したら端末が自動で前のバージョンに戻る復旧</td>
 <td><a href="../../systems/crowdstrike/docs/primer/index.html#recover">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0005-last-known-good-self-recovery.md" class="gh">ADR-0005</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0022-recovery-state-record.md" class="gh">ADR-0022</a></td>
 </tr>
 </tbody></table>
-<h3>一回性と熱い行（売り越し・二重予約の防止）</h3>
-<p>同じものを二度売らないことを、DB の制約で保証し、集中する行の待ちを減らす。</p>
+<h3>一回性とホットな行（売り越し・二重予約の防止）</h3>
+<p>同じものを二度売らないことを DB の制約で保証し、集中する行の待ちを減らす。</p>
 <table>
 <thead>
 <tr>
@@ -354,12 +354,12 @@
 </tr>
 <tr>
 <td>Airbnb</td>
-<td>日付の範囲の排他の制約</td>
+<td>日付の範囲の排他制約</td>
 <td><a href="../../systems/airbnb/docs/primer/index.html#exclusion">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0002-availability-representation-and-double-booking.md" class="gh">ADR-0002</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0036-hot-date-admission-and-hold-limits.md" class="gh">ADR-0036</a></td>
 </tr>
 <tr>
 <td>Stripe</td>
-<td>熱い口座</td>
+<td>ホットな口座</td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0016-hot-accounts-and-ledger-sharding.md" class="gh">ADR-0016</a></td>
 </tr>
 <tr>
@@ -369,12 +369,12 @@
 </tr>
 <tr>
 <td>Browser Run</td>
-<td>1 回だけ使える承認と、10 分・ホスト 1 つの許し</td>
+<td>1 回だけ使える承認と、10 分間・1 ホストに限った許可</td>
 <td><a href="../../systems/browser-run/docs/primer/index.html#injection">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0043-forced-approval-flow-and-grants.md" class="gh">ADR-0043</a></td>
 </tr>
 </tbody></table>
 <h3>ファンアウト</h3>
-<p>1 つの出来事を、多くの受け手に配る。書く時に配るか、読む時に集めるか。</p>
+<p>1 つのイベントを多くの受け手に配る。書き込み時に配るか、読み取り時に集めるか。</p>
 <table>
 <thead>
 <tr>
@@ -385,12 +385,12 @@
 </thead>
 <tbody><tr>
 <td><strong>X</strong>（最初に読む）</td>
-<td>書く時と読む時の混ぜ方、有名人</td>
+<td>書き込み時と読み取り時の使い分け、フォロワーの多い有名人の扱い</td>
 <td><a href="../../systems/x/docs/primer/index.html#fanout">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0003-timeline-fanout-hybrid.md" class="gh">ADR-0003</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0015-fanout-pipeline-and-burst-control.md" class="gh">ADR-0015</a></td>
 </tr>
 <tr>
 <td>Slack</td>
-<td>チャンネルへの常時の接続での配信</td>
+<td>チャンネルへの常時接続での配信</td>
 <td><a href="../../systems/slack/docs/primer/index.html#realtime">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0003-redis-pubsub-for-fanout.md" class="gh">ADR-0003</a></td>
 </tr>
 <tr>
@@ -436,17 +436,17 @@
 </tr>
 <tr>
 <td>Google カレンダー・Gmail</td>
-<td>変更の記録と同期のトークン、JMAP と IMAP</td>
+<td>変更の記録と同期トークン、JMAP と IMAP</td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/decisions/0005-change-log-and-sync-tokens.md" class="gh">Google カレンダー ADR-0005</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/decisions/0006-sync-protocol-jmap-imap-and-modseq.md" class="gh">Gmail ADR-0006</a></td>
 </tr>
 <tr>
 <td>VS Code</td>
-<td>書き手は 1 つ、ほかはバージョンつきの提案。遅れて届いた答えを、種類ごとに使う・ずらす・捨てる</td>
+<td>書き手は 1 つ、ほかはバージョン付きの提案。遅れて届いた応答を、種類ごとに使う・ずらす・捨てる</td>
 <td><a href="../../systems/vscode/docs/primer/index.html#stale">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0002-text-buffer-and-versioning.md" class="gh">ADR-0002</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0009-lsp-versioned-requests-and-stale-results.md" class="gh">ADR-0009</a></td>
 </tr>
 <tr>
 <td>Bitwarden</td>
-<td>中身を読めないサーバーの上で、端末が値ごとに競合を合わせ、目録で巻き戻しに気づく</td>
+<td>中身を読めないサーバーの上で、端末が値ごとに競合を合わせ、マニフェストで巻き戻しに気づく</td>
 <td><a href="../../systems/bitwarden/docs/primer/index.html#conflicts">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0007-encrypted-sync-and-conflicts.md" class="gh">ADR-0007</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0027-history-trash-and-long-offline.md" class="gh">ADR-0027</a></td>
 </tr>
 <tr>
@@ -527,7 +527,7 @@
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0039-city-cells-and-osaka-warm-standby.md" class="gh">ADR-0039</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/decisions/0011-geo-index-sharding-lease-and-rebuild.md" class="gh">ADR-0011</a></td>
 </tr>
 </tbody></table>
-<h3>速さの上限と公平さ</h3>
+<h3>レート制限と公平性</h3>
 <p>1 つのテナント・利用者が、他の人の分を使い切らないようにする。</p>
 <table>
 <thead>
@@ -549,17 +549,17 @@
 </tr>
 <tr>
 <td>Auth0</td>
-<td>攻撃の防御の数え方</td>
+<td>攻撃を防ぐための、試行回数の数え方</td>
 <td><a href="../../systems/auth0/docs/primer/index.html#attack">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/decisions/0024-attack-protection-counters-and-enforcement.md" class="gh">ADR-0024</a></td>
 </tr>
 <tr>
 <td>Datadog</td>
-<td>取り込みの割り当て、騒がしい隣人</td>
+<td>取り込みの割り当て、ノイジーネイバー</td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/decisions/0012-intake-quota-coordination.md" class="gh">ADR-0012</a></td>
 </tr>
 <tr>
 <td>Netskope</td>
-<td>共有のプロキシでの、テナントごとの保証と借りの上限</td>
+<td>共有プロキシでの、テナントごとの保証分と、空きを借りられる上限</td>
 <td><a href="../../systems/netskope/docs/primer/index.html#tenants">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0061-weighted-fair-limits-per-tenant.md" class="gh">ADR-0061</a></td>
 </tr>
 <tr>
@@ -574,12 +574,12 @@
 </tr>
 <tr>
 <td>CrowdStrike</td>
-<td>自動の隔離の台数の上限を、画面でなく署名の境界で数える</td>
+<td>自動隔離の台数の上限を管理画面ではなく、命令に署名する側で数える</td>
 <td><a href="../../systems/crowdstrike/docs/primer/index.html#isolate">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0008-response-automation-and-blast-limits.md" class="gh">ADR-0008</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0046-blast-limit-ledger-in-command-signer.md" class="gh">ADR-0046</a></td>
 </tr>
 </tbody></table>
 <h3>数を数える</h3>
-<p>視聴回数・いいね・参照の数を、速く、ほぼ正しく、後で確定させる。</p>
+<p>視聴回数・いいね・参照数を、まず概算ですばやく出し、後で正確な数に確定させる。</p>
 <table>
 <thead>
 <tr>
@@ -600,7 +600,7 @@
 </tr>
 <tr>
 <td>Dropbox</td>
-<td>ブロックの参照の数と GC</td>
+<td>ブロックの参照数と GC</td>
 <td><a href="../../systems/dropbox/docs/primer/index.html#gc">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0019-block-refcount-and-gc-protocol.md" class="gh">ADR-0019</a></td>
 </tr>
 <tr>
@@ -610,12 +610,12 @@
 </tr>
 <tr>
 <td>VS Code</td>
-<td>少ない台数での段階の配布の判定と、「判定できない」という結果</td>
+<td>少ない台数での段階的な配布の判定と、「判定できない」という結果</td>
 <td><a href="../../systems/vscode/docs/primer/index.html#small-sample">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0070-rollout-judgement-with-small-samples.md" class="gh">ADR-0070</a></td>
 </tr>
 <tr>
 <td>App Store</td>
-<td>7 日の段階のリリースと、異常な終了の率の下限による自動の一時の停止</td>
+<td>7 日間の段階的なリリースと、クラッシュ率の信頼下限で判定する自動の一時停止</td>
 <td><a href="../../systems/app-store/docs/primer/index.html#delivery">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0039-phased-release-states-and-auto-pause.md" class="gh">ADR-0039</a></td>
 </tr>
 <tr>
@@ -625,7 +625,7 @@
 </tr>
 </tbody></table>
 <h3>検索と権限</h3>
-<p>索引は遅れて食い違う写し。見えてはいけないものを結果に出さない。</p>
+<p>索引は元のデータより遅れるコピーなので、食い違うことがある。見えてはいけないものを結果に出さない。</p>
 <table>
 <thead>
 <tr>
@@ -646,7 +646,7 @@
 </tr>
 <tr>
 <td>Notion・GitHub・Dropbox</td>
-<td>索引を DB と同じに保つ。文書の一部だけを書き換えない、遅れた写しから書かない、消した印を残す</td>
+<td>索引を DB と一致させ続ける。文書の一部だけを更新しない、遅れたレプリカの値で書かない、削除のトゥームストーンを残す</td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/decisions/0023-search-engine-and-permission-filtering.md" class="gh">Notion ADR-0023</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0015-search-permission-filtering.md" class="gh">GitHub ADR-0015</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0034-search-index-and-permission-filter.md" class="gh">Dropbox ADR-0034</a></td>
 </tr>
 <tr>
@@ -661,12 +661,12 @@
 </tr>
 <tr>
 <td>Bitwarden</td>
-<td>権限の境目を、サーバーの判定でなく、コレクションの鍵で作る</td>
+<td>権限の境目をサーバーの判定でなく、コレクションの鍵で作る</td>
 <td><a href="../../systems/bitwarden/docs/primer/index.html#sharing">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0005-organization-sharing-and-key-verification.md" class="gh">ADR-0005</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0030-collection-access-list-and-groups.md" class="gh">ADR-0030</a></td>
 </tr>
 </tbody></table>
-<h3>鍵、金庫、監査ログ</h3>
-<p>秘密のデータを封筒の暗号化で閉じ、運用者が読むときは理由と記録を残す。</p>
+<h3>鍵、保管庫、監査ログ</h3>
+<p>秘密のデータはエンベロープ暗号化で保護し、運用者が読むときは理由と記録を残す。</p>
 <table>
 <thead>
 <tr>
@@ -677,22 +677,22 @@
 </thead>
 <tbody><tr>
 <td><strong>Workday</strong>（最初に読む）</td>
-<td>マイナンバーの金庫、目的で縛る API、ハッシュの鎖の監査ログ</td>
+<td>マイナンバーの保管庫、利用目的を限定する API、ハッシュチェーンの監査ログ</td>
 <td><a href="../../systems/workday/docs/primer/index.html#mynumber">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0046-purpose-bound-vault-api-and-access-log.md" class="gh">ADR-0046</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/decisions/0048-audit-log-hash-chain-and-anchoring.md" class="gh">ADR-0048</a></td>
 </tr>
 <tr>
 <td>Stripe</td>
-<td>カード情報の金庫と鍵の階層</td>
+<td>カード情報の保管庫と鍵の階層</td>
 <td><a href="../../systems/stripe/docs/primer/index.html#pci">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0019-vault-encryption-and-key-hierarchy.md" class="gh">ADR-0019</a></td>
 </tr>
 <tr>
 <td>Auth0</td>
-<td>署名の鍵の階層と入れ替え</td>
+<td>署名鍵の階層と入れ替え</td>
 <td><a href="../../systems/auth0/docs/primer/index.html#keys">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/decisions/0045-kms-key-hierarchy.md" class="gh">ADR-0045</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/decisions/0046-signing-key-lifecycle.md" class="gh">ADR-0046</a></td>
 </tr>
 <tr>
 <td>メルカリ・Airbnb</td>
-<td>住所の金庫、運用者の開示と監査</td>
+<td>住所の保管庫、運用者の開示と監査</td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0070-operator-access-vault-reveal-and-audit.md" class="gh">メルカリ ADR-0070</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0074-operator-access-reveal-and-audit-chain.md" class="gh">Airbnb ADR-0074</a></td>
 </tr>
 <tr>
@@ -707,12 +707,12 @@
 </tr>
 <tr>
 <td>Netskope</td>
-<td>テナントごとの発行の CA を HSM に置き、葉の証明書を前もって作る</td>
+<td>テナントごとの発行 CA の鍵を HSM に置き、リーフ証明書を前もって作る</td>
 <td><a href="../../systems/netskope/docs/primer/index.html#tls">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0005-tls-interception-and-tenant-ca.md" class="gh">ADR-0005</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/decisions/0028-hsm-layout-and-tenant-ca-lifecycle.md" class="gh">ADR-0028</a></td>
 </tr>
 <tr>
 <td>VS Code</td>
-<td>拡張の目録の署名を、役割ごとの鍵に分ける（TUF）</td>
+<td>拡張のマニフェストの署名を、役割ごとの鍵に分ける（TUF）</td>
 <td><a href="../../systems/vscode/docs/primer/index.html#supply-chain">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0065-tuf-roles-and-evidence-based-online-signing.md" class="gh">ADR-0065</a></td>
 </tr>
 <tr>
@@ -732,17 +732,17 @@
 </tr>
 <tr>
 <td>Bitwarden</td>
-<td>端末で作った鍵を開く手段ごとに包み、サーバーには包みだけを預ける</td>
+<td>端末で作った鍵を、ロックを開く手段ごとに暗号化し、サーバーには暗号化した鍵だけを預ける</td>
 <td><a href="../../systems/bitwarden/docs/primer/index.html#wrap-once">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0002-key-hierarchy-and-server-knowledge.md" class="gh">ADR-0002</a></td>
 </tr>
 <tr>
 <td>Bitwarden</td>
-<td>パスワードの推測に要る秘密を、別のアカウントに離す</td>
+<td>パスワードの推測に必要な秘密を別のアカウントに離す</td>
 <td><a href="../../systems/bitwarden/docs/primer/index.html#theft-one">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0003-login-with-opaque-and-kdf.md" class="gh">ADR-0003</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/bitwarden/docs/decisions/0075-operator-access-and-split-of-secrets.md" class="gh">ADR-0075</a></td>
 </tr>
 <tr>
 <td>Kindle</td>
-<td>本の鍵を端末の鍵で包み、買った本の許可に期限を付けない</td>
+<td>本の鍵を端末の鍵でラップし、買った本の許可に期限を付けない</td>
 <td><a href="../../systems/kindle/docs/primer/index.html#licence">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0006-licence-and-rights-protection.md" class="gh">ADR-0006</a></td>
 </tr>
 <tr>
@@ -752,7 +752,7 @@
 </tr>
 </tbody></table>
 <h3>Webhook の署名と配信</h3>
-<p>外へ送るイベントを、署名し、再送し、相手の遅さや悪意から本体を守る。</p>
+<p>外へ送るイベントを署名し、再送し、相手の遅さや悪意から本体を守る。</p>
 <table>
 <thead>
 <tr>
@@ -783,7 +783,7 @@
 </tr>
 </tbody></table>
 <h3>乱用・不正・モデレーション</h3>
-<p>ML は信号、決定は規則と人。措置には根拠と異議の道を残す。</p>
+<p>ML の出力は判断材料にとどめ、決めるのは規則と人。措置には、根拠と異議申し立ての手段を残す。</p>
 <table>
 <thead>
 <tr>
@@ -804,7 +804,7 @@
 </tr>
 <tr>
 <td>メルカリ・Airbnb</td>
-<td>T&amp;S の段と ML の境界</td>
+<td>T&amp;S の段階と ML の境界</td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/decisions/0009-trust-and-safety-pipeline-boundary.md" class="gh">メルカリ ADR-0009</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0009-trust-and-safety-and-ml-boundary.md" class="gh">Airbnb ADR-0009</a></td>
 </tr>
 <tr>
@@ -824,27 +824,27 @@
 </tr>
 <tr>
 <td>Dropbox・GitHub</td>
-<td>共有のリンクの乱用、信用しない内容の隔離</td>
+<td>共有リンクの乱用、信用しない内容の隔離</td>
 <td><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/decisions/0028-shared-link-abuse-controls.md" class="gh">Dropbox ADR-0028</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/decisions/0013-untrusted-content-domain-isolation.md" class="gh">GitHub ADR-0013</a></td>
 </tr>
 <tr>
 <td>VS Code</td>
-<td>他人の拡張の公開前の検査、待ち時間、公開の後の停止</td>
+<td>他人の拡張の公開前の検査、待ち時間、公開後の停止</td>
 <td><a href="../../systems/vscode/docs/primer/index.html#supply-chain">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0007-extension-registry-supply-chain.md" class="gh">ADR-0007</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/decisions/0064-publication-scan-and-human-review.md" class="gh">ADR-0064</a></td>
 </tr>
 <tr>
 <td>App Store</td>
-<td>公開した後の停止の段と戻し、必ず人が決める却下</td>
+<td>公開した後の停止の段階と戻し、必ず人が決める却下</td>
 <td><a href="../../systems/app-store/docs/primer/index.html#stop-levels">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0002-stopping-apps-after-release.md" class="gh">ADR-0002</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/decisions/0004-review-pipeline-and-human-decisions.md" class="gh">ADR-0004</a></td>
 </tr>
 <tr>
 <td>Browser Run</td>
-<td>外す設定のないクローラーの名乗りと robots.txt、サイトの持ち主からの申し出の窓口</td>
+<td>クローラーの名乗りと robots.txt の順守（無効にする設定はない）、サイトの持ち主からの申し出の窓口</td>
 <td><a href="../../systems/browser-run/docs/primer/index.html#crawler">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/decisions/0011-crawler-identity-and-politeness.md" class="gh">ADR-0011</a></td>
 </tr>
 <tr>
 <td>Kindle</td>
-<td>1 会員が動かせる額を、不正の検出ではなく、計算の形で枠に止める</td>
+<td>1 会員が動かせる額を不正の検出に頼らず、計算式そのもので上限に収める</td>
 <td><a href="../../systems/kindle/docs/primer/index.html#payout">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0059-common-share-and-unfunded-reading.md" class="gh">ADR-0059</a></td>
 </tr>
 </tbody></table>
@@ -862,7 +862,7 @@
 <td><a href="../../systems/github/docs/primer/index.html">GitHub</a></td>
 </tr>
 <tr>
-<td>メディアの中継（SFU）と帯域の推定</td>
+<td>メディアの中継（SFU）と帯域推定</td>
 <td><a href="../../systems/zoom/docs/primer/index.html">Zoom</a></td>
 </tr>
 <tr>
@@ -898,7 +898,7 @@
 <td><a href="../../systems/airbnb/docs/primer/index.html">Airbnb</a></td>
 </tr>
 <tr>
-<td>匿名の配送</td>
+<td>匿名配送</td>
 <td><a href="../../systems/mercari/docs/primer/index.html">メルカリ</a></td>
 </tr>
 <tr>
@@ -918,31 +918,31 @@
 <td><a href="../../systems/netskope/docs/primer/index.html">Netskope</a></td>
 </tr>
 <tr>
-<td>打鍵の経路で何も待たない予算、開いたフォルダーの信頼、保存していない編集の復元、2 つ並べて自分で戻る更新、AI の編集の控えとコマンドの許し</td>
+<td>打鍵の経路で何も待たない予算、開いたフォルダーの信頼、保存していない編集の復元、2 つ並べて自分で戻る更新、AI による編集のバックアップと、コマンドの許可</td>
 <td><a href="../../systems/vscode/docs/primer/index.html">VS Code</a></td>
 </tr>
 <tr>
-<td>公開した後に端末で止める段と同じ速さの戻し、届かない端末と前に戻らない端末の数え方、ハッシュに結ぶ承認、払ったことと使えることの分離、保護者の承認、ほかのストアに開く安全だけの審査</td>
+<td>公開後に端末で止める段階と、止めるのと同じ速さの解除、停止が届かない端末と、前のバージョンに戻らない端末の数え方、ハッシュに結ぶ承認、払ったことと使えることの分離、保護者の承認、ほかのストアに開く安全だけの審査</td>
 <td><a href="../../systems/app-store/docs/primer/index.html">App Store</a></td>
 </tr>
 <tr>
-<td>破られた段ごとに残るものの表、1 回で捨てる VM と温める数、外へ出る 1 本の道、だまされた AI に止まるものと止まらないもの、AI に見せない秘密の差し込み、人への引き渡し、CDP の命令の許可の表</td>
+<td>どの層が破られたら何が残るかの表、1 回で捨てる VM とウォームプールの台数、外へ出る唯一の経路、だまされた AI に対して止められるものと止められないもの、AI に見せない秘密の差し込み、人への引き渡し、CDP の命令の許可の表</td>
 <td><a href="../../systems/browser-run/docs/primer/index.html">Browser Run</a></td>
 </tr>
 <tr>
-<td>サーバーが知ることの表、置き場ごとに盗まれて渡るもの、公開鍵の指紋の照合、退職の時の鍵の世代と変えるべきパスワード、運用者が戻せない回復、送り元の決定表、狙い撃ちの Web を防げないこと</td>
+<td>サーバーに知られることの表、保存場所ごとの、盗まれたときに渡るもの、公開鍵の指紋の照合、退職時の鍵の世代と変えるべきパスワード、運用者が戻せない回復、オリジンの決定表、狙い撃ちの Web を防げないこと</td>
 <td><a href="../../systems/bitwarden/docs/primer/index.html">Bitwarden</a></td>
 </tr>
 <tr>
-<td>文字で指す位置と改訂の対応表、どの端末でも同じ行になる整数の組版、文字の帳簿で抜けを止める変換、見開きの印、電子ペーパーの跡の予算、販売と利用を分けた取り下げの表、消した後に残るもの</td>
+<td>文字で指す位置と改訂の対応表、どの端末でも同じ行になる整数の組版、捨てた文字を台帳に残して抜けを防ぐ変換、見開きの指定、電子ペーパーの残像の予算、販売と利用を分けた取り下げの表、消した後に残るもの</td>
 <td><a href="../../systems/kindle/docs/primer/index.html">Kindle</a></td>
 </tr>
 <tr>
-<td>報告できない端末を沈黙で見つける輪の配布、当てない端末との比べ、カーネルの外のセンサー、データとしての検知の規則、クラウドなしの自力の復旧</td>
+<td>報告が途絶えたことで端末の異常を見つけるリング配布、未適用の端末との比較、カーネルの外で動くセンサー、データとして配る検知規則、クラウドに頼らない自力での復旧</td>
 <td><a href="../../systems/crowdstrike/docs/primer/index.html">CrowdStrike</a></td>
 </tr>
 <tr>
-<td>カーネルとユーザーの境界、仮想記憶とコピーオンライト、ジャーナルによる電源断への強さ、POSIX の適合と Linux との差分の試験</td>
+<td>カーネルとユーザーの境界、仮想記憶とコピーオンライト、ジャーナルによる電源断への耐性、POSIX の適合と Linux との差分テスト</td>
 <td><a href="../../systems/unix-like/docs/primer/index.html">UNIX 系 OS</a></td>
 </tr>
 </tbody></table>

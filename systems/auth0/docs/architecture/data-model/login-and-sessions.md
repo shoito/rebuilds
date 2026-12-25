@@ -175,21 +175,21 @@ Universal Login のトランザクション（ADR-0011）。持ち主は univers
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NO | | |
-| `id` | `uuid` | NO | `uuidv7()` | パーティションの鍵 |
+| `id` | `uuid` | NO | `uuidv7()` | パーティションキー |
 | `handle_hash` | `bytea` | NO | | 画面の URL の `state` で運ぶ 256 ビットの handle の SHA-256 |
 | `hostname` | `text` | NO | | 解決したホスト名。リンクと `issuer` に使う |
 | `step` | `text` | NO | | `identifier`・`password`・`signup`・…・`completed`・`expired`・`aborted` |
-| `version` | `integer` | NO | `0` | 楽観ロック（2 つのタブの同時の送信） |
-| `csrf_secret` | `bytea` | NO | | トランザクションごとの CSRF のトークンの種 |
+| `version` | `integer` | NO | `0` | 楽観ロック（2 つのタブの同時送信） |
+| `csrf_secret` | `bytea` | NO | | トランザクションごとの CSRF のトークンのシード |
 | `authz_request` | `jsonb` | NO | | `client_id`・`redirect_uri`・`scope`・`audience`・`state`（アプリの値）・`nonce`・`code_challenge`・`response_mode`・`prompt`・`max_age`・`acr_values`・`ui_locales`・`login_hint`・`connection`・`screen_hint`・`organization`（E14）・`invitation`（E14） |
 | `locale` | `text` | NO | | `ja`・`en` |
 | `connection_id` | `uuid` | YES | | |
 | `user_pk` | `uuid` | YES | | 認証が済んだユーザー |
-| `auth_epoch` | `bigint` | YES | | `user_pk` を決めたときの `users.auth_epoch`。パスワードなら、照合する前に、ハッシュと同じ文で読む。完了のときに今の値と比べる（[sessions-and-sso.md](../sessions-and-sso.md) の 5.1 節） |
+| `auth_epoch` | `bigint` | YES | | `user_pk` を決めたときの `users.auth_epoch`。パスワードなら、照合する前に、ハッシュと同じ文で読む。完了のときに現在の値と比べる（[sessions-and-sso.md](../sessions-and-sso.md) の 5.1 節） |
 | `amr` | `text[]` | NO | `'{}'` | 満たした要素 |
 | `idp_state_hash` | `bytea` | YES | | ソーシャル IdP へ送った `state` の SHA-256 |
 | `idp_nonce_hash` | `bytea` | YES | | |
-| `webauthn_challenge` | `bytea` | YES | | WebAuthn のチャレンジ（32 バイトの乱数。秘密ではない）。検証で NULL に戻す |
+| `webauthn_challenge` | `bytea` | YES | | WebAuthn のチャレンジ（32 バイトの乱数。シークレットではない）。検証で NULL に戻す |
 | `failed_attempts` | `smallint` | NO | `0` | 画面の表示だけに使う。ロックの数は attack-protection の Valkey |
 | `created_at` | `timestamptz` | NO | `now()` | |
 | `expires_at` | `timestamptz` | NO | | 作成＋60 分 |
@@ -197,7 +197,7 @@ Universal Login のトランザクション（ADR-0011）。持ち主は univers
 
 - 主キー：`(tenant_id, id)`。
 - 分割：`RANGE (id)` で 1 日ごと（[data-model.md](../data-model.md) の 2.8 節）。
-- 索引：`(tenant_id, handle_hash)`（handle での引き当て。**一意の制約は置かない**。分割した表では一意に分割の鍵が要るため。handle は 256 ビットの乱数で、衝突は起きない前提にする）、`(tenant_id, idp_state_hash) WHERE idp_state_hash IS NOT NULL`（IdP のコールバック）。
+- 索引：`(tenant_id, handle_hash)`（handle での引き当て。**一意制約は置かない**。分割した表では一意にパーティションキーが必要なため。handle は 256 ビットの乱数で、衝突は起きない前提にする）、`(tenant_id, idp_state_hash) WHERE idp_state_hash IS NOT NULL`（IdP のコールバック）。
 - 保持：`expires_at` から 24 時間を過ぎた日のパーティションを `DROP`（2 日前より古いもの）。
 - S1 の規模：1 日 約 5,000 万行（`/authorize` 1,500 件/秒のピーク、平均をその 1/3 と仮定）。パーティション 1 つ 約 25 GB。
 
@@ -208,7 +208,7 @@ Universal Login のトランザクション（ADR-0011）。持ち主は univers
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NO | | |
-| `id` | `uuid` | NO | `uuidv7()` | パーティションの鍵 |
+| `id` | `uuid` | NO | `uuidv7()` | パーティションキー |
 | `code_hash` | `bytea` | NO | | コードの SHA-256 |
 | `login_transaction_id` | `uuid` | YES | | SSO（画面なし）のときは NULL |
 | `user_pk` | `uuid` | NO | | |
@@ -222,16 +222,16 @@ Universal Login のトランザクション（ADR-0011）。持ち主は univers
 | `auth_time` | `timestamptz` | NO | | |
 | `amr` | `text[]` | NO | | |
 | `acr` | `text` | YES | | |
-| `organization_id` | `uuid` | YES | | 組織の文脈のログイン（E14）。トークンの `org_id` の元 |
+| `organization_id` | `uuid` | YES | | 組織のコンテキストのログイン（E14）。トークンの `org_id` の元 |
 | `expires_at` | `timestamptz` | NO | | 作成＋60 秒 |
 | `consumed_at` | `timestamptz` | YES | | |
 | `refresh_family_id` | `uuid` | YES | | 交換で作った系列。再利用で失効させる |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(tenant_id, id)`。分割：`RANGE (id)` で 1 日ごと。
-- 索引：`(tenant_id, code_hash)`（交換の引き当て。一意の制約は置かない理由は `login_transactions` と同じ）。
-- 消費：クライアントの認証と PKCE の証明を確かめ、署名を済ませた後の、1 つのトランザクションで行う（[authentication-flows.md](../authentication-flows.md) の 5.4 節）。セッションの行を `FOR SHARE` で取って `ended_at IS NULL` を確かめ、`UPDATE ... SET consumed_at = now() WHERE ... AND consumed_at IS NULL RETURNING` を行い、系列を作って `refresh_family_id` に書く。0 行なら再利用として `refresh_family_id` の系列を `revoke_reason = 'code_reuse'` で失効させる。
-- 外部キー：パーティションの表から他の表へは張らない。`session_id` の行はユーザーの削除と保持のジョブで消えうる。行がなければ、終わったセッションと同じに扱う（上の消費の関数が確かめる）。
+- 索引：`(tenant_id, code_hash)`（交換の引き当て。一意制約は置かない理由は `login_transactions` と同じ）。
+- 消費：クライアントの認証と PKCE の証明を確認し、署名を済ませた後の、1 つのトランザクションで行う（[authentication-flows.md](../authentication-flows.md) の 5.4 節）。セッションの行を `FOR SHARE` で取って `ended_at IS NULL` を確認し、`UPDATE ... SET consumed_at = now() WHERE ... AND consumed_at IS NULL RETURNING` を行い、系列を作って `refresh_family_id` に書く。0 行なら再利用として `refresh_family_id` の系列を `revoke_reason = 'code_reuse'` で失効させる。
+- 外部キー：パーティション表から他の表へは張らない。`session_id` の行はユーザーの削除と保持期間のジョブで消えうる。行がなければ、終わったセッションと同じに扱う（上の消費の関数が確認する）。
 - 保持：2 日前より古いパーティションを `DROP`。
 - S1 の規模：1 日 約 2,000 万行（ピーク 750 件/秒）。
 
@@ -250,18 +250,18 @@ Universal Login のトランザクション（ADR-0011）。持ち主は univers
 | `origin_grant` | `text` | NO | | `authorization_code`・`device_code` |
 | `session_id` | `uuid` | YES | | `binding = 'session'` のとき。デバイスのフローは NULL（ADR-0029） |
 | `binding` | `text` | NO | | `session`・`independent` |
-| `organization_id` | `uuid` | YES | | 組織の文脈（ADR-0052、E14） |
+| `organization_id` | `uuid` | YES | | 組織のコンテキスト（ADR-0052、E14） |
 | `dpop_jkt` | `text` | YES | | JWK の thumbprint（ADR-0010、MVP の後） |
 | `rotation` | `boolean` | NO | | 偽は、外すことを選んだ機密のアプリだけ |
 | `created_at` | `timestamptz` | NO | `now()` | |
-| `absolute_expires_at` | `timestamptz` | NO | | `binding = 'session'` ならセッションの最終の期限以下 |
+| `absolute_expires_at` | `timestamptz` | NO | | `binding = 'session'` ならセッションの最終期限以下 |
 | `idle_expires_at` | `timestamptz` | NO | | リフレッシュのたびに延ばす |
 | `last_used_at` | `timestamptz` | YES | | |
 | `revoked_at` | `timestamptz` | YES | | |
 | `revoke_reason` | `text` | YES | | `reuse_detected`・`code_reuse`・`logout`・`session_ended`・`revoked_by_client`・`grant_revoked`・`password_changed`・`user_blocked`・`user_deleted`・`membership_removed`・`family_limit`・`admin` |
 
 - 主キー：`(tenant_id, id)`。
-- 外部キー：`(tenant_id, user_pk)` → `users` `ON DELETE CASCADE`、`(tenant_id, client_id)` → `clients` `ON DELETE CASCADE`。`session_id` には張らない（セッションと系列は、それぞれの保持のジョブで消す。セッションの終了による失効は `revoked_at` で表す）。
+- 外部キー：`(tenant_id, user_pk)` → `users` `ON DELETE CASCADE`、`(tenant_id, client_id)` → `clients` `ON DELETE CASCADE`。`session_id` には張らない（セッションと系列は、それぞれの保持期間のジョブで消す。セッションの終了による失効は `revoked_at` で表す）。
 - 検査：`CHECK ((binding = 'session') = (session_id IS NOT NULL))`、`CHECK ((revoked_at IS NULL) = (revoke_reason IS NULL))`。
 - 索引：
 
@@ -270,7 +270,7 @@ Universal Login のトランザクション（ADR-0011）。持ち主は univers
   | `(tenant_id, user_pk, client_id) WHERE revoked_at IS NULL` | ユーザー × アプリの 200 個の上限、グラントの取り消し |
   | `(tenant_id, session_id) WHERE revoked_at IS NULL` | ログアウト・セッションの終了での失効 |
   | `(tenant_id, organization_id, user_pk) WHERE organization_id IS NOT NULL` | メンバーの削除での失効（E14） |
-  | `(absolute_expires_at)` | 保持の期限の削除のジョブ |
+  | `(absolute_expires_at)` | 保持期限の削除ジョブ |
 
 - 失効は `revoked_at` の条件付きの更新だけで行う。失効させる各領域の操作は、この列だけを書く。
 - 保持：`absolute_expires_at` か `revoked_at` の遅い方＋30 日で物理削除（子の `refresh_tokens` も）。
@@ -295,7 +295,7 @@ Universal Login のトランザクション（ADR-0011）。持ち主は univers
 - 外部キー：`(tenant_id, family_id)` → `refresh_token_families` `ON DELETE CASCADE`。
 - 検査：`CHECK (used_at IS NULL OR token_ciphertext IS NULL)`。
 - **行は 1 つ先まで作っておく。** 系列を作るときに `seq` 1（渡す）と 2（次）を入れる。`seq` n のトークンが使われたら、その行の `used_at` を書いて暗号文を消し、n + 1 を渡し、n + 2 の行を入れる。n + 1 の行がなければ、一緒に作る（リージョンの切り替えで n − 1 の使用を失ったときだけ起きる。そのときは n − 1 の `used_at` も書く）。`rotation` が偽の系列は、`seq` 1 だけを持つ。
-- 並行の要求は、系列の行の `SELECT ... FOR UPDATE` で順に処理する。トークンの行は、そのロックを取った後の文で読み直す。判定の表は [authentication-flows.md](../authentication-flows.md) の 7.2 節。
+- 並行のリクエストは、系列の行の `SELECT ... FOR UPDATE` で順に処理する。トークンの行は、そのロックを取った後の文で読み直す。判定の表は [authentication-flows.md](../authentication-flows.md) の 7.2 節。
 - S1 の規模：**1 日 約 5,000 万行が増え、系列の寿命（既定 30 日）まで残る。最大で十数億行**（リフレッシュのピーク 1,450 件/秒、平均をその 4 割と仮定）。1 つ先の行は、有効な系列に 1 行ずつ（約 5,000 万行）加わる。[capacity.md](../capacity.md) の 2.4 節はこの行を数えていない。E12 で実測し、S2 のシャードの前に扱いを決める（[data-model.md](../data-model.md) の 8 節の持ち越し）。
 
 ### grants
@@ -311,7 +311,7 @@ OAuth の同意（ユーザー × アプリ × API → 許したスコープ）�
 | `scopes` | `text[]` | NO | | |
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
 
-- 主キー：`(tenant_id, user_pk, client_id, audience)`（同意の画面を出すかの判定）。
+- 主キー：`(tenant_id, user_pk, client_id, audience)`（同意画面を出すかの判定）。
 - 外部キー：`users`・`clients` へ `ON DELETE CASCADE`。
 - 取り消し（Management API）は行を消し、同じトランザクションで該当の系列を `grant_revoked` で失効させる。
 - S1 の規模：約 3,000 万行（サードパーティのアプリと `prompt=consent` だけに作るなら少ない）。
@@ -331,7 +331,7 @@ OAuth の同意（ユーザー × アプリ × API → 許したスコープ）�
 | `audience` | `text` | YES | | |
 | `status` | `text` | NO | `'pending'` | `pending`・`approved`・`denied`・`consumed`・`expired` |
 | `user_pk` | `uuid` | YES | | 承認した利用者 |
-| `auth_epoch` | `bigint` | YES | | 承認のときの `users.auth_epoch`。トークンの要求のときに今の値と比べる（[authentication-flows.md](../authentication-flows.md) の 7.4 節） |
+| `auth_epoch` | `bigint` | YES | | 承認のときの `users.auth_epoch`。トークンのリクエストのときに現在の値と比べる（[authentication-flows.md](../authentication-flows.md) の 7.4 節） |
 | `interval_seconds` | `integer` | NO | `5` | `slow_down` で増やす |
 | `last_polled_at` | `timestamptz` | YES | | |
 | `expires_at` | `timestamptz` | NO | | |
@@ -353,7 +353,7 @@ OAuth の同意（ユーザー × アプリ × API → 許したスコープ）�
 | `tenant_id` | `uuid` | NO | | |
 | `client_id` | `text` | NO | | |
 | `kind` | `text` | NO | `'client_assertion'` | `client_assertion`・`dpop` |
-| `jti` | `text` | NO | | 秘密ではない |
+| `jti` | `text` | NO | | シークレットではない |
 | `expires_at` | `timestamptz` | NO | | アサーションの `exp` |
 
 - 主キー：`(tenant_id, client_id, kind, jti)`。`INSERT ... ON CONFLICT DO NOTHING` で 2 回目を拒否する。
@@ -370,7 +370,7 @@ PAR（RFC 9126。ADR-0010）。
 | `id` | `uuid` | NO | `uuidv7()` | |
 | `request_uri_hash` | `bytea` | NO | | `request_uri` の乱数の SHA-256 |
 | `client_id` | `text` | NO | | |
-| `authz_request` | `jsonb` | NO | | 検証済みの認可の要求（`login_transactions.authz_request` と同じ形） |
+| `authz_request` | `jsonb` | NO | | 検証済みの認可のリクエスト（`login_transactions.authz_request` と同じ形） |
 | `expires_at` | `timestamptz` | NO | | 作成＋60 秒 |
 | `consumed_at` | `timestamptz` | YES | | |
 | `created_at` | `timestamptz` | NO | `now()` | |
@@ -395,7 +395,7 @@ PAR（RFC 9126。ADR-0010）。
 | `authenticated_at` | `timestamptz` | NO | | 最後の対話の認証（`auth_time`） |
 | `amr` | `text[]` | NO | | |
 | `acr` | `text` | YES | | |
-| `factor_auth_times` | `jsonb` | NO | `'{}'` | 要素ごとの最後の認証の時刻 |
+| `factor_auth_times` | `jsonb` | NO | `'{}'` | 要素ごとの最後の認証時刻 |
 | `persistent` | `boolean` | NO | | |
 | `last_active_at` | `timestamptz` | NO | | 「5 分」と「使われない期間の 1/10」の短い方ごとに書く |
 | `idle_expires_at` | `timestamptz` | NO | | |
@@ -411,14 +411,14 @@ PAR（RFC 9126。ADR-0010）。
 - 一意：`(tenant_id, secret_hash)`（Cookie での引き当て）、`(tenant_id, sid)`（`id_token_hint` とログアウト）。
 - 外部キー：`(tenant_id, user_pk)` → `users` `ON DELETE CASCADE`。
 - 検査：`CHECK ((ended_at IS NULL) = (end_reason IS NULL))`。`idle_expires_at` は `absolute_expires_at` で頭打ちにする（計算は関数で行う）。
-- 索引：`(tenant_id, user_pk) WHERE ended_at IS NULL`（100 個の上限、ユーザーのすべてのセッションの終了）、`(absolute_expires_at)`（削除のジョブ）。
+- 索引：`(tenant_id, user_pk) WHERE ended_at IS NULL`（100 個の上限、ユーザーのすべてのセッションの終了）、`(absolute_expires_at)`（削除ジョブ）。
 - `expired` は列で持たない。読んだときに期限と比べて決める。
 - 保持：終わった時刻か期限から 30 日で物理削除（日次）。
 - S1 の規模：3,000 万行、約 15 GB。
 
 ### session_clients
 
-セッションでトークンを出したアプリ。Back-Channel Logout の送り先を決める。
+セッションでトークンを出したアプリ。Back-Channel Logout の送信先を決める。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -442,12 +442,12 @@ Back-Channel Logout の送信の状態（ADR-0028）。ログアウトトーク�
 | `id` | `uuid` | NO | `uuidv7()` | |
 | `session_id` | `uuid` | YES | | 外部キーなし（セッションやユーザーが先に消えうる） |
 | `client_id` | `text` | NO | | |
-| `logout_claims` | `jsonb` | NO | | ログアウトトークンに入れる `iss`（セッションのホストから）・`sub`・`sid`。秘密を含めない |
+| `logout_claims` | `jsonb` | NO | | ログアウトトークンに入れる `iss`（セッションのホストから）・`sub`・`sid`。シークレットを含めない |
 | `state` | `text` | NO | `'pending'` | `pending`・`delivered`・`failed` |
 | `attempts` | `integer` | NO | `0` | |
 | `next_attempt_at` | `timestamptz` | YES | | |
 | `last_status` | `integer` | YES | | RP の HTTP の状態 |
-| `last_error` | `text` | YES | | 種類だけ。秘密と応答の本文を含めない |
+| `last_error` | `text` | YES | | 種類だけ。シークレットと応答本文を含めない |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(tenant_id, id)`。
@@ -455,9 +455,9 @@ Back-Channel Logout の送信の状態（ADR-0028）。ログアウトトーク�
 - 保持：`delivered`・`failed` から 7 日で消す。
 - S1 の規模：数十万行。
 
-> `logout_claims.sub` は、外に出す `user_id` の写し。[data-model.md](../data-model.md) の 2.4 節の「`user_id` の列を持つのは `users` と `logs` だけ」の規則には当たらない（列ではなく、送る本文の一部）。ユーザーの削除の後にも送れるよう、写しを持つ。
+> `logout_claims.sub` は、外に出す `user_id` のコピー。[data-model.md](../data-model.md) の 2.4 節の「`user_id` の列を持つのは `users` と `logs` だけ」の規則には当たらない（列ではなく、送る本文の一部）。ユーザーの削除後にも送れるよう、コピーを持つ。
 >
-> 2026-12-24 の注記：当初は、Worker が `session.ended` を受けてから `session_clients` を読み、行を作っていた。ユーザーの削除は、同じトランザクションで `sessions` と `session_clients` も消すので、Worker には送り先が見つからなかった（使い捨てのモデルで確かめた）。
+> 2026-12-24 の注記：当初は、Worker が `session.ended` を受けてから `session_clients` を読み、行を作っていた。ユーザーの削除は、同じトランザクションで `sessions` と `session_clients` も消すので、Worker には送信先が見つからなかった（使い捨てのモデルで確認した）。
 
 ## 4. 画面（ブランディング・規約・同意）
 
@@ -527,9 +527,9 @@ Back-Channel Logout の送信の状態（ADR-0028）。ログアウトトーク�
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NO | | |
 | `id` | `uuid` | NO | `uuidv7()` | |
-| `user_pk` | `uuid` | NO | | `users.id`。外部キーは張らない（ユーザーの削除の後の扱いは法務の L7・L8 で決める） |
+| `user_pk` | `uuid` | NO | | `users.id`。外部キーは張らない（ユーザーの削除後の扱いは法務の L7・L8 で決める） |
 | `document_id` | `uuid` | NO | | → `legal_documents.id` |
-| `version` | `text` | NO | | 写し |
+| `version` | `text` | NO | | コピー |
 | `locale` | `text` | NO | | |
 | `method` | `text` | NO | | `checkbox`・`notice` |
 | `accepted_at` | `timestamptz` | NO | | |

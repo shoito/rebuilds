@@ -2,7 +2,7 @@
 
 [data-model.md](../data-model.md) の一部。規約は、そちらの 2 節に従う。振る舞いは [integrations.md](../integrations.md)、[api-and-webhooks.md](../api-and-webhooks.md) を正とする。決定は [ADR-0038](../../decisions/0038-git-hosting-linking-and-state-automation.md)〜[ADR-0043](../../decisions/0043-signed-webhooks-from-sync-log.md)。
 
-すべてワークスペースの表（`workspace_id`、複合キー、FORCE RLS）。秘密とハッシュはサーバーだけの表に置き、モデルに置かない（モデルに置くと端末の IndexedDB に残る。ADR-0040）。
+すべてワークスペースの表（`workspace_id`、複合キー、FORCE RLS）。シークレットとハッシュはサーバーだけの表に置き、モデルに置かない（モデルに置くと端末の IndexedDB に残る。ADR-0040）。
 
 | 表 | 種類 | グループ | 読み込み |
 | --- | --- | --- | --- |
@@ -197,7 +197,7 @@ erDiagram
 
 ### integration_installations（`IntegrationInstallation`）
 
-GitHub の組織、GitLab のグループ・ホスト、Slack のワークスペースとのつながり（[integrations.md](../integrations.md) の 4.1・5.1 節）。秘密も、秘密のハッシュも持たない。
+GitHub の組織、GitLab のグループ・ホスト、Slack のワークスペースとのつながり（[integrations.md](../integrations.md) の 4.1・5.1 節）。シークレットも、シークレットのハッシュも持たない。
 
 - モデル：グループ `admin`（`role:admin`）、`instant`、`delete: hard`。
 
@@ -219,7 +219,7 @@ GitHub の組織、GitLab のグループ・ホスト、Slack のワークスペ
 
 ### integration_secrets
 
-連携の秘密の暗号文（[integrations.md](../integrations.md) の 6.1 節）。読めるのは DB のロール `integrations` だけ。
+連携のシークレットの暗号文（[integrations.md](../integrations.md) の 6.1 節）。読めるのは DB のロール `integrations` だけ。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -227,7 +227,7 @@ GitHub の組織、GitLab のグループ・ホスト、Slack のワークスペ
 | `installation_id` | `uuid` | NO | | |
 | `kind` | `text` | NO | | `slack_bot`・`slack_refresh`・`gitlab_token`・`gitlab_hook_key` |
 | `ciphertext` | `bytea` | NO | | AES-256-GCM。AAD = `workspace_id ‖ installation_id ‖ kind` |
-| `dek_ciphertext` | `bytea` | NO | | KMS `<brand>-integration-secrets` で包んだ DEK |
+| `dek_ciphertext` | `bytea` | NO | | KMS `<brand>-integration-secrets` でラップした DEK |
 | `expires_at` | `timestamptz` | YES | | Slack のアクセストークンの期限 |
 | `rotated_at` | `timestamptz` | NO | `now()` | |
 
@@ -239,13 +239,13 @@ GitHub の組織、GitLab のグループ・ホスト、Slack のワークスペ
 
 ### integration_events
 
-受けた事象。GitHub は自動で再送しないので、取りこぼしの唯一の備え（[integrations.md](../integrations.md) の 3・7 節）。
+受けたイベント。GitHub は自動で再送しないので、取りこぼしの唯一の備え（[integrations.md](../integrations.md) の 3・7 節）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `workspace_id` | `uuid` | NO | | |
 | `id` | `uuid` | NO | | UUIDv7 |
-| `received_on` | `date` | NO | | パーティションの鍵 |
+| `received_on` | `date` | NO | | パーティションキー |
 | `installation_id` | `uuid` | NO | | |
 | `provider` | `text` | NO | | |
 | `delivery_id` | `text` | NO | | 外部の配送 ID（GitHub の `X-GitHub-Delivery`、Slack の `event_id`・`trigger_id`、GitLab の `X-Gitlab-Event-UUID`） |
@@ -256,7 +256,7 @@ GitHub の組織、GitLab のグループ・ホスト、Slack のワークスペ
 | `received_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, id, received_on)`。
-- 重複の捨て方：`(workspace_id, provider, delivery_id)` の索引を各パーティションに張り、受け口は保存の前に引く（全部のパーティションを引く。受ける数は 1 秒 50 件ほど）。競合で同じ事象が 2 行になっても、Worker の `client_tx_id` を `UUIDv5(provider ‖ delivery_id ‖ workspace_id)` にするので、Writer で 1 回だけ効く（I-4）。
+- 重複の捨て方：`(workspace_id, provider, delivery_id)` の索引を各パーティションに張り、受け口は保存前に引く（すべてのパーティションを引く。受ける数は 1 秒 50 件ほど）。競合で同じイベントが 2 行になっても、Worker の `client_tx_id` を `UUIDv5(provider ‖ delivery_id ‖ workspace_id)` にするので、Writer で 1 回だけ効く（I-4）。
 - 索引：上の索引、`(workspace_id, state, received_at) WHERE state = 'received'`（取りこぼしの拾い直し）。
 - パーティション：`RANGE (received_on)`、1 日。保持 30 日（`DROP`）。
 - S1 の規模：1 日 約 400 万行（1 秒 50 件）。
@@ -284,7 +284,7 @@ PR・MR とイシューの結び付け（[integrations.md](../integrations.md) �
 | `author_login` | `text` | NO | | `server_only`、`max: 128`、`pii: identity` | |
 
 - 主キー：`(workspace_id, id)`。一意：`(workspace_id, issue_id, provider, repo, number)`。
-- 索引：`(workspace_id, installation_id, repo, number)`（PR の事象から結び付けを引く）、`(workspace_id, pr_state) WHERE pr_state IN ('draft','open','review_requested')`（1 時間ごとの読み直し）。
+- 索引：`(workspace_id, installation_id, repo, number)`（PR のイベントから結び付けを引く）、`(workspace_id, pr_state) WHERE pr_state IN ('draft','open','review_requested')`（1 時間ごとの読み直し）。
 - S1 の規模：約 500 万行。
 
 ### external_account_links（`ExternalAccountLink`）
@@ -303,12 +303,12 @@ PR・MR とイシューの結び付け（[integrations.md](../integrations.md) �
 
 - 主キー：`(workspace_id, id)`。
 - 一意：`(workspace_id, provider, host, external_id)`（1 つの外部の ID は 1 人の `User` にだけ）、`(workspace_id, user_id, provider, host)`。
-- 索引：上の一意の索引（Slack の利用者 → `User`、PR の作者 → `User`）。
+- 索引：上の一意索引（Slack の利用者 → `User`、PR の作者 → `User`）。
 - S1 の規模：約 10 万行。
 
 ### slack_channel_subscriptions（`SlackChannelSubscription`）
 
-チャンネルへの通知の購読（[integrations.md](../integrations.md) の 5.3 節）。公開のチームと、公開のチームだけにつながるプロジェクトに限る。
+チャンネルへの通知の購読（[integrations.md](../integrations.md) の 5.3 節）。公開チームと、公開チームだけにつながるプロジェクトに限る。
 
 - モデル：グループ `admin`（`role:admin`）、`instant`、`delete: hard`。
 
@@ -318,13 +318,13 @@ PR・MR とイシューの結び付け（[integrations.md](../integrations.md) �
 | `target_kind` | `text` | NO | | `server_only`、`enum<team,project>` | |
 | `target_id` | `uuid` | NO | | `server_only`、`index` | |
 | `channel_id` | `text` | NO | | `server_only`、`max: 32` | Slack のチャンネルの ID |
-| `channel_name` | `text` | NO | | `lww`、`max: 80` | 表示のための写し |
+| `channel_name` | `text` | NO | | `lww`、`max: 80` | 表示のためのコピー |
 | `events` | `text[]` | NO | | `set`、`set<string>`、`max: 8` | `issue_created`・`state_changed`・`comment`・`project_update` |
-| `state` | `text` | NO | `'active'` | `server_only`、`enum<active,paused_private>` | 非公開のチームがつながったら止める |
+| `state` | `text` | NO | `'active'` | `server_only`、`enum<active,paused_private>` | 非公開チームがつながったら止める |
 | `created_by` | `uuid` | YES | | `server_only`、`ref:User`、`on_delete: nullify` | |
 
 - 主キー：`(workspace_id, id)`。一意：`(workspace_id, target_kind, target_id, channel_id)`。
-- 索引：`(workspace_id, target_kind, target_id) WHERE state = 'active'`（`integrations-out` の送りで引く）。
+- 索引：`(workspace_id, target_kind, target_id) WHERE state = 'active'`（`integrations-out` の送信で引く）。
 - S1 の規模：約 2 万行。
 
 ## 3. Webhook
@@ -337,10 +337,10 @@ PR・MR とイシューの結び付け（[integrations.md](../integrations.md) �
 
 | 列 | 型 | NULL | 既定 | 競合 | 説明 |
 | --- | --- | --- | --- | --- | --- |
-| `url` | `text` | NO | | `lww`、`max: 2048` | `https` だけ。画面では問い合わせの部分を伏せる |
+| `url` | `text` | NO | | `lww`、`max: 2048` | `https` だけ。画面では問い合わせの部分をマスクする |
 | `label` | `text` | NO | | `lww`、`max: 128` | |
 | `resource_types` | `text[]` | NO | | `set`、`set<string>`、`max: 20` | |
-| `team_id` | `uuid` | YES | | `lww`、`ref:Team`、`on_delete: cascade` | NULL は全部の公開のチーム |
+| `team_id` | `uuid` | YES | | `lww`、`ref:Team`、`on_delete: cascade` | NULL はすべての公開チーム |
 | `enabled` | `boolean` | NO | `true` | `lww` | |
 | `include_import` | `boolean` | NO | `false` | `lww` | |
 | `creator_id` | `uuid` | YES | | `server_only`、`ref:User`、`on_delete: nullify` | `can(creator, read, row)` の主体 |
@@ -350,12 +350,12 @@ PR・MR とイシューの結び付け（[integrations.md](../integrations.md) �
 
 - 主キー：`(workspace_id, id)`。
 - 外部キー：`(workspace_id, oauth_app_id)` → `oauth_apps`（`ON DELETE CASCADE`。アプリの削除で消える）。
-- 索引：`(workspace_id) WHERE enabled AND state = 'active'`（Relay の 60 秒の写しと、振り分けの Worker）。
+- 索引：`(workspace_id) WHERE enabled AND state = 'active'`（Relay の 60 秒のコピーと、振り分けの Worker）。
 - S1 の規模：約 1 万行。
 
 ### webhook_secrets
 
-Webhook の署名の秘密（`<brand>_whsec_…`）の暗号文。入れ替えの間は 2 つ。
+Webhook の署名シークレット（`<brand>_whsec_…`）の暗号文。入れ替えの間は 2 つ。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -368,18 +368,18 @@ Webhook の署名の秘密（`<brand>_whsec_…`）の暗号文。入れ替え�
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, webhook_id, version)`。外部キー：`(workspace_id, webhook_id)` → `webhooks`（`ON DELETE CASCADE`）。
-- 読む主体：送り係（`worker`）。`retire_at` が過ぎた行はジョブが消す。
+- 読む主体：送信ワーカー（`worker`）。`retire_at` が過ぎた行はジョブが消す。
 - S1 の規模：約 1 万行。
 
 ### webhook_deliveries
 
-送りの記録（[api-and-webhooks.md](../api-and-webhooks.md) の 5.7 節）。
+送信の記録（[api-and-webhooks.md](../api-and-webhooks.md) の 5.7 節）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `workspace_id` | `uuid` | NO | | |
 | `id` | `uuid` | NO | | `<Brand>-Delivery`。再試行でも同じ |
-| `created_on` | `date` | NO | | パーティションの鍵 |
+| `created_on` | `date` | NO | | パーティションキー |
 | `webhook_id` | `uuid` | NO | | |
 | `sync_id` | `bigint` | NO | | |
 | `resource_type` | `text` | NO | | |
@@ -393,7 +393,7 @@ Webhook の署名の秘密（`<brand>_whsec_…`）の暗号文。入れ替え�
 
 - 主キー：`(workspace_id, id, created_on)`。
 - 一意：`(workspace_id, webhook_id, sync_id, created_on)`（振り分けの Worker の再配送で予定を 2 つ作らない。同じ変更の予定は同じ日に作るので、日をまたぐ再配送は `sync_id` の `committed_at` の日を `created_on` にして揃える。I-15 と同じ考え方）。
-- 索引：`(workspace_id, webhook_id, created_on DESC)`（管理者の画面の直近の送り）、`(next_attempt_at) WHERE status = 2`（再試行）。
+- 索引：`(workspace_id, webhook_id, created_on DESC)`（管理者の画面の直近の送信）、`(next_attempt_at) WHERE status = 2`（再試行）。
 - CHECK：`status BETWEEN 0 AND 4`、`action` の値。
 - パーティション：`RANGE (created_on)`、1 日。保持 14 日（`DROP`）。`payload_ct` は 72 時間で消す（1 時間ごとのジョブ）。
 - S1 の規模：1 日 約 4,000 万行（1 秒 500 件）。14 日で約 6 億行。
@@ -415,7 +415,7 @@ API キー（[api-and-webhooks.md](../api-and-webhooks.md) の 6.2 節）。管�
 | `key_hash` | `bytea` | NO | | `<brand>_api_…` の SHA-256 |
 | `last4` | `text` | NO | | 末尾 4 文字 |
 | `scopes` | `text[]` | NO | | `read`・`write`・`issues:create`・`comments:create`・`admin` |
-| `team_ids` | `uuid[]` | YES | | チームの絞り。NULL は絞らない |
+| `team_ids` | `uuid[]` | YES | | チームの絞り込み。NULL は絞らない |
 | `expires_at` | `timestamptz` | NO | 作成 + 1 年 | 最大 1 年 |
 | `last_used_at` | `timestamptz` | YES | | 1 時間に 1 回だけ書く |
 | `revoked_at` | `timestamptz` | YES | | |
@@ -423,7 +423,7 @@ API キー（[api-and-webhooks.md](../api-and-webhooks.md) の 6.2 節）。管�
 
 - 主キー：`(workspace_id, id)`。一意：`(key_hash)`（全体。関数 `resolve_api_credential` で引く）。
 - 外部キー：`(workspace_id, user_id)` → `users`。
-- 索引：`(workspace_id, user_id)`、`(expires_at) WHERE revoked_at IS NULL`（7 日前の知らせ）。
+- 索引：`(workspace_id, user_id)`、`(expires_at) WHERE revoked_at IS NULL`（7 日前の通知）。
 - CHECK：`expires_at <= created_at + interval '366 days'`、`scopes <@ '{read,write,issues:create,comments:create,admin}'`。
 - 削除：持ち主の除外で行を消す。取り消しは `revoked_at` と `narrowing_outbox`（`credential_revoke`）。取り消した行は 90 日で消す。
 - S1 の規模：約 5 万行。
@@ -461,12 +461,12 @@ API キー（[api-and-webhooks.md](../api-and-webhooks.md) の 6.2 節）。管�
 | `user_id` | `uuid` | NO | | 認可した `User` |
 | `scopes` | `text[]` | NO | | |
 | `created_at` | `timestamptz` | NO | `now()` | |
-| `last_refreshed_at` | `timestamptz` | YES | | 90 日の不使用の判定 |
+| `last_refreshed_at` | `timestamptz` | YES | | 90 日の不使用判定 |
 | `revoked_at` | `timestamptz` | YES | | 利用者・管理者の取り消し、再利用の検出 |
 
 - 主キー：`(workspace_id, id)`。外部キー：`app_id` → `oauth_apps`（`CASCADE`）、`user_id` → `users`。
 - 索引：`(workspace_id, user_id)`（設定の「認可したアプリ」）、`(workspace_id, app_id)`。
-- 認可のコード（60 秒・1 回限り）は Valkey に置く（[stores.md](stores.md) の 1 節）。表に置かない。
+- 認可コード（60 秒・1 回限り）は Valkey に置く（[stores.md](stores.md) の 1 節）。表に置かない。
 - S1 の規模：約 5 万行。
 
 ### oauth_tokens
@@ -481,14 +481,14 @@ API キー（[api-and-webhooks.md](../api-and-webhooks.md) の 6.2 節）。管�
 | `kind` | `text` | NO | | `access`（24 時間）・`refresh`（90 日の不使用で切れる） |
 | `token_hash` | `bytea` | NO | | SHA-256 |
 | `expires_at` | `timestamptz` | NO | | |
-| `used_at` | `timestamptz` | YES | | `refresh` を最初に使った時刻（入れ替えの後の再利用の検出） |
-| `token_ct` | `bytea` | YES | | `refresh` の行だけ。このトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[api-and-webhooks.md](../api-and-webhooks.md) の 6.3 節。2026-12-25 に足した） |
+| `used_at` | `timestamptz` | YES | | `refresh` を最初に使った時刻（入れ替え後の再利用検出） |
+| `token_ct` | `bytea` | YES | | `refresh` の行だけ。このトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[api-and-webhooks.md](../api-and-webhooks.md) の 6.3 節） |
 | `revoked_at` | `timestamptz` | YES | | |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, id)`。一意：`(token_hash)`（全体。関数 `resolve_api_credential`）。
 - 外部キー：`(workspace_id, grant_id)` → `oauth_grants`（`CASCADE`）。
-- 再利用の検出：`used_at` のある `refresh` が、60 秒の外か、次のトークンが使われた後に再び出されたら、その `grant_id` の全部を取り消す（`revoked_at`）。
-- 検査：`CHECK (used_at IS NULL OR token_ct IS NULL)`（2026-12-25 に足した）。
+- 再利用の検出：`used_at` のある `refresh` が、60 秒の外か、次のトークンが使われた後に再び出されたら、その `grant_id` のすべてを取り消す（`revoked_at`）。
+- 検査：`CHECK (used_at IS NULL OR token_ct IS NULL)`。
 - 索引：`(workspace_id, grant_id)`、`(expires_at)`（期限の切れた行の削除。切れてから 7 日で消す）。
 - S1 の規模：約 20 万行。

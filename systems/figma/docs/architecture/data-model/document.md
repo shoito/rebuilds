@@ -1,9 +1,9 @@
 # Data model: ファイルの中身（ドキュメントのモデル）
 
-[data-model.md](../data-model.md) の一部。ファイルの中身は表ではなく、ノードとプロパティの木で持つ。プロパティの表の正本は、開発リポジトリの `schema/properties.toml`（[ADR-0006](../../decisions/0006-node-types-and-property-table.md)）。この文書は、その表の要約（番号を含む）と、チェックポイント・ジャーナル・セッションの表の直列化の形をまとめる。振る舞い（検証、競合の解き方、導出）は [document-model.md](../document-model.md)、[multiplayer.md](../multiplayer.md)、[components-and-libraries.md](../components-and-libraries.md)、[layout.md](../layout.md) を正とする。
+[data-model.md](../data-model.md) の一部。ファイルの中身は表ではなく、ノードとプロパティのツリーで持つ。プロパティの表の正本は、開発リポジトリの `schema/properties.toml`（[ADR-0006](../../decisions/0006-node-types-and-property-table.md)）。この文書は、その表の要約（番号を含む）と、チェックポイント・ジャーナル・セッションの表の直列化の形をまとめる。振る舞い（検証、競合の解き方、導出）は [document-model.md](../document-model.md)、[multiplayer.md](../multiplayer.md)、[components-and-libraries.md](../components-and-libraries.md)、[layout.md](../layout.md) を正とする。
 
 - 番号（`NodeType` の値、`prop_id`）は、一度振ったら変えない。消したものの番号は再利用しない。
-- `schema/properties.toml` を書くときは、この文書の 3 節の番号と一致させる。食い違ったら、実装を止めて Dev（テックリード）に確かめる。
+- `schema/properties.toml` を書くときは、この文書の 3 節の番号と一致させる。食い違ったら、実装を止めて Dev（テックリード）に確認する。
 
 ## 1. ノードのモデルの概念の図
 
@@ -110,7 +110,7 @@ erDiagram
 
 | 値 | 種類 | 親になれる種類 | 子になれる種類 | MVP | 持ち主 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `DOCUMENT` | なし（根） | `CANVAS` | ○ | document-model |
+| 1 | `DOCUMENT` | なし（ルート） | `CANVAS` | ○ | document-model |
 | 2 | `CANVAS` | `DOCUMENT` | レイヤー | ○ | document-model |
 | 3 | `FRAME` | `CANVAS`・`FRAME`・`GROUP`・`SECTION`・`COMPONENT` | レイヤー | ○ | layout |
 | 4 | `GROUP` | `FRAME` と同じ | レイヤー（1 つ以上） | ○ | editor-and-tools |
@@ -142,7 +142,7 @@ erDiagram
 | 5 | `transform` | `Affine2x3`（f32×6） | scalar | レイヤー | document-model | 移動と回転は同じ単位 |
 | 6 | `size` | `Vec2`（f32×2） | scalar | レイヤー | document-model | |
 | 7 | `opacity` | `f32`（0〜1） | scalar | レイヤー | document-model | |
-| 8 | `blend_mode` | `BlendMode`（u8。18 種） | scalar | レイヤー | document-model | |
+| 8 | `blend_mode` | `BlendMode`（u8。18 種類） | scalar | レイヤー | document-model | |
 | 9 | `fills` | `Vec<Paint>`（最大 32） | scalar | 図形・フレーム・テキスト | document-model | 配列全体が 1 つの単位 |
 | 10 | `strokes` | `Vec<Paint>`（最大 32） | scalar | 同上 | document-model | |
 | 11 | `stroke_weight` | `f32` | scalar | 同上 | document-model | |
@@ -193,7 +193,7 @@ erDiagram
 | 66 | `publish_key` | `String`（128 ビットの乱数） | scalar | `COMPONENT` | components | |
 | 67 | `publish_hidden` | `bool` | scalar | `COMPONENT` | components | |
 | 68 | `removed_at` | 時刻（UNIX ミリ秒、u64） | scalar | `COMPONENT` | components | |
-| 69 | `library_source` | `LibrarySource { library_id, asset_key, version }` | scalar | `COMPONENT`・`COMPONENT_SET` | components | 予約（E13）。取り込んだ写しの出どころ（[components-and-libraries.md](../components-and-libraries.md) の 7.2 節） |
+| 69 | `library_source` | `LibrarySource { library_id, asset_key, version }` | scalar | `COMPONENT`・`COMPONENT_SET` | components | 予約（E13）。取り込んだコピーの出どころ（[components-and-libraries.md](../components-and-libraries.md) の 7.2 節） |
 | 70 | `export_settings` | `Vec<ExportSetting>`（最大 16） | scalar | レイヤー | export-and-assets | |
 | 80 | `derived_layout` | `DerivedLayout { transform, size }` | scalar | レイヤー | layout | `derived`。Undo に入れない |
 | 90 | `plugin_data` | `Map<(PluginId, Key), Bytes>` | map | すべて | plugins | 予約（E14）。鍵 100 バイト、値 100 KiB、1 ノード 1 プラグイン 1 MiB |
@@ -232,15 +232,15 @@ erDiagram
 | `InstanceSubId` | `(instance_id, path)` | 導出したノードの ID。保存しない | ADR-0021 |
 | `publish_key` | 128 ビットの乱数の文字列 | ライブラリの資産の鍵（`library_assets.asset_key`） | [ADR-0023](../../decisions/0023-library-snapshots-imported-into-files.md) |
 
-## 4. 木の不変条件
+## 4. ツリーの不変条件
 
 どの確定した状態（サーバーの `seq` の各点）でも成り立つ（[document-model.md](../document-model.md) の 5 節。検証器は `doc-model` の中にだけ書く）。
 
 | # | 不変条件 |
 | --- | --- |
-| T1 | 根は `DOCUMENT` がちょうど 1 つで、ID は `0:0`。`parent_index` を持たない |
+| T1 | ルートは `DOCUMENT` がちょうど 1 つで、ID は `0:0`。`parent_index` を持たない |
 | T2 | 根以外のノードは、生きている親をちょうど 1 つ持つ |
-| T3 | 親をたどると、必ず根に着く（循環がない） |
+| T3 | 親をたどると、必ずルートに着く（循環がない） |
 | T4 | 親と子の種類の組み合わせが 2 節の表に合う |
 | T5 | 同じ親の子の `OrderKey` は一意で、形式が正しく、64 バイト以下 |
 | T6 | 深さは 256 以下 |
@@ -283,7 +283,7 @@ PageChunk（zstd レベル 3。4 MiB を超えたら ID の順に分ける）
 | `opened_seq` | u64 | `session_open` を書いた `seq` |
 | `last_active_at` | u64 | UNIX ミリ秒 |
 
-- `verified_level`（再開のトークンの上限）と `judged_client_seq`（拒否したものを含めて、判定した最後の番号）は、メモリにだけ持ち、書かない（[multiplayer.md](../multiplayer.md) の 4.4 節）。
+- `verified_level`（再開トークンの上限）と `judged_client_seq`（拒否したものを含めて、判定した最後の番号）は、メモリにだけ持ち、書かない（[multiplayer.md](../multiplayer.md) の 4.4 節）。
 - 30 日使われていないセッションは、チェックポイントの表から外す。`next_session_id` は戻さない。
 
 ### 5.3 ジャーナルの本体（`JournalBatch`）
@@ -322,7 +322,7 @@ Op =
   | Create { id: NodeId, node_type: u8, props: [(prop_id, Value)] }   // parent_index を必ず含む
   | Set    { id: NodeId, prop: u16, value: Value }
   | MapSet { id: NodeId, prop: u16, key: MapKey, value: Option<Value> }
-  | Delete { id: NodeId }                                            // 子孫もまとめて消す。墓標を持たない
+  | Delete { id: NodeId }                                            // 子孫もまとめて消す。トゥームストーンを持たない
 
 ChangeSet { ops: [Op], origin: Origin }      // 原子的に当たる。直列化で 4 MiB 以下
 Origin = User | Plugin { plugin_id: uuid, version_id: uuid } | LayoutRepair | Server
@@ -330,7 +330,7 @@ Origin = User | Plugin { plugin_id: uuid, version_id: uuid } | LayoutRepair | Se
 
 ### 5.6 送受信で運ぶ形
 
-`LoadPlan`（チャンクの署名付き URL と `tail`）とメッセージの形は、保存しないので [multiplayer.md](../multiplayer.md) の 4.2 節と [file-storage-and-history.md](../file-storage-and-history.md) の 6.1 節を正とする。
+`LoadPlan`（チャンクの署名付き URL と `tail`）とメッセージの形式は、保存しないので [multiplayer.md](../multiplayer.md) の 4.2 節と [file-storage-and-history.md](../file-storage-and-history.md) の 6.1 節を正とする。
 
 ## 6. 大きさの上限
 
@@ -342,6 +342,6 @@ Origin = User | Plugin { plugin_id: uuid, version_id: uuid } | LayoutRepair | Se
 | 深さ | 256 |
 | 1 ノードの子 | 10 万 |
 | 導出したノード（1 ファイル） | 50 万。入れ子の深さ 16 |
-| チェックポイント全体（圧縮の前） | 2 GiB |
+| チェックポイント全体（圧縮前） | 2 GiB |
 
 正は [document-model.md](../document-model.md) の 11 節と [components-and-libraries.md](../components-and-libraries.md) の 3.3 節。

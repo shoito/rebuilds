@@ -1,8 +1,8 @@
-# Data model: メール・認証のイベントのログ・ログストリーム
+# Data model: メール・認証イベントログ・ログストリーム
 
 [data-model.md](../data-model.md) の一部。規約は、そちらの 2 節に従う。振る舞いは [email-delivery.md](../email-delivery.md)、[logs-and-streams.md](../logs-and-streams.md)、[ADR-0040](../../decisions/0040-email-sending-platform.md)〜[ADR-0044](../../decisions/0044-log-stream-delivery.md) を正とする。
 
-**置き場所が 2 つある。** メールの表と `log_streams` は主の Aurora、`logs`・`log_shard_state`・`log_stream_notify` はログの専用の Aurora のクラスタ（ADR-0043）。クラスタをまたぐ外部キーは張れない。ログのクラスタの `tenant_id` は、取り込みのスキーマの検証と RLS の `WITH CHECK` で守る。
+**置き場所が 2 つある。** メールの表と `log_streams` は主の Aurora、`logs`・`log_shard_state`・`log_stream_notify` はログ専用の Aurora のクラスタ（ADR-0043）。クラスタをまたぐ外部キーは張れない。ログのクラスタの `tenant_id` は、取り込みのスキーマの検証と RLS の `WITH CHECK` で守る。
 
 ## 1. ER 図
 
@@ -132,7 +132,7 @@ erDiagram
 - 検査：`CHECK (char_length(subject) <= 200)`、`CHECK (octet_length(body_html) <= 102400)`。
 - S1 の規模：数万行。
 
-> 2026-09-28 の統合：email-delivery の 6 節の `updated_by uuid` は、管理者が管理用のテナントのユーザーなので `text`（`member_user_id`）にした（[data-model.md](../data-model.md) の 2.4 節）。
+> 2026-09-28 の統合：email-delivery の 6 節の `updated_by uuid` は、管理者が管理用テナントのユーザーなので `text`（`member_user_id`）にした（[data-model.md](../data-model.md) の 2.4 節）。
 
 ### email_providers
 
@@ -156,7 +156,7 @@ erDiagram
 - 主キー：`(tenant_id)`。
 - 検査：`CHECK ((secret_ct IS NULL) = (secret_key_ver IS NULL))`。
 
-> 2026-09-28 の統合：email-delivery の 7 節の表に `secret_key_ver` がなかった。復号に DEK のバージョンが要るので足した。
+> 2026-09-28 の統合：email-delivery の 7 節の表に `secret_key_ver` がなかった。復号に DEK のバージョンが必要なので追加した。
 
 ### sending_domains（E11）
 
@@ -178,7 +178,7 @@ erDiagram
 
 ### email_outbox
 
-メールの送信の待ち。**共通の `outbox` と別の表**で、テナントの外（Relay が全テナントを読む。[data-model.md](../data-model.md) の 3 節）。
+メールの送信待ち。**共通の `outbox` と別の表**で、テナントの外（Relay が全テナントを読む。[data-model.md](../data-model.md) の 3 節）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -187,9 +187,9 @@ erDiagram
 | `queue` | `text` | NO | | `auth`（優先）・`notify` |
 | `kind` | `text` | NO | | テンプレートの種類 |
 | `locale` | `text` | NO | | |
-| `to_address` | `text` | NO | | 宛先。送信の後に消す |
-| `vars` | `jsonb` | NO | `'{}'` | 秘密でない変数（アプリの名前、ホスト名など） |
-| `secret_vars_ciphertext` | `bytea` | YES | | コード・リンクのトークン。テナントの DEK、AAD = `tenant_id|id|'email_outbox'`。送信の後に NULL にする |
+| `to_address` | `text` | NO | | 宛先。送信後に消す |
+| `vars` | `jsonb` | NO | `'{}'` | シークレットでない変数（アプリ名、ホスト名など） |
+| `secret_vars_ciphertext` | `bytea` | YES | | コード・リンクのトークン。テナントの DEK、AAD = `tenant_id|id|'email_outbox'`。送信後に NULL にする |
 | `data_key_version` | `integer` | YES | | |
 | `trace_context` | `text` | YES | | W3C `traceparent` |
 | `expires_at` | `timestamptz` | NO | | 過ぎたら送らずに捨てる（`dropped_expired`） |
@@ -221,7 +221,7 @@ erDiagram
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(tenant_id, id)`。分割：`RANGE (id)` で 1 日ごと。
-- 索引：`(tenant_id, to_hash, id)`（「コードが届かない」の調べ）、`(provider_message_id)`（SES の結果の事象の引き当て。結果の Worker は、関数 `email_find_by_provider_id`（所有者は `tenant_resolver`）でテナントを得てから、テナントのコンテキストで更新する）。
+- 索引：`(tenant_id, to_hash, id)`（「コードが届かない」の調査）、`(provider_message_id)`（SES の結果のイベントの引き当て。結果の Worker は、関数 `email_find_by_provider_id`（所有者は `tenant_resolver`）でテナントを得てから、テナントのコンテキストで更新する）。
 - 保持：30 日を過ぎたパーティションを `DROP`。
 - S1 の規模：1 日 数百万行、30 日で約 1 億行。
 
@@ -254,17 +254,17 @@ erDiagram
 | `name` | `text` | NO | | |
 | `type` | `text` | NO | | `http`・`eventbridge` |
 | `status` | `text` | NO | `'active'` | `active`・`paused`・`disabled` |
-| `filters` | `text[]` | NO | `'{}'` | カテゴリー。空は全件 |
+| `filters` | `text[]` | NO | `'{}'` | カテゴリ。空は全件 |
 | `pii_config` | `jsonb` | NO | `'{}'` | `mask`・`hash` とフィールドの一覧 |
 | `format` | `text` | NO | `'JSONLINES'` | `JSONLINES`・`JSONARRAY`・`JSONOBJECT`（`http` だけ） |
 | `sink_ciphertext` | `bytea` | NO | | 宛先（URL と `Authorization` の値、または AWS のアカウント・リージョン）。テナントの DEK |
-| `signing_key_ciphertext` | `bytea` | YES | | 本文の署名の鍵（ローテーション中は 2 つ）。`http` だけ |
+| `signing_key_ciphertext` | `bytea` | YES | | 本文の署名鍵（ローテーション中は 2 つ）。`http` だけ |
 | `data_key_version` | `integer` | NO | | |
 | `cursor_log_id` | `text` | YES | | 送った最後の `log_id` |
 | `started_from` | `timestamptz` | NO | | 開始の位置 |
 | `last_success_at` | `timestamptz` | YES | | |
 | `first_failure_at` | `timestamptz` | YES | | 7 日で `disabled` |
-| `last_errors` | `jsonb` | NO | `'[]'` | 直近 10 件（秘密・応答の本文を含めない） |
+| `last_errors` | `jsonb` | NO | `'[]'` | 直近 10 件（シークレット・応答本文を含めない） |
 | `lease_owner` | `text` | YES | | 送り手のタスクの ID |
 | `lease_expires_at` | `timestamptz` | YES | | 30 秒のリース |
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
@@ -281,13 +281,13 @@ erDiagram
 
 ### logs
 
-認証のイベント（ADR-0042、ADR-0043）。形は [stores.md](stores.md) の 3 節のイベントの形と同じ。
+認証イベント（ADR-0042、ADR-0043）。形は [stores.md](stores.md) の 3 節のイベントの形式と同じ。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NO | | |
 | `log_id` | `text` | NO | | 26 文字の Crockford base32。`ingest_ms`｜`shard`｜連番｜乱数。テナントの中でコミットの順に単調 |
-| `date` | `timestamptz` | NO | | イベントの発生の時刻 |
+| `date` | `timestamptz` | NO | | イベントの発生時刻 |
 | `type` | `text` | NO | | 種類のコード（`s`・`fp`・`seccft` など） |
 | `description` | `text` | YES | | |
 | `client_id` | `text` | YES | | |

@@ -1,19 +1,19 @@
-# Data model: 変更のログ・CalDAV・ICS
+# Data model: 変更ログ・CalDAV・ICS
 
-[data-model.md](../data-model.md) の一部。規約は、そちらの 2 節に従う（バージョンと `change_seq` は 2.6 節）。振る舞いは [sync-and-caldav.md](../sync-and-caldav.md)、[api-and-push.md](../api-and-push.md) の 4.6 節、[observability.md](../observability.md) の 5.4 節を正とする。決定は [ADR-0005](../../decisions/0005-change-log-and-sync-tokens.md)、[ADR-0023](../../decisions/0023-caldav-resource-model-and-conditional-writes.md)〜[ADR-0025](../../decisions/0025-ics-subscriptions-both-directions.md)、[ADR-0046](../../decisions/0046-sli-from-ledgers-and-delivery-tracing.md)。同期のトークン、CalDAV の名前と ETag の形は [stores.md](stores.md) の 5・6 節。
+[data-model.md](../data-model.md) の一部。規約は、そちらの 2 節に従う（バージョンと `change_seq` は 2.6 節）。振る舞いは [sync-and-caldav.md](../sync-and-caldav.md)、[api-and-push.md](../api-and-push.md) の 4.6 節、[observability.md](../observability.md) の 5.4 節を正とする。決定は [ADR-0005](../../decisions/0005-change-log-and-sync-tokens.md)、[ADR-0023](../../decisions/0023-caldav-resource-model-and-conditional-writes.md)〜[ADR-0025](../../decisions/0025-ics-subscriptions-both-directions.md)、[ADR-0046](../../decisions/0046-sli-from-ledgers-and-delivery-tracing.md)。同期トークン、CalDAV の名前と ETag の形は [stores.md](stores.md) の 5・6 節。
 
 | 表 | テナント | 中身 |
 | --- | --- | --- |
-| `outbox` | 内（X10 の専用のポリシー） | 確定した変更から Relay が流すメッセージ |
-| `calendar_changes` | 内 | 変更のログ（30 日） |
-| `deleted_event_objects` | 内 | 削除の墓標（30 日） |
+| `outbox` | 内（X10 の専用ポリシー） | 確定した変更から Relay が流すメッセージ |
+| `calendar_changes` | 内 | 変更ログ（30 日） |
+| `deleted_event_objects` | 内 | 削除のトゥームストーン（30 日） |
 | `caldav_hrefs` | 内 | CalDAV のクライアントが付けたリソースの名前 |
 | `ics_subscriptions` | 内 | 取り込む ICS の購読 |
 | `ics_publish_tokens` | 内 | 公開する ICS の秘密のアドレス |
 | `ops.ics_publish_token_directory` | 外 | 秘密のアドレスのハッシュ → テナント（X6） |
-| `ops.ics_fetch_schedule` | 外 | 購読の取得の予定（X11） |
+| `ops.ics_fetch_schedule` | 外 | 購読の取得予定（X11） |
 | `ics_import_jobs`・`ics_export_jobs` | 内 | ICS の取り込み・書き出しのジョブ |
-| `ops.sync_token_uses` | 外 | 差分の同期の使用の集計（SLI） |
+| `ops.sync_token_uses` | 外 | 差分同期の使用の集計（SLI） |
 
 ## 1. ER 図
 
@@ -132,7 +132,7 @@ erDiagram
     }
 ```
 
-- `calendar_changes` は分割の表なので外部キーを張らない。`event_objects ||--o{ calendar_changes` は意味の関係。
+- `calendar_changes` はパーティション表なので外部キーを張らない。`event_objects ||--o{ calendar_changes` は意味の関係。
 - `sync_token_uses` は `ops` の集計の表で、`calendars` への参照は ID の値だけ。
 
 ## 2. `outbox`
@@ -151,34 +151,34 @@ erDiagram
 
 - キー：PK `id`。
 - 索引：PK — Relay が `ORDER BY id` で読む。`(tenant_id, id)` — テナントの削除。
-- RLS：テナント。Relay は ADR-0004 の X10 の専用のポリシー（`relay` のロールに `SELECT`・`DELETE` だけを全テナントで許す）で読む（D-15）。他のロールは自分のテナントの行だけ。
+- RLS：テナント。Relay は ADR-0004 の X10 の専用ポリシー（`relay` のロールに `SELECT`・`DELETE` だけを全テナントで許す）で読む（D-15）。他のロールは自分のテナントの行だけ。
 - 保持：Relay が送った行を消す。最古の行の年齢を監視する（Relay の遅れ）。S1 の量：平常は数千行以下、ピークで 1 秒 約 1 万行が出入りする。
 
 ## 3. `calendar_changes`
 
-変更のログ（[sync-and-caldav.md](../sync-and-caldav.md) の 4.1 節）。Web・公開 API・CalDAV・Webhook の差分の同期の背骨。
+変更ログ（[sync-and-caldav.md](../sync-and-caldav.md) の 4.1 節）。Web・公開 API・CalDAV・Webhook の差分同期の背骨。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id`・`calendar_id` | `uuid` | NOT NULL | — | |
 | `seq` | `bigint` | NOT NULL | — | カレンダーの `change_seq` から振った番号 |
-| `committed_on` | `date` | NOT NULL | — | `committed_at` の UTC の日（分割の鍵。D-21） |
-| `kind` | `text` | NOT NULL | — | `upsert`・`delete`・`calendar`（名前・色・タイムゾーン）・`acl`（共有・方針の変更） |
+| `committed_on` | `date` | NOT NULL | — | `committed_at` の UTC の日（パーティションキー。D-21） |
+| `kind` | `text` | NOT NULL | — | `upsert`・`delete`・`calendar`（名前・色・タイムゾーン）・`acl`（共有・方針変更） |
 | `event_object_id` | `uuid` | NULL | — | `upsert`・`delete` のとき |
-| `object_version` | `bigint` | NULL | — | 変更の後の予定オブジェクトのバージョン |
-| `origin_msg_id` | `uuid` | NULL | — | 参加者の写しへの当て込みのとき、元の iTIP の `msg_id`（[ADR-0046](../../decisions/0046-sli-from-ledgers-and-delivery-tracing.md)） |
+| `object_version` | `bigint` | NULL | — | 変更後の予定オブジェクトのバージョン |
+| `origin_msg_id` | `uuid` | NULL | — | 参加者のコピーへの当て込みのとき、元の iTIP の `msg_id`（[ADR-0046](../../decisions/0046-sli-from-ledgers-and-delivery-tracing.md)） |
 | `committed_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(tenant_id, calendar_id, seq, committed_on)`。`seq` の一意はカレンダーの行のロックで守る（I-4）。
+- キー：PK `(tenant_id, calendar_id, seq, committed_on)`。`seq` の一意はカレンダーの行ロックで守る（I-4）。
 - 索引：PK — 差分：`tenant_id = $1 AND calendar_id = $2 AND seq > $3 ORDER BY seq LIMIT 1001`（30 の分割の索引を順に読む）。
 - CHECK：`kind IN ('upsert','delete','calendar','acl')`、`(kind IN ('upsert','delete')) = (event_object_id IS NOT NULL)`。
-- 分割：`RANGE (committed_on)`、1 日。30 日を過ぎた分割を落とす前に、そのカレンダーの `floor_seq` を、残る最小の `seq` に上げる（I-5）。保持の期間は L5 の確認待ち。
+- 分割：`RANGE (committed_on)`、1 日。30 日を過ぎたパーティションを削除する前に、そのカレンダーの `floor_seq` を、残る最小の `seq` に上げる（I-5）。保持期間は L5 の確認待ち。
 - 書かない変更：展開の索引の範囲の端の移動、照合の作り直し（予定オブジェクトを変えないため）。
 - RLS：テナント。S1 の量：1 日 約 1.6 億行 × 80 B × 30 ≒ 380 GB。
 
 ## 4. `deleted_event_objects`
 
-削除の墓標（[sync-and-caldav.md](../sync-and-caldav.md) の 4.1 節）。差分の `cancelled` と、CalDAV の `sync-collection` の 404 に要る識別子を持つ。
+削除のトゥームストーン（[sync-and-caldav.md](../sync-and-caldav.md) の 4.1 節）。差分の `cancelled` と、CalDAV の `sync-collection` の 404 に必要な識別子を持つ。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -189,9 +189,9 @@ erDiagram
 | `deleted_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, calendar_id, event_object_id)`。
-- 索引：`(tenant_id, calendar_id, deleted_seq)` — 差分の範囲の墓標。`(deleted_at)` — 30 日の削除。
-- 書き込み：予定をごみ箱に入れた・消した・写しを `hidden`・`cancelled` にした（CalDAV と API へは削除として見せる）時に書く。戻したら消す（D-13）。
-- RLS：テナント。保持：30 日（変更のログと同じ）。S1 の量：約 3,000 万行。
+- 索引：`(tenant_id, calendar_id, deleted_seq)` — 差分の範囲のトゥームストーン。`(deleted_at)` — 30 日の削除。
+- 書き込み：予定をごみ箱に入れた・消した・コピーを `hidden`・`cancelled` にした（CalDAV と API へは削除として見せる）時に書く。戻したら消す（D-13）。
+- RLS：テナント。保持：30 日（変更ログと同じ）。S1 の量：約 3,000 万行。
 
 ## 5. `caldav_hrefs`
 
@@ -212,19 +212,19 @@ CalDAV のクライアントが `PUT` で付けた名前（[sync-and-caldav.md](
 
 ### 6.1 `ics_subscriptions`
 
-取り込む ICS の購読（[sync-and-caldav.md](../sync-and-caldav.md) の 8.1 節、[ADR-0025](../../decisions/0025-ics-subscriptions-both-directions.md)）。購読ごとに読み出し専用のカレンダー（`kind = subscription`）を 1 つ持つ。
+取り込む ICS の購読（[sync-and-caldav.md](../sync-and-caldav.md) の 8.1 節、[ADR-0025](../../decisions/0025-ics-subscriptions-both-directions.md)）。購読ごとに読み出し専用カレンダー（`kind = subscription`）を 1 つ持つ。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `user_id` | `uuid` | NOT NULL | — | |
-| `calendar_id` | `uuid` | NOT NULL | — | 写す先のカレンダー |
+| `calendar_id` | `uuid` | NOT NULL | — | コピーする先のカレンダー |
 | `url_ciphertext` | `bytea` | NOT NULL | — | URL（利用者の情報を含みうるので暗号文） |
 | `url_hash` | `bytea` | NOT NULL | — | 正規化した URL の SHA-256（同じ URL の取得をまとめる鍵） |
-| `url_display` | `text` | NOT NULL | — | 画面の表示（ホスト名と、伏せた経路） |
+| `url_display` | `text` | NOT NULL | — | 画面の表示（ホスト名と、マスクした経路） |
 | `state` | `text` | NOT NULL | `'pending'` | `pending`・`active`・`failing`・`disabled` |
-| `etag` | `text` | NULL | — | 相手の HTTP の ETag（条件つきの取得） |
+| `etag` | `text` | NULL | — | 相手の HTTP の ETag（条件付きの取得） |
 | `last_modified` | `text` | NULL | — | 相手の `Last-Modified` |
 | `refresh_interval_s` | `integer` | NOT NULL | `21600` | 既定 6 時間。応答の `REFRESH-INTERVAL` に 1〜24 時間で従う |
 | `next_fetch_at` | `timestamptz` | NOT NULL | `now()` | 購読の ID から決まる 0〜30 分の揺らぎを足す |
@@ -233,14 +233,14 @@ CalDAV のクライアントが `PUT` で付けた名前（[sync-and-caldav.md](
 | `blocked_count` | `smallint` | NOT NULL | `0` | 宛先の検査での拒否（3 回で `disabled`） |
 | `last_error_code` | `text` | NULL | — | |
 | `last_success_at` | `timestamptz` | NULL | — | |
-| `content_hash` | `bytea` | NULL | — | 最後に当てた本文のハッシュ |
-| `uid_hashes_s3_key` | `text` | NULL | — | UID → 内容のハッシュの一覧（S3。[stores.md](stores.md) の 2 節） |
+| `content_hash` | `bytea` | NULL | — | 最後に適用した本文のハッシュ |
+| `uid_hashes_s3_key` | `text` | NULL | — | UID → コンテンツハッシュの一覧（S3。[stores.md](stores.md) の 2 節） |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, calendar_id)`。FK `(tenant_id, user_id)` → `users`、`(tenant_id, calendar_id)` → `calendars`。
-- 索引：取得の予定の索引は `ops.ics_fetch_schedule` に持つ。`(tenant_id, url_hash)` — 同じ URL の購読。`(tenant_id, user_id)` — 1 利用者 50 まで。
+- 索引：取得予定の索引は `ops.ics_fetch_schedule` に持つ。`(tenant_id, url_hash)` — 同じ URL の購読。`(tenant_id, user_id)` — 1 利用者 50 まで。
 - CHECK：`state IN (...)`、`refresh_interval_s BETWEEN 3600 AND 86400`。
-- 取得の予定は `ops.ics_fetch_schedule`（6.5 節。ADR-0004 の X11）に写す。`next_fetch_at`・`state` を書くトランザクションで両方に書く。
+- 取得の予定は `ops.ics_fetch_schedule`（6.5 節。ADR-0004 の X11）にコピーする。`next_fetch_at`・`state` を書くトランザクションで両方に書く。
 - RLS：テナント。`ics-fetcher` は DB に書かず、結果を `worker-ics-apply` が書く。保持：利用者が消すまで（カレンダーと予定も消す）。S1 の量：約 24 万行（URL は約 17 万）。
 
 ### 6.2 `ics_publish_tokens`
@@ -256,7 +256,7 @@ CalDAV のクライアントが `PUT` で付けた名前（[sync-and-caldav.md](
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `last_used_at` | `timestamptz` | NULL | — | |
 | `use_day` | `date` | NULL | — | |
-| `use_count_day` | `integer` | NOT NULL | `0` | 1 日の要求の数（IP は持たない） |
+| `use_count_day` | `integer` | NOT NULL | `0` | 1 日のリクエスト数（IP は持たない） |
 | `revoked_at` | `timestamptz` | NULL | — | 作り直し・方針で無効 |
 
 - キー：PK `(tenant_id, calendar_id)`。UK `token_hash`。FK → `calendars`。
@@ -276,7 +276,7 @@ CalDAV のクライアントが `PUT` で付けた名前（[sync-and-caldav.md](
 
 ### 6.4 `ics_import_jobs`・`ics_export_jobs`
 
-ICS の取り込みと書き出し（[sync-and-caldav.md](../sync-and-caldav.md) の 8.3 節）。`ics_import_jobs` はこの文書で足した（D-14）。
+ICS の取り込みと書き出し（[sync-and-caldav.md](../sync-and-caldav.md) の 8.3 節）。`ics_import_jobs` はこの文書で追加した（D-14）。
 
 `ics_import_jobs`：
 
@@ -287,7 +287,7 @@ ICS の取り込みと書き出し（[sync-and-caldav.md](../sync-and-caldav.md)
 | `user_id`・`calendar_id` | `uuid` | NOT NULL | — | |
 | `source_s3_key` | `text` | NOT NULL | — | 上げたファイル（10 MiB、7 日） |
 | `status` | `text` | NOT NULL | `'queued'` | `queued`・`running`・`done`・`failed` |
-| `counts` | `jsonb` | NOT NULL | `'{}'` | 作った・変えた・飛ばした（理由のコードごと）の件数 |
+| `counts` | `jsonb` | NOT NULL | `'{}'` | 作った・変えた・飛ばした（理由コードごと）の件数 |
 | `send_invitations` | `boolean` | NOT NULL | `false` | 画面で「招待を送る」を選んだ |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `finished_at` | `timestamptz` | NULL | — | |
@@ -302,12 +302,12 @@ ICS の取り込みと書き出し（[sync-and-caldav.md](../sync-and-caldav.md)
 | `calendar_ids` | `uuid[]` | NOT NULL | — | |
 | `status` | `text` | NOT NULL | `'queued'` | `queued`・`running`・`done`・`failed` |
 | `s3_key` | `text` | NULL | — | zip（7 日） |
-| `url_expires_at` | `timestamptz` | NULL | — | 署名つきの URL（24 時間） |
+| `url_expires_at` | `timestamptz` | NULL | — | 署名付きの URL（24 時間） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `finished_at` | `timestamptz` | NULL | — | |
 
 - キー：どちらも PK `(tenant_id, id)`。
-- 索引：`(tenant_id, user_id, created_at)` — 1 利用者の回数の上限（取り込み 1 時間に 10 回、書き出し 1 日に 5 回）。
+- 索引：`(tenant_id, user_id, created_at)` — 1 利用者の回数上限（取り込み 1 時間に 10 回、書き出し 1 日に 5 回）。
 - CHECK：`status IN (...)`。
 - RLS：テナント。書き出しは監査に書く。保持：7 日（ファイルと同じ）。S1 の量：数万行。
 
@@ -331,11 +331,11 @@ ICS の取り込みと書き出し（[sync-and-caldav.md](../sync-and-caldav.md)
 
 ## 7. `ops.sync_token_uses`
 
-差分の同期の使用の集計（[observability.md](../observability.md) の 5.4 節）。カレンダー × クライアントの種類 × 日に 1 行。要求ごとの記録は持たない。
+差分同期の使用の集計（[observability.md](../observability.md) の 5.4 節）。カレンダー × クライアントの種類 × 日に 1 行。リクエストごとの記録は持たない。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `day` | `date` | NOT NULL | — | 分割の鍵 |
+| `day` | `date` | NOT NULL | — | パーティションキー |
 | `tenant_id`・`calendar_id` | `uuid` | NOT NULL | — | |
 | `client_kind` | `text` | NOT NULL | — | `web`・`api:<client_id の帯>`・`caldav:<ios・macos・thunderbird・davx5・other>` |
 | `uses` | `bigint` | NOT NULL | `0` | |
@@ -347,6 +347,6 @@ ICS の取り込みと書き出し（[sync-and-caldav.md](../sync-and-caldav.md)
 | `delta_size_hist`・`latency_hist`・`token_age_hist` | `jsonb` | NOT NULL | `'{}'` | 帯ごとの数 |
 
 - キー：PK `(day, tenant_id, calendar_id, client_kind)`。
-- 書き込み：`api`・`caldav` がタスクのメモリーで 1 分ごとにまとめ、`INSERT ... ON CONFLICT DO UPDATE SET uses = uses + EXCLUDED.uses, …`。
+- 書き込み：`api`・`caldav` がタスクのメモリで 1 分ごとにまとめ、`INSERT ... ON CONFLICT DO UPDATE SET uses = uses + EXCLUDED.uses, …`。
 - 分割：`RANGE (day)`、1 日、90 日。
 - RLS：なし（`ops`）。読むのは `slo_aggregator`。S1 の量：1 日 約 300 万行（使われるカレンダーとクライアントの組）。

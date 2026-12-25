@@ -9,7 +9,7 @@ date: 2026-10-10
 
 利用者が乗り換えるとき、Git の履歴は `git push --mirror` で持ち込める。持ち込めないのは、Issue・Pull Request・レビュー・ラベル・マイルストーンなどのメタデータである。取り込みは intent の MVP にも Non-goals にもなく、設計もない。
 
-本家は、URL を指定して他のホスティングから Git のリポジトリを取り込む機能と、Issue・PR などのメタデータを含めて移す移行の道具（組織向け）を持つ（[Importing a repository with GitHub Importer](https://docs.github.com/en/migrations/importing-source-code/using-github-importer/importing-a-repository-with-github-importer)、[About GitHub Enterprise Importer](https://docs.github.com/en/migrations/using-github-enterprise-importer/understanding-github-enterprise-importer/about-github-enterprise-importer)。対応する移行元と範囲の細部は着手時に確かめる）。
+本家は、URL を指定して他のホスティングから Git のリポジトリを取り込む機能と、Issue・PR などのメタデータを含めて移す移行のツール（組織向け）を持つ（[Importing a repository with GitHub Importer](https://docs.github.com/en/migrations/importing-source-code/using-github-importer/importing-a-repository-with-github-importer)、[About GitHub Enterprise Importer](https://docs.github.com/en/migrations/using-github-enterprise-importer/understanding-github-enterprise-importer/about-github-enterprise-importer)。対応する移行元と範囲の細部は着手時に確認する）。
 
 取り込みは、既存の決定と次の点でぶつかる。
 
@@ -33,12 +33,12 @@ date: 2026-10-10
 > 2026-10-25 の注記：PM が範囲を決めた。Git の URL からの取り込みと、決めた 1 つの形式の移行のアーカイブからの Issue・PR の取り込みを、MVP の後に提供する。移行元の他人の発言と個人情報の扱いは法務の確認待ちのままで、結論が出るまで取り込みの Story の spec は承認しない。
 
 - **Git の取り込み**：
-  - 取得は、VPC に接続しない隔離した取得器で行う（ADR-0022 の egress と同じ方式。名前解決後の IP の検査、リダイレクトを追わない、サイズと時間の上限）。取得した pack は、push と同じ検査（`fsck`、サイズの上限、秘密情報の走査の対象）を通して、空のリポジトリに書く。
+  - 取得は、VPC に接続しない隔離した取得器で行う（ADR-0022 の egress と同じ方式。名前解決後の IP の検査、リダイレクトを追わない、サイズと時間の上限）。取得した pack は、push と同じ検査（`fsck`、サイズの上限、秘密情報の走査対象）を通して、空のリポジトリに書く。
   - 移行元の認証情報（トークン）は、取り込みの間だけ暗号化して持ち、終わったら消す。ログに出さない。
 - **メタデータの取り込み（2 だけ）**：
   - **空のリポジトリにだけ取り込む。** 元の番号のまま `issues` に書き、終わったら `next_issue_number` を最大の番号の次に進める。欠番は欠番のまま残す。既存の Issue があるリポジトリへの取り込みは提供しない（ADR-0017 の「再利用しない」を守るため）。
-  - **副作用を起こさない。** 取り込みの Worker は outbox に通知・Webhook の Event を積まない。push の Event も Actions のワークフローを起こさない（取り込みの間、リポジトリの Actions を無効にしておく）。検索の索引は、終わってからまとめて作る。
-  - **作者**：移行元の作者を、確認済みのメールアドレスが一致するアカウントか、取り込む人が指定し相手のアカウントが承認した対応で、このシステムのアカウントに対応づける。相手の名前で書くことになるので、相手の承認のない対応づけはしない。対応しない作者は ghost（[data-model.md](../architecture/data-model.md) の 2.4 節）に付け、本文の先頭に元の作者の名前を表示用の注記として残す。
+  - **副作用を起こさない。** 取り込みの Worker は outbox に通知・Webhook の Event を積まない。push の Event も Actions のワークフローを起こさない（取り込みの間、リポジトリの Actions を無効にしておく）。検索用索引は、終わってからまとめて作る。
+  - **作者**：移行元の作者を、確認済みのメールアドレスが一致するアカウントか、取り込む人が指定し相手のアカウントが承認した対応で、このシステムのアカウントに対応付ける。相手の名前で書くことになるので、相手の承認のない対応付けはしない。対応しない作者は ghost（[data-model.md](../architecture/data-model.md) の 2.4 節）に付け、本文の先頭に元の作者の名前を表示用注記として残す。
   - **PR**：head・base のブランチが残っていれば PR として作る。残っていなければ、閉じた PR として、差分を持たない記録にする。レビューのコメントは、行の位置が合うものだけを行に付け、合わないものは会話のコメントにする。
   - 時刻は元の時刻を保つ。タイムラインに「取り込み」の印を出す。
 - **実行と記録**：リポジトリの admin だけが実行できる。依頼・完了・失敗・件数を、持ち主の監査ログに残す（[ADR-0029](0029-audit-log.md)）。
@@ -57,6 +57,6 @@ date: 2026-10-10
 ## Confirmation
 
 - 結合テスト：取り込みの間に、通知の受信箱・Webhook の配信・Actions のジョブが 1 件も作られない。
-- 性質ベーステスト：任意の番号の集合を取り込んだ後、新しく作る Issue の番号が、取り込んだどの番号とも重ならない。
+- プロパティベーステスト：任意の番号の集合を取り込んだ後、新しく作る Issue の番号が、取り込んだどの番号とも重ならない。
 - 結合テスト：取得器が、内部のアドレス・メタデータのエンドポイントへの URL と、それへのリダイレクトを拒否する。
-- 結合テスト：取り込んだ非公開のリポジトリの Issue が、権限のない利用者の検索・API・通知に出ない（経路ごとの漏洩テストに加える）。
+- 結合テスト：取り込んだ非公開リポジトリの Issue が、権限のない利用者の検索・API・通知に出ない（経路ごとの漏洩テストに加える）。

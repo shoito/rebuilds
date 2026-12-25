@@ -31,36 +31,36 @@
   <p class="lead">同じ本を、2 台で読んでいます。<strong>次に起こることを選んで、最後に読んだ所とは別の所を開かせてください。</strong></p>
 
   <section id="play" aria-labelledby="name">
-    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#two-devices">Kindle の設計の資料</a>で読めます。</p></noscript>
+    <noscript><p>動かすには JavaScript が必要です。答えだけなら、<a href="../docs/primer/index.html#two-devices">Kindle の設計の資料</a>で読めます。</p></noscript>
   </section>
 
   <section>
-    <h2>起こりうる順番を、全部試す</h2>
-    <p>上では、あなたが順番を選びました。実際には、どの順番で起こるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <h2>起こりうる順番を全部試す</h2>
+    <p>上では自分で順番を選びましたが、実際にはどの順番で起こるか分かりません。そこで、同じ規則のまま、起こりうる順番をすべて試しました。</p>
     <div id="orders"></div>
     <div class="found">
-      <p><strong>工夫 3 は、この題材の設計の文書に書いてあった手順です。</strong>場所を文字で覚えることも、届いた順ではなく読んだ順で決めることも、決めてありました。抜けていたのは、つながらない端末が、送る前に再起動することです。そのときだけ、信じないはずの端末の時計を使っていました。</p>
-      <p>時計のずれは、小さく抑えたつもりでした。「前につながった時」から「いま」までの間に収める、と書いてあったからです。けれど、数日つながらない端末では、その間が数日あります。文書は 2026 年 12 月 24 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/library-and-sync.md">同期の設計</a>の 4.2 節）。メモにも、1 台で続けて直すと、前の文が「別の端末で書いたメモ」になる穴がありました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+      <p><strong>工夫 3 は、この題材の設計文書に書いてあった手順です。</strong>場所を文字で覚えることも、届いた順ではなく読んだ順で決めることも、決めてありました。抜けていたのは、つながらない端末が、送る前に再起動することです。そのときだけ、信じないはずの端末の時計を使っていました。</p>
+      <p>文書では、時計のずれを「前につながった時」から「いま」までの間に収めることにして、小さく抑えたつもりでした。しかし、数日つながらない端末では、その間が数日あります。文書は 2026 年 12 月 24 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/library-and-sync.md">同期の設計</a>の 4.2 節）。メモにも、1 台で続けて直すと、前の文が「別の端末で書いたメモ」になる問題がありました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/design-log.md">見直しの記録</a>）。</p>
     </div>
   </section>
 
   <section>
     <h2>自分の設計で確かめる 3 つのこと</h2>
-    <p>本に限りません。2 台以上で続きから使えるものなら、動画でも、書きかけの入力でも同じです。</p>
+    <p>本に限らず、動画や書きかけの入力でも、2 台以上で続きから使えるものなら、同じことが起こります。</p>
     <ul class="plain">
-      <li><strong>覚えた場所は、画面が変わっても同じ所を指すか。</strong>ページの番号や割合は、文字や画面の大きさで動きます。動かないのは、中身のほうに付けた印です。</li>
+      <li><strong>覚えた場所は、画面が変わっても同じ所を指すか。</strong>ページの番号や割合は、文字や画面の大きさで変わります。変わらないのは、中身のほうに付けた目印です。</li>
       <li><strong>届いた順を、起きた順だと思っていないか。</strong>つながらない端末の記録は、あとから届きます。</li>
-      <li><strong>分からないことを、分かったことにしていないか。</strong>時計が示す値は、いつも、もっともらしく見えます。確かめられないなら「分からない」と記録し、人に聞きます。</li>
+      <li><strong>分からないことを、分かったことにしていないか。</strong>時計が示す値は、いつももっともらしく見えます。確かめられないなら「分からない」と記録し、人に聞きます。</li>
     </ul>
   </section>
 
   <section id="limits">
     <h2>このプログラムで分からないこと</h2>
     <ul class="plain">
-      <li><strong>どのくらいの頻度で聞かれるか。</strong>ここでは、好きな所で再起動します。実際の割合は、使ってもらって測るしかありません。</li>
+      <li><strong>どのくらいの頻度で聞かれるか。</strong>ここでは、好きな所で再起動させられます。実際の割合は、使ってもらって測るしかありません。</li>
       <li><strong>聞かれた人が、選べるか。</strong>「第 5 章と第 4 章」と聞かれて、どちらが続きか思い出せるかは、順番を試しても分かりません。</li>
       <li><strong>覚えた文字が、いつも見つかるか。</strong>ここでは、必ず見つかることにしています。作者が本を直して、その文が消えた場合は入れていません。</li>
-      <li><strong>ここに書いていない動き。</strong>3 台目の端末、開いている間に届いた続き、2 回目の読み直し、線やメモは入れていません。上では、読み進めるのは 1 台で 1 回ずつです。3 回までの場合は、同じ規則の検査に入れてあります。時計が遅れている場合も、工夫 3 は失敗します。こちらは、別の小さなモデルで確かめました。</li>
+      <li><strong>ここに書いていない動き。</strong>3 台目の端末、開いている間に届いた続き、2 回目の読み直し、線やメモは入れていません。上では、読み進めるのは 1 台につき 1 回だけです。3 回までの場合も、同じ規則で検査してあります。時計が遅れている場合も、工夫 3 は失敗します。こちらは、別の小さなモデルで確かめました。</li>
     </ul>
   </section>
 
@@ -70,13 +70,13 @@
       <li>似た問い：<a href="../../linear/lab/index.html">応答を待たずに描いても、なぜ全員の画面がそろうのか</a>（Linear）。あちらは、時計を使わず、番号で順番を決める話です。</li>
       <!-- generated:next -->
       <li>次の問い：<a href="../../salesforce/lab/index.html">項目を自由に足しても、なぜ DB の表は増えないのか</a>（Salesforce）</li>
-      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k13">長くつながらなかった端末が、戻る</a>、<a href="../../../docs/breaking/index.html#k16">規則や時計が、後から変わる</a></li>
+      <li>同じ壊れ方を、ほかの題材で見る：<a href="../../../docs/breaking/index.html#k13">長くオフラインだった端末が戻ってくる</a>、<a href="../../../docs/breaking/index.html#k16">規則や時計が後から変わる</a></li>
       <!-- /generated:next -->
       <li><a href="../docs/primer/index.html">Kindle の設計の資料</a>（約 20 分）。改訂された本、線とメモ、買った本を読める仕組みまで広げて読めます。</li>
       <li><a href="model.js">このページの規則</a>（約 80 行のプログラム）。</li>
-      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0002-position-model.md">場所を文字で覚えるという決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0004-reading-state-sync.md">最後に読んだ所といちばん先を分けるという決定</a>。文書では、いちばん先まで読んだ所も別に覚え、ボタンで移れるようにしています。</li>
+      <li>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0002-position-model.md">場所を文字で覚えるという決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/decisions/0004-reading-state-sync.md">最後に読んだ所といちばん先を分けるという決定</a>。文書では、いちばん先まで読んだ所も別に覚え、ボタンで移れるようにしています。</li>
     </ul>
-    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Kindle の運営会社とは関係がなく、実際の Kindle の作りとも異なります。</p>
+    <p class="small">設計もこのページも、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Kindle の運営会社とは関係がなく、実際の Kindle の作りとも異なります。</p>
   </section>
 </main>
 <script type="module">

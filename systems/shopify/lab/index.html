@@ -28,38 +28,38 @@
 <header class="top"><a href="../../../index.html">rebuilds</a><span aria-hidden="true">/</span><span>Shopify</span></header>
 <main>
   <h1>20 万人が押し寄せても、なぜ売り越さないのか</h1>
-  <p class="lead">20 万人を、買い手 2 人と、残り 1 個の品物に縮めました。<strong>次に起こることを選んで、その 1 個を 2 人に売ってください。</strong></p>
+  <p class="lead">20 万人を、買い手 2 人と残り 1 個の品物に縮めました。<strong>次に起こることを選んで、その 1 個を 2 人に売ってください。</strong></p>
 
   <section id="play" aria-labelledby="name">
-    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#inventory">Shopify の設計の資料</a>で読めます。</p></noscript>
+    <noscript><p>動かすには JavaScript が必要です。答えだけなら、<a href="../docs/primer/index.html#inventory">Shopify の設計の資料</a>で読めます。</p></noscript>
   </section>
 
   <section>
-    <h2>起こりうる順番を、全部試す</h2>
-    <p>上では、あなたが順番を選びました。実際には、どの順番で起こるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <h2>起こりうる順番を全部試す</h2>
+    <p>上では自分で順番を選びましたが、実際にはどの順番で起こるか分かりません。そこで、同じ規則のまま、起こりうる順番をすべて試しました。</p>
     <div id="orders"></div>
     <div class="found">
-      <p><strong>工夫 3 は、この題材の設計の文書に書いてあった手順です。</strong>取り置きも、10 分の期限も、遅れて払った人への返金も、細かく決めてありました。支払いには、何回目かの番号も付いていました。抜けていたのは、届いた知らせの番号を、今の支払いと比べることです。</p>
-      <p>売り越しだけを見張っていると、この穴は見えません。在庫の数は、最後まで合っているからです。文書は 2026 年 12 月 23 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/cart-and-checkout.md">支払いの結果の決定表</a>の行 0）。売り越す穴は、買う手順の外にありました。たとえば、荷物が出てから注文を取り消すと、もうない品物が、売れる数に戻っていました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+      <p><strong>工夫 3 は、この題材の設計文書に書いてあった手順です。</strong>取り置きも、10 分の期限も、遅れて払った人への返金も、細かく決めてありました。支払いには、何回目かの番号も付いていました。抜けていたのは、届いた通知の番号を、今の支払いの番号と比べることです。</p>
+      <p>売り越しだけに気を付けていると、この問題は見つかりません。在庫数は、最後まで合っているからです。文書は 2026 年 12 月 23 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/cart-and-checkout.md">支払いの結果の決定表</a>の行 0）。売り越しにつながる問題は、購入とは別の手順で見つかりました。たとえば、荷物が出てから注文を取り消すと、もうない品物まで、売れる数に戻るようになっていました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/design-log.md">見直しの記録</a>）。</p>
     </div>
   </section>
 
   <section>
     <h2>自分の設計で確かめる 3 つのこと</h2>
-    <p>ネットショップに限りません。数に限りがある物を、支払いを待って渡す所なら、どこでも同じです。</p>
+    <p>ネットショップに限らず、数に限りがある物を、支払いを待ってから渡す仕組みなら、同じことが起こります。</p>
     <ul class="plain">
-      <li><strong>確かめることと減らすことが、1 つの動きになっているか。</strong>2 つに分けると、間にほかの人が入ります。</li>
-      <li><strong>取り置いた物を、だれが、いつ戻すか。</strong>相手が離れたことは、だれも知らせてくれません。</li>
-      <li><strong>届いた知らせは、何回目についてのものか。</strong>やり直せる所では、前の回の知らせが、遅れて届くことがあります。</li>
+      <li><strong>確かめることと減らすことが、1 つの処理になっているか。</strong>2 つに分けると、その間にほかの人が買えてしまいます。</li>
+      <li><strong>取り置いた物を、だれがいつ戻すか。</strong>相手が離れたことは、だれも知らせてくれません。</li>
+      <li><strong>届いた通知は、何回目の操作についてのものか。</strong>やり直せる仕組みでは、前の回の通知が、遅れて届くことがあります。</li>
     </ul>
   </section>
 
   <section id="limits">
     <h2>このプログラムで分からないこと</h2>
     <ul class="plain">
-      <li><strong>どのくらいの頻度で起きるか。</strong>起きるのは、前の支払いの知らせが、やり直した後に届いたときだけです。ここでは、好きなだけ遅らせられます。</li>
-      <li><strong>20 万人が同時に来たときの速さ。</strong>売り越しを止める命令は、何人来ても同じです。ただ、人が多いほど、順番を待つ列が長くなります。この設計は、待合室で人を絞り、在庫の数を何行かに分けますが、足りるかどうかは、実物で測るしかありません。</li>
-      <li><strong>ここに書いていない動き。</strong>カードを断られること、やめた支払いに後からお金が届くこと、コンビニ払い、買った後の取り消しは入れていません。支払った直後に画面が閉じることは、上では選べませんが、同じ規則の検査には入れてあります。</li>
+      <li><strong>どのくらいの頻度で起きるか。</strong>起きるのは、前の支払いの通知が、やり直した後に届いたときだけです。ここでは、好きなだけ遅らせられます。</li>
+      <li><strong>20 万人が同時に来たときの速さ。</strong>売り越しを止める命令は、何人来ても同じです。ただ、人が多いほど順番を待つ列が長くなります。この設計は、待合室で人を絞り、在庫数を何行かに分けますが、足りるかどうかは、実際に動かして測るしかありません。</li>
+      <li><strong>ここに書いていない動き。</strong>カードを断られること、やめた支払いに後からお金が届くこと、コンビニ払い、買った後の取り消しは入れていません。支払った直後に画面が閉じることは、上では選べませんが、同じ規則で検査してあります。</li>
     </ul>
   </section>
 
@@ -69,13 +69,13 @@
       <li>似た問い：<a href="../../stripe/lab/index.html">なぜタイムアウトした決済を失敗と言わないのか</a>（Stripe）。支払いの返事が来ないときの話です。</li>
       <!-- generated:next -->
       <li>次の問い：<a href="../../figma/lab/index.html">2 人が同時に同じ図形を触ると、どちらが勝つのか</a>（Figma）</li>
-      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k1">確かめてから書くまでの間に、変わる</a>、<a href="../../../docs/breaking/index.html#k6">古い知らせが、後から着く</a></li>
+      <li>同じ壊れ方を、ほかの題材で見る：<a href="../../../docs/breaking/index.html#k1">確かめてから書くまでの間に変わる</a>、<a href="../../../docs/breaking/index.html#k6">古い通知が後から届く</a></li>
       <!-- /generated:next -->
       <li><a href="../docs/primer/index.html">Shopify の設計の資料</a>（約 25 分）。待合室、割引、消費税、アプリの仕組みまで広げて読めます。</li>
       <li><a href="model.js">このページの規則</a>（約 90 行のプログラム）。</li>
-      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0004-inventory-reservation-model.md">在庫の取り置きの決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0029-checkout-completion-decision-table.md">注文を作るかどうかの決定表</a></li>
+      <li>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0004-inventory-reservation-model.md">在庫の取り置きの決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/decisions/0029-checkout-completion-decision-table.md">注文を作るかどうかの決定表</a></li>
     </ul>
-    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Shopify の運営会社とは関係がなく、実際の Shopify の作りとも異なります。</p>
+    <p class="small">設計もこのページも、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Shopify の運営会社とは関係がなく、実際の Shopify の作りとも異なります。</p>
   </section>
 </main>
 <script type="module">

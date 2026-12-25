@@ -1,6 +1,6 @@
 # Data model: クローラー
 
-ジョブと URL、結果、全テナントで共有するホストの列、robots.txt の写し、所有の確かめ。振る舞いは [crawler.md](../crawler.md)、方針は [ADR-0011](../../decisions/0011-crawler-identity-and-politeness.md)・[ADR-0074](../../decisions/0074-crawl-host-lane-and-fair-turns.md)・[ADR-0075](../../decisions/0075-robots-interpretation-and-usage-preferences.md)・[ADR-0077](../../decisions/0077-site-ownership-and-owner-lane.md)。
+ジョブと URL、結果、全テナントで共有するホストの列、robots.txt のコピー、所有の確認。振る舞いは [crawler.md](../crawler.md)、方針は [ADR-0011](../../decisions/0011-crawler-identity-and-politeness.md)・[ADR-0074](../../decisions/0074-crawl-host-lane-and-fair-turns.md)・[ADR-0075](../../decisions/0075-robots-interpretation-and-usage-preferences.md)・[ADR-0077](../../decisions/0077-site-ownership-and-owner-lane.md)。
 
 - **表は 2 つの組に分かれる。** テナントの組（ジョブ、URL、結果）と、相手のサイトの組（ホストの列、robots.txt）である。相手のサイトの組には、どのテナントが読んでいるかを書かない。
 - リンクと中身は VM の申告である。DT-CRL-003 を通ったものだけが `crawl_urls` に入る。
@@ -71,15 +71,15 @@ erDiagram
 
 ジョブ 1 つに 1 行。
 
-- 書く者：`job-service`。見える範囲：テナント。区分 C。
+- 書き込み元：`job-service`。見える範囲：テナント。区分 C。
 - 保持：90 日。S1 の量：1 日 約 1 万行（1 ジョブ 100 ページと仮定）。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | 主キー |
 | `job_id` | `uuid` | NOT NULL | 主キー。UUIDv7 |
-| `start_url` | `text` | NOT NULL | 2,048 字まで。問い合わせの文字列を含みうる |
-| `scope` | `jsonb` | NOT NULL | ホストの範囲、含む・除くパターン、足した部品のホスト（200 まで） |
+| `start_url` | `text` | NOT NULL | 2,048 字まで。クエリ文字列を含みうる |
+| `scope` | `jsonb` | NOT NULL | ホストの範囲、含む・除くパターン、追加した部品のホスト（200 まで） |
 | `purposes` | `text[]` | NOT NULL | `search`・`ai_use`・`ai_train` から 1 つ以上。既定なし |
 | `page_limit` | `integer` | NOT NULL | 既定 100、最大 30,000 |
 | `max_age_seconds` | `integer` | NOT NULL | 前の結果を使う幅。既定 86,400、0〜604,800 |
@@ -89,19 +89,19 @@ erDiagram
 | `finished_at` | `timestamptz` | NULL | |
 | `results_expire_at` | `timestamptz` | NULL | 終わりから 14 日（`legal.crawl_result_retention_days`） |
 
-- 終わりの状態から変わる更新を、トリガーで拒む。待ちと走っているものは 1 テナントに 20 まで。
+- 終わりの状態から変わる更新をトリガーで拒否する。待ちと走っているものは 1 テナントに 20 まで。
 
 ### 2.2 `crawl_job_hosts`
 
-ジョブとホストの組。続けて断られた数で、そのジョブでのそのホストを終える（DT-CRL-002）。
+ジョブとホストの組。続けて拒否された数で、そのジョブでのそのホストを終える（DT-CRL-002）。
 
-- 書く者：`job-service`。見える範囲：テナント。区分 M。
+- 書き込み元：`job-service`。見える範囲：テナント。区分 M。
 - 保持：`crawl_urls` と同じ区画で消す。S1 の量：1 日 約 3 万行（仮定）。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | 主キー |
-| `job_id` | `uuid` | NOT NULL | 主キー。分割の鍵 |
+| `job_id` | `uuid` | NOT NULL | 主キー。パーティションキー |
 | `host` | `text` | NOT NULL | 主キー |
 | `pages` | `integer` | NOT NULL | |
 | `consecutive_blocked` | `smallint` | NOT NULL | 5 で終える |
@@ -109,15 +109,15 @@ erDiagram
 
 ### 2.3 `crawl_urls`
 
-待ちと、判定の結果。
+待ちと、判定結果。
 
-- 書く者：`job-service`。見える範囲：テナント。区分 T。
+- 書き込み元：`job-service`。見える範囲：テナント。区分 T。
 - 保持：ジョブを作った日から 22 日。作った日で分ける。S1 の量：1 日 約 300 万行（読む 100 万と、読まない 200 万。仮定）。22 日で約 6,600 万行。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | 主キー |
-| `job_id` | `uuid` | NOT NULL | 主キー。分割の鍵。UUIDv7 の範囲 |
+| `job_id` | `uuid` | NOT NULL | 主キー。パーティションキー。UUIDv7 の範囲 |
 | `url_hash` | `bytea` | NOT NULL | 主キー。正規化した URL の SHA-256 |
 | `url` | `text` | NOT NULL | |
 | `host` | `text` | NOT NULL | |
@@ -138,13 +138,13 @@ erDiagram
 
 読んだページの結果。中身は S3。
 
-- 書く者：`job-service`。見える範囲：テナント。区分 T。
+- 書き込み元：`job-service`。見える範囲：テナント。区分 T。
 - 保持：中身はジョブの終わりから 14 日。行は `crawl_urls` と同じ区画。S1 の量：1 日 100 万行。中身は 60 GB/日、14 日で 840 GB。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | 主キー |
-| `job_id` | `uuid` | NOT NULL | 主キー。分割の鍵 |
+| `job_id` | `uuid` | NOT NULL | 主キー。パーティションキー |
 | `url_hash` | `bytea` | NOT NULL | 主キー |
 | `session_id` | `uuid` | NULL | 読んだ VM のセッション。前の結果を使ったら NULL |
 | `reused_from_job_id` | `uuid` | NULL | 同じテナントの前のジョブ |
@@ -158,14 +158,14 @@ erDiagram
 | `partial` | `boolean` | NOT NULL | 部品が 200 を超えた |
 | `suspect` | `boolean` | NOT NULL | 破られた疑いのある VM が返した |
 
-- **テナントをまたいで使い回さない。** `reused_from_job_id` は複合の外部キーと同じ条件（同じ `tenant_id`）を、書く関数で確かめる。
-- 索引：`(session_id)`。隔離の破れの疑いで、`suspect` を付ける相手を引く。
+- **テナントをまたいで使い回さない。** `reused_from_job_id` は複合の外部キーと同じ条件（同じ `tenant_id`）を、書く関数で確認する。
+- 索引：`(session_id)`。隔離の侵害の疑いで、`suspect` を付ける相手を引く。
 
 ### 2.5 `crawl_host_lanes`
 
 ホストごとの順番の列。全テナントの合計で数える（[ADR-0074](../../decisions/0074-crawl-host-lane-and-fair-turns.md)）。
 
-- 書く者：`job-service`。見える範囲：運用。区分 M。
+- 書き込み元：`job-service`。見える範囲：運用。区分 M。
 - 保持：使わなくなって 90 日。S1 の量：約 10 万行（仮定）。1 ページに 2 回の更新。
 
 | 列 | 型 | NULL | 説明 |
@@ -185,14 +185,14 @@ erDiagram
 | `pages_today` | `integer` | NOT NULL | `default` は 1 万まで |
 
 - `CHECK (lane <> 'default' OR (slot_no = 0 AND interval_ms >= 1000))`。
-- 取るのは 1 つの `UPDATE`。`enabled`、`next_allowed_at`、`lease_until`、`paused_until`、`pages_today` を全部確かめる。時刻は DB の時計を使う。
+- 取るのは 1 つの `UPDATE`。`enabled`、`next_allowed_at`、`lease_until`、`paused_until`、`pages_today` をすべて確認する。時刻は DB の時計を使う。
 - `default` の行に、テナントの ID も URL も書かない。
 
 ### 2.6 `crawl_host_turns`
 
 どのテナントの番か。最後に順番が来た時刻が最も古いテナントを選ぶ。
 
-- 書く者：`job-service`。見える範囲：テナント。区分 M。
+- 書き込み元：`job-service`。見える範囲：テナント。区分 M。
 - 保持：使わなくなって 7 日。S1 の量：数万行。
 
 | 列 | 型 | NULL | 説明 |
@@ -204,20 +204,20 @@ erDiagram
 | `day` | `date` | NOT NULL | |
 | `pages_today` | `integer` | NOT NULL | 5,000 まで |
 
-- 順番を選ぶ役だけが、`next_tenant_for_host(host)` でテナントをまたいで読む。テナントには、自分の待ちの見込みだけを 5 分の単位で見せる。
+- 順番を選ぶ役だけが、`next_tenant_for_host(host)` でテナントをまたいで読む。テナントには、自分の待ちの見込みだけを 5 分の単位で表示する。
 
 ### 2.7 `robots_cache`
 
-robots.txt の写し。オリジンごと（[ADR-0075](../../decisions/0075-robots-interpretation-and-usage-preferences.md)）。
+robots.txt のコピー。オリジンごと（[ADR-0075](../../decisions/0075-robots-interpretation-and-usage-preferences.md)）。
 
-- 書く者：`job-service`（取るのは DB の権限のない `robots-fetcher`）。見える範囲：運用。区分 U。
+- 書き込み元：`job-service`（取るのは DB の権限のない `robots-fetcher`）。見える範囲：運用。区分 U。
 - 保持：期限から 7 日。S1 の量：約 15 万行（仮定）。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
-| `origin` | `text` | NOT NULL | 主キー。方式、ホスト、口 |
+| `origin` | `text` | NOT NULL | 主キー。方式、ホスト、ポート |
 | `fetched_at` | `timestamptz` | NOT NULL | |
-| `expires_at` | `timestamptz` | NOT NULL | 1〜24 時間。24 時間を過ぎた写しは使わない |
+| `expires_at` | `timestamptz` | NOT NULL | 1〜24 時間。24 時間を過ぎたコピーは使わない |
 | `result` | `text` | NOT NULL | `rules`・`no_rules`・`disallow_all` |
 | `reason` | `text` | NULL | DT-CRL-001 の行 |
 | `rules` | `jsonb` | NULL | 1 万行まで。元の文は持たない |
@@ -226,9 +226,9 @@ robots.txt の写し。オリジンごと（[ADR-0075](../../decisions/0075-robo
 
 ### 2.8 `site_verifications`
 
-所有の確かめ（[ADR-0077](../../decisions/0077-site-ownership-and-owner-lane.md)）。
+所有の確認（[ADR-0077](../../decisions/0077-site-ownership-and-owner-lane.md)）。
 
-- 書く者：`job-service`。見える範囲：テナント。区分 C。
+- 書き込み元：`job-service`。見える範囲：テナント。区分 C。
 - 保持：外してから 90 日。S1 の量：約 1,000 行。
 
 | 列 | 型 | NULL | 説明 |
@@ -236,8 +236,8 @@ robots.txt の写し。オリジンごと（[ADR-0075](../../decisions/0075-robo
 | `tenant_id` | `uuid` | NOT NULL | 主キー |
 | `host` | `text` | NOT NULL | 主キー |
 | `method` | `text` | NOT NULL | `dns`・`file` |
-| `token` | `text` | NOT NULL | 128 ビットの乱数。公開の場所に置く値なので秘密ではない |
-| `covers_subdomains` | `boolean` | NOT NULL | 登録可能なドメインを DNS で確かめたときだけ真 |
+| `token` | `text` | NOT NULL | 128 ビットの乱数。公開の場所に置く値なのでシークレットではない |
+| `covers_subdomains` | `boolean` | NOT NULL | 登録可能なドメインを DNS で確認したときだけ真 |
 | `status` | `text` | NOT NULL | `pending`・`verified`・`failed`・`expired` |
-| `verified_at`・`last_checked_at` | `timestamptz` | NULL | 24 時間ごとに確かめ直す |
+| `verified_at`・`last_checked_at` | `timestamptz` | NULL | 24 時間ごとに確認し直す |
 | `failures` | `smallint` | NOT NULL | 2 で所有者の列を閉じる |

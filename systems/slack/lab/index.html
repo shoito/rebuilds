@@ -125,7 +125,7 @@ ul.plain { padding-left: 1.3em; }
       <svg aria-hidden="true"></svg>
     </div>
     <fieldset class="drops" hidden>
-      <legend>配る係が、1 通だけ配り損ねたら</legend>
+      <legend>配信サーバーが 1 通だけ送り損ねたら</legend>
       <div></div>
     </fieldset>
     <p class="verdict" id="verdict" role="status"></p>
@@ -135,24 +135,24 @@ ul.plain { padding-left: 1.3em; }
     </div>
     <p class="why" id="why" hidden></p>
     <div class="actions">
-      <button id="sweep">全部の位置を試す</button>
+      <button id="sweep">すべての位置を試す</button>
       <button id="next"></button>
     </div>
-    <noscript><p>図と計算を動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#gap">Slack の設計の資料</a>で読めます。</p></noscript>
+    <noscript><p>図と計算を動かすには JavaScript が必要です。答えだけなら、<a href="../docs/primer/index.html#gap">Slack の設計の資料</a>で読めます。</p></noscript>
   </section>
 
   <section>
     <h2>工夫を足すと、失敗する場所が減る</h2>
-    <p>帯は、上の図のトンネルの位置です。赤い所に来ると、待ち合わせは失敗します。</p>
+    <p>帯は、上の図のトンネルの位置を表します。トンネルが赤い所に来ると、待ち合わせは失敗します。</p>
     <ol class="rows" id="rows"></ol>
-    <p class="found"><strong>工夫 2 は、この題材の設計の文書に書いてあった手順です</strong>（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">realtime.md の 3.1 節</a>）。文書を見直しても、細い赤い帯が残っていることに気づけませんでした。設計の芯を約 90 行のプログラムに書き直すと、すぐに見つかりました。工夫 3 と 4 は直し方の候補です。設計の文書は 2026 年 12 月 23 日に直し、つながっている間も 60 秒ごとに番号を比べることにしました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">6 節</a>）。見つけた穴と直し方は、<a href="https://github.com/shoito/rebuilds/blob/main/docs/open-decisions.md">未決の一覧</a>に残しています。</p>
+    <p class="found"><strong>工夫 2 は、この題材の設計文書に書いてあった手順です</strong>（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">realtime.md の 3.1 節</a>）。文書を見直しても、細い赤い帯が残っていることに気づけませんでした。設計の中心部分を約 90 行のプログラムに書き直すと、すぐに見つかりました。工夫 3 と 4 は直し方の候補です。設計文書は 2026 年 12 月 23 日に直し、つながっている間も 60 秒ごとに番号を比べることにしました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">6 節</a>）。見つけた問題と直し方は、<a href="https://github.com/shoito/rebuilds/blob/main/docs/open-decisions.md">未決の一覧</a>に残しています。</p>
   </section>
 
   <section>
-    <h2>起こりうる順番を、全部試す</h2>
-    <p>上の図では、時刻を決めています。実際には、どこで何が遅れるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。投稿は 3 件、障害は 2 回までです。</p>
+    <h2>起こりうる順番を全部試す</h2>
+    <p>上の図では時刻を決めていますが、実際にはどこで何が遅れるか分かりません。そこで、同じ規則のまま、起こりうる順番をすべて試しました。投稿は 3 件、障害は 2 回までです。</p>
     <table class="grid">
-      <thead><tr><th></th><th>回線が<br>切れる</th><th>配り<br>損ねる</th><th>2 回<br>届く</th><th>全部<br>まぜる</th></tr></thead>
+      <thead><tr><th></th><th>回線が<br>切れる</th><th>送り<br>損ねる</th><th>2 回<br>届く</th><th>全部<br>まぜる</th></tr></thead>
       <tbody id="grid"></tbody>
     </table>
     <p class="small">○ は、どの順番でも最後には画面が記録と同じになったこと、× は、抜けか重複が残る順番があったことを表します。</p>
@@ -163,17 +163,17 @@ ul.plain { padding-left: 1.3em; }
   <section>
     <h2>自分の設計で確かめる 3 つのこと</h2>
     <ul class="plain">
-      <li><strong>届かなかったことに、だれが、いつ気づくか。</strong>「送った」という記録は、届いた証拠になりません。</li>
+      <li><strong>届かなかったことに、だれがいつ気づくか。</strong>「送った」という記録は、届いた証拠になりません。</li>
       <li><strong>最後の 1 件が抜けたら、どうなるか。</strong>次が来れば気づく仕組みは、最後だけを見落とします。</li>
-      <li><strong>その確認は、遅れる写しを見ていないか。</strong>書いた直後に読むなら、正本に聞くか、写しが追いついたかを確かめます。</li>
+      <li><strong>その確認は、遅れて追いつくレプリカを見ていないか。</strong>書いた直後に読むなら、正本に聞くか、レプリカが追いついたかを確かめます。</li>
     </ul>
   </section>
 
   <section id="limits">
     <h2>このプログラムで分からないこと</h2>
     <ul class="plain">
-      <li><strong>どのくらいの頻度で起きるか。</strong>図では、写しの遅れを見えるように引き伸ばしています。</li>
-      <li><strong>速さと費用。</strong>ときどき番号を比べる処理が、何万人もの接続で重すぎないかは、実物で測るしかありません。</li>
+      <li><strong>どのくらいの頻度で起きるか。</strong>図では、レプリカの遅れが見えるように、時間を引き伸ばしています。</li>
+      <li><strong>速さと費用。</strong>ときどき番号を比べる処理が、何万人もの接続で重すぎないかは、実際に動かして測るしかありません。</li>
       <li><strong>ここに書いていない動き。</strong>画面を開き直した時の取り直し、投稿の編集と削除、複数のチャンネル、見てよい人が変わった時は入れていません。</li>
     </ul>
   </section>
@@ -183,13 +183,13 @@ ul.plain { padding-left: 1.3em; }
     <ul class="plain">
       <!-- generated:next -->
       <li>次の問い：<a href="../../stripe/lab/index.html">なぜタイムアウトした決済を失敗と言わないのか</a>（Stripe）</li>
-      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k5">最後の知らせが落ちる</a>、<a href="../../../docs/breaking/index.html#k12">古い写しで決める</a></li>
+      <li>同じ壊れ方を、ほかの題材で見る：<a href="../../../docs/breaking/index.html#k5">最後の通知が届かない</a>、<a href="../../../docs/breaking/index.html#k12">古いコピーを見て決める</a></li>
       <!-- /generated:next -->
-      <li><a href="../docs/primer/index.html">Slack の設計の資料</a>（約 20 分）。検索と権限、通知、未読の数え方まで広げて読めます。</li>
+      <li><a href="../docs/primer/index.html">Slack の設計の資料</a>（約 20 分）。検索と権限、通知、未読数え方まで広げて読めます。</li>
       <li><a href="model.js">このページの規則</a>（約 90 行のプログラム）。</li>
-      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0001-per-channel-sequence.md">番号の振り方</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0002-db-as-source-of-truth-with-outbox.md">正本と配信</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">つなぎ直しの手順</a></li>
+      <li>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0001-per-channel-sequence.md">番号の振り方</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/decisions/0002-db-as-source-of-truth-with-outbox.md">正本と配信</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/realtime.md">つなぎ直しの手順</a></li>
     </ul>
-    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Slack の運営会社とは関係がなく、実際の Slack の作りとも異なります。</p>
+    <p class="small">設計もこのページも、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Slack の運営会社とは関係がなく、実際の Slack の作りとも異なります。</p>
   </section>
 </main>
 <script type="module" src="page.js"></script>

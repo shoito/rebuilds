@@ -12,7 +12,7 @@ rebuilds は当初、「どう設計し、どう作るかを記録し、実際�
 実装に着手して、次のことが分かった。
 
 - CI・ブランチの保護・Projects・デプロイの権限は、リポジトリ単位で設定する。複数の題材のコードが 1 つのリポジトリにあると、題材ごとに異なる設定（AWS のアカウント、ruleset、CODEOWNERS、必須のチェック）が衝突する。
-- 要件とテストの追跡（process.md の「追跡」）、正本と差分の照合（「衝突の防止」）は、`specs/`・`changes/` がコードと同じリポジトリにないと働かない。
+- 要件とテストの追跡（process.md の「追跡」）、正本と差分の照合（「衝突の防止」）は、`specs/`・`changes/` がコードと同じリポジトリにないと動かない。
 - 設計の記録は、題材を横断して読み比べられることに価値がある。
 
 ## Options
@@ -32,12 +32,12 @@ rebuilds は当初、「どう設計し、どう作るかを記録し、実際�
 
 - 2 は、要件とテストの追跡がリポジトリをまたぎ、CI での検査が難しくなる。
 - 3 は、Context に書いた設定の衝突を避けられない。
-- 開発リポジトリは、Organization の下に題材ごとに作る（[ADR-0003](0003-github-projects-for-planning.md)）。開発リポジトリの `README.md` から、rebuilds の設計の文書へリンクする。
+- 開発リポジトリは、Organization の下に題材ごとに作る（[ADR-0003](0003-github-projects-for-planning.md)）。開発リポジトリの `README.md` から、rebuilds の設計文書へリンクする。
 - [ADR-0002](0002-trunk-based-development.md)（ブランチモデル）、[ADR-0003](0003-github-projects-for-planning.md)（Projects）、[ADR-0004](0004-agent-prs-via-github-app.md)（エージェントの PR）は、主に開発リポジトリに適用する。rebuilds 自体も、文書の変更は PR で行う。
 
 ### 開発リポジトリを作るまでの扱い
 
-- Slack の E1 の変更フォルダ（`systems/slack/docs/changes/`）と `specs/` は、開発リポジトリを作るときに、初期のバックログとして移す。それまでは rebuilds に置き、「移す予定のもの」と明記する。
+- Slack の E1 の変更フォルダー（`systems/slack/docs/changes/`）と `specs/` は、開発リポジトリを作るときに、初期のバックログとして移す。それまでは rebuilds に置き、「移す予定のもの」と明記する。
 - 実装に着手していた PR（`ci-pipeline`、`terraform-foundation`）はクローズし、ブランチを残して、開発リポジトリへ移植する。
 
 ## Consequences

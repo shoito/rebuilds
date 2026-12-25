@@ -1,6 +1,6 @@
 # Data model: マッチングエンジンと sequencer
 
-sequencer と書き手のエンジンの持ち主の記録、銘柄の設定、スナップショットの目録、エンジンのビルドと入れ替えの記録。振る舞いは [matching-engine.md](../matching-engine.md)・[infrastructure.md](../infrastructure.md) の 4.3 節・[delivery.md](../delivery.md) の 4.6 節、方針は [ADR-0002](../../decisions/0002-sequencer-and-event-journal.md)・[ADR-0013](../../decisions/0013-instrument-config-versioning.md)・[ADR-0014](../../decisions/0014-output-hash-chain-and-snapshots.md)・[ADR-0015](../../decisions/0015-shadow-engine-failover.md)・[ADR-0072](../../decisions/0072-matching-placement-across-azs.md)・[ADR-0074](../../decisions/0074-engine-swap-in-planned-halt-window.md)。
+sequencer と書き手のエンジンの持ち主の記録、銘柄の設定、スナップショットのマニフェスト、エンジンのビルドと入れ替えの記録。振る舞いは [matching-engine.md](../matching-engine.md)・[infrastructure.md](../infrastructure.md) の 4.3 節・[delivery.md](../delivery.md) の 4.6 節、方針は [ADR-0002](../../decisions/0002-sequencer-and-event-journal.md)・[ADR-0013](../../decisions/0013-instrument-config-versioning.md)・[ADR-0014](../../decisions/0014-output-hash-chain-and-snapshots.md)・[ADR-0015](../../decisions/0015-shadow-engine-failover.md)・[ADR-0072](../../decisions/0072-matching-placement-across-azs.md)・[ADR-0074](../../decisions/0074-engine-swap-in-planned-halt-window.md)。
 
 - 板の正本は MSK の入力の記録で、ここの表は板の状態を持たない（[ADR-0002](../../decisions/0002-sequencer-and-event-journal.md)）。表は core のクラスタにあり、エンジンの部品（`sequencer`・`engine-host`）と `ops-api` が書く。
 - 板を直す経路はない。表の行を書き換えても板は変わらない。銘柄の設定も、`SetConfig` の入力が記録に入って初めて効く。
@@ -56,7 +56,7 @@ erDiagram
     }
 ```
 
-- `engine_snapshots` は S3 のスナップショットの目録である。本体は S3 にあり、読む側は状態のハッシュが出力の記録の `SnapshotMarker` と一致することを確かめてから使う。
+- `engine_snapshots` は S3 のスナップショットのマニフェストである。本体は S3 にあり、読み取り側は状態のハッシュが出力の記録の `SnapshotMarker` と一致することを確認してから使う。
 
 ## 2. 表
 
@@ -74,13 +74,13 @@ erDiagram
 | `renewed_at` | `timestamptz` | NOT NULL | |
 
 - キー：PK `(pair)`。
-- 取り方：`UPDATE … SET owner_task = $me, epoch = epoch + 1, expires_at = now() + '5 s' WHERE pair = $p AND expires_at < now()`（条件つき）。
-- Aurora core のフェイルオーバーの間に更新できなくても、持ち主は MSK に書ける限り続ける。2 つ目の書き手が生まれても、板ごとに 1 つの `transactional.id` の fencing で古い書き手の書き込みは拒まれ、新しい持ち主は fencing の後に記録の末尾を読んでから受け付ける（[ADR-0072](../../decisions/0072-matching-placement-across-azs.md) の 2026-11-15 の注記）。
-- RLS：なし（`sequencer` の役割）。区分：M。保持：置き換え。S1 の量：2 行。
+- 取り方：`UPDATE … SET owner_task = $me, epoch = epoch + 1, expires_at = now() + '5 s' WHERE pair = $p AND expires_at < now()`（条件付き）。
+- Aurora core のフェイルオーバーの間に更新できなくても、持ち主は MSK に書ける限り続ける。2 つ目の書き手が生まれても、板ごとに 1 つの `transactional.id` の fencing で古い書き手の書き込みは拒否され、新しい持ち主は fencing の後に記録の末尾を読んでから受け付ける（[ADR-0072](../../decisions/0072-matching-placement-across-azs.md) の 2026-11-15 の注記）。
+- RLS：なし（`sequencer` のロール）。区分：M。保持：置き換え。S1 の量：2 行。
 
 ### 2.2 `engine_leases`
 
-出力を書く側のエンジン（書き手）の持ち主の記録。写しは期限切れで持ち主になる。定義元：[ADR-0015](../../decisions/0015-shadow-engine-failover.md)、[matching-engine.md](../matching-engine.md) の 4.9 節。
+出力を書き込み側のエンジン（書き手）の持ち主の記録。コピーは期限切れで持ち主になる。定義元：[ADR-0015](../../decisions/0015-shadow-engine-failover.md)、[matching-engine.md](../matching-engine.md) の 4.9 節。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -91,8 +91,8 @@ erDiagram
 | `expires_at` | `timestamptz` | NOT NULL | 期限 5 秒、更新 1 秒。期限を過ぎた書き手は自分で出力を止める |
 
 - キー：PK `(pair, role)`。CHECK：`role = 'writer'`。
-- 手での切り替えも同じ条件つきの更新（`epoch` ＋ 1）で行う（[runbooks/engine-failover.md](../../runbooks/engine-failover.md)）。
-- RLS：なし（`engine-host` の役割、運用の画面の切り替えの操作）。区分：M。保持：置き換え。S1 の量：2 行。
+- 手での切り替えも同じ条件付きの更新（`epoch` ＋ 1）で行う（[runbooks/engine-failover.md](../../runbooks/engine-failover.md)）。
+- RLS：なし（`engine-host` のロール、運用画面の切り替えの操作）。区分：M。保持：置き換え。S1 の量：2 行。
 
 ### 2.3 `instrument_configs`
 
@@ -111,17 +111,17 @@ erDiagram
 
 - キー：PK `(pair, version)`。部分 UK `(pair) WHERE status = 'pending'`（送る前の設定は板ごとに 1 つ）。
 - CHECK：`status IN (...)`。`cardinality(approved_by) >= 2`。`(status = 'applied') = (applied_seq IS NOT NULL)`。
-- `status` は出力の記録の `ConfigApplied`・`ConfigRejected` を読んで書く。エンジンの設定が正本で、この行は写し。
-- RLS：なし（公開の設定。書くのは `ops-api` と状態の更新の部品）。区分：M。保持：消さない（再生に要る）。S1 の量：年に数十行。
+- `status` は出力の記録の `ConfigApplied`・`ConfigRejected` を読んで書く。エンジンの設定が正本で、この行はレプリカ。
+- RLS：なし（公開の設定。書くのは `ops-api` と状態更新の部品）。区分：M。保持：消さない（リプレイに必要）。S1 の量：年に数十行。
 
 ### 2.4 `engine_snapshots`
 
-スナップショットの目録。`seq` が 100,000 の倍数のときと `Halt` のたびに、書き手のエンジンだけが書く。定義元：[ADR-0014](../../decisions/0014-output-hash-chain-and-snapshots.md)、[matching-engine.md](../matching-engine.md) の 4.8 節。
+スナップショットのマニフェスト。`seq` が 100,000 の倍数のときと `Halt` のたびに、書き手のエンジンだけが書く。定義元：[ADR-0014](../../decisions/0014-output-hash-chain-and-snapshots.md)、[matching-engine.md](../matching-engine.md) の 4.8 節。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `pair` | `text` | NOT NULL | |
-| `seq` | `bigint` | NOT NULL | スナップショットの時点の入力の番号 |
+| `seq` | `bigint` | NOT NULL | スナップショットの時点の入力番号 |
 | `epoch` | `bigint` | NOT NULL | |
 | `config_version` | `integer` | NOT NULL | その時点の銘柄の設定 |
 | `build_id` | `bytea` | NOT NULL | 書いたエンジンのビルド |
@@ -131,22 +131,22 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | |
 
 - キー：PK `(pair, seq)`。CHECK：`octet_length(state_hash) = 32`。
-- RLS：なし（`engine-host`）。区分：M。保持：入力の記録の保管と同じ（L4・L7）。日次の再生は前日の始めのスナップショットを使う。S1 の量：板ごとに 1 日 約 45 件（1 日 約 450 万入力 ÷ 10 万）＋ 停止の回数。
+- RLS：なし（`engine-host`）。区分：M。保持：入力記録の保管と同じ（L4・L7）。日次リプレイは前日の始めのスナップショットを使う。S1 の量：板ごとに 1 日 約 45 件（1 日 約 450 万入力 ÷ 10 万）＋ 停止の回数。
 
 ### 2.5 `engine_builds`
 
-再生に使うエンジンのビルド。定義元：[delivery.md](../delivery.md) の 4.4・11 節。
+リプレイに使うエンジンのビルド。定義元：[delivery.md](../delivery.md) の 4.4・11 節。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `build_id` | `bytea` | NOT NULL | バイナリのハッシュ |
 | `kind` | `text` | NOT NULL | `A`・`B`・`C`（入れ替えの種類。delivery の 4.6 節） |
-| `journal_format_version` | `integer` | NOT NULL | 入力と出力の記録の符号化のバージョン（[ADR-0012](../../decisions/0012-engine-io-encoding-and-ticks.md)） |
+| `journal_format_version` | `integer` | NOT NULL | 入力と出力記録の符号化のバージョン（[ADR-0012](../../decisions/0012-engine-io-encoding-and-ticks.md)） |
 | `artifact_ref` | `text` | NOT NULL | 成果物の置き場所 |
 | `sbom_ref` | `text` | NOT NULL | |
 | `created_at` | `timestamptz` | NOT NULL | |
 
-- キー：PK `(build_id)`。RLS：なし（CI の役割が書く）。区分：M。保持：消さない（どの `seq` の範囲をどのビルドで再生するかに要る）。S1 の量：年に数十行。
+- キー：PK `(build_id)`。RLS：なし（CI のロールが書く）。区分：M。保持：消さない（どの `seq` の範囲をどのビルドでリプレイするかに必要）。S1 の量：年に数十行。
 
 ### 2.6 `engine_swaps`
 
@@ -159,7 +159,7 @@ erDiagram
 | `from_build`・`to_build` | `bytea` | NOT NULL | `engine_builds` |
 | `state` | `text` | NOT NULL | `shadow_testing`・`staging_diff`・`scheduled`・`halted_for_swap`・`verifying`・`cancel_only`・`live`・`rolled_back`・`rejected` |
 | `halt_seq` | `bigint` | NULL | 停止の入力の `seq` |
-| `change_seq` | `bigint` | NULL | `engine_build_change` の入力の `seq`。日次の再生はこの `seq` でビルドを切り替える |
+| `change_seq` | `bigint` | NULL | `engine_build_change` の入力の `seq`。日次リプレイはこの `seq` でビルドを切り替える |
 | `halted_at`・`live_at` | `timestamptz` | NULL | |
 | `approved_by` | `uuid[]` | NULL | `cancel_only` → `live` の 2 人 |
 
@@ -168,10 +168,10 @@ erDiagram
 
 ## 3. 段階ごとの変化
 
-- S2：板が 10 になり、EC2 の組に数板を置く。行の数は板の数に比例するだけで、形は変わらない。
-- S3：入力の記録の方式を替えても（[ADR-0002](../../decisions/0002-sequencer-and-event-journal.md) の見直し）、`seq`・`epoch`・要約の形とこの表は変えない。
+- S2：板が 10 になり、EC2 の組に数板を置く。行数は板の数に比例するだけで、形は変わらない。
+- S3：入力記録の方式を替えても（[ADR-0002](../../decisions/0002-sequencer-and-event-journal.md) の見直し）、`seq`・`epoch`・要約の形とこの表は変えない。
 
-## 4. MSK の記録の形
+## 4. MSK の記録の形式
 
 | トピック | 区画 | 中身 | 保持 |
 | --- | --- | --- | --- |

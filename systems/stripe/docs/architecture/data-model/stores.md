@@ -1,4 +1,4 @@
-# Data model: DB 以外の置き場所と本文の形
+# Data model: DB 以外の置き場所と本文の形式
 
 Valkey のキー、S3 の配置、outbox の topic と SQS のメッセージ、Event と Webhook の本文、仕訳の種類と冪等キー。規約は [data-model.md](../data-model.md) の 3 節。
 
@@ -10,13 +10,13 @@ Valkey のキー、S3 の配置、outbox の topic と SQS のメッセージ、
 
 | キー | 型 | TTL | 中身 | 書く・読む |
 | --- | --- | --- | --- | --- |
-| `rl:{acct_<id>:<env>}:<limit>:<subject>` | string（GCRA の TAT） | 制限の窓 | レート制限 L3・L4（[rate-limiting.md](../rate-limiting.md) の 3.2 節） | api の Lua スクリプト |
-| `rl:{acct_<id>:<env>}:conc:<scope>` | sorted set（要求 ID → 期限） | 45 秒の要素 | 同時実行 L5 | api |
+| `rl:{acct_<id>:<env>}:<limit>:<subject>` | string（GCRA の TAT） | 制限のウィンドウ | レート制限 L3・L4（[rate-limiting.md](../rate-limiting.md) の 3.2 節） | api の Lua スクリプト |
+| `rl:{acct_<id>:<env>}:conc:<scope>` | sorted set（リクエスト ID → 期限） | 45 秒の要素 | 同時実行 L5 | api |
 | `rl:{acct_<id>:<env>}:pi_update:<pi_id>` | string（GCRA） | 1 時間 | PaymentIntent の更新の回数 L6 | api |
-| `rl:auth:ip:<ip>`・`rl:auth:email:<sha256(email)>` | string（GCRA） | 窓 | キーの検証の失敗、ログイン・OTP の総当たり L2 | api、dashboard |
-| `fv:{acct_<id>}:<dim>:<hmac(value)>:<outcome>:<gran>:<bucket>` | integer | 窓 ＋ 1 バケット | 速度の集計。`dim` は `fp`・`email`・`ip`、`outcome` は `authorized`・`declined`・`blocked`、`gran` は `m`（1 分 × 60）・`h`（1 時間 × 24）・`d`（1 日 × 7） | 速度の Worker（書く）、Payments（`MGET`） |
+| `rl:auth:ip:<ip>`・`rl:auth:email:<sha256(email)>` | string（GCRA） | ウィンドウ | キーの検証失敗、ログイン・OTP の総当たり L2 | api、dashboard |
+| `fv:{acct_<id>}:<dim>:<hmac(value)>:<outcome>:<gran>:<bucket>` | integer | ウィンドウ ＋ 1 バケット | 速度の集計。`dim` は `fp`・`email`・`ip`、`outcome` は `authorized`・`declined`・`blocked`、`gran` は `m`（1 分 × 60）・`h`（1 時間 × 24）・`d`（1 日 × 7） | 速度の Worker（書く）、Payments（`MGET`） |
 | `fv:{platform}:<dim>:<hmac(value)>:...` | integer | 同上 | 加盟店をまたぐ集計（内部向けの指紋） | 同上。プラットフォームのルールだけが読む |
-| `fv:seen:<evt_id>` | string | 7 日 | 速度の集計の二重の計上の防止 | 速度の Worker |
+| `fv:seen:<evt_id>` | string | 7 日 | 速度の集計の二重計上の防止 | 速度の Worker |
 | `wh:conc:<we_id>` | sorted set | 送信のタイムアウト ＋ 余裕 | エンドポイントごとの同時送信（上限 10） | webhook-sender |
 | `wh:rate:{acct_<id>:<env>}` | string（GCRA） | 1 秒 | アカウントごとの送信の速さ（100 件/秒） | webhook-sender |
 | チャンネル `apikey:invalidate` | pub/sub | — | `{ "key_id": "rak_...", "env": "live" }`。キーの検証のキャッシュ（30 秒）を消す | 期限切れ・ローテーション・ポリシーの変更 → api |
@@ -35,9 +35,9 @@ Valkey のキー、S3 の配置、outbox の topic と SQS のメッセージ、
 
 ## 2. S3
 
-バケットの名前は開発リポジトリで決める。下は役割とキーの形。`env` は `live` / `test`。
+バケット名は開発リポジトリで決める。下は役割とキーの形式。`env` は `live` / `test`。
 
-| バケット（役割） | アカウント | キーの形 | 暗号化 | 保持 |
+| バケット（役割） | アカウント | キーの形式 | 暗号化 | 保持 |
 | --- | --- | --- | --- | --- |
 | files | prod | `<env>/<account_id>/<file_id>` | `files` | Dispute の証拠は 7 年、ロゴは外して 30 日 |
 | kyc | prod | `<account_id>/<person_id or company>/<document_id>` | `kyc` | 取引の終了から 7 年（法務の確認待ち） |
@@ -69,12 +69,12 @@ Valkey のキー、S3 の配置、outbox の topic と SQS のメッセージ、
 | `capture.requested` | `{ charge_id }` | `captures` | `automatic_async` のキャプチャと、終わらないキャプチャの積み直し（冪等キー `capture:{charge_id}`、額は `charges.amount_to_capture`） |
 | `void.requested` | `{ charge_id }` か `{ setup_attempt_id }` | `captures` | オーソリの取り消し（void）と、その積み直し |
 | `refund.send` | `{ refund_id }` | `refunds` | 返金の送信 |
-| `unknown_outcome.inquire` | `{ target_type, target_id, attempt }`（`target_type` は `charge`・`refund`・`setup_attempt`。キャプチャの照会は `capture_no` も） | `unknown-outcome`（遅延つき） | 回復のジョブ |
+| `unknown_outcome.inquire` | `{ target_type, target_id, attempt }`（`target_type` は `charge`・`refund`・`setup_attempt`。キャプチャの照会は `capture_no` も） | `unknown-outcome`（遅延付き） | 回復ジョブ |
 | `vault.card_attached` | `{ payment_method_id, attached }` | `vault-sync` | vault-core への同期 |
 | `vault.publishable_key_synced` | `{ api_key_id, status, expires_at }` | `vault-sync` | 同上 |
 | `search.index` | `{ object_type, object_id }` | `search-index`（E11） | 索引の更新 |
-| `shadow.compare` | `{ flag_name, subject_type, subject_id }` | `shadow` | 影の実行 |
-| `email.send` | `{ template, to_user_ids, params }` | `emails` | 通知のメール（宛先は ID で渡す） |
+| `shadow.compare` | `{ flag_name, subject_type, subject_id }` | `shadow` | シャドー実行 |
+| `email.send` | `{ template, to_user_ids, params }` | `emails` | 通知メール（宛先は ID で渡す） |
 
 ### 3.2 CDE → 本体の `connector-results`
 
@@ -97,12 +97,12 @@ Valkey のキー、S3 の配置、outbox の topic と SQS のメッセージ、
 
 - 受け手は `connector_inbox` に `received_via = 'sqs'` で記録してから反映する。
 
-### 3.3 本体 → CDE（PrivateLink）の要求
+### 3.3 本体 → CDE（PrivateLink）のリクエスト
 
 | API | 本体が渡すもの | 本体が受け取るもの |
 | --- | --- | --- |
 | `bind_card_input` | `card_input`、`account_id`、`pm_`、公開可能キーの ID | `brand`・`bin6`・`last4`・`exp_*`・`funding`・`country`、`fingerprint`（加盟店向け）、`fingerprint_internal` |
-| `get_card` | `pm_`、`account_id` | 表示用の情報 |
+| `get_card` | `pm_`、`account_id` | 表示用情報 |
 | `set_card_attached` | `pm_`、`account_id`、`attached` | なし |
 | `delete_card` | `pm_`、`account_id` | なし |
 | `sync_publishable_key` | 公開可能キーの ID、`account_id`、状態、期限 | なし |
@@ -136,7 +136,7 @@ Valkey のキー、S3 の配置、outbox の topic と SQS のメッセージ、
 POST <endpoint url>
 Content-Type: application/json; charset=utf-8
 User-Agent: <Brand>/1.0 (+https://<domain>/docs/webhooks)
-<Brand>-Signature: t=<UNIX 秒>,v1=<hex(HMAC-SHA256(秘密, "{t}.{本文}"))>[,v1=<旧い秘密の署名>]
+<Brand>-Signature: t=<UNIX 秒>,v1=<hex(HMAC-SHA256(シークレット, "{t}.{本文}"))>[,v1=<旧いシークレットの署名>]
 
 <4.1 節の JSON>
 ```
@@ -145,9 +145,9 @@ User-Agent: <Brand>/1.0 (+https://<domain>/docs/webhooks)
 
 ## 5. 仕訳の種類と冪等キー
 
-仕訳は `ledger_post` だけで書く（[ledger.md](ledger.md) の 2 節）。明細の形（借方を正）と BT は [ledger.md](../ledger.md) の 2.3 節、[payments.md](../payments.md) の 9 節、[disputes.md](../disputes.md) の 5.2 節と同じ。
+仕訳は `ledger_post` だけで書く（[ledger.md](ledger.md) の 2 節）。明細の形式（借方を正）と BT は [ledger.md](../ledger.md) の 2.3 節、[payments.md](../payments.md) の 9 節、[disputes.md](../disputes.md) の 5.2 節と同じ。
 
-### 5.1 仕訳の入力の形
+### 5.1 仕訳の入力形式
 
 ```json
 {

@@ -2,12 +2,12 @@
 
 [data-model.md](../data-model.md) の一部。規約は、そちらの 2 節に従う。振る舞いは [components-and-libraries.md](../components-and-libraries.md) の 7 節（E13）、[plugins.md](../plugins.md)（E14）、[ADR-0023](../../decisions/0023-library-snapshots-imported-into-files.md)、[ADR-0037](../../decisions/0037-plugin-sandbox-quickjs-wasm.md)〜[ADR-0039](../../decisions/0039-plugin-distribution-and-review.md) を正とする。
 
-どちらも MVP の後に作る。表の形は目標の形で、Epic の `spec.md` で確かめてから作る。
+どちらも MVP の後に作る。表の構造は目標の形で、Epic の `spec.md` で確認してから作る。
 
 | 表 | スキーマ | テナント |
 | --- | --- | --- |
 | `libraries`・`library_versions`・`library_assets`・`file_library_links` | `app` | 内（FORCE RLS） |
-| `plugins`・`plugin_versions`・`plugin_reviews`・`plugin_blocklist` | `global` | 外。組織の中のプラグインも `org_id` の列で持つ |
+| `plugins`・`plugin_versions`・`plugin_reviews`・`plugin_blocklist` | `global` | 外。組織内のプラグインも `org_id` の列で持つ |
 | `org_plugin_policies`・`org_plugin_allowlist` | `app` | 内（FORCE RLS） |
 
 ## 1. ER 図
@@ -128,7 +128,7 @@ erDiagram
 
 ## 2. ライブラリ
 
-ライブラリは公開の時点の不変のスナップショットで配り、使う側のファイルに写しを取り込む（ADR-0023）。写しの出どころはプロパティ 69 `library_source`（[document.md](document.md) の 3 節）。ライブラリは組織をまたがない（ゲストは組織のライブラリを使えない）。
+ライブラリは公開時点の不変のスナップショットで配り、使う側のファイルにコピーを取り込む（ADR-0023）。コピーの出どころはプロパティ 69 `library_source`（[document.md](document.md) の 3 節）。ライブラリは組織をまたがない（ゲストは組織のライブラリを使えない）。
 
 ### libraries
 
@@ -171,7 +171,7 @@ erDiagram
 | `org_id`・`library_id` | `uuid` | NO | | |
 | `asset_key` | `text` | NO | | 元のコンポーネントの `publish_key` |
 | `kind` | `text` | NO | | `component`・`component_set`（スタイル・変数は延期） |
-| `name` | `text` | NO | | 公開の時点の名前（ログに書かない） |
+| `name` | `text` | NO | | 公開時点の名前（ログに書かない） |
 | `content_hash` | `bytea` | NO | | blob の SHA-256。前のバージョンと同じなら blob を作らない |
 | `latest_version` | `integer` | NO | | この資産が最後に変わったバージョン |
 | `removed_at` | `timestamptz` | YES | | 公開から外れた |
@@ -194,7 +194,7 @@ erDiagram
 | `enabled_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(org_id, file_id, library_id)`。外部キー：`(org_id, file_id)` → `files ON DELETE CASCADE`、`(org_id, library_id)` → `libraries ON DELETE CASCADE`。
-- 索引：`(org_id, library_id)`（公開のとき、「更新あり」を知らせるファイルを集める）。
+- 索引：`(org_id, library_id)`（公開のとき、「更新あり」を通知するファイルを集める）。
 - Realtime の購読の対象（`fileLibraryUpdates(file_id)`）。
 - S1 の規模：数百万行。
 
@@ -207,7 +207,7 @@ erDiagram
 | `id` | `uuid` | NO | `uuidv7()` | manifest の `id` |
 | `owner_kind` | `text` | NO | | `user`・`org` |
 | `owner_id` | `uuid` | NO | | `user` なら `accounts.id`、`org` なら `orgs.id` |
-| `org_id` | `uuid` | YES | | 組織の中のプラグイン（`visibility = org`）の組織 |
+| `org_id` | `uuid` | YES | | 組織内のプラグイン（`visibility = org`）の組織 |
 | `visibility` | `text` | NO | | `private_dev`・`org`・`public` |
 | `name` | `text` | NO | | |
 | `status` | `text` | NO | `'active'` | `active`・`suspended`・`removed` |
@@ -216,7 +216,7 @@ erDiagram
 - 主キー：`(id)`。
 - CHECK：`(visibility = 'org') = (org_id IS NOT NULL)`、`owner_kind <> 'org' OR owner_id = org_id`。
 - 索引：`(org_id) WHERE visibility = 'org'`、`(visibility, status) WHERE visibility = 'public'`（公開の一覧）、`(owner_kind, owner_id)`。
-- 読み方：`app` ロールが直接読む。組織の中のプラグインは、読む側の組織の `org_id` で絞ることをリポジトリの関数で必ず行う（RLS がないため。lint で `plugins` の直接の問い合わせを禁じる）。
+- 読み方：`app` ロールが直接読む。組織内のプラグインは、読み取り側の組織の `org_id` で絞ることをリポジトリの関数で必ず行う（RLS がないため。lint で `plugins` の直接の問い合わせを禁じる）。
 - S1 の規模：数万行。
 
 ### plugin_versions
@@ -229,7 +229,7 @@ erDiagram
 | `plugin_id` | `uuid` | NO | | |
 | `api_version` | `text` | NO | | プラグイン API の semver |
 | `manifest` | `jsonb` | NO | | manifest の全体 |
-| `bundle_sha256`・`ui_sha256` | `bytea` | NO | | ホストは読み込んだバイト列と照らす |
+| `bundle_sha256`・`ui_sha256` | `bytea` | NO | | ホストは読み込んだバイト列と照合する |
 | `network_access` | `jsonb` | NO | | `allowedDomains` と `reasoning` |
 | `permissions` | `text[]` | NO | `'{}'` | `currentuser`・`activeusers` など |
 | `review_status` | `text` | NO | | `not_required`・`pending`・`approved`・`rejected` |
@@ -237,7 +237,7 @@ erDiagram
 | `published_at` | `timestamptz` | YES | | |
 
 - 主キー：`(id)`。外部キー：`plugin_id` → `plugins`。
-- 索引：`(plugin_id, id DESC)`（最新のバージョン）、`(review_status) WHERE review_status = 'pending'`（審査の待ち）。
+- 索引：`(plugin_id, id DESC)`（最新のバージョン）、`(review_status) WHERE review_status = 'pending'`（審査待ち）。
 - 更新しない（`review_status`・`published_at` を除く）。
 - S1 の規模：数十万行。
 
@@ -270,7 +270,7 @@ erDiagram
 | `lifted_at` | `timestamptz` | YES | | 解除 |
 
 - 主キー：`(id)`。一意：`UNIQUE NULLS NOT DISTINCT (plugin_id, version_id) WHERE lifted_at IS NULL`。
-- 索引：一意索引（ホストの読み込みの前の確かめ）。
+- 索引：一意索引（ホストの読み込みの前の確認）。
 - 同じ操作を `operator_audit_events` に書く。
 
 ### org_plugin_policies
@@ -295,4 +295,4 @@ erDiagram
 | `approved_by` | `uuid` | NO | | |
 | `approved_at` | `timestamptz` | NO | `now()` | |
 
-- 主キー：`(org_id, plugin_id)`。`global.plugins` への外部キーは張らない（data-model.md の 2.3 節）。サービス関数で存在を確かめる。
+- 主キー：`(org_id, plugin_id)`。`global.plugins` への外部キーは張らない（data-model.md の 2.3 節）。サービス関数で存在を確認する。

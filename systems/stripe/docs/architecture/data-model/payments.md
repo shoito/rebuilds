@@ -1,6 +1,6 @@
 # Data model: 決済
 
-PaymentIntent、Charge（確定の試行）、Refund、SetupIntent、コネクタへの要求の記録、コネクタからの通知の受信箱、コネクタの振り分け。振る舞いは [payments.md](../payments.md)、状態遷移は [ADR-0010](../../decisions/0010-payment-intent-state-machine.md)、結果不明は [ADR-0011](../../decisions/0011-connector-abstraction-and-unknown-outcome.md)、受信箱は [ADR-0014](../../decisions/0014-connector-inbox.md) にある。規約は [data-model.md](../data-model.md) の 3 節。
+PaymentIntent、Charge（確定の試行）、Refund、SetupIntent、コネクタへのリクエストの記録、コネクタからの通知の受信箱、コネクタの振り分け。振る舞いは [payments.md](../payments.md)、状態遷移は [ADR-0010](../../decisions/0010-payment-intent-state-machine.md)、結果不明は [ADR-0011](../../decisions/0011-connector-abstraction-and-unknown-outcome.md)、受信箱は [ADR-0014](../../decisions/0014-connector-inbox.md) にある。規約は [data-model.md](../data-model.md) の 3 節。
 
 ## 1. ER 図
 
@@ -146,8 +146,8 @@ erDiagram
 | `cancellation_reason` | `text` | NULL | — | 本家の値 |
 | `canceled_at` | `timestamptz` | NULL | — | |
 | `processing_since` | `timestamptz` | NULL | — | `processing` に入った時刻。24 時間の監視 |
-| `missing_details` | `text[]` | NULL | — | 計画外のリージョンの切り替えの後に照会だけで作り直し、まだ分からない項目の名前（`metadata`・`customer` など）。埋めたものから外し、なくなれば `NULL`（[infrastructure.md](../infrastructure.md) の 5.4 節） |
-| `acquirer_checked_at` | `timestamptz` | NULL | — | 計画外のリージョンの切り替えの後に、アクワイアラと照合した時刻。`ops.last_failover_at` より前か `NULL` なら、変える前に照合する（[payments.md](../payments.md) の 7.7 節） |
+| `missing_details` | `text[]` | NULL | — | 計画外のリージョンの切り替え後に照会だけで作り直し、まだ分からない項目名（`metadata`・`customer` など）。埋めたものから外し、なくなれば `NULL`（[infrastructure.md](../infrastructure.md) の 5.4 節） |
+| `acquirer_checked_at` | `timestamptz` | NULL | — | 計画外のリージョンの切り替え後に、アクワイアラと照合した時刻。`ops.last_failover_at` より前か `NULL` なら、変える前に照合する（[payments.md](../payments.md) の 7.7 節） |
 | `description` | `text` | NULL | — | |
 | `statement_descriptor` | `text` | NULL | — | |
 | `receipt_email` | `text` | NULL | — | PII |
@@ -188,10 +188,10 @@ erDiagram
 | `amount_captured` | `bigint` | NOT NULL | `0` | |
 | `amount_refunded` | `bigint` | NOT NULL | `0` | `failed`・`canceled` を除く返金の合計 |
 | `capture_before` | `timestamptz` | NULL | — | オーソリの有効期限 |
-| `capture_requested_at` | `timestamptz` | NULL | — | キャプチャを始めた時刻。`automatic`・`automatic_async` は承認の反映と同じトランザクション、`manual` は capture の要求で書く |
-| `amount_to_capture` | `bigint` | NULL | — | キャプチャを求めた額。`capture_requested_at` と同じトランザクションで書く。送り直しと結果の反映は、この額で行う（[payments.md](../payments.md) の 5.3 節） |
-| `capture_no` | `smallint` | NOT NULL | `0` | 断られてからキャプチャをやり直した回数。0 でなければ、キャプチャの参照番号の後ろに付ける（[payments.md](../payments.md) の 7.2 節）。送り直しでは増やさない |
-| `void_requested_at` | `timestamptz` | NULL | — | オーソリの取り消し（void）を始めた時刻。`requires_capture` の cancel、期限切れ、不正検知の段 3 の拒否、`automatic` のキャプチャを断られたときに書く |
+| `capture_requested_at` | `timestamptz` | NULL | — | キャプチャを始めた時刻。`automatic`・`automatic_async` は承認の反映と同じトランザクション、`manual` は capture のリクエストで書く |
+| `amount_to_capture` | `bigint` | NULL | — | キャプチャを求めた額。`capture_requested_at` と同じトランザクションで書く。再送と結果の反映は、この額で行う（[payments.md](../payments.md) の 5.3 節） |
+| `capture_no` | `smallint` | NOT NULL | `0` | 拒否されてからキャプチャをやり直した回数。0 でなければ、キャプチャの参照番号の後ろに付ける（[payments.md](../payments.md) の 7.2 節）。再送では増やさない |
+| `void_requested_at` | `timestamptz` | NULL | — | オーソリの取り消し（void）を始めた時刻。`requires_capture` の cancel、期限切れ、不正検知の段 3 の拒否、`automatic` のキャプチャを拒否されたときに書く |
 | `captured_at` | `timestamptz` | NULL | — | 1 回だけ設定する |
 | `balance_transaction_id` | `uuid` | NULL | — | キャプチャの BT |
 | `three_d_secure` | `jsonb` | NULL | — | 結果、流れ（frictionless / challenge）、ECI、バージョン |
@@ -199,7 +199,7 @@ erDiagram
 | `outcome` | `jsonb` | NULL | — | `network_status`・`type`（`authorized`・`issuer_declined`・`blocked`）・`reason`・`risk_level`・`rule` |
 | `failure_code`・`decline_code`・`network_decline_code` | `text` | NULL | — | 正規化した拒否コードと生のコード |
 | `failure_message` | `text` | NULL | — | |
-| `billing_details` | `jsonb` | NULL | — | 試行の時点の写し。PII |
+| `billing_details` | `jsonb` | NULL | — | 試行の時点のスナップショット。PII |
 | `client_ip` | `inet` | NULL | — | 顧客の IP（Dispute の証拠）。PII |
 | `disputed` | `boolean` | NOT NULL | `false` | |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | — | |
@@ -209,7 +209,7 @@ erDiagram
 - 部分一意索引（二重オーソリの防止。[data-model.md](../data-model.md) の 5 節）：
   - `UNIQUE (account_id, payment_intent_id) WHERE internal_status IN ('authorized','captured','partially_refunded','refunded') AND void_requested_at IS NULL` — 取り消しを始めた試行は数えない。数えると、その受理を待つ間に承認された別のカードの結果を書けない（[payments.md](../payments.md) の 3.2 節）
   - `UNIQUE (account_id, payment_intent_id) WHERE internal_status IN ('pending_send','sent','unknown')`
-- 索引：PaymentIntent の試行の一覧は、上の UK を番号の逆順に読む（ID は作成の順に並ばない）。`(connector, acquirer_txn_id)` — 通知の特定（`resolve_by_acquirer_txn`）。`(capture_before) WHERE internal_status = 'authorized'` — オーソリの失効（`sweeper`）。`(updated_at) WHERE internal_status = 'unknown'` — 回復のジョブ。`(updated_at) WHERE internal_status IN ('pending_send','sent')` — 途中で止まった試行。`(updated_at) WHERE internal_status = 'authorized' AND (capture_requested_at IS NOT NULL OR void_requested_at IS NOT NULL)` — 終わらないキャプチャと取り消し（どちらも `sweeper`）。
+- 索引：PaymentIntent の試行の一覧は、上の UK を番号の逆順に読む（ID は作成の順に並ばない）。`(connector, acquirer_txn_id)` — 通知の特定（`resolve_by_acquirer_txn`）。`(capture_before) WHERE internal_status = 'authorized'` — オーソリの失効（`sweeper`）。`(updated_at) WHERE internal_status = 'unknown'` — 回復ジョブ。`(updated_at) WHERE internal_status IN ('pending_send','sent')` — 途中で止まった試行。`(updated_at) WHERE internal_status = 'authorized' AND (capture_requested_at IS NOT NULL OR void_requested_at IS NOT NULL)` — 終わらないキャプチャと取り消し（どちらも `sweeper`）。
 - CHECK：`amount > 0`、`amount_captured <= amount`、`amount_refunded <= amount_captured`、`amount_to_capture BETWEEN 1 AND amount`、`(capture_requested_at IS NULL) = (amount_to_capture IS NULL)`、`capture_requested_at IS NULL OR void_requested_at IS NULL`、`internal_status IN (...)`、`payment_method_id IS NOT NULL OR 'payment_method' = ANY(missing_details)`。`captured_at` は `NULL` 以外への上書きをトリガーで拒否する。
 - 保持：7 年。その後は `billing_details`・`client_ip` を除く。
 - S1 の量：1 日 約 1,000 万行（確定＋再試行）。
@@ -231,19 +231,19 @@ erDiagram
 | `destination_type` | `text` | NOT NULL | — | `card`・`bank_account`（コンビニ・銀行振込の口座への振込）・`customer_cash_balance` |
 | `reason` | `text` | NULL | — | `duplicate`・`fraudulent`・`requested_by_customer`・`expired_uncaptured_charge` |
 | `failure_reason` | `text` | NULL | — | `declined`・`expired_or_canceled_card`・`insufficient_funds`・`lost_or_stolen_card`・`merchant_request`・`charge_for_pending_refund_disputed`・`unknown` |
-| `connector` | `text` | NULL | — | 送った先（カードはオーソリのコネクタ、口座は返金用の銀行） |
+| `connector` | `text` | NULL | — | 送った先（カードはオーソリのコネクタ、口座は返金用銀行） |
 | `connector_reference` | `text` | NULL | — | 返金の参照番号。返金の ID から決め、行を作るときに書く。コネクタへ送らない返金（`customer_cash_balance`）は `NULL` |
 | `balance_transaction_id` | `uuid` | NULL | — | 作成の BT（仕訳を書いた後） |
 | `failure_balance_transaction_id` | `uuid` | NULL | — | 失敗の BT |
 | `balance_hold_until` | `timestamptz` | NULL | — | 残高の不足で保留する期限（既定 30 日） |
 | `instructions_email` | `text` | NULL | — | 口座情報の入力の依頼先。PII |
-| `next_action` | `jsonb` | NULL | — | 口座情報の入力の依頼 |
+| `next_action` | `jsonb` | NULL | — | 口座情報の入力依頼 |
 | `metadata` | `jsonb` | NOT NULL | `'{}'` | |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | — | |
 | `redacted_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(account_id, id)`。UK `(connector, connector_reference)`（両方が NOT NULL のとき）。FK `(account_id, charge_id)` → `charges`、`(account_id, payment_intent_id)` → `payment_intents`。
-- 索引：`(account_id, created_at DESC, id DESC)` — 一覧。PaymentIntent と同じ理由で、時刻で並べる。`(account_id, charge_id)` — 返金の合計。`(account_id, created_at) WHERE internal_status = 'awaiting_balance'` — 残高が増えた後に古い順に確かめ直す。`(updated_at) WHERE status = 'requires_action'` — 45 日の失効（`sweeper`）。`(updated_at) WHERE internal_status IN ('queued','sent','unknown')` — 途中で止まった返金と、結果不明の照会（`sweeper`）。
+- 索引：`(account_id, created_at DESC, id DESC)` — 一覧。PaymentIntent と同じ理由で、時刻で並べる。`(account_id, charge_id)` — 返金の合計。`(account_id, created_at) WHERE internal_status = 'awaiting_balance'` — 残高が増えた後に古い順に確認し直す。`(updated_at) WHERE status = 'requires_action'` — 45 日の失効（`sweeper`）。`(updated_at) WHERE internal_status IN ('queued','sent','unknown')` — 途中で止まった返金と、結果不明の照会（`sweeper`）。
 - CHECK：`amount > 0`、`status IN (...)`、`destination_type IN (...)`。
 - 返金の合計がキャプチャ済みの額を超えないことは、`charges` の行を `FOR UPDATE` で取ってから `charges.amount_refunded` を加算して守る。
 - 保持：7 年。S1 の量：1 日 約 45 万行。
@@ -299,7 +299,7 @@ SetupIntent の確定 1 回ごとの試行。
 
 ### 3.6 `connector_requests`
 
-コネクタへの要求と応答の記録（追記のみ）。結果不明の調査と照合に使う。カード番号を含めない。定義元：[payments.md](../payments.md) の 7.2 節。
+コネクタへのリクエストと応答の記録（追記のみ）。結果不明の調査と照合に使う。カード番号を含めない。定義元：[payments.md](../payments.md) の 7.2 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -314,12 +314,12 @@ SetupIntent の確定 1 回ごとの試行。
 | `responded_at` | `timestamptz` | NULL | — | |
 | `outcome` | `text` | NOT NULL | — | `approved`・`declined`・`failed_before_send`・`unknown`・`found`・`not_found`・`unavailable`・`accepted`・`rejected` |
 | `raw_response_code` | `text` | NULL | — | コネクタの生のコード |
-| `normalized_code` | `text` | NULL | — | 本家に寄せたコード |
+| `normalized_code` | `text` | NULL | — | 本家に合わせたコード |
 | `error_kind` | `text` | NULL | — | `timeout`・`connection_reset`・`http_5xx`・`parse_error`・`breaker_open` など |
 | `duration_ms` | `integer` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | — | |
 
-- キー：PK `(account_id, id, created_at)`（パーティションの鍵を含める）。
+- キー：PK `(account_id, id, created_at)`（パーティションキーを含める）。
 - 索引：`(connector, connector_reference, created_at)` — 参照番号での調査。`(account_id, charge_id, created_at)` — 試行ごとの履歴。
 - CHECK：`num_nonnulls(charge_id, refund_id, setup_attempt_id, dispute_id, payment_intent_id) >= 1`。
 - 更新：追記のみ（`app` に `UPDATE`・`DELETE` を与えない）。
@@ -337,7 +337,7 @@ SetupIntent の確定 1 回ごとの試行。
 | `notification_id` | `text` | NOT NULL | — | 通知の ID。ないコネクタは本文の SHA-256 |
 | `kind` | `text` | NOT NULL | — | `authorization`・`capture`・`refund`・`three_ds`・`konbini_paid`・`konbini_confirmed`・`konbini_paid_canceled`・`konbini_expired`・`bank_transfer_credit`・`refund_transfer`・`dispute`・`early_fraud_warning` |
 | `received_via` | `text` | NOT NULL | — | `webhook`・`file`・`sqs`（CDE の `connector-results`）・`inquiry` |
-| `payload` | `jsonb` | NOT NULL | — | 正規化の前の通知（カード番号を除いたもの） |
+| `payload` | `jsonb` | NOT NULL | — | 正規化前の通知（カード番号を除いたもの） |
 | `source_s3_key` | `text` | NULL | — | ファイルで届いたときの原本 |
 | `status` | `text` | NOT NULL | `'pending'` | `pending`・`held_out_of_order`・`held_unmatched`・`applied`・`ignored`・`escalated` |
 | `attempts` | `smallint` | NOT NULL | `0` | 反映の試行の回数 |
@@ -348,7 +348,7 @@ SetupIntent の確定 1 回ごとの試行。
 | `last_error` | `text` | NULL | — | |
 | `received_at` | `timestamptz` | NOT NULL | — | ID の時刻 |
 
-- キー：PK `(id, received_at)`。**重複の除去**：`(connector, notification_id)` の一意はパーティションをまたいで張れないので、受信口が `pg_advisory_xact_lock(hashtextextended(connector || ':' || notification_id, 0))` を取り、直近 2 か月のパーティションに同じ組がないことを確かめてから挿入する。パーティションの中では `UNIQUE (connector, notification_id, received_at)`。
+- キー：PK `(id, received_at)`。**重複の除去**：`(connector, notification_id)` の一意はパーティションをまたいで張れないので、受信口が `pg_advisory_xact_lock(hashtextextended(connector || ':' || notification_id, 0))` を取り、直近 2 か月のパーティションに同じ組がないことを確認してから挿入する。パーティションの中では `UNIQUE (connector, notification_id, received_at)`。
 - 環境（ADR-0014 の `livemode`）はクラスタで分かれる（[data-model.md](../data-model.md) の 3.4 節）。
 - 索引：`(connector, notification_id)` — 重複の確認。`(status, next_attempt_at) WHERE status IN ('pending','held_out_of_order','held_unmatched')` — 反映と保留のワーカー、24 時間の監視。
 - テナント・RLS：例外。書けるのは受信口と反映のワーカーだけ。
@@ -357,7 +357,7 @@ SetupIntent の確定 1 回ごとの試行。
 
 ### 3.8 `connector_routes`
 
-加盟店ごとの使えるコネクタと優先順。定義元：[payments.md](../payments.md) の 8.2 節。コネクタの能力はコードの表に持ち、DB に置かない。
+加盟店ごとの使えるコネクタと優先順。定義元：[payments.md](../payments.md) の 8.2 節。コネクタの対応機能はコードの表に持ち、DB に置かない。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -366,7 +366,7 @@ SetupIntent の確定 1 回ごとの試行。
 | `payment_method_type` | `text` | NOT NULL | — | `card`・`konbini`・`customer_balance` |
 | `priority` | `smallint` | NOT NULL | — | 小さいほど先 |
 | `enabled` | `boolean` | NOT NULL | `true` | |
-| `merchant_ref` | `text` | NULL | — | コネクタの側の加盟店の番号（アクワイアラの登録の結果） |
+| `merchant_ref` | `text` | NULL | — | コネクタ側の加盟店の番号（アクワイアラの登録結果） |
 | `updated_at` | `timestamptz` | NOT NULL | — | |
 
 - キー：PK `(account_id, payment_method_type, connector)`。UK `(account_id, payment_method_type, priority)`。

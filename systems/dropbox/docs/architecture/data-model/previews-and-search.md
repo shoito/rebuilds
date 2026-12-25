@@ -6,7 +6,7 @@
 
 | 表 | 書く |
 | --- | --- |
-| `preview_entries` | `preview-orchestrator`（`sandbox-results` を受け、HeadObject で大きさと SHA-256 を確かめてから `ready`） |
+| `preview_entries` | `preview-orchestrator`（`sandbox-results` を受け、HeadObject で大きさと SHA-256 を確認してから `ready`） |
 | `extracted_texts` | `preview-orchestrator`（`text-extractor` の結果） |
 | `index_checkpoints` | `indexer` |
 
@@ -64,7 +64,7 @@ erDiagram
     }
 ```
 
-- `index_checkpoints` は、索引の対象の名前空間ごとに 1 行（作成の時に作る）。
+- `index_checkpoints` は、索引の対象の名前空間ごとに 1 行（作成時に作る）。
 
 ## 2. 表
 
@@ -83,7 +83,7 @@ erDiagram
 | `reason` | `text` | NULL | — | `too_large`・`too_many_pixels`・`timeout`・`oom`・`output_too_large`・`bomb`・`unsupported`・`input_mismatch`・`crash` |
 | `attempts` | `smallint` | NOT NULL | `0` | タスクを失ったら 3 回まで |
 | `bytes` | `integer` | NULL | — | 出力の大きさ（4 MiB まで） |
-| `output_sha256` | `bytea` | NULL | — | 出力の SHA-256（オーケストレーターが確かめる） |
+| `output_sha256` | `bytea` | NULL | — | 出力の SHA-256（オーケストレーターが確認する） |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, ns_id, rev_id, kind, renderer_version)`。FK `(tenant_id, ns_id, rev_id)` → `revisions`（`ON DELETE CASCADE`。リビジョンの期限で消える）。
@@ -91,13 +91,13 @@ erDiagram
 - 索引：`(created_at)` — 89 日の掃除（D-27）。`(state, updated_at) WHERE state IN ('queued','rendering')` — 見えない時間（2 分）を過ぎたジョブの作り直し。
 - CHECK：`state IN (…)`、`(state = 'failed') = (reason IS NOT NULL)`、`state <> 'ready' OR (bytes IS NOT NULL AND output_sha256 IS NOT NULL)`、`bytes IS NULL OR bytes <= 4194304`。
 - S3 のキー：`p/<tenant_id>/<rev_id>/<kind>.r<renderer_version>.webp`（[stores.md](stores.md) の 1 節）。
-- RLS：名前空間の表。配信の前に `can(actor, read, rev)` と `revisions.scan_state` を確かめる。
+- RLS：名前空間の表。配信の前に `can(actor, read, rev)` と `revisions.scan_state` を確認する。
 - 保持：作成から 89 日（S3 の 90 日の前。D-27）。リビジョンの期限とテナントの消去でも消す。
 - S1 の量：90 日で 数億行（先に作る 256 px のサムネイルが主。初期見積もり）。
 
 ### 2.2 `extracted_texts`
 
-本文の抽出の結果（チームのプランの名前空間の文書だけ。**`release.fulltext-extraction` の裏、法務の L1**）。定義元：[previews-and-thumbnails.md](../previews-and-thumbnails.md) の 12 節、[search.md](../search.md) の 10 節。
+本文の抽出結果（チームのプランの名前空間の文書だけ。**`release.fulltext-extraction` の裏、法務の L1**）。定義元：[previews-and-thumbnails.md](../previews-and-thumbnails.md) の 12 節、[search.md](../search.md) の 10 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -114,23 +114,23 @@ erDiagram
 - キー：PK `(tenant_id, ns_id, rev_id)`。FK → `revisions`（`ON DELETE CASCADE`）。
 - 索引：`(created_at)` — 89 日の掃除（D-27）。
 - CHECK：`state <> 'ready' OR text_key IS NOT NULL`。
-- 抜粋は、検索の確かめ直しが通った結果だけについて、S3 のテキストから作る。行がなければ抜粋を出さず、抽出をやり直す（持ち越し：[data-model.md](../data-model.md) の 9 節）。
+- 抜粋は、検索の再確認が通った結果だけについて、S3 のテキストから作る。行がなければ抜粋を出さず、抽出をやり直す（持ち越し：[data-model.md](../data-model.md) の 9 節）。
 - RLS：名前空間の表。保持：89 日。S1 の量：数千万行（チームのプランの文書。初期見積もり）。
 
 ### 2.3 `index_checkpoints`
 
-検索の索引の追いつき（[search.md](../search.md) の 6・7 節）。
+検索用索引の追いつき（[search.md](../search.md) の 6・7 節）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `ns_id` | `uuid` | NOT NULL | — | |
-| `names_seq` | `bigint` | NOT NULL | `0` | 名前の索引に当てた番号 |
-| `content_seq` | `bigint` | NOT NULL | `0` | 本文の索引に当てた番号 |
+| `names_seq` | `bigint` | NOT NULL | `0` | 名前の索引に適用した番号 |
+| `content_seq` | `bigint` | NOT NULL | `0` | 本文の索引に適用した番号 |
 | `index_version` | `integer` | NOT NULL | — | `names-v<N>` の `N`（作り直しの間は新旧 2 行を持たず、作り直しの Worker が別に持つ） |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, ns_id)`。
 - 索引：`(updated_at)` — 5 分ごとの掃除で `namespaces.ns_seq` と比べて遅れた名前空間を拾う。
-- CHECK：`names_seq >= 0 AND content_seq >= 0`。トリガーで番号を下げる更新を拒む（作り直しの始まりで 0 に戻すときは `index_version` を同時に上げる）。
+- CHECK：`names_seq >= 0 AND content_seq >= 0`。トリガーで番号を下げる更新を拒否する（作り直しの始まりで 0 に戻すときは `index_version` を同時に上げる）。
 - RLS：名前空間の表（`indexer` は X3 と同じく名前空間を `app.ns_ids` に入れて書く）。S1 の量：約 160 万行。

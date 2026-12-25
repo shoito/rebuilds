@@ -128,14 +128,14 @@ erDiagram
     }
 ```
 
-- `ns_access` の主体（`accounts`・`groups`・`tenants`）への関係は論理の参照（`principal_type` で相手の表が変わる）。DB の外部キーを張らない。
+- `ns_access` の主体（`accounts`・`groups`・`tenants`）への関係は論理参照（`principal_type` で相手の表が変わる）。DB の外部キーを張らない。
 - `namespaces.parent_ns_id` は継承の親（`team_folder` の制限したフォルダー。深さ 4）。
 
 ## 2. 表
 
 ### 2.1 `namespaces`
 
-名前空間。共有の単位であり、`ns_seq` とジャーナルの単位（[ADR-0004](../../decisions/0004-tenancy-namespaces-and-rls.md)、[ADR-0005](../../decisions/0005-namespace-journal-and-cursors.md)）。名前を持たない（名前は載せる側のマウントのノード）。定義元：[metadata-and-journal.md](../metadata-and-journal.md) の 13 節、[namespaces-and-sharing.md](../namespaces-and-sharing.md) の 13 節、[api-and-webhooks.md](../api-and-webhooks.md) の 11 節。
+名前空間。共有の単位であり、`ns_seq` とジャーナルの単位（[ADR-0004](../../decisions/0004-tenancy-namespaces-and-rls.md)、[ADR-0005](../../decisions/0005-namespace-journal-and-cursors.md)）。名前を持たない（名前はマウントする側のマウントのノード）。定義元：[metadata-and-journal.md](../metadata-and-journal.md) の 13 節、[namespaces-and-sharing.md](../namespaces-and-sharing.md) の 13 節、[api-and-webhooks.md](../api-and-webhooks.md) の 11 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -147,7 +147,7 @@ erDiagram
 | `floor_seq` | `bigint` | NOT NULL | `0` | 保持の下限の番号。特別な場合だけ上げる（[ADR-0023](../../decisions/0023-tree-listing-snapshot-and-journal-retention.md)） |
 | `owner_principal_type` | `text` | NOT NULL | — | `user`（`user_root`・`shared_folder`）・`team`（`team_space`・`team_folder`） |
 | `owner_principal_id` | `uuid` | NOT NULL | — | `account_id` か `tenant_id` |
-| `logical_bytes` | `bigint` | NOT NULL | `0` | 削除していないファイルの今のリビジョンの大きさの和。commit ごとに差分で直す（[ADR-0026](../../decisions/0026-membership-lifecycle-and-quota.md)） |
+| `logical_bytes` | `bigint` | NOT NULL | `0` | 削除していないファイルの現在のリビジョンの大きさの和。commit ごとに差分で直す（[ADR-0026](../../decisions/0026-membership-lifecycle-and-quota.md)） |
 | `share_state` | `text` | NULL | — | 既存のフォルダーの共有の進み：`preparing`・`ready`・`failed` |
 | `parent_ns_id` | `uuid` | NULL | — | 継承の親（`team_folder` だけ） |
 | `policy` | `jsonb` | NOT NULL | `'{}'` | `{members_can_invite: "editor"|"owner", editors_can_manage: bool}`（`shared_folder`） |
@@ -162,8 +162,8 @@ erDiagram
   - `ns_seq >= floor_seq AND floor_seq >= 0`、`logical_bytes >= 0`
   - `app_folder = (app_id IS NOT NULL)`、`NOT app_folder OR kind = 'shared_folder'`
   - `parent_ns_id IS NULL OR kind = 'team_folder'`
-- トリガー：`ns_seq`・`floor_seq` を下げる更新を拒む。`tenant_id` の変更を拒む。
-- 書く：`committer` だけ（`ns_seq` を振る行のロックがすべての commit の直列化の点）。
+- トリガー：`ns_seq`・`floor_seq` を下げる更新を拒否する。`tenant_id` の変更を拒否する。
+- 書く：`committer` だけ（`ns_seq` を振る行ロックがすべての commit の直列化の点）。
 - RLS：名前空間の表。
 - 保持：テナントの消去まで（共有の解除でも消さない）。
 - S1 の量：約 160 万行（`user_root` 50 万、`shared_folder` 100 万、`team_space` 2,000、`team_folder` 10 万）。
@@ -176,15 +176,15 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `ns_id` | `uuid` | NOT NULL | — | |
 | `tenant_id` | `uuid` | NOT NULL | — | 持ち主のテナント |
-| `kind` | `text` | NOT NULL | — | `namespaces.kind` の写し（D-16） |
-| `parent_ns_id` | `uuid` | NULL | — | 継承の親の写し（D-16） |
+| `kind` | `text` | NOT NULL | — | `namespaces.kind` のコピー（D-16） |
+| `parent_ns_id` | `uuid` | NULL | — | 継承の親のコピー（D-16） |
 | `cluster_id` | `text` | NULL | — | S2：Aurora のクラスタ |
-| `search_cohort` | `text` | NULL | — | S2：検索の索引の集まり（[search.md](../search.md) の 8 節） |
+| `search_cohort` | `text` | NULL | — | S2：検索用索引の集合（[search.md](../search.md) の 8 節） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `ns_id`。
 - 索引：`(tenant_id)` — テナントの名前空間の一覧（消去、検索の経路の `routing`）。
-- 書く：名前空間の作成と同じトランザクション（S1）。S2 では作成の後に冪等に写す。
+- 書く：名前空間の作成と同じトランザクション（S1）。S2 では作成後に冪等にコピーする。
 - S1 の量：約 160 万行。
 
 ### 2.3 `ns_grants`
@@ -205,7 +205,7 @@ erDiagram
 
 - キー：PK `(tenant_id, ns_id, principal_type, principal_id)`。FK `(tenant_id, ns_id)` → `namespaces`。
 - 一意：`UNIQUE (ns_id) WHERE role = 'owner'`（`owner` は 1 つ）。
-- 索引：`(tenant_id, ns_id, principal_type) WHERE disabled_reason IS NULL` — メンバーの一覧、上限（直接の利用者 5,000、グループ 500）の数え。
+- 索引：`(tenant_id, ns_id, principal_type) WHERE disabled_reason IS NULL` — メンバーの一覧、上限（直接の利用者 5,000、グループ 500）のカウント。
 - CHECK：`principal_type IN (…)`、`role IN (…)`、`disabled_reason IS NULL OR disabled_reason IN ('external_policy','owner_removed')`。
 - 書く：`access`。同じトランザクションで `ns_access` を直し、関わる主体の `access_version` を上げる。
 - RLS：名前空間の表。
@@ -214,7 +214,7 @@ erDiagram
 
 ### 2.4 `ns_access`
 
-主体 → 名前空間、役割、持ち主のテナント。`ns_grants` の写しで、RLS の外（[ADR-0004](../../decisions/0004-tenancy-namespaces-and-rls.md)）。利用者ごとに展開しない（グループ 1 つは 1 行）。
+主体 → 名前空間、役割、持ち主のテナント。`ns_grants` のコピーで、RLS の外（[ADR-0004](../../decisions/0004-tenancy-namespaces-and-rls.md)）。利用者ごとに展開しない（グループ 1 つは 1 行）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -222,15 +222,15 @@ erDiagram
 | `principal_id` | `uuid` | NOT NULL | — | |
 | `ns_id` | `uuid` | NOT NULL | — | |
 | `role` | `text` | NOT NULL | — | |
-| `owner_tenant_id` | `uuid` | NOT NULL | — | 名前空間の持ち主のテナント（チームの外の判定） |
+| `owner_tenant_id` | `uuid` | NOT NULL | — | 名前空間の持ち主のテナント（チーム外の判定） |
 | `inherit` | `boolean` | NOT NULL | — | |
 | `disabled_reason` | `text` | NULL | — | |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(principal_type, principal_id, ns_id)`。
-- 索引：`(ns_id)` — 名前空間を読める主体（Webhook の扇、方針の変更での無効化）。
-- 書く：`access` だけ。`ns_grants` と同じトランザクション（S2 ではディレクトリのクラスタへ冪等に写し、作り直しの照合を毎日行う）。
-- 読み出し：`packages/access` が主体の集合（利用者、属するグループ、チーム）で引き、継承・役割の最大・外への上限・端末の状態を当てて `{ns_id → role}` を作る。結果は Valkey の `acc:<account_id>:<access_version>`（10 分）。
+- 索引：`(ns_id)` — 名前空間を読める主体（Webhook の扇、方針変更での無効化）。
+- 書く：`access` だけ。`ns_grants` と同じトランザクション（S2 ではディレクトリのクラスタへ冪等にコピーし、作り直しの照合を毎日行う）。
+- 読み出し：`packages/access` が主体の集合（利用者、属するグループ、チーム）で引き、継承・役割の最大・外への上限・端末の状態を適用して `{ns_id → role}` を作る。結果は Valkey の `acc:<account_id>:<access_version>`（10 分）。
 - S1 の量：約 400 万行。
 
 ### 2.5 `ns_invites`
@@ -269,11 +269,11 @@ WHERE kind = 'mount';
 ```
 
 - `nodes` の RLS がそのまま効く。索引は `nodes` の `(mount_ns_id) WHERE kind = 'mount'`（[nodes-and-revisions.md](nodes-and-revisions.md) の 2.1 節）。
-- パスの解決で載せた名前空間へ移るとき、利用者の木を組み立てるときに引く。
+- パスの解決でマウントした名前空間へ移るとき、利用者のツリーを組み立てるときに引く。
 
 ### 2.7 `membership_copy_jobs`
 
-外された・抜けたメンバーへの写しの作業（[ADR-0026](../../decisions/0026-membership-lifecycle-and-quota.md)、[namespaces-and-sharing.md](../namespaces-and-sharing.md) の 7.2・9 節）。写しそのものは名前空間をまたぐコピーのバッチ（`ns_batches`）で行う。
+外された・抜けたメンバーへのコピーの作業（[ADR-0026](../../decisions/0026-membership-lifecycle-and-quota.md)、[namespaces-and-sharing.md](../namespaces-and-sharing.md) の 7.2・9 節）。コピーそのものは名前空間をまたぐコピーのバッチ（`ns_batches`）で行う。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -281,8 +281,8 @@ WHERE kind = 'mount';
 | `job_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `kind` | `text` | NOT NULL | — | `leave_copy`・`remove_copy`・`unshare_copy`・`transfer_copy` |
 | `src_ns_id` | `uuid` | NOT NULL | — | |
-| `at_seq` | `bigint` | NOT NULL | — | 外した時点の `ns_seq`（その時点の木を写す） |
-| `dst_account_id` | `uuid` | NOT NULL | — | 写し先の人（写し先はその人のルート） |
+| `at_seq` | `bigint` | NOT NULL | — | 外した時点の `ns_seq`（その時点のツリーをコピーする） |
+| `dst_account_id` | `uuid` | NOT NULL | — | コピー先の人（コピー先はその人のルート） |
 | `allowed_by` | `uuid` | NOT NULL | — | 許した人（監査ログにも残す） |
 | `batch_id` | `uuid` | NULL | — | 始めたバッチ |
 | `state` | `text` | NOT NULL | `'queued'` | `queued`・`running`・`done`・`failed` |

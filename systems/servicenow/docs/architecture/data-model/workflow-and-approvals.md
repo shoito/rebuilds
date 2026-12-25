@@ -164,7 +164,7 @@ erDiagram
 | `kind` | `text` | NOT NULL | — | `flow`・`subflow` |
 | `draft` | `jsonb` | NULL | — | 編集中の文書（`FlowDocument`） |
 | `active_version_id` | `uuid` | NULL | — | 動かすバージョン（→ `flow_version`） |
-| `trigger_kind` | `text` | NULL | — | 有効なバージョンから写す：`record_created`・`record_updated`・`record_created_or_updated`・`schedule`・`manual`・`api`・`subflow`・`catalog_fulfillment` |
+| `trigger_kind` | `text` | NULL | — | 有効なバージョンからコピーする：`record_created`・`record_updated`・`record_created_or_updated`・`schedule`・`manual`・`api`・`subflow`・`catalog_fulfillment` |
 | `trigger_table_id` | `uuid` | NULL | — | レコードのトリガーの対象のクラス（祖先を含めて照合する） |
 | `run_as` | `text` | NOT NULL | `'flow_owner_role'` | `flow_owner_role`・`system_declared`（`tenant_admin` と `acl_admin` の両方の承認） |
 | `owner_role_id` | `uuid` | NULL | — | → `role` |
@@ -172,7 +172,7 @@ erDiagram
 | メタデータの共通の列 | | | | |
 
 - キー：PK `(id)`。UK `NULLS NOT DISTINCT (tenant_id, stable_key)`。UK `(tenant_id, id)`。FK `active_version_id` → `flow_version(id)`、`owner_role_id` → `role(id)`（`check_shared_ref()`）。
-- 索引：`(tenant_id, trigger_table_id) WHERE active AND trigger_kind LIKE 'record%'` — 保存のトランザクションの中のトリガーの評価（コンパイルしてキャッシュする元）。
+- 索引：`(tenant_id, trigger_table_id) WHERE active AND trigger_kind LIKE 'record%'` — 保存のトランザクション内のトリガーの評価（コンパイルしてキャッシュする元）。
 - CHECK：テーブルごとの有効なトリガー 50 まではアプリで数える。
 - 保持：メタデータ。S1 の量：組み込み 7 行、テナントの行は全体で数万行。
 
@@ -186,7 +186,7 @@ erDiagram
 | `tenant_id` | `uuid` | NULL | — | |
 | `flow_def_id` | `uuid` | NOT NULL | — | |
 | `version_no` | `integer` | NOT NULL | — | 1, 2, 3 … |
-| `document` | `jsonb` | NOT NULL | — | 公開の時の `FlowDocument`（ノード 200 まで） |
+| `document` | `jsonb` | NOT NULL | — | 公開時の `FlowDocument`（ノード 200 まで） |
 | `compiled` | `jsonb` | NOT NULL | — | コンパイル済みの形。サブフローの呼び出しは `flow_version_id` を固定して書き込む |
 | `content_hash` | `bytea` | NOT NULL | — | |
 | `engine_schema` | `integer` | NOT NULL | — | DSL の意味のバージョン |
@@ -207,7 +207,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `flow_version_id` | `uuid` | NOT NULL | — | 開始の時のバージョンに固定（→ `flow_version`。組み込みは NULL の行） |
+| `flow_version_id` | `uuid` | NOT NULL | — | 開始時のバージョンに固定（→ `flow_version`。組み込みは NULL の行） |
 | `state` | `text` | NOT NULL | `'pending'` | `pending`・`running`・`waiting`・`completed`・`failed`・`cancelled` |
 | `version` | `bigint` | NOT NULL | `1` | タイマーの `target_version` と比べる |
 | `trigger_table_id`・`trigger_record_id` | `uuid` | NULL | — | レコードのトリガーのとき |
@@ -218,37 +218,37 @@ erDiagram
 | `cursor` | `jsonb` | NOT NULL | — | 次に動かすノードと `for_each` の位置 |
 | `cause_depth` | `smallint` | NOT NULL | `0` | 原因の連鎖の深さ（5 まで） |
 | `cause_chain` | `uuid[]` | NOT NULL | `'{}'` | 原因のフローの ID |
-| `run_as` | `text` | NOT NULL | — | 開始の時の `flow_def.run_as` の写し |
+| `run_as` | `text` | NOT NULL | — | 開始時の `flow_def.run_as` のコピー |
 | `steps_executed` | `integer` | NOT NULL | `0` | 5,000 まで（`step_limit`） |
 | `started_at` | `timestamptz` | NOT NULL | `now()` | |
 | `ended_at` | `timestamptz` | NULL | — | |
 | `error` | `jsonb` | NULL | — | |
 
 - キー：PK `(tenant_id, id)`。FK `flow_version_id` → `flow_version(id)`（`check_shared_ref()`）、`(tenant_id, parent_run_id)` → `flow_run`。
-- 索引：`(tenant_id, trigger_record_id) WHERE state IN ('pending','running','waiting')` — レコードの削除・取り消しでの実行の取り消し。`(tenant_id, flow_version_id) WHERE state IN (...)` — バージョンの削除の可否、一括の取り消し。`(tenant_id, parent_run_id)` — 子の実行の取り消し。`(tenant_id, state, started_at) WHERE state IN (...)` — 止まった実行の回収（INV-FLOW-001。毎分）と、テナントの終わっていない実行の数（50 万まで）。`(ended_at) WHERE ended_at IS NOT NULL` — 90 日の削除のジョブ。
+- 索引：`(tenant_id, trigger_record_id) WHERE state IN ('pending','running','waiting')` — レコードの削除・取り消しでの実行の取り消し。`(tenant_id, flow_version_id) WHERE state IN (...)` — バージョン削除の可否、一括の取り消し。`(tenant_id, parent_run_id)` — 子の実行の取り消し。`(tenant_id, state, started_at) WHERE state IN (...)` — 止まった実行の回収（INV-FLOW-001。毎分）と、テナントの終わっていない実行数（50 万まで）。`(ended_at) WHERE ended_at IS NOT NULL` — 90 日の削除ジョブ。
 - CHECK：`state IN (...)`、`(state IN ('completed','failed','cancelled')) = (ended_at IS NOT NULL)`、`cause_depth <= 5`。
-- 保持：完了の後 90 日（長く続く実行は終わるまで）。S1 の量：動いている約 100 万行、90 日分で約 2,000 万行。
+- 保持：完了後 90 日（長く続く実行は終わるまで）。S1 の量：動いている約 100 万行、90 日分で約 2,000 万行。
 
 ### 3.2 `flow_step`
 
-ノードの実行の記録。定義元：同じ文書の 5.1 節。
+ノードの実行記録。定義元：同じ文書の 5.1 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `run_id` | `uuid` | NOT NULL | — | |
 | `seq` | `integer` | NOT NULL | — | 実行の中の順 |
-| `started_at` | `timestamptz` | NOT NULL | `now()` | パーティションのキー（月） |
+| `started_at` | `timestamptz` | NOT NULL | `now()` | パーティションキー（月） |
 | `node_id` | `text` | NOT NULL | — | |
-| `iteration` | `integer` | NOT NULL | `0` | ノードの実行の回（冪等のキーの一部） |
+| `iteration` | `integer` | NOT NULL | `0` | ノードの実行の回（冪等キーの一部） |
 | `state` | `text` | NOT NULL | — | `completed`・`waiting`・`failed`・`skipped` |
 | `outputs` | `jsonb` | NULL | — | |
 | `attempt` | `smallint` | NOT NULL | `1` | |
 | `ended_at` | `timestamptz` | NULL | — | |
 | `error` | `jsonb` | NULL | — | |
 
-- キー：PK `(tenant_id, run_id, seq, started_at)`。`run_id` に外部キーを張らない（パーティションの表から親の削除を追わない。親の削除のジョブが同じ範囲を消す）。
-- 索引：`(tenant_id, run_id, seq)` — 実行の画面の時系列。
+- キー：PK `(tenant_id, run_id, seq, started_at)`。`run_id` に外部キーを張らない（パーティション表から親の削除を追わない。親の削除ジョブが同じ範囲を消す）。
+- 索引：`(tenant_id, run_id, seq)` — 実行画面の時系列。
 - パーティション：`started_at` の月。保持：90 日（パーティションを `DROP`。長い実行の古いステップも消える）。S1 の量：1 日 約 300 万行。
 
 ### 3.3 `flow_wait`
@@ -265,7 +265,7 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, run_id, node_id)`。FK `(tenant_id, run_id)` → `flow_run`（`ON DELETE CASCADE`）。
-- 索引：`(tenant_id, record_id)` — 保存の時の照合。
+- 索引：`(tenant_id, record_id)` — 保存時の照合。
 - 保持：待ちが解けたら同じトランザクションで消す。S1 の量：同時に数十万行。
 
 ### 3.4 `bulk_job`
@@ -289,7 +289,7 @@ erDiagram
 
 - キー：PK `(tenant_id, id)`。FK `(tenant_id, run_id)` → `flow_run`、`(tenant_id, import_run_id)` → `import_run`。
 - 索引：`(tenant_id, state) WHERE state IN ('pending','running')`。
-- 保持：完了の後 90 日。S1 の量：1 日 数万行。
+- 保持：完了後 90 日。S1 の量：1 日 数万行。
 
 ## 4. `timer`
 
@@ -300,11 +300,11 @@ erDiagram
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `shard` | `smallint` | NOT NULL | — | `hash(tenant_id, target_id) mod 64` |
-| `due_at` | `timestamptz` | NOT NULL | — | 絶対の時刻（テナントの移動でもそのまま写す） |
+| `due_at` | `timestamptz` | NOT NULL | — | 絶対の時刻（テナントの移動でもそのままコピーする） |
 | `priority` | `smallint` | NOT NULL | — | 0（高）〜3。種類から決まる（下の表） |
 | `kind` | `text` | NOT NULL | — | 下の表 |
 | `target_id` | `uuid` | NOT NULL | — | 実行・承認のまとまり・計時の行・呼び出し・一括の処理 |
-| `target_version` | `bigint` | NOT NULL | — | 作成の時の対象の `version`。違えば消すだけ |
+| `target_version` | `bigint` | NOT NULL | — | 作成時の対象の `version`。違えば消すだけ |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 | `kind` | `priority` | `target_id` |
@@ -312,14 +312,14 @@ erDiagram
 | `sla_warning`、`sla_breach` | 0 | `sla_clock` |
 | `page_escalation` | 0 | `page` |
 | `approval_due` | 1 | `approval_set` |
-| `run_step`（承認の決着の後）、`wait_timeout` | 1 | `flow_run` |
+| `run_step`（承認の決着後）、`wait_timeout` | 1 | `flow_run` |
 | `run_step`（そのほか）、`schedule_trigger` | 2 | `flow_run`・`flow_def` |
 | `bulk_step` | 3 | `bulk_job` |
 
 - キー：PK `(tenant_id, id)`。
-- 索引：`(shard, due_at) INCLUDE (priority, tenant_id)` — `claim_due_timers` の候補の窓（2,000 件）。`(tenant_id, target_id)` — 対象の遷移での消し込み（一時停止・取り消し・受け付け）。
+- 索引：`(shard, due_at) INCLUDE (priority, tenant_id)` — `claim_due_timers` の候補のウィンドウ（2,000 件）。`(tenant_id, target_id)` — 対象の遷移での消し込み（一時停止・取り消し・受け付け）。
 - CHECK：`shard BETWEEN 0 AND 63`、`priority BETWEEN 0 AND 3`、`kind` と `priority` の組が上の表のとおり。
-- 種類を足すときは、この表、[workflow-engine.md](../workflow-engine.md) の 8.2 節、観測のヒストグラムのラベルを同じ PR で足す。
+- 種類を追加するときは、この表、[workflow-engine.md](../workflow-engine.md) の 8.2 節、観測のヒストグラムのラベルを同じ PR で追加する。
 - 保持：発火で消える。S1 の量：同時に約 800 万行（[capacity.md](../capacity.md) の 1.4 節）、行が短命で更新が多いので `fillfactor` と autovacuum の値を E4 で調整する。
 
 ## 5. 承認
@@ -335,7 +335,7 @@ erDiagram
 | `run_id` | `uuid` | NOT NULL | — | |
 | `node_id` | `text` | NOT NULL | — | |
 | `iteration` | `integer` | NOT NULL | `0` | |
-| `target_table_id`・`target_record_id` | `uuid` | NOT NULL | — | 承認の対象（変更、要求の品目、記事のバージョン、パッケージの適用など） |
+| `target_table_id`・`target_record_id` | `uuid` | NOT NULL | — | 承認の対象（変更、要求アイテム、記事のバージョン、パッケージの適用など） |
 | `rule` | `text` | NOT NULL | — | `any`・`all`・`all_responded_any_approves`・`percent`・`count` |
 | `rule_param` | `integer` | NULL | — | `percent` の p、`count` の k |
 | `reject_rule` | `text` | NULL | — | NULL は規則の既定 |
@@ -344,13 +344,13 @@ erDiagram
 | `due_at` | `timestamptz` | NULL | — | `approval_due` のタイマー |
 | `on_due` | `text` | NOT NULL | `'reject'` | `reject`・`cancel`・`escalate`・`approve` |
 | `escalated` | `boolean` | NOT NULL | `false` | `escalate` は 1 回だけ |
-| `policy_rule_id`・`policy_rule_version` | `uuid`・`bigint` | NULL | — | 変更の承認の方針で使った `change_approval_policy_rule` の行とバージョン（既定なら NULL） |
-| `binding` | `jsonb` | NULL | — | 結び付けの条件（禁止期間の例外：変更の `version` と衝突の内容のハッシュ。記事のバージョン：`content_hash`） |
+| `policy_rule_id`・`policy_rule_version` | `uuid`・`bigint` | NULL | — | 変更の承認方針で使った `change_approval_policy_rule` の行とバージョン（既定なら NULL） |
+| `binding` | `jsonb` | NULL | — | 結び付けの条件（禁止期間の例外：変更の `version` と衝突のコンテンツハッシュ。記事のバージョン：`content_hash`） |
 | `created_at`・`decided_at` | `timestamptz` | | | |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, run_id, node_id, iteration)`（同じノードの二重の依頼を防ぐ）。FK `(tenant_id, run_id)` → `flow_run`、`(tenant_id, policy_rule_id)` → `change_approval_policy_rule`。
-- 索引：`(tenant_id, target_record_id, created_at)` — レコードの承認の履歴（J-SOX の説明、監査の問い合わせ）。
-- CHECK：`on_due <> 'approve' OR 対象のテーブルの requires_explicit_approval が偽`（公開の時の検証 DT-FLOW-001 の 8 行と、作成のトリガーで二重に守る）、`(rule IN ('percent','count')) = (rule_param IS NOT NULL)`、`rule <> 'percent' OR rule_param BETWEEN 1 AND 100`。
+- 索引：`(tenant_id, target_record_id, created_at)` — レコードの承認履歴（J-SOX の説明、監査の問い合わせ）。
+- CHECK：`on_due <> 'approve' OR 対象のテーブルの requires_explicit_approval が偽`（公開時の検証 DT-FLOW-001 の 8 行と、作成のトリガーで二重に守る）、`(rule IN ('percent','count')) = (rule_param IS NOT NULL)`、`rule <> 'percent' OR rule_param BETWEEN 1 AND 100`。
 - 保持：監査と同じ 7 年。パーティションを持たない（保持を過ぎた行は保守のジョブが消す）。S1 の量：1 日 約 5 万行、7 年で約 1.3 億行。
 
 ### 5.2 `approval`
@@ -362,7 +362,7 @@ erDiagram
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `set_id` | `uuid` | NOT NULL | — | |
-| `approver_id` | `uuid` | NOT NULL | — | 依頼の時に決めた人（→ `user`） |
+| `approver_id` | `uuid` | NOT NULL | — | 依頼時に決めた人（→ `user`） |
 | `state` | `text` | NOT NULL | `'requested'` | `requested`・`approved`・`rejected`・`no_longer_required`・`cancelled` |
 | `version` | `bigint` | NOT NULL | `1` | |
 | `answered_by` | `uuid` | NULL | — | 代理のとき代理の人 |
@@ -373,7 +373,7 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, set_id, approver_id) WHERE state <> 'cancelled'`。FK `(tenant_id, set_id)` → `approval_set`、`approver_id`・`answered_by` → `user`、`cab_meeting_id` → `cab_meeting`。
-- 索引：`(tenant_id, approver_id, created_at) WHERE state = 'requested'` — 自分への承認の依頼（ポータル・作業の画面）。
+- 索引：`(tenant_id, approver_id, created_at) WHERE state = 'requested'` — 自分への承認の依頼（ポータル・作業画面）。
 - CHECK：`(state IN ('approved','rejected')) = (answered_at IS NOT NULL)`、`channel <> 'cab_meeting' OR cab_meeting_id IS NOT NULL`。
 - 保持：監査と同じ 7 年。S1 の量：1 日 約 10 万行。
 
@@ -392,7 +392,7 @@ erDiagram
 | `created_at`・`created_by` | | | | |
 
 - キー：PK `(tenant_id, id)`。FK `user_id`・`delegate_id` → `user`。
-- 索引：`(tenant_id, user_id, ends_at)` — 回答の時点の有効な代理。`(tenant_id, delegate_id, ends_at)` — 代理の人の承認の一覧。
+- 索引：`(tenant_id, user_id, ends_at)` — 回答の時点の有効な代理。`(tenant_id, delegate_id, ends_at)` — 代理の人の承認一覧。
 - CHECK：`user_id <> delegate_id`、`starts_at < ends_at`、`scope <@ ARRAY['approvals','requests'] AND cardinality(scope) > 0`。
 - 保持：終わりの後 7 年（承認の証跡の説明に使う）。S1 の量：数万行。
 
@@ -433,7 +433,7 @@ erDiagram
 | `iteration` | `integer` | NOT NULL | — | |
 | `idempotency_key` | `text` | NOT NULL | — | `run_id`・`node_id`・`iteration` から作る（`<Brand>-Idempotency-Key`） |
 | `status_code` | `smallint` | NULL | — | 送れなかったときは NULL |
-| `response_head` | `bytea` | NULL | — | 応答の本文の先頭 64 KB |
+| `response_head` | `bytea` | NULL | — | 応答本文の先頭 64 KB |
 | `attempts` | `smallint` | NOT NULL | `1` | |
 | `outcome` | `text` | NOT NULL | — | `succeeded`・`failed_permanent`・`gave_up`（24 時間） |
 | `received_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -461,7 +461,7 @@ erDiagram
 
 ### 7.3 `webhook_allowlist`
 
-Webhook とフローの呼び出しの宛先の許可の一覧（共有）。定義元：同じ文書の 5.5 節、[api-and-integrations.md](../api-and-integrations.md) の 6.1 節。
+Webhook とフローの呼び出しの宛先の許可リスト（共有）。定義元：同じ文書の 5.5 節、[api-and-integrations.md](../api-and-integrations.md) の 6.1 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -476,13 +476,13 @@ Webhook とフローの呼び出しの宛先の許可の一覧（共有）。定
 
 ## 8. `flow_trigger_suppressed`
 
-抑えたトリガー（連鎖の深さ、同じフローの再起動、実行の数の上限、1 分の作成の上限）。管理者が後から一括で実行を作り直せる。定義元：同じ文書の 4・8.1 節。
+抑えたトリガー（連鎖の深さ、同じフローの再起動、実行数の上限、1 分の作成上限）。管理者が後から一括で実行を作り直せる。定義元：同じ文書の 4・8.1 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `suppressed_at` | `timestamptz` | NOT NULL | `now()` | パーティションのキー（日） |
+| `suppressed_at` | `timestamptz` | NOT NULL | `now()` | パーティションキー（日） |
 | `flow_def_id` | `uuid` | NOT NULL | — | |
 | `reason` | `text` | NOT NULL | — | `cause_depth`・`cause_cycle`・`run_quota`・`rule_suppressed` |
 | `trigger_table_id`・`trigger_record_id` | `uuid` | NULL | — | |
@@ -490,5 +490,5 @@ Webhook とフローの呼び出しの宛先の許可の一覧（共有）。定
 | `recreated_run_id` | `uuid` | NULL | — | 作り直したとき |
 
 - キー：PK `(tenant_id, id, suppressed_at)`。
-- 索引：`(tenant_id, flow_def_id, suppressed_at)` — 管理の画面と作り直し。
+- 索引：`(tenant_id, flow_def_id, suppressed_at)` — 管理画面と作り直し。
 - パーティション：`suppressed_at` の日。保持：30 日（`DROP`）。S1 の量：平常は小さい。暴走のときに 1 テナントで 1 日 数百万行になりうる（日ごとに消せる形にした理由）。

@@ -118,25 +118,25 @@ ul.plain { padding-left: 1.3em; }
     </div>
     <p class="why" id="why" hidden></p>
     <div class="actions">
-      <button id="sweep">全部の位置を試す</button>
+      <button id="sweep">すべての位置を試す</button>
       <button id="next"></button>
     </div>
-    <noscript><p>図と計算を動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#unknown-recovery">Stripe の設計の資料</a>で読めます。</p></noscript>
+    <noscript><p>図と計算を動かすには JavaScript が必要です。答えだけなら、<a href="../docs/primer/index.html#unknown-recovery">Stripe の設計の資料</a>で読めます。</p></noscript>
   </section>
 
   <section>
     <h2>工夫を足すと、失敗する場所が減る</h2>
-    <p>帯は、上の図で動かすものの位置です。赤い所に来ると、画面と明細が食い違います。</p>
+    <p>帯は、上の図で動かすものの位置を表します。赤い所に来ると、画面と明細が食い違います。</p>
     <table class="grid">
       <thead><tr><th></th><th>通信が<br>切れる</th><th>サーバーが<br>止まる</th><th>取り消しを<br>押す</th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
-    <p class="found"><strong>決済の手順の文書に書いてあったのは、工夫 1 まででした。</strong>カード会社への聞き方は、細かく決めてありました。抜けていたのは、だれが聞き始めるかと、送っている間の取り消しです。これまでの見直しでは気づかず、「どの順番で壊れるか」だけを探して読み直して、見つけました。設計の芯を約 90 行のプログラムに書き直して全部の順番を試すと、直しは 2 つとも要ると分かりました。文書は 2026 年 12 月 23 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payments.md">payments.md の 3.1 節・7.6 節</a>）。</p>
+    <p class="found"><strong>決済の手順の文書に書いてあったのは、工夫 1 まででした。</strong>カード会社への聞き方は、細かく決めてありました。抜けていたのは、だれが聞き始めるかと、送っている間の取り消しです。これまでの見直しでは気づかず、「どの順番で壊れるか」だけに絞って読み直した時に見つかりました。設計の中心部分を約 90 行のプログラムに書き直してすべての順番を試すと、どちらの直し方も必要だと分かりました。文書は 2026 年 12 月 23 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payments.md">payments.md の 3.1 節・7.6 節</a>）。</p>
   </section>
 
   <section>
-    <h2>起こりうる順番を、全部試す</h2>
-    <p>上の図では、時刻を決めています。実際には、どこで何が遅れるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。支払いは 2 回、障害も 2 回までです。</p>
+    <h2>起こりうる順番を全部試す</h2>
+    <p>上の図では時刻を決めていますが、実際にはどこで何が遅れるか分かりません。そこで、同じ規則のまま、起こりうる順番をすべて試しました。支払いは 2 回、障害も 2 回までです。</p>
     <table class="grid">
       <thead><tr><th>入れた工夫</th><th>通信が<br>切れる</th><th>サーバーが<br>止まる</th><th>取り消しを<br>押す</th><th>全部<br>まぜる</th></tr></thead>
       <tbody id="grid"></tbody>
@@ -148,11 +148,11 @@ ul.plain { padding-left: 1.3em; }
 
   <section>
     <h2>自分の設計で確かめる 3 つのこと</h2>
-    <p>決済に限りません。外のサービスに、取り返しのつかないことを頼む所なら、どこでも同じです。</p>
+    <p>決済に限らず、取り返しのつかない処理を外部のサービスに頼むときは、同じことが起こります。</p>
     <ul class="plain">
       <li><strong>返事が来ないことを、「失敗」と呼んでいないか。</strong>失敗したのか、分からないのかを分けます。</li>
-      <li><strong>返事を待つ係がいなくなったら、だれが気づくか。</strong>聞き方だけでなく、聞き始める係を決めます。</li>
-      <li><strong>頼んでいる間のことが、記録に書いてあるか。</strong>書いていないと、ほかの操作が割り込みます。</li>
+      <li><strong>返事を待つサーバーが止まったら、だれが気づくか。</strong>聞き方だけでなく、だれが聞き始めるかも決めます。</li>
+      <li><strong>いま頼んでいる最中だと、記録に書いてあるか。</strong>書いていないと、その間にほかの操作が割り込みます。</li>
     </ul>
   </section>
 
@@ -160,8 +160,8 @@ ul.plain { padding-left: 1.3em; }
     <h2>このプログラムで分からないこと</h2>
     <ul class="plain">
       <li><strong>どのくらいの頻度で起きるか。</strong>図では、通信の時間を見えるように引き伸ばしています。</li>
-      <li><strong>カード会社が、本当にこのとおりに答えるか。</strong>聞く窓口がない、答えに時間がかかる、といった接続先もあります。仕様を読み、試験の環境で確かめるしかありません。</li>
-      <li><strong>ここに書いていない動き。</strong>図の 8,000 円は、カード会社が承認して押さえた額です。そのあとの売上の確定、返金、異議の申し立て、コンビニ払いは入れていません。売上の確定を送っている間の取り消しにも、同じ形の穴がありました。設計では、同じ直し方をしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payments.md">payments.md</a> の 5.3 節）。</li>
+      <li><strong>カード会社が、本当にこのとおりに答えるか。</strong>聞く窓口がない、答えに時間がかかる、といった接続先もあります。仕様を読み、テスト環境で確かめるしかありません。</li>
+      <li><strong>ここに書いていない動き。</strong>図の 8,000 円は、カード会社が承認して押さえた額です。そのあとの売上確定、返金、異議の申し立て、コンビニ払いは入れていません。売上確定を送っている間の取り消しにも、同じ形の問題がありました。設計では、同じ直し方をしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payments.md">payments.md</a> の 5.3 節）。</li>
     </ul>
   </section>
 
@@ -170,13 +170,13 @@ ul.plain { padding-left: 1.3em; }
     <ul class="plain">
       <!-- generated:next -->
       <li>次の問い：<a href="../../unix-like/lab/index.html">電源が突然切れても、ファイルはなぜ壊れないのか</a>（UNIX 系 OS）</li>
-      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k4">送ったのに、返事が来ない</a></li>
+      <li>同じ壊れ方を、ほかの題材で見る：<a href="../../../docs/breaking/index.html#k4">送ったのに返事が来ない</a></li>
       <!-- /generated:next -->
       <li><a href="../docs/primer/index.html">Stripe の設計の資料</a>（約 20 分）。台帳、カード番号の守り方、入金まで広げて読めます。</li>
       <li><a href="model.js">このページの規則</a>（約 90 行のプログラム）。</li>
-      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0011-connector-abstraction-and-unknown-outcome.md">結果が分からない決済の決め方</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payments.md">決済の状態と、回復の手順</a></li>
+      <li>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0011-connector-abstraction-and-unknown-outcome.md">結果が分からない決済の決め方</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payments.md">決済の状態と、回復の手順</a></li>
     </ul>
-    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Stripe の運営会社とは関係がなく、実際の Stripe の作りとも異なります。</p>
+    <p class="small">設計もこのページも、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、Stripe の運営会社とは関係がなく、実際の Stripe の作りとも異なります。</p>
   </section>
 </main>
 <script type="module" src="page.js"></script>

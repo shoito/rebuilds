@@ -149,19 +149,19 @@ erDiagram
 | `meeting_number` | `text` | NO | | 11 桁（PMI は 10 桁）。先頭は 1〜9。`allocate_meeting_number` で割り当てる |
 | `type` | `text` | NO | | `instant` / `scheduled` / `recurring` / `recurring_no_fixed_time` / `pmi` |
 | `host_user_id` | `uuid` | NO | | 主催者（作った人か、移された人） |
-| `topic` | `text` | NO | | 題名。200 文字まで。組織の外の人の待合室には既定で出さない |
-| `start_local` | `timestamp` | YES | | 予定の現地の時刻（秒まで、タイムゾーンなし）。`scheduled`・`recurring` だけ |
+| `topic` | `text` | NO | | 題名。200 文字まで。組織外の人の待合室には既定で出さない |
+| `start_local` | `timestamp` | YES | | 予定の現地時刻（秒まで、タイムゾーンなし）。`scheduled`・`recurring` だけ |
 | `timezone` | `text` | YES | | IANA の名前。`start_local` と組 |
 | `duration_min` | `integer` | YES | | 予定の長さ |
 | `recurrence` | `text` | YES | | RRULE の文字列。受ける項目は [scheduling-and-calendar.md](../scheduling-and-calendar.md) の 4.2 節。`UNTIL` は UTC |
-| `join_key_hash` | `bytea` | NO | | 参加の鍵（128 ビット）の SHA-256 |
+| `join_key_hash` | `bytea` | NO | | 参加キー（128 ビット）の SHA-256 |
 | `join_key_rotated_at` | `timestamptz` | NO | `now()` | 主催者が「URL を作り直す」を行った時刻 |
 | `waiting_room` | `boolean` | NO | `true` | 解決した値（会議の階層） |
 | `passcode_ciphertext` | `bytea` | YES | | パスコードの暗号文（主催者と管理者の表示用） |
 | `passcode_hmac` | `bytea` | YES | | `HMAC-SHA256(pepper, meeting_id ‖ passcode)`。照合用 |
 | `passcode_pepper_version` | `smallint` | YES | | `passcode_hmac` の pepper のバージョン |
-| `passcode_set_at` | `timestamptz` | YES | | 今のパスコードを設定した時刻。入る時に、参加のトークンの `join_proof` と比べる（[meeting-security.md](../meeting-security.md) の 3.2 節） |
-| `phone_passcode_ciphertext`、`phone_passcode_hmac` | `bytea` | YES | | 英数字のパスコードの会議の、電話用の数字のパスコード（[telephony.md](../telephony.md) の 4.2 節） |
+| `passcode_set_at` | `timestamptz` | YES | | 現在のパスコードを設定した時刻。入る時に、参加トークンの `join_proof` と比べる（[meeting-security.md](../meeting-security.md) の 3.2 節） |
+| `phone_passcode_ciphertext`、`phone_passcode_hmac` | `bytea` | YES | | 英数字のパスコードの会議の、電話用数字のパスコード（[telephony.md](../telephony.md) の 4.2 節） |
 | `join_before_host` | `boolean` | NO | `false` | 主催者の前に入れる。待合室が無効な会議でだけ真にできる |
 | `bypass` | `jsonb` | NO | `'{}'` | 待合室を省く条件（`org`・`domains`・`invitees`）。解決した値 |
 | `show_topic_in_waiting_room` | `boolean` | NO | `false` | |
@@ -169,7 +169,7 @@ erDiagram
 | `ics_sequence` | `integer` | NO | `0` | iCalendar の `SEQUENCE`。予定を変えるたびに 1 上げる |
 | `version` | `bigint` | NO | `1` | 行を変えるたびに 1 上げる。Webhook の `meeting.*` の `version` |
 | `last_held_at` | `timestamptz` | YES | | 最後の開催の終了。開催の終了で Worker が更新する |
-| `expires_at` | `timestamptz` | YES | | `recurring_no_fixed_time`・`pmi` だけ。`last_held_at`（なければ作成の時刻）＋ 365 日。開催の終了で延ばす |
+| `expires_at` | `timestamptz` | YES | | `recurring_no_fixed_time`・`pmi` だけ。`last_held_at`（なければ作成時刻）＋ 365 日。開催の終了で延ばす |
 | `canceled_at` | `timestamptz` | YES | | 予定の取り消し（カレンダーで予定を消した場合も）。行は残す |
 | `deleted_at` | `timestamptz` | YES | | 主催者が消した |
 | `created_at`、`updated_at` | `timestamptz` | NO | `now()` | |
@@ -186,9 +186,9 @@ erDiagram
   - `type IN ('scheduled', 'recurring')` と `start_local IS NOT NULL AND timezone IS NOT NULL` は同値。`type = 'recurring'` と `recurrence IS NOT NULL` は同値。
   - `NOT (coalesce((settings ->> 'e2ee.enabled')::boolean, false) AND settings ->> 'recording.auto' = 'cloud')`（I-12。[ADR-0027](../../decisions/0027-capture-consent-and-indicators.md)）。
 - 索引：
-  - `(org_id, host_user_id, created_at DESC) WHERE deleted_at IS NULL`：自分の会議の一覧（`GET /v1/users/{id}/meetings`）。
+  - `(org_id, host_user_id, created_at DESC) WHERE deleted_at IS NULL`：自分の会議一覧（`GET /v1/users/{id}/meetings`）。
   - `(org_id, expires_at) WHERE expires_at IS NOT NULL AND deleted_at IS NULL`：期限切れのジョブ。
-  - `(org_id, deleted_at) WHERE deleted_at IS NOT NULL`：物理削除のジョブ。
+  - `(org_id, deleted_at) WHERE deleted_at IS NOT NULL`：物理削除ジョブ。
 - 書く主体：API・public-api・カレンダーの Worker。すべて `resolveSettings` → `assertJoinGuard` を通す 1 つのサービス関数（`saveMeeting`）で書く。Actor はこの表を書かない（`last_held_at` は Worker）。
 - 番号：作成と同じトランザクションで `allocate_meeting_number` を呼び、`meeting_number_index` に行を作る。
 - 削除：論理削除。`deleted_at` を設定し、`retire_meeting_number` で番号を `meeting_number_history` へ移す。行は、開催の行がなくなった後（12 か月）に物理削除する。
@@ -197,7 +197,7 @@ erDiagram
 
 ### meeting_number_index（global）
 
-番号 → 会議の索引。参加の API と IVR の最初の引き。中身（題名など）を持たない。
+番号 → 会議の索引。参加の API と IVR の最初の参照。中身（題名など）を持たない。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -221,7 +221,7 @@ erDiagram
 | `meeting_number` | `text` | NO | | 主キー |
 | `kind` | `text` | NO | | `meeting` / `pmi` |
 | `retired_at` | `timestamptz` | NO | `now()` | |
-| `last_held_on` | `date` | YES | | 最後の開催の日（開催がなければ予定の日か作成の日） |
+| `last_held_on` | `date` | YES | | 最後の開催の日（開催がなければ予定の日か作成日） |
 | `reusable_after` | `date` | NO | | `last_held_on + 2 年` |
 
 - 割り当ての規則：番号は、`meeting_number_index` になく、`meeting_number_history` にないか `reusable_after <= today` のときだけ使える。使ったら、この表の行を消して `meeting_number_index` に移す。
@@ -270,7 +270,7 @@ erDiagram
 
 ### meeting_alternative_hosts
 
-予定の会議で指名した共同主催者。参加のトークンの `role_hint = cohost` と `bypass_waiting` のもと。
+予定の会議で指名した共同主催者。参加トークンの `role_hint = cohost` と `bypass_waiting` のもと。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -307,17 +307,17 @@ PMI（10 桁）。利用者 1 人に 1 つ。初めて使うときに割り当�
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `org_id` | `uuid` | NO | | |
-| `actor_key` | `text` | NO | | 要求の主体（`u:<user_id>`、`app:<app_id>`、`addon:<connection_id>`） |
+| `actor_key` | `text` | NO | | リクエストの主体（`u:<user_id>`、`app:<app_id>`、`addon:<connection_id>`） |
 | `idempotency_key` | `text` | NO | | 利用者が送った値（255 文字まで）。アドオンは予定の ID から作る |
 | `request_hash` | `bytea` | NO | | メソッド・パス・本文の SHA-256。同じ鍵で違う本文は 422 |
 | `response_status` | `smallint` | YES | | 処理中は NULL |
-| `response_ciphertext` | `bytea` | YES | | 応答の本文の暗号文（パスコードと参加の URL が入るため） |
+| `response_ciphertext` | `bytea` | YES | | 応答本文の暗号文（パスコードと参加の URL が入るため） |
 | `created_at` | `timestamptz` | NO | `now()` | |
 | `expires_at` | `timestamptz` | NO | | `created_at + 24 時間` |
 
 - 主キー：`(org_id, actor_key, idempotency_key)`。
 - 索引：`(expires_at)`（毎時の削除）。
-- 使い方：要求の処理と同じトランザクションで `INSERT ... ON CONFLICT DO NOTHING` し、既にあれば保存した応答を返す。
+- 使い方：リクエストの処理と同じトランザクションで `INSERT ... ON CONFLICT DO NOTHING` し、すでにあれば保存した応答を返す。
 - 保持：24 時間。
 - S1 の規模：数十万行。
 
@@ -335,7 +335,7 @@ PMI（10 桁）。利用者 1 人に 1 つ。初めて使うときに割り当�
 | `scopes` | `text[]` | NO | | 同意した範囲 |
 | `refresh_token_ciphertext` | `bytea` | YES | | `revoked` で NULL にする |
 | `status` | `text` | NO | `'active'` | `active` / `revoked` / `error` |
-| `sync_token` | `text` | YES | | Google の `syncToken`・Graph の `deltaLink`（秘密ではない） |
+| `sync_token` | `text` | YES | | Google の `syncToken`・Graph の `deltaLink`（シークレットではない） |
 | `channel_id` | `text` | YES | | Google の push のチャンネルの ID |
 | `subscription_id` | `text` | YES | | Graph の購読の ID |
 | `channel_expires_at` | `timestamptz` | YES | | 期限の前に張り直す（Graph は 3 日ごと） |
@@ -346,7 +346,7 @@ PMI（10 桁）。利用者 1 人に 1 つ。初めて使うときに割り当�
 - 一意：`UNIQUE (org_id, user_id, provider) WHERE status <> 'revoked'`。
 - 外部キー：`(org_id, user_id)` → `users`。
 - 索引：`(channel_expires_at) WHERE status = 'active'`（張り直しのジョブ）、`(org_id, last_full_sync_at) WHERE status = 'active'`（毎日の取り込み）。
-- 通知の受け口：`/hooks/calendar/{provider}/{connection_id}`。`resolve_calendar_connection(connection_id)` で組織を引き、`verify_secret_hash` で確かめる。
+- 通知の受け口：`/hooks/calendar/{provider}/{connection_id}`。`resolve_calendar_connection(connection_id)` で組織を引き、`verify_secret_hash` で確認する。
 - 保持：`revoked` から 30 日で物理削除（既定案）。
 - S1 の規模：約 20 万行。
 

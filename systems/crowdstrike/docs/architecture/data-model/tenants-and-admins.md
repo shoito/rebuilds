@@ -2,7 +2,7 @@
 
 テナント、契約の台数、IdP の接続、管理者と役割、承認の鍵、社員の `user_ref`、サポートの許可、監査。振る舞いは [identity-and-device-enrollment.md](../identity-and-device-enrollment.md) の 4・6 節と [security.md](../security.md) の 9 節。
 
-表の保持・分割・量・見える範囲は [../data-model.md](../data-model.md) の 3.1 節にある。
+表の保持・パーティション・量・見える範囲は [../data-model.md](../data-model.md) の 3.1 節にある。
 
 - テナントの表が持つ `tenant_id uuid NOT NULL` は、列の表で省く。
 - 「可」は NULL を許す列。
@@ -100,7 +100,7 @@ erDiagram
 
 ### 2.1 `tenants`
 
-テナント。R0 の部屋、R1 の自社の社員、見張りの A・B も、それぞれ 1 つのテナントとして持つ。顧客の 30 とは `kind` で分ける。
+テナント。R0 の部屋、R1 の自社の社員、監視の A・B も、それぞれ 1 つのテナントとして持つ。顧客の 30 とは `kind` で分ける。
 
 主キーは `(tenant_id)`。
 
@@ -108,23 +108,23 @@ erDiagram
 | --- | --- | --- | --- |
 | `slug` | `text` | — | 短い名前 |
 | `kind` | `text` | — | `customer`・`lab`・`staff`・`watch` |
-| `state` | `text` | — | `active`・`suspended`・`closed`。登録の判定（DT-ID-002 の 2 行目）が見る。停止を外しても、`closed` は `active` に戻さない。止める理由が 2 つ以上になる操作を足す時は、理由ごとに行を持ち、この列は残っている理由から求める |
+| `state` | `text` | — | `active`・`suspended`・`closed`。登録の判定（DT-ID-002 の 2 行目）が見る。停止を外しても、`closed` は `active` に戻さない。止める理由が 2 つ以上になる操作を追加する時は、理由ごとに行を持ち、この列は残っている理由から求める |
 | `detect_only_until` | `timestamptz` | 可 | 見つけるだけの期間の終わり（P3。初めは 14 日） |
-| `isolation_destinations` | `jsonb` | — | 隔離の時に残す宛先。5 つまで（[ADR-0008](../../decisions/0008-response-automation-and-blast-limits.md)） |
-| `ai_summary_enabled` | `boolean` | — | 既定は `false`。`legal.ai_summary_enabled` と両方が要る |
+| `isolation_destinations` | `jsonb` | — | 隔離時に残す宛先。5 つまで（[ADR-0008](../../decisions/0008-response-automation-and-blast-limits.md)） |
+| `ai_summary_enabled` | `boolean` | — | 既定は `false`。`legal.ai_summary_enabled` と両方が必要 |
 
 - 全テナントを回す処理は、`forEachTenant` が使う関数 `tenant_directory()`（ID と状態だけを返す）からテナントを 1 つずつ取る（[ADR-0057](../../decisions/0057-tenant-context-in-typescript-and-rls.md)）。
 
 ### 2.2 `tenant_contracts`
 
-契約の台数。量の上限、登録の 110%、隔離の上限の N、送り直しの分け方の 4 つが使う。
+契約の台数。量の上限、登録の 110%、隔離の上限の N、再送の分け方の 4 つが使う。
 
 主キーは `(tenant_id, effective_from)`。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `effective_from` | `uuid` | — | 主キー |
-| `contracted_devices` | `integer` | — | 契約の台数。署名の境界の写しは、2 人の承認で別に入れる |
+| `contracted_devices` | `integer` | — | 契約の台数。署名の境界のコピーは、2 人の承認で別に入れる |
 
 ### 2.3 `tenant_idp_connections`
 
@@ -136,10 +136,10 @@ erDiagram
 | --- | --- | --- | --- |
 | `connection_id` | `uuid` | — | 主キー |
 | `protocol` | `text` | — | `saml`・`oidc` |
-| `issuer`・`metadata` | `text`・`jsonb` | — | 秘密を含まない設定 |
-| `secret_ref` | `text` | 可 | 秘密の保管場所の参照。値は置かない |
+| `issuer`・`metadata` | `text`・`jsonb` | — | シークレットを含まない設定 |
+| `secret_ref` | `text` | 可 | シークレットの保管場所の参照。値は置かない |
 | `scim_token_hash` | `bytea` | 可 | SCIM の符号のハッシュ |
-| `last_scim_at` | `timestamptz` | 可 | 24 時間届かなければ知らせる |
+| `last_scim_at` | `timestamptz` | 可 | 24 時間届かなければ通知する |
 
 ### 2.4 `admins`
 
@@ -177,13 +177,13 @@ erDiagram
 | `credential_id` | `bytea` | — | 主キー |
 | `admin_id` | `uuid` | — | → `admins` |
 | `public_key` | `bytea` | — | 公開鍵 |
-| `approved_by` | `uuid` | 可 | 別の `tenant_owner`。契約の時の最初の 2 人は NULL |
-| `usable_from` | `timestamptz` | — | 登録から 24 時間の後 |
+| `approved_by` | `uuid` | 可 | 別の `tenant_owner`。契約時の最初の 2 人は NULL |
+| `usable_from` | `timestamptz` | — | 登録から 24 時間後 |
 | `revoked_at` | `timestamptz` | 可 | すぐに効く |
 
 ### 2.7 `break_glass_admins`
 
-IdP の障害の時の入口。調査、隔離、解除はできる。役割と鍵は変えられない。
+IdP の障害時の入口。調査、隔離、解除はできる。役割と鍵は変えられない。
 
 主キーは `(tenant_id, credential_id)`。
 
@@ -192,7 +192,7 @@ IdP の障害の時の入口。調査、隔離、解除はできる。役割と�
 | `credential_id` | `bytea` | — | 主キー |
 | `admin_id` | `uuid` | — | → `admins` |
 | `public_key` | `bytea` | — | 公開鍵 |
-| `last_used_at`・`revoked_at` | `timestamptz` | 可 | 使えば全管理者に知らせる |
+| `last_used_at`・`revoked_at` | `timestamptz` | 可 | 使えば全管理者に通知する |
 
 ### 2.8 `users`
 
@@ -204,12 +204,12 @@ IdP の障害の時の入口。調査、隔離、解除はできる。役割と�
 | --- | --- | --- | --- |
 | `user_ref` | `uuid` | — | 社員の仮の ID |
 | `idp_subject` | `text` | — | IdP の不変の ID。メールアドレスでは結ばない |
-| `display_name`・`email` | `text` | 可 | 列の暗号。読めるのは `identity_resolver` の道だけ |
+| `display_name`・`email` | `text` | 可 | 列の暗号。読めるのは `identity_resolver` の経路だけ |
 | `state` | `text` | — | `active`・`disabled`・`deleted` |
 
 ### 2.9 `groups`
 
-IdP の利用者の組。役割の割り当ての写しにだけ使う。端末の組（`device_groups`）とは別である。
+IdP の利用者の組。役割の割り当てのコピーにだけ使う。端末グループ（`device_groups`）とは別である。
 
 主キーは `(tenant_id, group_id)`。
 
@@ -220,7 +220,7 @@ IdP の利用者の組。役割の割り当ての写しにだけ使う。端末�
 
 ### 2.10 `group_members`
 
-組に入っている人。
+端末グループに入っている人。
 
 主キーは `(tenant_id, group_id, user_ref)`。
 
@@ -231,29 +231,29 @@ IdP の利用者の組。役割の割り当ての写しにだけ使う。端末�
 
 ### 2.11 `support_grants`
 
-**テナントが**、運用者に閲覧を許した記録。運用者の側の権限は `operator_access_grants` で、別の表である（[ADR-0060](../../decisions/0060-operators-have-no-device-command-path.md)）。
+**テナントが**、運用者に閲覧を許した記録。運用者側の権限は `operator_access_grants` で、別の表である（[ADR-0060](../../decisions/0060-operators-have-no-device-command-path.md)）。
 
 主キーは `(tenant_id, support_grant_id)`。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `support_grant_id` | `uuid` | — | 主キー |
-| `case_id` | `text` | — | 案件の番号 |
+| `case_id` | `text` | — | 案件番号 |
 | `scope` | `jsonb` | — | 種類と時間の範囲。検索だけ |
 | `granted_by` | `uuid` | — | → `admins` |
 | `granted_at`・`expires_at`・`revoked_at` | `timestamptz` | 最後だけ可 | 最長 72 時間 |
 
 ### 2.12 `admin_audit_log`
 
-テナントごとのハッシュの鎖の監査。操作、承認、氏名の解決、**誰が何を検索したか**、サポートの閲覧を 1 つの表に置く。写しは `log-archive`。
+テナントごとのハッシュチェーンの監査。操作、承認、氏名の解決、**誰が何を検索したか**、サポートの閲覧を 1 つの表に置く。コピーは `log-archive`。
 
 主キーは `(tenant_id, seq, occurred_at)`。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `seq` | `bigint` | — | テナントごとの連番 |
-| `occurred_at` | `timestamptz` | — | 分割の鍵 |
+| `occurred_at` | `timestamptz` | — | パーティションキー |
 | `actor_kind`・`actor_ref` | `text` | — | `admin`・`break_glass`・`operator`・`system` と、その ID |
-| `action`・`target_kind`・`target_id` | `text` | — | 何を、何に |
-| `detail` | `jsonb` | — | 前後の値、理由、検索の条件。氏名と秘密を入れない |
-| `prev_hash`・`hash` | `bytea` | — | 鎖 |
+| `action`・`target_kind`・`target_id` | `text` | — | 何を何に |
+| `detail` | `jsonb` | — | 前後の値、理由、検索条件。氏名とシークレットを入れない |
+| `prev_hash`・`hash` | `bytea` | — | チェーン |

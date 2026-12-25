@@ -7,10 +7,10 @@
 | 表 | スキーマ | テナント | 中身 |
 | --- | --- | --- | --- |
 | `reminder_plans` | `ops` | 外 | 7 日先までの送る予定（ID と時刻だけ） |
-| `reminder_plan_heads` | `ops` | 外 | （受け手, 予定オブジェクト）の計画の頭のバージョン |
-| `reminder_shard_leases` | `ops` | 外 | 256 のシャードの借り |
+| `reminder_plan_heads` | `ops` | 外 | （受け手, 予定オブジェクト）の計画の先頭のバージョン |
+| `reminder_shard_leases` | `ops` | 外 | 256 のシャードのリース |
 | `reminder_deliveries` | `ops` | 外 | 送信の記録（一意の鍵で重複を消す） |
-| `calendar_list_reminder_subscribers` | 既定 | 内（カレンダー） | 共有のカレンダーに既定のリマインダーを持つ利用者 |
+| `calendar_list_reminder_subscribers` | 既定 | 内（カレンダー） | 共有カレンダーに既定のリマインダーを持つ利用者 |
 | `notifications` | 既定 | 内（受け手） | 画面の通知（30 日） |
 | `push_subscriptions` | 既定 | 内 | Web Push の購読 |
 | `notification_settings` | 既定 | 内 | 経路と種類ごとの設定 |
@@ -141,7 +141,7 @@ erDiagram
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `fire_day` | `date` | NOT NULL | — | `fire_at` の UTC の日（分割の鍵） |
+| `fire_day` | `date` | NOT NULL | — | `fire_at` の UTC の日（パーティションキー） |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `fire_at` | `timestamptz(0)` | NOT NULL | — | 送る時刻（秒） |
 | `shard` | `smallint` | NOT NULL | — | `hash(recipient_id) mod 256` |
@@ -169,15 +169,15 @@ erDiagram
 | --- | --- |
 | `(shard, fire_at) WHERE status = 'pending'` | 時計の 10 秒ごとの読み直し（借りたシャードの 5 分先まで） |
 | `(tenant_id, recipient_id, event_object_id) WHERE status = 'pending'` | 付け替えで `pending` の行を消す |
-| `(shard, claimed_at) WHERE status = 'claimed'` | 借りを得た直後の取り戻し（60 秒を過ぎた `claimed`） |
+| `(shard, claimed_at) WHERE status = 'claimed'` | リースを取得した直後の取り戻し（60 秒を過ぎた `claimed`） |
 
 - CHECK：`kind IN (...)`、`method IN ('popup','email')`、`status IN (...)`、`minutes BETWEEN 0 AND 40320`、`shard BETWEEN 0 AND 255`、`(kind = 'booker') = (booking_id IS NOT NULL)`、`(kind <> 'booker') = (user_id IS NOT NULL)`、`kind <> 'booker' OR method = 'email'`。
-- 分割：`RANGE (fire_day)`、1 日。送った日の分割を 3 日後に落とす。
+- 分割：`RANGE (fire_day)`、1 日。送った日単位のパーティションを 3 日後に落とす。
 - RLS：なし（`ops`）。書くのは `reminder-planner`（`app` のロール）と `reminder_clock`。S1 の量：約 2,100 万行。
 
 ### 2.2 `ops.reminder_plan_heads`
 
-（受け手, 予定オブジェクト）の計画の頭のバージョン（[reminders-and-notifications.md](../reminders-and-notifications.md) の 5.3 節）。届いた `reminder.replan` の `version` が頭以下なら捨てる。
+（受け手, 予定オブジェクト）の計画の先頭のバージョン（[reminders-and-notifications.md](../reminders-and-notifications.md) の 5.3 節）。届いた `reminder.replan` の `version` が頭以下なら捨てる。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -200,7 +200,7 @@ erDiagram
 | `epoch` | `bigint` | NOT NULL | `0` | 借りるたびに 1 上げる（古い持ち主の書き込みを見分ける） |
 
 - キー：PK `shard`。最初に 256 行を作る。
-- 時刻の比べはタスクの時計（NTP）で行う（[reminders-and-notifications.md](../reminders-and-notifications.md) の 6.3 節）。
+- 時刻の比較はタスクの時計（NTP）で行う（[reminders-and-notifications.md](../reminders-and-notifications.md) の 6.3 節）。
 - RLS：なし（`ops`）。読み書きは `reminder_clock`。
 
 ### 2.4 `ops.reminder_deliveries`
@@ -209,7 +209,7 @@ erDiagram
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `occurrence_on` | `date` | NOT NULL | — | `occurrence_start_utc` の UTC の日（分割の鍵。D-6） |
+| `occurrence_on` | `date` | NOT NULL | — | `occurrence_start_utc` の UTC の日（パーティションキー。D-6） |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | SQS の `notify` で運ぶ `delivery_id` |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `user_id`・`booking_id` | `uuid` | NULL | — | 受け手 |
@@ -219,17 +219,17 @@ erDiagram
 | `recurrence_id` | `text` | NOT NULL | — | |
 | `method` | `text` | NOT NULL | — | `popup`・`email` |
 | `minutes` | `integer` | NOT NULL | — | |
-| `occurrence_start_utc` | `timestamptz` | NOT NULL | — | 回の開始（送る時に今の開始と比べる） |
+| `occurrence_start_utc` | `timestamptz` | NOT NULL | — | 回の開始（送る時に現在の開始と比べる） |
 | `plan_id` | `uuid` | NOT NULL | — | |
 | `plan_version` | `bigint` | NOT NULL | — | 鍵に入れない |
 | `status` | `text` | NOT NULL | `'queued'` | `queued`・`sending`・`sent`・`dropped` |
 | `reason_code` | `text` | NULL | — | `dropped` の理由：`deleted`・`moved`・`not_applicable`・`reminder_removed`・`channel_disabled`・`dr_too_late` |
-| `due_at` | `timestamptz` | NOT NULL | — | 回の通知の時刻（`fire_at`） |
+| `due_at` | `timestamptz` | NOT NULL | — | 回の通知時刻（`fire_at`） |
 | `wheel_loaded_at` | `timestamptz` | NULL | — | タイマーホイールに載った時刻（前倒しの量） |
-| `started_at` | `timestamptz` | NULL | — | 配信のサービス・SES への要求の開始 |
+| `started_at` | `timestamptz` | NULL | — | 配信のサービス・SES へのリクエストの開始 |
 | `handed_off_at` | `timestamptz` | NULL | — | 受け付けの応答 |
 | `notification_id` | `uuid` | NULL | — | 画面の通知と Web Push の ID |
-| `dr_window` | `boolean` | NOT NULL | `false` | DR の窓の中の送信（[ADR-0044](../../decisions/0044-disaster-recovery-and-calendar-side-effects.md)） |
+| `dr_window` | `boolean` | NOT NULL | `false` | DR のウィンドウ内の送信（[ADR-0044](../../decisions/0044-disaster-recovery-and-calendar-side-effects.md)） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(occurrence_on, id)`。UK `(tenant_id, recipient_id, event_object_id, recurrence_id, method, minutes, occurrence_start_utc, occurrence_on)`。`occurrence_on` は `occurrence_start_utc` から決まるので、この UK は鍵の全体の一意と同じ（D-6）。時計は `INSERT ... ON CONFLICT DO NOTHING RETURNING id` で、返った行だけを送る。
@@ -242,7 +242,7 @@ erDiagram
 
 ### 3.1 `calendar_list_reminder_subscribers`
 
-共有のカレンダーを既定のリマインダーつきで一覧に持つ利用者（[reminders-and-notifications.md](../reminders-and-notifications.md) の 5.3 節）。共有のカレンダーの予定の変更のトランザクションで引き、`reminder.replan` を出す。カレンダーのテナントに置く（D-12）。
+共有カレンダーを既定のリマインダー付きで一覧に持つ利用者（[reminders-and-notifications.md](../reminders-and-notifications.md) の 5.3 節）。共有カレンダーの予定の変更のトランザクションで引き、`reminder.replan` を出す。カレンダーのテナントに置く（D-12）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -251,7 +251,7 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, calendar_id, user_tenant_id, user_id)`。FK `(tenant_id, calendar_id)` → `calendars ON DELETE CASCADE`。
-- 書き込み：利用者が既定のリマインダーを付けた・外した時、ACL を失った時。同じテナントなら同じトランザクションで書く。テナントをまたぐ共有のカレンダーの行は、`shared_calendar_access` のロールでカレンダーのテナントのコンテキストで書く（ADR-0004 の X4 の経路。`release.cross-tenant-shared-writes` が無効の間は行を書かず、テナントをまたぐ共有のカレンダーの既定のリマインダーを計画しない。[data-model.md](../data-model.md) の D-31）。
+- 書き込み：利用者が既定のリマインダーを付けた・外した時、ACL を失った時。同じテナントなら同じトランザクションで書く。テナントをまたぐ共有カレンダーの行は、`shared_calendar_access` のロールでカレンダーのテナントのコンテキストで書く（ADR-0004 の X4 の経路。`release.cross-tenant-shared-writes` が無効の間は行を書かず、テナントをまたぐ共有カレンダーの既定のリマインダーを計画しない。[data-model.md](../data-model.md) の D-31）。
 - RLS：テナント（カレンダー）。S1 の量：数十万行。
 
 ### 3.2 `notifications`
@@ -261,15 +261,15 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id`・`user_id` | `uuid` | NOT NULL | — | 受け手 |
-| `created_on` | `date` | NOT NULL | — | `id` の UUIDv7 の日（分割の鍵） |
+| `created_on` | `date` | NOT NULL | — | `id` の UUIDv7 の日（パーティションキー） |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | Web Push の `nid` |
 | `kind` | `text` | NOT NULL | — | `reminder`・`invited`・`updated`・`cancelled`・`replied`・`pending_invitations`・`room_needs_review`・`booking_created`・`booking_cancelled`・`agenda` |
 | `target_kind` | `text` | NULL | — | `event`・`booking`・`room_booking` |
-| `calendar_tenant_id`・`calendar_id`・`event_object_id` | `uuid` | NULL | — | 対象（中身は表示の時に `redact()` を通して読む） |
+| `calendar_tenant_id`・`calendar_id`・`event_object_id` | `uuid` | NULL | — | 対象（中身は表示時に `redact()` を通して読む） |
 | `recurrence_id` | `text` | NULL | — | |
 | `change_codes` | `text[]` | NOT NULL | `'{}'` | 変わった項目の群（`time`・`location` など。中身ではない） |
 | `merge_key` | `text` | NULL | — | `<受け手>:<予定オブジェクト>`（2 分まとめる） |
-| `count` | `integer` | NOT NULL | `1` | まとめた事象の数・保留の招待の数 |
+| `count` | `integer` | NOT NULL | `1` | まとめたイベント数・保留中の招待数 |
 | `closed_at`・`sent_at` | `timestamptz` | NULL | — | まとめを締めた時刻と、Web Push・メールを送り終えた時刻。まとめない種類は、書く時に締める |
 | `read_at` | `timestamptz` | NULL | — | 既読 |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -288,12 +288,12 @@ Web Push の購読（[reminders-and-notifications.md](../reminders-and-notificat
 | --- | --- | --- | --- | --- |
 | `tenant_id`・`user_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `session_id` | `text` | NOT NULL | — | 登録した時のログインのセッション（`auth.session.id`）。`auth` スキーマの行なので、外部キーは張らない。送る直前に `auth` に聞く（2026-12-25 に足した） |
-| `endpoint_ciphertext` | `bytea` | NOT NULL | — | 配信のサービスの端点（暗号文） |
+| `session_id` | `text` | NOT NULL | — | 登録した時のログインのセッション（`auth.session.id`）。`auth` スキーマの行なので、外部キーは張らない。送る直前に `auth` に聞く |
+| `endpoint_ciphertext` | `bytea` | NOT NULL | — | 配信サービスの端点（暗号文） |
 | `endpoint_hash` | `bytea` | NOT NULL | — | 同じ端点の重なりを消す |
-| `endpoint_host` | `text` | NOT NULL | — | 配信のサービスのホスト（egress の許可リストと照らす） |
+| `endpoint_host` | `text` | NOT NULL | — | 配信サービスのホスト（egress の許可リストと照合する） |
 | `p256dh` | `bytea` | NOT NULL | — | 受け手の公開鍵 |
-| `auth_ciphertext` | `bytea` | NOT NULL | — | Web Push の `auth` の秘密（暗号文。D-20） |
+| `auth_ciphertext` | `bytea` | NOT NULL | — | Web Push の `auth` のシークレット（暗号文。D-20） |
 | `vapid_key_id` | `text` | NOT NULL | — | 登録した時の VAPID の鍵 |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `last_success_at` | `timestamptz` | NULL | — | 90 日使われなければ消す |
@@ -321,7 +321,7 @@ Web Push の購読（[reminders-and-notifications.md](../reminders-and-notificat
 
 ### 3.5 `email_suppressions`
 
-利用者のメールアドレスの不達・苦情・配信の停止（[reminders-and-notifications.md](../reminders-and-notifications.md) の 7.4 節）。外部の受け手の抑止は `imip_suppression`（[scheduling-and-itip.md](scheduling-and-itip.md) の 3.4 節）。
+利用者のメールアドレスの不達・苦情・配信停止（[reminders-and-notifications.md](../reminders-and-notifications.md) の 7.4 節）。外部の受け手の抑止は `imip_suppression`（[scheduling-and-itip.md](scheduling-and-itip.md) の 3.4 節）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -331,5 +331,5 @@ Web Push の購読（[reminders-and-notifications.md](../reminders-and-notificat
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, user_id, email_hash)`。
-- CHECK：`reason IN ('hard_bounce','complaint')`。種類ごとの配信の停止（`List-Unsubscribe`）は `notification_settings.email_by_kind` に書く。
+- CHECK：`reason IN ('hard_bounce','complaint')`。種類ごとの配信停止（`List-Unsubscribe`）は `notification_settings.email_by_kind` に書く。
 - RLS：テナント。保持：利用者がメールの経路を戻すまで。S1 の量：数万行。

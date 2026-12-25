@@ -16,11 +16,11 @@
 <meta property="og:site_name" content="rebuilds">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Stripe の前提知識 | rebuilds">
-<meta property="og:description" content="Stripe の再構築の設計の文書を読む前に知っておくとよい、カード決済・複式簿記・照合・PCI DSS・日本の決済手段と法令の枠組み。">
+<meta property="og:description" content="Stripe の再構築の設計文書を読む前に知っておくとよい、カード決済・複式簿記・照合・PCI DSS・日本の決済手段と法令の枠組み。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/stripe/docs/primer/">
 <meta property="og:image" content="https://shoito.github.io/rebuilds/systems/stripe/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="Stripe の再構築の設計の文書を読む前に知っておくとよい、カード決済・複式簿記・照合・PCI DSS・日本の決済手段と法令の枠組み。">
+<meta name="description" content="Stripe の再構築の設計文書を読む前に知っておくとよい、カード決済・複式簿記・照合・PCI DSS・日本の決済手段と法令の枠組み。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261223f">
@@ -35,23 +35,23 @@
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 20 分<span class="sep"> · </span>前提：HTTP の API と SQL のトランザクション。カードで払った経験</p>
     <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
-    <p class="lead">カード決済の登場人物、オーソリとキャプチャ、複式簿記の台帳、精算と照合、カード情報の隔離（PCI DSS）、日本の決済手段と法令の枠組みを、設計の文書の読み方とつなげて説明します。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
+    <p class="lead">カードで払ったお金が店に届くまでには、何社もの会社が関わり、何日もかかります。枠を押さえる処理と売上を確定する処理はなぜ別なのか、結果が分からないときはどうするのか、お金の動きをどう記録し、カード番号をどう隔離するのか（PCI DSS）を、順に説明します。日本の決済手段と法令の枠組みにも触れます。共通の前提知識（RLS・outbox・冪等・UUIDv7・ER 図の記号）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
-    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>タイムアウトした決済を失敗と返すと何が起きるかを説明できる</li><li>残高を書き換えず仕訳を追記する理由を説明できる</li><li>別のコネクタへ送り直してよい条件を判断できる</li></ul></div>
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>タイムアウトした決済を失敗と返すと何が起きるかを説明できる</li><li>残高を書き換えず仕訳を追記する理由を説明できる</li><li>別のコネクタへ再送してよい条件を判断できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#what"><strong>20 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計判断の地図へ</span></a>
     </nav>
     <details class="before">
       <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
       <ul>
-        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>ADR-0001</strong> などは、設計判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
         <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
         <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
         <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
       </ul>
-      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#idempotency">冪等：同じ要求を 2 回送っても 1 回分</a>・<a href="../../../../docs/primer/index.html#ledger">台帳：残高を書き換えない</a>・<a href="../../../../docs/primer/index.html#states">ステートマシンと決定表</a>・<a href="../../../../docs/primer/index.html#vault">鍵・金庫・監査ログ</a></p>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#idempotency">冪等：同じリクエストを 2 回送っても 1 回分</a>・<a href="../../../../docs/primer/index.html#ledger">台帳：残高を書き換えない</a>・<a href="../../../../docs/primer/index.html#states">ステートマシンと決定表</a>・<a href="../../../../docs/primer/index.html#vault">鍵・保管庫・監査ログ</a></p>
     </details>
     <!-- /generated:audience -->
   </header>
@@ -76,8 +76,8 @@
     <details class="reveal">
       <summary>何が壊れるか、考えてから開く</summary>
       <div class="compare scene">
-        <div class="bad"><span class="label">壊れる場面</span><p>実は向こうで承認されていると、払い直しで同じ顧客に 2 回の請求が立ちます。逆に成功と見なすと、受け取っていない代金で商品を発送させてしまいます。</p></div>
-        <div class="good"><span class="label">この設計では</span><p>結果不明の状態を持ち、顧客にも加盟店にも失敗と言いません。同じ参照番号で照会と取り消しを繰り返し、取引を 1 つのまま確定させます。</p><p><a href="#unknown-recovery">仕組みを読む →</a></p></div>
+        <div class="bad"><span class="label">壊れる場面</span><p>実は向こうで承認されていると、払い直したときに、同じ顧客へ 2 回請求してしまう。逆に成功と見なすと、代金を受け取れていないのに、加盟店が商品を発送してしまう。</p></div>
+        <div class="good"><span class="label">この設計では</span><p>「結果不明」という状態を持ち、顧客にも加盟店にも失敗とは伝えない。同じ参照番号で照会と取り消しを繰り返し、取引を 1 つのまま確定させる。</p><p><a href="#unknown-recovery">仕組みを読む →</a></p></div>
       </div>
     </details>
   </section>
@@ -90,12 +90,12 @@
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>すべての書き込みを冪等に</h3><p>API・内部・カード会社とつなぐ部品（コネクタ）の 3 層で、それぞれ同じ要求を 1 回分にするキー（冪等のキー）を持ちます。どこで再試行が起きても、お金は 1 回しか動きません。</p><p><a href="#api">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">2</p><h3>お金の正本は複式簿記の台帳</h3><p>残高の列を書き換えず、出ていく側と入る側の額が必ず釣り合う記録（仕訳）を、追記だけで残します。どの時点の残高も、仕訳から再現できます。</p><p><a href="#ledger">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>結果が分からない取引を、失敗とみなさない</h3><p>加盟店側のカード会社（アクワイアラ）の応答が途切れたら「処理中」で待ち、参照番号での照会か取り消しで確定させます。時間切れを失敗にすると、二重の請求が起きうるためです。</p><p><a href="#unknown">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>すべての書き込みを冪等に</h3><p>API・内部・カード会社とつなぐ部品（コネクタ）の 3 層で、それぞれ同じリクエストを 1 回分にするキー（冪等キー）を持ちます。どこで再試行が起きても、お金は 1 回しか動きません。</p><p><a href="#api">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">2</p><h3>お金の正本は複式簿記の台帳</h3><p>残高の列を書き換えず、出ていく側と入る側の額が必ず貸借が一致する記録（仕訳）を、追記だけで残します。どの時点の残高も、仕訳から再現できます。</p><p><a href="#ledger">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>結果が分からない取引を、失敗とみなさない</h3><p>加盟店側のカード会社（アクワイアラ）の応答が途切れたら「処理中」で待ち、参照番号での照会か取り消しで確定させます。時間切れを失敗にすると、二重請求が起きうるためです。</p><p><a href="#unknown">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：カード情報を別の AWS アカウント（CDE）に閉じ込め、本体はトークンだけを扱う。PCI DSS の対象を少ない部品に絞り、本体の変更の多くを PCI の統制の外に置くためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0005-pci-scope-segmentation.md">ADR-0005</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
 
@@ -108,7 +108,7 @@
   O["加盟店の運用担当"] -- "ダッシュボードで<br>売上・返金を見る" --> S
   C["加盟店の顧客"] -- "カード入力・<br>3D セキュア" --> S
   S -- "オーソリ・キャプチャ" --> A["決済代行・<br>アクワイアラ"]
-  S -- "支払いの番号" --> K["コンビニ収納代行"]
+  S -- "支払い番号" --> K["コンビニ収納代行"]
   S -- "入金の振込" --> B["提携銀行"]</pre>
     <div class="cards">
       <div class="card" data-frag><h3>加盟店の開発者</h3><p>API キーで PaymentIntent を作り、Webhook で結果を受け取ります。</p></div>
@@ -116,17 +116,17 @@
       <div class="card" data-frag><h3>加盟店の顧客</h3><p>決済ページ（Checkout）や埋め込みの入力欄（Elements）でカードを入力し、3D セキュアで本人認証をします。</p></div>
     </div>
     <p>規模の感覚：S1 で決済の確定のピークが 500 件/秒・加盟店 1 万、S3 で 50,000 件/秒・100 万です。可用性の目標は月間 99.99% です。</p>
-    <p class="doc-only"><small>設計で効くところ：3 つの価値（すぐ組み込める・お金が必ず合う・安全で止まらない）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/intent.md">intent.md</a>、規模は <a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/README.md">architecture/README.md</a> の 2・3 節。</small></p>
+    <p class="doc-only"><small>設計文書：3 つの価値（すぐ組み込める・お金が必ず合う・安全で止まらない）は <a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/intent.md">intent.md</a>、規模は <a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/README.md">architecture/README.md</a> の 2・3 節。</small></p>
   </section>
 
   <section class="s" id="players">
     <h2>カード決済の登場人物</h2>
     <p>カード決済には、加盟店と顧客のほかに、お金と情報を中継する事業者がいます。このシステムは<strong>自分ではカードブランドの会員にならず</strong>、<a class="t" href="#g-psp">決済代行</a>・<a class="t" href="#g-acquirer">アクワイアラ</a>と接続します（intent.md の Constraints）。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="左から顧客、加盟店、このシステム、決済代行・アクワイアラ、カードブランド、イシュアが並ぶ。オーソリの要求は顧客からイシュアまで右へ流れ、承認・拒否はイシュアからこのシステムへ戻る。お金は後日、アクワイアラが精算でこのシステムにまとめて振り込み、このシステムが入金で加盟店へ振り込む">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="左から顧客、加盟店、このシステム、決済代行・アクワイアラ、カードブランド、イシュアが並ぶ。オーソリのリクエストは顧客からイシュアまで右へ流れ、承認・拒否はイシュアからこのシステムへ戻る。お金は後日、アクワイアラが精算でこのシステムにまとめて振り込み、このシステムが入金で加盟店へ振り込む">
         <text x="20" y="30" class="v-small">情報（その場で）</text>
         <path d="M78,60 H714" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
-        <text x="400" y="52" class="v-mid v-label">カードの情報と「この額を使えるか」</text>
+        <text x="400" y="52" class="v-mid v-label">カード情報と「この額を使えるか」</text>
         <path d="M718,84 H338" class="v-line v-accent v-dash" marker-end="url(#v-arrow-accent)"/>
         <text x="590" y="78" class="v-mid v-label">承認・拒否</text>
         <rect x="20" y="100" width="116" height="56" rx="6" class="v-box"/>
@@ -153,18 +153,18 @@
         <text x="264" y="256" class="v-mid v-label v-ok">入金（Payout）</text>
         <text x="20" y="236" class="v-small">お金（後日）</text>
       </svg>
-      <figcaption>オーソリの問い合わせはその場で端まで届くが、お金は後日、逆向きに段を追って届く</figcaption>
+      <figcaption>オーソリの問い合わせはその場でイシュアまで届くが、お金は後日、逆向きに 1 つずつ経由して届く</figcaption>
     </figure>
     <ul>
       <li><a class="t" href="#g-issuer">イシュア</a>が、承認するか、チャージバックで顧客に有利な判断をするかを決めます。</li>
       <li>このシステムとアクワイアラの間をつなぐ部品を<a class="t" href="#g-connector">コネクタ</a>と呼びます。</li>
     </ul>
-    <p class="doc-only"><small>設計で効くところ：コネクタの共通の操作と能力は <a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payment-methods.md">payment-methods.md</a> の 3 節と <a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0011-connector-abstraction-and-unknown-outcome.md">ADR-0011</a>。</small></p>
+    <p class="doc-only"><small>設計文書：コネクタの共通の操作と能力は <a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payment-methods.md">payment-methods.md</a> の 3 節と <a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0011-connector-abstraction-and-unknown-outcome.md">ADR-0011</a>。</small></p>
   </section>
 
   <section class="s" id="card-flow">
     <h2>オーソリ・キャプチャ・精算</h2>
-    <p>カード決済は、1 回の操作に見えて、時間をずらした複数の段からできています。</p>
+    <p>カード決済は、1 回の操作に見えて、時間のずれた複数の段階からできています。</p>
     <figure class="diagram viz-steps">
       <svg class="viz" viewBox="0 0 800 280" role="img" aria-label="時間の線の上で、オーソリで枠を押さえ（お金は動かない）、期限内にキャプチャで請求額を確定して売上の仕訳を書き、後日の精算で決済代行が手数料を引いてまとめて振り込み、最後に入金で加盟店の口座へ振り込む。オーソリの期限は Visa の CIT で 7 日、日本の加盟店の JPY 取引で最長 30 日">
         <g data-step="1">
@@ -207,13 +207,13 @@
         </g>
       </svg>
       <ol class="viz-cap">
-        <li>カード決済は、1 回の操作に見えて、時間をずらした段からできている。</li>
+        <li>カード決済は、1 回の操作に見えて、時間のずれた段階からできている。</li>
         <li><strong><a class="t" href="#g-auth">オーソリ</a></strong>：イシュアに「この額を使えるか」を問い合わせ、枠を押さえる。お金はまだ動かない。キャプチャの前なら、取り消し（void）で枠を解放できる。</li>
         <li><strong><a class="t" href="#g-capture">キャプチャ</a></strong>：押さえた枠のうち、実際に請求する額を確定する。ここで売上になり、台帳に仕訳を書く。期限（<code>capture_before</code>）を過ぎたオーソリは、キャプチャせずに取り消す。</li>
         <li><strong><a class="t" href="#g-settlement">精算</a></strong>：決済代行が、手数料を引いた額を後日まとめて振り込み、明細（精算ファイル）を送る。</li>
         <li><strong>入金（Payout）</strong>：このシステムが、加盟店の残高から加盟店の銀行口座へ振り込む。</li>
       </ol>
-      <figcaption>「承認された」と「お金が届いた」の間には、キャプチャ・精算・入金の段がある</figcaption>
+      <figcaption>「承認された」と「お金が届いた」の間には、キャプチャ・精算・入金の段階がある</figcaption>
     </figure>
     <p>オーソリには有効期限があります。たとえば Visa の CIT は 7 日、日本の加盟店の JPY 取引は最長 30 日です（接続先が許す場合）。</p>
     <div class="quiz" data-answer="2">
@@ -225,7 +225,7 @@
       </div>
       <p class="why">仕訳はキャプチャ・返金・Dispute など、お金が動く時点で書くので、オーソリでは書きません（payments.md の 1・9 節）。承認はお金を動かさず、枠を押さえるだけです。</p>
     </div>
-    <p class="doc-only"><small>設計で効くところ：キャプチャの方式とオーソリの期限は <a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payments.md">payments.md</a> の 5 節。</small></p>
+    <p class="doc-only"><small>設計文書：キャプチャの方式とオーソリの期限は <a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payments.md">payments.md</a> の 5 節。</small></p>
   </section>
 
   <section class="s" id="payment-intent">
@@ -247,21 +247,21 @@
   succeeded --> [*]
   canceled --> [*]</pre>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 230" role="img" aria-label="capture_method の 3 つの違い。automatic_async はオーソリの承認で succeeded を返し、キャプチャは後ろで行う。automatic はオーソリに続けて同じ要求の中でキャプチャしてから succeeded を返す。manual はオーソリだけで requires_capture に止め、加盟店が後で capture する">
+      <svg class="viz" viewBox="0 0 800 230" role="img" aria-label="capture_method の 3 つの違い。automatic_async はオーソリの承認で succeeded を返し、キャプチャはバックグラウンドで行う。automatic はオーソリに続けて同じリクエストの中でキャプチャしてから succeeded を返す。manual はオーソリだけで requires_capture に止め、加盟店が後で capture する">
         <text x="20" y="57" class="v-mono">automatic_async</text>
         <rect x="200" y="30" width="150" height="44" rx="6" class="v-box"/>
         <text x="275" y="57" class="v-mid">オーソリ</text>
         <rect x="400" y="30" width="170" height="44" rx="6" class="v-box v-ok"/>
         <text x="485" y="57" class="v-mid v-ok v-strong">succeeded を返す</text>
         <rect x="620" y="30" width="160" height="44" rx="6" class="v-line v-dash"/>
-        <text x="700" y="57" class="v-mid v-small">キャプチャは後ろで</text>
+        <text x="700" y="57" class="v-mid v-small">キャプチャは裏で</text>
         <path d="M350,52 H396" class="v-line" marker-end="url(#v-arrow)"/>
         <path d="M570,52 H616" class="v-line v-dash" marker-end="url(#v-arrow)"/>
         <text x="20" y="127" class="v-mono">automatic</text>
         <rect x="200" y="100" width="150" height="44" rx="6" class="v-box"/>
         <text x="275" y="127" class="v-mid">オーソリ</text>
         <rect x="400" y="100" width="170" height="44" rx="6" class="v-box"/>
-        <text x="485" y="127" class="v-mid">同じ要求でキャプチャ</text>
+        <text x="485" y="127" class="v-mid">続けてキャプチャ</text>
         <rect x="620" y="100" width="160" height="44" rx="6" class="v-box v-ok"/>
         <text x="700" y="127" class="v-mid v-ok v-strong">succeeded を返す</text>
         <path d="M350,122 H396" class="v-line" marker-end="url(#v-arrow)"/>
@@ -279,11 +279,11 @@
       <figcaption>違いは、どこで succeeded を返し、キャプチャを誰がいつ行うか。最初のバージョンの既定は automatic_async</figcaption>
     </figure>
     <div class="tabs">
-      <div data-tab="automatic_async"><p>オーソリの承認で <code>succeeded</code> を返し、キャプチャは後ろで行う。本家の最新のバージョンの既定で、最初のバージョンの既定もこれ。</p></div>
-      <div data-tab="automatic"><p>承認に続けて同じ要求の中でキャプチャし、<code>succeeded</code> を返す。</p></div>
+      <div data-tab="automatic_async"><p>オーソリの承認で <code>succeeded</code> を返し、キャプチャはバックグラウンドで行う。本家の最新バージョンの既定値で、この設計の最初のバージョンの既定値も同じ。</p></div>
+      <div data-tab="automatic"><p>承認に続けて同じリクエストの中でキャプチャし、<code>succeeded</code> を返す。</p></div>
       <div data-tab="manual"><p>オーソリだけで <code>requires_capture</code> に止め、加盟店が後で capture する（在庫を確かめてから請求する、など）。</p></div>
     </div>
-    <p class="doc-only"><small>設計で効くところ：遷移の表と不変条件は <a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payments.md">payments.md</a> の 3 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0010-payment-intent-state-machine.md">ADR-0010</a>。図は主な遷移だけです。</small></p>
+    <p class="doc-only"><small>設計文書：遷移表と不変条件は <a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payments.md">payments.md</a> の 3 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0010-payment-intent-state-machine.md">ADR-0010</a>。図は主な遷移だけです。</small></p>
   </section>
 
   <section class="s" id="three-ds">
@@ -293,17 +293,17 @@
   S["confirm"] --> Q1{"3DS が要る?<br>(日本発行のカードの CIT など)"}
   Q1 -- "要る" --> T["3D セキュア<br>(コネクタの 3DS Server)"]
   Q1 -- "要らない" --> Q2
-  T --> Q2{"オーソリの前の判定<br>allow → block → review"}
+  T --> Q2{"オーソリ前の判定<br>allow → block → review"}
   Q2 -- "block" --> F["失敗にする<br>(コネクタへ送らない)"]
   Q2 -- "block 以外" --> AU["オーソリ"]
-  AU --> Q3{"オーソリの後の判定"}
+  AU --> Q3{"オーソリ後の判定"}
   Q3 -- "block" --> V["オーソリを取り消す"]
   Q3 -- "block 以外" --> R["そのまま進む<br>(review ならレビューも開く)"]</pre>
     <ul>
       <li data-frag>日本の「クレジットカード・セキュリティガイドライン」（現行 6.1 版）は、EC 加盟店に EMV 3-D セキュアの導入と、原則として決済の都度の認証を求めています。</li>
       <li data-frag>設計は、日本で発行されたカードの <a class="t" href="#g-cit">CIT</a> で常に 3DS を要求します。事前に認証した <a class="t" href="#g-mit">MIT</a> は免除です。</li>
-      <li data-frag>3DS Server は自前で持たず、コネクタが提供するものを使います（EMVCo の認定が要るため）。</li>
-      <li data-frag>不正検知は、本家の Radar に寄せたルール（allow・block・review、3DS の要求）を決済の経路の中で評価します。機械学習は MVP の範囲外です。</li>
+      <li data-frag>3DS Server は自前で持たず、コネクタが提供するものを使います（EMVCo の認定が必要なため）。</li>
+      <li data-frag>不正検知は、本家の Radar に寄せたルール（allow・block・review、3DS のリクエスト）を、決済処理の途中で評価します。機械学習は MVP の範囲外です。</li>
     </ul>
     <div class="quiz" data-answer="3">
       <p class="q">3DS の認証に成功した決済は、チャージバックで加盟店が負けることはない？</p>
@@ -314,7 +314,7 @@
       </div>
       <p class="why"><a class="t" href="#g-liability-shift">ライアビリティシフト</a>（責任がイシュアへ移ること）の適用はブランドの規則で決まるので、設計は画面・文書で「保証」と書きません（payments.md の 6.2 節）。「3DS が通れば責任は必ず移る」と思われがちですが、本家も保証しないと明言しています。</p>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0012-3ds-via-connector.md">ADR-0012</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/fraud.md">fraud.md</a> の 2・5 節。本システムへの法的な当てはめは法務の確認待ちです。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0012-3ds-via-connector.md">ADR-0012</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/fraud.md">fraud.md</a> の 2・5 節。本システムへの法的な当てはめは法務の確認待ちです。</small></p>
   </section>
 
   <section class="s" id="unknown">
@@ -329,7 +329,7 @@
         <text x="205" y="138" class="v-mid">実は先のオーソリも通っていた</text>
         <text x="205" y="164" class="v-mid v-small">（「成功」とみなすと、受け取っていない</text>
         <text x="205" y="182" class="v-mid v-small">代金で発送させてしまう）</text>
-        <text x="205" y="212" class="v-mid v-ng v-strong">二重の請求</text>
+        <text x="205" y="212" class="v-mid v-ng v-strong">二重請求</text>
         <rect x="410" y="20" width="370" height="210" rx="8" class="v-box v-ok"/>
         <text x="595" y="50" class="v-mid v-title v-ok">時間切れ ＝ 処理中（unknown）</text>
         <text x="595" y="86" class="v-mid">顧客には「処理中」と見せる</text>
@@ -345,12 +345,12 @@
 
   <section class="s" id="unknown-recovery">
     <h2>結果不明を確定させるまで</h2>
-    <p>結果が分からない取引は、回復のジョブが照会と取り消しで確定させます。どこで止まっても、取引は 1 つのままです。</p>
+    <p>結果が分からない取引は、回復ジョブが照会と取り消しで確定させます。どこで止まっても、取引は 1 つのままです。</p>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="決済の処理は、送る前に、試行と参照番号 R1 を DB に記録し、PaymentIntent を processing にしてコミットする。コネクタにオーソリを送るがタイムアウトし、試行は unknown になる。回復のジョブが同じ R1 で照会を繰り返し、見つかれば結果を反映する。見つからなければ同じ R1 で取り消しを送る。最後の守りとして、精算ファイルに記録の無い売上があれば人が調べる">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="決済処理は、送る前に、試行と参照番号 R1 を DB に記録し、PaymentIntent を processing にしてコミットする。コネクタにオーソリを送るがタイムアウトし、試行は unknown になる。回復ジョブが同じ R1 で照会を繰り返し、見つかれば結果を反映する。見つからなければ同じ R1 で取り消しを送る。最後の砦として、精算ファイルに記録の無い売上があれば人が調べる">
         <g data-step="1">
           <rect x="20" y="40" width="150" height="56" rx="6" class="v-box"/>
-          <text x="95" y="64" class="v-mid">決済の処理</text>
+          <text x="95" y="64" class="v-mid">決済処理</text>
           <text x="95" y="84" class="v-mid v-small v-mono">PaymentIntent</text>
           <rect x="620" y="40" width="160" height="56" rx="6" class="v-box"/>
           <text x="700" y="64" class="v-mid">コネクタ</text>
@@ -359,11 +359,11 @@
           <text x="95" y="244" class="v-mid">DB</text>
           <text x="95" y="264" class="v-mid v-small">試行と参照番号</text>
           <rect x="320" y="220" width="160" height="56" rx="6" class="v-box"/>
-          <text x="400" y="244" class="v-mid">回復のジョブ</text>
+          <text x="400" y="244" class="v-mid">回復ジョブ</text>
           <text x="400" y="264" class="v-mid v-small">照会と取り消し</text>
           <rect x="620" y="220" width="160" height="56" rx="6" class="v-box v-muted"/>
           <text x="700" y="244" class="v-mid">精算ファイル</text>
-          <text x="700" y="264" class="v-mid v-small">最後の守り</text>
+          <text x="700" y="264" class="v-mid v-small">最後の砦</text>
         </g>
         <g data-step="2">
           <path d="M95,96 V216" class="v-line" marker-end="url(#v-arrow)"/>
@@ -394,18 +394,18 @@
         </g>
       </svg>
       <ol class="viz-cap">
-        <li>決済の処理、コネクタ、DB、回復のジョブ、精算ファイル。</li>
+        <li>決済処理、コネクタ、DB、回復ジョブ、精算ファイル。</li>
         <li>送る前に、試行（Charge）と<a class="t" href="#g-ref">参照番号</a> R1 を DB に記録し、PaymentIntent を <code>processing</code> にしてコミットする。送っている間は、取り消しを受け付けない。</li>
         <li>参照番号 R1 を付けて、コネクタにオーソリを送る。</li>
         <li>送信後のタイムアウト・5xx で、試行は <code>unknown</code> になる。応答を待つプロセスが止まったときも、60 秒後に見つけて同じにする。PaymentIntent は <code>processing</code> のまま。顧客にも加盟店にも失敗と言わない。</li>
-        <li>回復のジョブが、同じ R1 でコネクタに<strong>照会</strong>する（5 秒・30 秒・2 分…）。見つかれば、その結果（承認・拒否）を反映する。</li>
-        <li>見つからなければ、整合性の時間を待ってから同じ R1 で<strong>取り消し</strong>を送り、受理されてから失敗として返す。</li>
-        <li>最後の守り：精算ファイルとの照合で、記録にない売上を見つけたら、人が調べる。取り込み損ねただけの正しい売上かもしれないので、自動では返金しない。</li>
+        <li>回復ジョブが、同じ R1 でコネクタに<strong>照会</strong>する（5 秒・30 秒・2 分…）。見つかれば、その結果（承認・拒否）を反映する。</li>
+        <li>見つからなければ、処理済みの取引が照会に必ず出てくる時間まで待ってから、同じ R1 で<strong>取り消し</strong>を送り、受理されてから失敗として返す。</li>
+        <li>最後の砦：精算ファイルとの照合で、記録にない売上を見つけたら、人が調べる。取り込み損ねただけの正しい売上かもしれないので、自動では返金しない。</li>
       </ol>
       <figcaption>再送・照会・取り消しは、すべて同じ参照番号で行う。だからどれを何回やっても取引は 1 つ</figcaption>
     </figure>
     <div class="quiz" data-answer="1">
-      <p class="q">コネクタ A へのオーソリがタイムアウトしました。コネクタ B に送り直してよいのはいつ？</p>
+      <p class="q">コネクタ A へのオーソリがタイムアウトしました。コネクタ B に再送してよいのはいつ？</p>
       <div class="opts">
         <button>未送信が確実か、A の取り消しが通った後</button>
         <button>すぐ。顧客を待たせないことを何より優先する</button>
@@ -415,16 +415,16 @@
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../uber/docs/primer/index.html#payments">Uber</a>：PSP の応答が切れたら照会で結果を確かめてから次へ進み、同じ乗車で 2 回請求しない</li>
-      <li><a href="../../../coinbase/docs/primer/index.html#withdrawals">Coinbase</a>：チェーンの上の送金は取り消せないので、確かめる段をすべて送る前に置き、送った後は結果が分かるまで別の取引を作らない</li>
+      <li><a href="../../../coinbase/docs/primer/index.html#withdrawals">Coinbase</a>：チェーンの上の送金は取り消せないので、確かめる段階をすべて送る前に置き、送った後は結果が分かるまで別の取引を作らない</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payments.md">payments.md</a> の 7・8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0011-connector-abstraction-and-unknown-outcome.md">ADR-0011</a>、コネクタからの通知は <a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0014-connector-inbox.md">ADR-0014</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payments.md">payments.md</a> の 7・8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0011-connector-abstraction-and-unknown-outcome.md">ADR-0011</a>、コネクタからの通知は <a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0014-connector-inbox.md">ADR-0014</a>。</small></p>
   </section>
 
   <section class="s" id="api">
     <h2>開発者向け API の約束</h2>
     <p>本家の API の使い心地は、加盟店の開発者との 3 つの約束からできています。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 220" role="img" aria-label="加盟店からの要求は 3 つの層を通る。API の層は Idempotency-Key で、同じキーの再送に最初の結果を 24 時間返す。内部の層は仕訳ごとの冪等キーで、同じキーなら既存の仕訳を返す。コネクタの層は参照番号で、再送・照会・取り消しをすべて同じ番号で行う">
+      <svg class="viz" viewBox="0 0 800 220" role="img" aria-label="加盟店からのリクエストは 3 つの層を通る。API の層は Idempotency-Key で、同じキーの再送に最初の結果を 24 時間返す。内部の層は仕訳ごとの冪等キーで、同じキーなら既存の仕訳を返す。コネクタの層は参照番号で、再送・照会・取り消しをすべて同じ番号で行う">
         <rect x="20" y="40" width="110" height="56" rx="6" class="v-box v-muted"/>
         <text x="75" y="73" class="v-mid">加盟店</text>
         <rect x="160" y="40" width="190" height="56" rx="6" class="v-box v-accent"/>
@@ -447,18 +447,18 @@
         <text x="475" y="166" class="v-mid v-small">既存の仕訳を返す</text>
         <text x="690" y="126" class="v-mid v-small">再送・照会・取り消しを</text>
         <text x="690" y="146" class="v-mid v-small">すべて同じ番号で送り</text>
-        <text x="690" y="166" class="v-mid v-small">相手に重複を拒ませる</text>
+        <text x="690" y="166" class="v-mid v-small">相手に重複を拒否させる</text>
         <text x="400" y="206" class="v-mid v-strong">どの層で再試行が起きても、お金は 1 回しか動かない</text>
       </svg>
       <figcaption>入口の冪等だけでは足りない。中の処理と外への送信にも、それぞれの層のキーを持たせる</figcaption>
     </figure>
     <div class="tabs">
-      <div data-tab="API キー"><p>公開可能キー（ブラウザーに置いてよい）、秘密キー（全権限）、制限付きキー（権限を絞る）の 3 種類。接頭辞で本番とテストを分けます：<code>&lt;brand&gt;_sk_live_</code>・<code>&lt;brand&gt;_sk_test_</code>。本番とテスト（サンドボックス）は DB のクラスタごと分かれます。</p></div>
+      <div data-tab="API キー"><p>公開可能キー（ブラウザに置いてよい）、シークレットキー（全権限）、制限付きキー（権限を絞る）の 3 種類。接頭辞で本番とテストを分けます：<code>&lt;brand&gt;_sk_live_</code>・<code>&lt;brand&gt;_sk_test_</code>。本番とテスト（サンドボックス）は DB のクラスタごと分かれます。</p></div>
       <div data-tab="冪等キー"><p>POST に <code>Idempotency-Key</code> を付けると、同じキーの再送には最初の結果（500 を含む）を 24 時間返します。仕組みは<a href="../../../../docs/primer/index.html#idempotency">共通の資料</a>。設計は API・内部（仕訳）・コネクタ（参照番号）の 3 層で冪等にします。</p></div>
-      <div data-tab="日付のバージョン"><p>バージョンは <code>YYYY-MM-DD.&lt;名前&gt;</code>。最初の要求の時点のバージョンがアカウントに固定され、互換性を壊す変更は新しいバージョンにだけ入ります。古いバージョンの形は「変更モジュール」で最新の形から変換して作ります。</p></div>
+      <div data-tab="日付のバージョン"><p>バージョンは <code>YYYY-MM-DD.&lt;名前&gt;</code>。最初のリクエストの時点のバージョンがアカウントに固定され、互換性を壊す変更は新しいバージョンにだけ入ります。古いバージョンの形は「変更モジュール」で最新の形から変換して作ります。</p></div>
     </div>
     <div class="callout"><span class="label">金額の表し方</span>金額は通貨ごとの最小単位の整数（<code>bigint</code>）と <a class="t" href="#g-iso4217">ISO 4217</a> の通貨コードで持ちます。JPY は小数がないので 1,000 円は <code>1000</code>、USD は 10.00 ドルが <code>1000</code> です。浮動小数点は使いません。</div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/api.md">api.md</a> の 6・7・11 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0004-idempotency.md">ADR-0004</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0007-date-based-api-versions.md">ADR-0007</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0008-api-keys-and-dashboard-access.md">ADR-0008</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/api.md">api.md</a> の 6・7・11 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0004-idempotency.md">ADR-0004</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0007-date-based-api-versions.md">ADR-0007</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0008-api-keys-and-dashboard-access.md">ADR-0008</a>。</small></p>
   </section>
 
   <section class="s" id="ledger">
@@ -496,18 +496,18 @@
         <button>前の売上の仕訳を書き換えて減らす</button>
         <button>返金の仕訳を新しく追記する</button>
       </div>
-      <p class="why">台帳は追記だけなので、返金の仕訳（全額なら <code>merchant_available</code> +10,000 / <code>connector_receivable</code> −10,000）を足し、状態の変更と同じトランザクションで書きます（ledger.md の 2・3 節）。残高の列や前の仕訳を書き換える UPDATE・DELETE は、トリガーで拒否します。</p>
+      <p class="why">台帳は追記だけなので、返金の仕訳（全額なら <code>merchant_available</code> +10,000 / <code>connector_receivable</code> −10,000）を足し、状態変更と同じトランザクションで書きます（ledger.md の 2・3 節）。残高の列や前の仕訳を書き換える UPDATE・DELETE は、トリガーで拒否します。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../mercari/docs/primer/index.html#escrow">メルカリ</a>：買い手の代金を取引ごとの預かりの口座に置き、完了で売り手へ、取り消しで買い手へ、どちらか一方を 1 回だけ振り替える</li>
       <li><a href="../../../coinbase/docs/primer/index.html#ledger">Coinbase</a>：日本円と暗号資産の両方を仕訳で動かし、1 つの約定を資産ごとに和が 0 の 2 本の仕訳にして、資産をまたいで足さない</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/ledger.md">ledger.md</a> の 2・3 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0003-double-entry-ledger.md">ADR-0003</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0015-chart-of-accounts-and-balance-transactions.md">ADR-0015</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/ledger.md">ledger.md</a> の 2・3 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0003-double-entry-ledger.md">ADR-0003</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0015-chart-of-accounts-and-balance-transactions.md">ADR-0015</a>。</small></p>
   </section>
 
   <section class="s" id="balance">
     <h2>保留中・利用可能・リザーブ</h2>
-    <p>本家の加盟店の残高（Balance）は、<code>pending</code>（まだ使えない）と <code>available</code>（入金・返金に使える）に分かれます。残高を動かす 1 件ごとの記録が <a class="t" href="#g-bt">BalanceTransaction</a> で、設計では仕訳の射影です。</p>
+    <p>本家の加盟店の残高（Balance）は、<code>pending</code>（まだ使えない）と <code>available</code>（入金・返金に使える）に分かれます。残高を動かす 1 件ごとの記録が <a class="t" href="#g-bt">BalanceTransaction</a> で、この設計では仕訳から作る読み取り用のデータです。</p>
     <figure class="diagram">
       <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="決済の確定で、手数料を引いた純額が保留中（pending）に入る。available_on の日に日次でまとめて利用可能（available）へ移る。利用可能から入金を作って加盟店の銀行口座へ送り、返金や Dispute で引く。利用可能はマイナスもありうる。リスクに応じてリザーブに留め置き、後で解放する">
         <rect x="20" y="88" width="110" height="44" rx="6" class="v-box v-muted"/>
@@ -549,7 +549,7 @@
     </div>
     <div class="callout warn"><span class="label">書き込みの集中</span>大口の加盟店では、1 つの残高の行に毎秒数百件の書き込みが集まり、行ロックで直列になります。設計は集計をスロット（16〜64 行）に分け、プラットフォームの口座は即時に集計しません。</div>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 240" role="img" aria-label="左は 1 つの残高の行に毎秒数百件の書き込みが集まり、行ロックで 1 列に並ぶ。右は集計を 16〜64 行のスロットに分け、仕訳の ID のハッシュでスロットを選ぶので、ロックの競合がスロットの数で割られる。残高は全スロットの合計">
+      <svg class="viz" viewBox="0 0 800 240" role="img" aria-label="左は 1 つの残高の行に毎秒数百件の書き込みが集まり、行ロックで 1 列に並ぶ。右は集計を 16〜64 行のスロットに分け、仕訳の ID のハッシュでスロットを選ぶので、ロックの競合がスロットの数に応じて減る。残高は全スロットの合計">
         <rect x="20" y="20" width="370" height="200" rx="8" class="v-box v-ng"/>
         <text x="205" y="48" class="v-mid v-title v-ng">1 行の残高</text>
         <circle cx="80" cy="76" r="6" class="v-dot v-ng"/>
@@ -577,14 +577,14 @@
         <path d="M650,82 V118" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
         <path d="M710,82 V118" class="v-line v-ok" marker-end="url(#v-arrow-ok)"/>
         <text x="595" y="180" class="v-mid v-small">16〜64 行・仕訳の ID のハッシュで選ぶ</text>
-        <text x="595" y="204" class="v-mid v-ok v-strong">競合がスロットの数で割られる</text>
+        <text x="595" y="204" class="v-mid v-ok v-strong">競合がスロットの数に応じて減る</text>
       </svg>
       <figcaption>大口の加盟店の残高は 1 行に集中する。行を分け、読むときは全スロットを足す（ADR-0016）</figcaption>
     </figure>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
-      <li><a href="../../../shopify/docs/primer/index.html#hot-rows">Shopify</a>：限定品の在庫の行を 32 の枠に分け、買い手ごとに最初の枠を決めて、1 つのロックの待ちを減らす</li>
+      <li><a href="../../../shopify/docs/primer/index.html#hot-rows">Shopify</a>：限定品の在庫の行を 32 の枠に分け、買い手ごとに最初の枠を決めて、1 つのロック待ちを減らす</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/ledger.md">ledger.md</a> の 4〜8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0016-hot-accounts-and-ledger-sharding.md">ADR-0016</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/ledger.md">ledger.md</a> の 4〜8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0016-hot-accounts-and-ledger-sharding.md">ADR-0016</a>。</small></p>
   </section>
 
   <section class="s" id="refunds-disputes">
@@ -609,7 +609,7 @@
       <div><h3>返金（Refund）</h3><p>加盟店が自分の判断で行う。利用可能な残高から引く。足りなければカードは最長 30 日保留し、他の手段は失敗にする。決済手数料は戻らない。</p></div>
       <div><h3><a class="t" href="#g-chargeback">チャージバック</a>（Dispute）</h3><p>顧客がイシュアに異議を申し立てて始まる。通知の時点で額と手数料（1 件 1,500 円）を引き、加盟店は証拠を<strong>1 回だけ</strong>提出できる。勝てば額は戻るが、手数料は戻らない。</p></div>
     </div>
-    <p class="doc-only"><small>設計で効くところ：返金は <a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payments.md">payments.md</a> の 10 節、チャージバックの流れは <a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/disputes.md">disputes.md</a> の 3 節。</small></p>
+    <p class="doc-only"><small>設計文書：返金は <a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payments.md">payments.md</a> の 10 節、チャージバックの流れは <a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/disputes.md">disputes.md</a> の 3 節。</small></p>
   </section>
 
   <section class="s" id="dispute-money">
@@ -652,14 +652,14 @@
       </div>
       <p class="why">勝ち負けはイシュアが決め、このシステムはアクワイアラからの通知を正本として状態を進めます（disputes.md の 1 節）。証拠を集めるのはこのシステムでも、判定はせず、アクワイアラへ届けるだけです。</p>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/disputes.md">disputes.md</a> の 3・5 節（状態とお金の動き）。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/disputes.md">disputes.md</a> の 3・5 節（状態とお金の動き）。</small></p>
   </section>
 
   <section class="s" id="payouts">
     <h2>入金と 3 者照合</h2>
     <p>台帳が正しくても、外の世界と合っているとは限りません。そこで、<strong>台帳・決済代行の精算ファイル・銀行の入出金明細</strong>の 3 つを突き合わせます（<a class="t" href="#g-recon">3 者照合</a>）。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="台帳、決済代行の精算ファイル、銀行の明細の 3 つを突き合わせる。台帳と精算ファイルはコネクタの参照番号で、精算ファイルと銀行は純額・日付・振込依頼人名で、銀行と台帳は振込の依頼番号・金額・日付で照らす。相手が分からない入金は仮勘定に置く">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="台帳、決済代行の精算ファイル、銀行明細の 3 つを突き合わせる。台帳と精算ファイルはコネクタの参照番号で、精算ファイルと銀行は純額・日付・振込依頼人名で、銀行と台帳は振込依頼番号・金額・日付で照らす。相手が分からない入金は仮勘定に置く">
         <rect x="60" y="40" width="200" height="56" rx="6" class="v-box v-accent"/>
         <text x="160" y="64" class="v-mid">台帳</text>
         <text x="160" y="84" class="v-mid v-small">未収金・入金の仕訳</text>
@@ -667,7 +667,7 @@
         <text x="640" y="64" class="v-mid">精算ファイル</text>
         <text x="640" y="84" class="v-mid v-small">決済代行の明細</text>
         <rect x="300" y="200" width="200" height="56" rx="6" class="v-box"/>
-        <text x="400" y="224" class="v-mid">銀行の明細</text>
+        <text x="400" y="224" class="v-mid">銀行明細</text>
         <text x="400" y="244" class="v-mid v-small">着金・出金</text>
         <path d="M260,68 H540" class="v-line v-ok v-thick"/>
         <text x="400" y="60" class="v-mid v-label">コネクタの参照番号</text>
@@ -688,7 +688,7 @@
       <li>お金が実際に動いたのに相手が分からないときは、まず<a class="t" href="#g-suspense">仮勘定</a>に置きます。</li>
       <li>加盟店への入金は、提携銀行の API で振り込み、予備に<a class="t" href="#g-zengin">全銀フォーマット</a>のファイルを持ちます。日本の本家では日次の入金は使えず、既定は手動入金で、週次・月次も選べます。設計もこれに揃えます。</li>
     </ul>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payouts-and-reconciliation.md">payouts-and-reconciliation.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0017-three-way-reconciliation-with-suspense.md">ADR-0017</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0018-payout-execution-via-banking-partner.md">ADR-0018</a>。入金の Epic は法務の確認待ち（L1）です。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payouts-and-reconciliation.md">payouts-and-reconciliation.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0017-three-way-reconciliation-with-suspense.md">ADR-0017</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0018-payout-execution-via-banking-partner.md">ADR-0018</a>。入金の Epic は法務の確認待ち（L1）です。</small></p>
   </section>
 
   <section class="s" id="japan">
@@ -740,7 +740,7 @@
         </ul>
       </div>
     </div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payment-methods.md">payment-methods.md</a> の 5・6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0013-japan-async-payment-methods.md">ADR-0013</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/payment-methods.md">payment-methods.md</a> の 5・6 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0013-japan-async-payment-methods.md">ADR-0013</a>。</small></p>
   </section>
 
   <section class="s" id="pci">
@@ -806,12 +806,12 @@
         <li>ブラウザは <code>ci_</code> を本体の api に渡す。</li>
         <li>本体は PrivateLink と mTLS で CDE を呼び、<code>ci_</code> と引き換えに <code>pm_</code>（<a class="t" href="#g-token">トークン</a>）を得る。手に入るのはブランド・下 4 桁などの表示用の情報だけ。</li>
         <li>オーソリのときだけ、本体が <code>pm_</code> で Connector Gateway を呼び、Gateway が番号を復号してアクワイアラへ送る。CVC は最初のオーソリで消し、残さない。</li>
-        <li>本体と CDE の境界を越える識別子は <code>pm_</code> だけ（例外は紐づけの 1 回の <code>ci_</code>）。カード番号は本体に出ない。</li>
+        <li>本体と CDE の境界を越える識別子は <code>pm_</code> だけ（例外は紐付けの 1 回の <code>ci_</code>）。カード番号は本体に出ない。</li>
       </ol>
-      <figcaption>カード番号が通る道を CDE の中だけにする。本体の変更の多くが PCI DSS の審査の外に出る</figcaption>
+      <figcaption>カード番号が通る経路を CDE の中だけにする。本体の変更の多くが PCI DSS の審査の外に出る</figcaption>
     </figure>
     <p>加盟店は番号に触れないので、最も軽い自己評価（<a class="t" href="#g-saq-a">SAQ A</a>）で済みます。目標は v4.0.1 のサービスプロバイダー レベル 1 です。</p>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/card-vault.md">card-vault.md</a> の 2・3 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0005-pci-scope-segmentation.md">ADR-0005</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0029-multi-account-and-cde-layout.md">ADR-0029</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0020-cde-access-model.md">ADR-0020</a>（AI エージェントは CDE に入れない）。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/card-vault.md">card-vault.md</a> の 2・3 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0005-pci-scope-segmentation.md">ADR-0005</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0029-multi-account-and-cde-layout.md">ADR-0029</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0020-cde-access-model.md">ADR-0020</a>（AI エージェントは CDE に入れない）。</small></p>
   </section>
 
   <section class="s" id="webhooks">
@@ -823,7 +823,7 @@
   participant M as 加盟店のエンドポイント
   S->>S: 状態の変化と Event を<br>同じトランザクションで書く
   S->>Q: Event を渡す (outbox から)
-  Q->>M: 署名つきで POST (egress の固定 IP から)
+  Q->>M: 署名付きで POST (egress の固定 IP から)
   M->>M: 生の本文で署名を検証<br>Event の id で重複を捨てる
   M-->>Q: 2xx 以外 (失敗)
   Q->>Q: 3 日間、間隔を広げて再試行を待つ
@@ -852,14 +852,14 @@
         <text x="705" y="168" class="v-mid v-small">定数時間で</text>
         <path d="M300,84 V104 H705 V120" class="v-line v-dash" marker-end="url(#v-arrow)"/>
         <text x="20" y="214" class="v-small v-ng">本文を JSON として読み直して整形すると、バイト列が変わり一致しない</text>
-        <text x="20" y="238" class="v-small v-ng">時刻 t と今の差が許容幅（SDK の既定で 5 分）を超えたら拒む（再送の攻撃を防ぐ）</text>
+        <text x="20" y="238" class="v-small v-ng">時刻 t と今の差が許容幅（SDK の既定で 5 分）を超えたら拒否（リプレイ攻撃を防ぐ）</text>
       </svg>
       <figcaption>署名は「時刻」と「生の本文」を合わせて計算する。だから本文の改ざんも、古い通知の再送も見抜ける</figcaption>
     </figure>
     <ul>
       <li data-frag><strong>少なくとも 1 回・順序なし</strong>：加盟店は Event の <code>id</code> で重複を捨てる。</li>
       <li data-frag><strong>失敗は 3 日間、指数的に再試行</strong>：2xx 以外はすべて失敗。</li>
-      <li data-frag><strong><a class="t" href="#g-hmac">HMAC</a> で署名</strong>：<code>&lt;Brand&gt;-Signature: t=…,v1=…</code>。<code>v1</code> は「時刻.本文」の HMAC-SHA256。加盟店は<strong>生の本文</strong>で検証し、時刻の差で再送の攻撃を防ぐ。</li>
+      <li data-frag><strong><a class="t" href="#g-hmac">HMAC</a> で署名</strong>：<code>&lt;Brand&gt;-Signature: t=…,v1=…</code>。<code>v1</code> は「時刻.本文」の HMAC-SHA256。加盟店は<strong>生の本文</strong>で検証し、時刻の差でリプレイ攻撃を防ぐ。</li>
       <li data-frag><strong>隔離された経路から送る</strong>：加盟店の URL への送信は、内部に届かない egress VPC の固定 IP から。</li>
     </ul>
     <div class="quiz" data-answer="1">
@@ -873,14 +873,14 @@
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../github/docs/primer/index.html#api-webhooks">GitHub</a>：送る直前に権限を確かめ直し、宛先が社内のアドレスでないかを検査してから、隔離した環境から送る</li>
-      <li><a href="../../../google-calendar/docs/primer/index.html#sync">Google カレンダー</a>：Webhook に本文を入れず「変わった」とだけ知らせ、取りこぼしても次の差分の同期で全部取り戻せるようにする</li>
+      <li><a href="../../../google-calendar/docs/primer/index.html#sync">Google カレンダー</a>：Webhook に本文を入れず「変わった」とだけ知らせ、取りこぼしても次の差分同期で全部取り戻せるようにする</li>
     </ul></aside>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/events-and-webhooks.md">events-and-webhooks.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0025-webhook-signing-and-isolated-delivery.md">ADR-0025</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0026-snapshot-event-model.md">ADR-0026</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/events-and-webhooks.md">events-and-webhooks.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0025-webhook-signing-and-isolated-delivery.md">ADR-0025</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0026-snapshot-event-model.md">ADR-0026</a>。</small></p>
   </section>
 
   <section class="s" id="onboarding-law">
     <h2>加盟店の審査と日本の法令の枠組み</h2>
-    <p>決済の基盤は、誰にでも使わせてよいわけではありません。本番で決済を受ける前に、本人確認（<a class="t" href="#g-kyc">KYC</a>）、反社会的勢力・制裁の照合、業種と Web サイトの審査をし、通れば <code>charges_enabled</code>・<code>payouts_enabled</code> が開きます。</p>
+    <p>決済の基盤は、誰にでも使わせてよいわけではありません。本番で決済を受ける前に、本人確認（<a class="t" href="#g-kyc">KYC</a>）、反社会的勢力・制裁の照合、業種と Web サイトの審査をし、通れば <code>charges_enabled</code>・<code>payouts_enabled</code> が有効になります。</p>
     <table>
       <tr><th>法令</th><th>論点（設計は結論を出していない）</th></tr>
       <tr><td>資金決済法</td><td>代金を受け取って後で渡す流れが、収納代行か資金移動業か（L1）</td></tr>
@@ -888,16 +888,16 @@
       <tr><td>犯罪収益移転防止法</td><td>特定事業者に当たるか、取引時確認の義務（L3）</td></tr>
       <tr><td>個人情報保護法</td><td>顧客の情報を委託で扱うか、外国の提供者への提供（L4）</td></tr>
       <tr><td>電気通信事業法</td><td>端末の情報を不正検知へ送ることの外部送信規律（L5）</td></tr>
-      <tr><td>帳簿・税</td><td>保存期間（L6）、拒否・解約の後の残高の留保の期間（L7）、手数料の消費税（L8）</td></tr>
+      <tr><td>帳簿・税</td><td>保存期間（L6）、拒否・解約後の残高の留保の期間（L7）、手数料の消費税（L8）</td></tr>
       <tr><td>カード番号の移行</td><td>前後の事業者とカード番号を移すときの、会員の同意の要否（L9）</td></tr>
     </table>
     <div class="callout warn"><span class="label">法務の確認待ち</span>上の L1〜L9 はすべて法務の確認待ちです。確認が済むまで、関係する Epic の spec は承認しません。この資料は枠組みの紹介で、法的な判断ではありません。</div>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/intent.md">intent.md</a> の「法務の確認待ち」、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/merchant-onboarding.md">merchant-onboarding.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0022-merchant-onboarding-and-kyc.md">ADR-0022</a>。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/intent.md">intent.md</a> の「法務の確認待ち」、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/merchant-onboarding.md">merchant-onboarding.md</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0022-merchant-onboarding-and-kyc.md">ADR-0022</a>。</small></p>
   </section>
 
   <section class="s" id="data-model">
     <h2>データモデルの読み方</h2>
-    <p>中心は「支払い」と「お金」の 2 つの系です。支払いの系（PaymentIntent → Charge → Refund・Dispute）が状態を持ち、お金の系（仕訳 → 行 → 口座）が金額の正本を持ちます。BalanceTransaction は両者をつなぐ射影です。</p>
+    <p>中心は「支払い」と「お金」の 2 系統の表です。支払いの系統（PaymentIntent → Charge → Refund・Dispute）が状態を持ち、お金の系統（仕訳 → 行 → 口座）が金額の正本を持ちます。BalanceTransaction は、仕訳から作る読み取り用のデータで、両者をつなぎます。</p>
     <pre class="mermaid">erDiagram
   accounts ||--o{ payment_intents : "owns"
   payment_intents ||--o{ charges : "attempts"
@@ -939,17 +939,17 @@
       <li>テナントのテーブルは <code>account_id</code> と RLS を持ちます（<a href="../../../../docs/primer/index.html#tenancy">共通の資料</a>）。テストと本番は DB のクラスタで分かれるので、<code>livemode</code> の列はありません。</li>
       <li>カード番号の表（<code>vault_cards</code>）は CDE の別の DB にあり、外部キーはなく <code>pm_</code> の値で対応します。</li>
     </ul>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/data-model.md">data-model.md</a> の 3・4 節と <a href="https://github.com/shoito/rebuilds/tree/main/systems/stripe/docs/architecture/data-model">data-model/</a>。図は主な列だけです。</small></p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/data-model.md">data-model.md</a> の 3・4 節と <a href="https://github.com/shoito/rebuilds/tree/main/systems/stripe/docs/architecture/data-model">data-model/</a>。図は主な列だけです。</small></p>
   </section>
 
   <section class="s" id="learn">
     <h2>この題材から学べること</h2>
-    <p>Stripe は、壊れたときに「エラーにならずにお金が違う」ことがいちばん危ない題材で、お金の不変条件・カード番号の隔離・法務の確認待ちの扱いの手本です。</p>
+    <p>Stripe は、壊れてもエラーにならず、金額だけが狂うのがいちばん危ない題材です。お金の不変条件、カード番号の隔離、法務の確認待ちの扱い方の手本になります。</p>
     <div class="cards">
       <div class="card"><h3>PM</h3><ul>
         <li>法務の問い L1〜L9 ごとに「承認を止める spec」を決め、設計は先に進めます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/intent.md">intent.md</a>）</li>
         <li>コンビニ払い・銀行振込は MVP に入れ、Connect・Billing は後回しにしています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/intent.md">intent.md</a>）</li>
-        <li>お金の結果を変える変更（区分 A）の承認と、<a class="t" href="#g-shadow">影の実行</a>の結果の判断は、エージェントに任せません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>お金の結果を変える変更（区分 A）の承認と、<a class="t" href="#g-shadow">シャドー実行</a>の結果の判断は、エージェントに任せません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/roadmap.md">roadmap.md</a>）</li>
       </ul></div>
       <div class="card"><h3>Dev</h3><ul>
         <li>借方と貸方の一致を、追記のみの複式簿記と DB の遅延制約で強制します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0003-double-entry-ledger.md">ADR-0003</a>）</li>
@@ -958,17 +958,17 @@
       </ul></div>
       <div class="card"><h3>QA</h3><ul>
         <li><code>fee + net = amount</code> や「全口座の合計が 0」を、お金の不変条件として spec に書かせます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/quality.md">quality.md</a>）</li>
-        <li>コネクタのタイムアウト・切断・5xx・照会の遅延の全組み合わせで、二重のオーソリが起きないことを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/quality.md">quality.md</a>）</li>
-        <li>お金の結果を変える変更は影の実行にかけ、その合格基準を QA が持ちます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/quality.md">quality.md</a>）</li>
+        <li>コネクタのタイムアウト・切断・5xx・照会の遅延の全組み合わせで、二重オーソリが起きないことを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/quality.md">quality.md</a>）</li>
+        <li>お金の結果を変える変更はシャドー実行にかけ、その合格基準を QA が持ちます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/quality.md">quality.md</a>）</li>
       </ul></div>
       <div class="card"><h3>Ops</h3><ul>
         <li>結果不明の残り（15 分・24 時間）や照合の不一致（T+2 営業日で 0 件）を SLO にします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/runbooks/README.md">runbooks</a>）</li>
         <li>月末・月初や大型セールの前後は、お金の流れに合わせてデプロイを凍結します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/runbooks/README.md">runbooks</a>）</li>
-        <li>台帳の整合や影の実行の差でフラグを自動で切り、台帳は戻さず訂正の仕訳で直します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/runbooks/deploy-and-rollback.md">deploy-and-rollback.md</a>）</li>
+        <li>台帳の整合やシャドー実行の差でフラグを自動で切り、台帳は戻さず訂正の仕訳で直します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/runbooks/deploy-and-rollback.md">deploy-and-rollback.md</a>）</li>
       </ul></div>
       <div class="card"><h3>AI エージェント</h3><ul>
         <li>エージェントは CDE の PR を作れますが、承認と本番への経路は持ちません（ADR-0020・0033）（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/roadmap.md">roadmap.md</a>）</li>
-        <li>PR の前に、台帳と冪等の性質ベーステストの短縮版と、ログ・DB・メッセージのカード番号の形の走査を回します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/quality.md">quality.md</a>）</li>
+        <li>PR の前に、台帳と冪等性のプロパティベーステストの短縮版を回し、ログ・DB・メッセージにカード番号の形式をした文字列がないかを走査します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/quality.md">quality.md</a>）</li>
         <li>eval に「<code>number</code> で金額を計算しない」「訂正の仕訳で直す」などの禁止事項を入れ、1 件でも落ちればマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/quality.md">quality.md</a>）</li>
       </ul></div>
     </div>
@@ -977,17 +977,17 @@
   <!-- generated:decisions -->
   <section class="s" id="choose">
     <h2>あなたなら、どれを選ぶか</h2>
-    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <p>設計判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
     <div class="quiz choice" data-answer="3"><p class="q">お金の正本をどう持つか</p><p class="ctx">前提：決済・返金・チャージバック・手数料・入金・精算のお金の動きが絡み合う</p><div class="opts"><button>残高の列を更新して持つ</button><button>外部の台帳サービスで持つ</button><button>追記だけの仕訳で持つ</button></div><div class="why"><p>この設計は「追記だけの仕訳で持つ」を選びました。追記だけの複式簿記の台帳にする。誤りは逆の仕訳で直す（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0003-double-entry-ledger.md">ADR-0003</a>）</p><p class="cost">引き受けたコスト：仕訳の表が大きくなる（S1 で 1 日に数百万行）。月ごとのパーティションで持つ</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>残高の列を更新して持つ</strong>：お金の動きが単純で、残高がずれた原因を後から追う必要がないとき</li><li><strong>外部の台帳サービスで持つ</strong>：お金の正本を社外に置き、障害時の振る舞いを任せてよいとき</li></ul></div></div>
-    <div class="quiz choice" data-answer="2"><p class="q">結果が分からない取引をどう扱うか</p><p class="ctx">前提：オーソリを送った後に、タイムアウトや切断が起きる。接続先は 1 社から始める</p><div class="opts"><button>一定の時間で失敗とみなす</button><button>処理中で待ち、照会で確かめる</button><button>すぐ別のコネクタに送り直す</button></div><div class="why"><p>この設計は「処理中で待ち、照会で確かめる」を選びました。「処理中」で待ち、参照番号での照会と取り消しで確定させる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0011-connector-abstraction-and-unknown-outcome.md">ADR-0011</a>）</p><p class="cost">引き受けたコスト：結果が分かるまで、顧客は「処理中」の画面で待つ。障害の時は処理中の取引が溜まる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>一定の時間で失敗とみなす</strong>：時間切れの取引を、向こうで確実に取り消せる仕組みがあるとき</li><li><strong>すぐ別のコネクタに送り直す</strong>：二重のオーソリより、決済の成功率を優先してよいとき</li></ul></div></div>
-    <div class="quiz choice" data-answer="1"><p class="q">お金を動かすコードをどう出すか</p><p class="ctx">前提：手数料や仕訳の誤りはエラーにならず、数日後の照合や入金で見つかる</p><div class="opts"><button>影の実行で比べてから広げる</button><button>フラグで広げ、エラー率を見る</button><button>長く並行稼働し、手で突合する</button></div><div class="why"><p>この設計は「影の実行で比べてから広げる」を選びました。影の実行で本番の取引と結果を比べてから、加盟店単位のカナリアで広げる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0032-release-safety-for-money-moving-code.md">ADR-0032</a>）</p><p class="cost">引き受けたコスト：お金の結果を変える変更は、出すまでに最短 7 日と、段階的な展開の日数がかかる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>フラグで広げ、エラー率を見る</strong>：誤りがすぐにエラーや遅延として表に出る変更のとき</li><li><strong>長く並行稼働し、手で突合する</strong>：変更がまれで、出すまでの時間より確実さを取るとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="2"><p class="q">結果が分からない取引をどう扱うか</p><p class="ctx">前提：オーソリを送った後に、タイムアウトや切断が起きる。接続先は 1 社から始める</p><div class="opts"><button>一定の時間で失敗とみなす</button><button>処理中で待ち、照会で確かめる</button><button>すぐ別のコネクタに再送する</button></div><div class="why"><p>この設計は「処理中で待ち、照会で確かめる」を選びました。「処理中」で待ち、参照番号での照会と取り消しで確定させる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0011-connector-abstraction-and-unknown-outcome.md">ADR-0011</a>）</p><p class="cost">引き受けたコスト：結果が分かるまで、顧客は「処理中」の画面で待つ。障害時は処理中の取引がたまる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>一定の時間で失敗とみなす</strong>：時間切れの取引を、向こうで確実に取り消せる仕組みがあるとき</li><li><strong>すぐ別のコネクタに再送する</strong>：二重オーソリより、決済の成功率を優先してよいとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="1"><p class="q">お金を動かすコードをどう出すか</p><p class="ctx">前提：手数料や仕訳の誤りはエラーにならず、数日後の照合や入金で見つかる</p><div class="opts"><button>シャドー実行で比べてから広げる</button><button>フラグで広げ、エラー率を見る</button><button>長く並行稼働し、手で突合する</button></div><div class="why"><p>この設計は「シャドー実行で比べてから広げる」を選びました。シャドー実行で本番の取引と結果を比べてから、加盟店単位のカナリアで広げる（<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0032-release-safety-for-money-moving-code.md">ADR-0032</a>）</p><p class="cost">引き受けたコスト：お金の結果を変える変更は、出すまでに最短 7 日と、段階的な展開の日数がかかる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>フラグで広げ、エラー率を見る</strong>：誤りがすぐにエラーや遅延として表に出る変更のとき</li><li><strong>長く並行稼働し、手で突合する</strong>：変更がまれで、出すまでの時間より確実さを取るとき</li></ul></div></div>
   </section>
   
   <section class="s" id="decisions">
-    <h2>設計の判断の地図</h2>
+    <h2>設計判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 764" role="img" aria-label="お金の正本をどう持つか：追記だけの複式簿記の台帳にする。誤りは逆の仕訳で直す。二重の処理をどこで防ぐか：API・内部・コネクタの 3 層で、それぞれ冪等のキーを持つ。カード情報をどこに置くか：別の AWS アカウントの CDE に閉じ込め、本体はトークンだけを持つ。結果が分からない取引をどう扱うか：「処理中」で待ち、参照番号での照会と取り消しで確定させる。お金を動かすコードをどう出すか：影の実行で本番の取引と結果を比べてから、加盟店単位のカナリアで広げる" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">お金の正本をどう</text><text x="4" y="92" style="font-size:15px" class="dm-q">持つか</text><rect x="186" y="56" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">追記だけの複式簿記の台帳にする。誤りは</text><text x="198" y="98" style="font-size:15px">逆の仕訳で直す</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0003-double-entry-ledger.md"><text x="494" y="124" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="154" style="font-size:13px" class="dm-rej">× 残高の列を操作ごとに更新する</text><text x="190" y="171" style="font-size:13px" class="dm-rej">× 外部の台帳サービスを使う</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">仕訳の表が大きくなる（S1 で 1 日</text><text x="532" y="97" style="font-size:14px">に数百万行）。月ごとの</text><text x="532" y="116" style="font-size:14px">パーティションで持つ</text><line x1="0" y1="188" x2="800" y2="188" class="dm-rule"/><text x="4" y="216" style="font-size:15px" class="dm-q">二重の処理をどこで</text><text x="4" y="236" style="font-size:15px" class="dm-q">防ぐか</text><rect x="186" y="200" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="222" style="font-size:15px">API・内部・コネクタの 3 層で、</text><text x="198" y="242" style="font-size:15px">それぞれ冪等のキーを持つ</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0004-idempotency.md"><text x="494" y="268" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="298" style="font-size:13px" class="dm-rej">× API の入口だけで冪等にする</text><rect x="520" y="200" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="222" style="font-size:14px">書き込みの要求ごとに 1 行の保存が</text><text x="532" y="241" style="font-size:14px">要る。24 時間で消す</text><line x1="0" y1="315" x2="800" y2="315" class="dm-rule"/><text x="4" y="343" style="font-size:15px" class="dm-q">カード情報をどこに</text><text x="4" y="363" style="font-size:15px" class="dm-q">置くか</text><rect x="186" y="327" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="349" style="font-size:15px">別の AWS アカウントの CDE に閉じ込め、</text><text x="198" y="369" style="font-size:15px">本体はトークンだけを持つ</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0005-pci-scope-segmentation.md"><text x="494" y="395" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="425" style="font-size:13px" class="dm-rej">× 同じアカウントの中で、ネットワークで分ける</text><text x="190" y="442" style="font-size:13px" class="dm-rej">× 外部のトークン化サービスを使う</text><rect x="520" y="327" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="349" style="font-size:14px">CDE のアカウント・ネットワーク・</text><text x="532" y="368" style="font-size:14px">デプロイの経路を、別に運用する</text><line x1="0" y1="459" x2="800" y2="459" class="dm-rule"/><text x="4" y="487" style="font-size:15px" class="dm-q">結果が分からない取引</text><text x="4" y="507" style="font-size:15px" class="dm-q">をどう扱うか</text><rect x="186" y="471" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="493" style="font-size:15px">「処理中」で待ち、参照番号での照会と</text><text x="198" y="513" style="font-size:15px">取り消しで確定させる</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0011-connector-abstraction-and-unknown-outcome.md"><text x="494" y="539" text-anchor="end" class="dm-adr">ADR-0011 →</text></a><text x="190" y="569" style="font-size:13px" class="dm-rej">× 一定の時間で失敗とみなす</text><text x="190" y="586" style="font-size:13px" class="dm-rej">× すぐに別のコネクタへ送り直す</text><rect x="520" y="471" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="493" style="font-size:14px">結果が分かるまで、顧客は「処理中」の</text><text x="532" y="512" style="font-size:14px">画面で待つ。障害の時は処理中の取引が</text><text x="532" y="531" style="font-size:14px">溜まる</text><line x1="0" y1="603" x2="800" y2="603" class="dm-rule"/><text x="4" y="631" style="font-size:15px" class="dm-q">お金を動かすコードを</text><text x="4" y="651" style="font-size:15px" class="dm-q">どう出すか</text><rect x="186" y="615" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="637" style="font-size:15px">影の実行で本番の取引と結果を比べてから、</text><text x="198" y="657" style="font-size:15px">加盟店単位のカナリアで広げる</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0032-release-safety-for-money-moving-code.md"><text x="494" y="683" text-anchor="end" class="dm-adr">ADR-0032 →</text></a><text x="190" y="713" style="font-size:13px" class="dm-rej">× フラグで広げ、エラー率と遅延で判断する</text><text x="190" y="730" style="font-size:13px" class="dm-rej">× すべての変更で、長い並行稼働と手作業の突合</text><text x="190" y="747" style="font-size:13px" class="dm-rej">をする</text><rect x="520" y="615" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="637" style="font-size:14px">お金の結果を変える変更は、出すまでに</text><text x="532" y="656" style="font-size:14px">最短 7 日と、段階的な展開の日数が</text><text x="532" y="675" style="font-size:14px">かかる</text></svg>
+      <svg viewBox="0 0 800 764" role="img" aria-label="お金の正本をどう持つか：追記だけの複式簿記の台帳にする。誤りは逆の仕訳で直す。二重処理をどこで防ぐか：API・内部・コネクタの 3 層で、それぞれ冪等キーを持つ。カード情報をどこに置くか：別の AWS アカウントの CDE に閉じ込め、本体はトークンだけを持つ。結果が分からない取引をどう扱うか：「処理中」で待ち、参照番号での照会と取り消しで確定させる。お金を動かすコードをどう出すか：シャドー実行で本番の取引と結果を比べてから、加盟店単位のカナリアで広げる" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">お金の正本をどう</text><text x="4" y="92" style="font-size:15px" class="dm-q">持つか</text><rect x="186" y="56" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">追記だけの複式簿記の台帳にする。誤りは</text><text x="198" y="98" style="font-size:15px">逆の仕訳で直す</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0003-double-entry-ledger.md"><text x="494" y="124" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="154" style="font-size:13px" class="dm-rej">× 残高の列を操作ごとに更新する</text><text x="190" y="171" style="font-size:13px" class="dm-rej">× 外部の台帳サービスを使う</text><rect x="520" y="56" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">仕訳の表が大きくなる（S1 で 1 日</text><text x="532" y="97" style="font-size:14px">に数百万行）。月ごとの</text><text x="532" y="116" style="font-size:14px">パーティションで持つ</text><line x1="0" y1="188" x2="800" y2="188" class="dm-rule"/><text x="4" y="216" style="font-size:15px" class="dm-q">二重処理をどこで</text><text x="4" y="236" style="font-size:15px" class="dm-q">防ぐか</text><rect x="186" y="200" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="222" style="font-size:15px">API・内部・コネクタの 3 層で、</text><text x="198" y="242" style="font-size:15px">それぞれ冪等キーを持つ</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0004-idempotency.md"><text x="494" y="268" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="298" style="font-size:13px" class="dm-rej">× API の入口だけで冪等にする</text><rect x="520" y="200" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="222" style="font-size:14px">書き込みのリクエストごとに 1 行の</text><text x="532" y="241" style="font-size:14px">保存が必要である。24 時間で消す</text><line x1="0" y1="315" x2="800" y2="315" class="dm-rule"/><text x="4" y="343" style="font-size:15px" class="dm-q">カード情報をどこに</text><text x="4" y="363" style="font-size:15px" class="dm-q">置くか</text><rect x="186" y="327" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="349" style="font-size:15px">別の AWS アカウントの CDE に閉じ込め、</text><text x="198" y="369" style="font-size:15px">本体はトークンだけを持つ</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0005-pci-scope-segmentation.md"><text x="494" y="395" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="425" style="font-size:13px" class="dm-rej">× 同じアカウントの中で、ネットワークで分ける</text><text x="190" y="442" style="font-size:13px" class="dm-rej">× 外部のトークン化サービスを使う</text><rect x="520" y="327" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="349" style="font-size:14px">CDE のアカウント・ネットワーク・</text><text x="532" y="368" style="font-size:14px">デプロイの経路を、別に運用する</text><line x1="0" y1="459" x2="800" y2="459" class="dm-rule"/><text x="4" y="487" style="font-size:15px" class="dm-q">結果が分からない取引</text><text x="4" y="507" style="font-size:15px" class="dm-q">をどう扱うか</text><rect x="186" y="471" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="493" style="font-size:15px">「処理中」で待ち、参照番号での照会と</text><text x="198" y="513" style="font-size:15px">取り消しで確定させる</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0011-connector-abstraction-and-unknown-outcome.md"><text x="494" y="539" text-anchor="end" class="dm-adr">ADR-0011 →</text></a><text x="190" y="569" style="font-size:13px" class="dm-rej">× 一定の時間で失敗とみなす</text><text x="190" y="586" style="font-size:13px" class="dm-rej">× すぐに別のコネクタへ再送する</text><rect x="520" y="471" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="493" style="font-size:14px">結果が分かるまで、顧客は「処理中」の</text><text x="532" y="512" style="font-size:14px">画面で待つ。障害時は処理中の取引が</text><text x="532" y="531" style="font-size:14px">たまる</text><line x1="0" y1="603" x2="800" y2="603" class="dm-rule"/><text x="4" y="631" style="font-size:15px" class="dm-q">お金を動かすコードを</text><text x="4" y="651" style="font-size:15px" class="dm-q">どう出すか</text><rect x="186" y="615" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="637" style="font-size:15px">シャドー実行で本番の取引と結果を比べて</text><text x="198" y="657" style="font-size:15px">から、加盟店単位のカナリアで広げる</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/decisions/0032-release-safety-for-money-moving-code.md"><text x="494" y="683" text-anchor="end" class="dm-adr">ADR-0032 →</text></a><text x="190" y="713" style="font-size:13px" class="dm-rej">× フラグで広げ、エラー率と遅延で判断する</text><text x="190" y="730" style="font-size:13px" class="dm-rej">× すべての変更で、長い並行稼働と手作業の突合</text><text x="190" y="747" style="font-size:13px" class="dm-rej">をする</text><rect x="520" y="615" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="637" style="font-size:14px">お金の結果を変える変更は、出すまでに</text><text x="532" y="656" style="font-size:14px">最短 7 日と、段階的な展開の日数が</text><text x="532" y="675" style="font-size:14px">かかる</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
   </section>
@@ -998,9 +998,9 @@
     <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
     <details class="reveal">
       <summary>この設計の答えと、確かめたいこと</summary>
-      <p>結果不明の状態を持ち、顧客にも加盟店にも失敗と言いません。同じ参照番号で照会と取り消しを繰り返し、取引を 1 つのまま確定させます。</p>
+      <p>「結果不明」という状態を持ち、顧客にも加盟店にも失敗とは伝えない。同じ参照番号で照会と取り消しを繰り返し、取引を 1 つのまま確定させる。</p>
       <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
-      <ul class="goals"><li>タイムアウトした決済を失敗と返すと何が起きるかを説明できる</li><li>残高を書き換えず仕訳を追記する理由を説明できる</li><li>別のコネクタへ送り直してよい条件を判断できる</li></ul>
+      <ul class="goals"><li>タイムアウトした決済を失敗と返すと何が起きるかを説明できる</li><li>残高を書き換えず仕訳を追記する理由を説明できる</li><li>別のコネクタへ再送してよい条件を判断できる</li></ul>
       <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
     </details>
   </section>
@@ -1014,10 +1014,10 @@
       <tr><td><code>Stripe-Version</code>・<code>Stripe-Signature</code></td><td><code>&lt;Brand&gt;-Version</code>・<code>&lt;Brand&gt;-Signature</code></td></tr>
       <tr><td><code>sk_live_</code>・<code>pk_test_</code>・<code>whsec_</code></td><td><code>&lt;brand&gt;_sk_live_</code>・<code>&lt;brand&gt;_pk_test_</code>・<code>&lt;brand&gt;_whsec_</code></td></tr>
       <tr><td><code>next_action.type = use_stripe_sdk</code></td><td><code>use_&lt;brand&gt;_sdk</code></td></tr>
-      <tr><td>バージョンの名前（acacia・basil など）</td><td>別の木の名前（本家のバージョンと互換と誤解させない）</td></tr>
+      <tr><td>バージョンの名前（acacia・basil など）</td><td>別の木の名前（本家のバージョンと互換があると誤解されないように）</td></tr>
     </table>
-    <p>範囲の違い：Connect・Billing・Radar の機械学習・Terminal などは範囲外です。<code>POST /v1/charges</code> は作らず、Charge は PaymentIntent の中の試行としてだけ存在します。本番の秘密キーは作成時の 1 回だけ表示します。</p>
-    <p class="doc-only"><small>設計で効くところ：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/design-log.md">architecture/design-log.md</a> の「決定」、<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0006-brand-neutral-identifiers.md">リポジトリ共通の ADR-0006</a>。</small></p>
+    <p>範囲の違い：Connect・Billing・Radar の機械学習・Terminal などは範囲外です。<code>POST /v1/charges</code> は作らず、Charge は PaymentIntent の中の試行としてだけ存在します。本番のシークレットキーは作成時の 1 回だけ表示します。</p>
+    <p class="doc-only"><small>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/design-log.md">architecture/design-log.md</a> の「決定」、<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0006-brand-neutral-identifiers.md">リポジトリ共通の ADR-0006</a>。</small></p>
   </section>
 
   <section class="s" id="glossary">
@@ -1035,13 +1035,13 @@
       <dt id="g-mit">MIT</dt><dd>Merchant-Initiated Transaction。保存したカードで、加盟店が顧客の不在時に始める取引。</dd>
       <dt id="g-3ds">3D セキュア</dt><dd>EMV 3-D セキュア（3DS2）。イシュアがカード会員本人かを認証する仕組み。</dd>
       <dt id="g-frictionless">frictionless</dt><dd>3DS で、イシュアがリスクを低いと見て、顧客の操作なしに認証を通すこと。逆がチャレンジ。</dd>
-      <dt id="g-ref">参照番号</dt><dd>コネクタへの要求ごとの一意の番号。再送・照会・取り消しを同じ番号で行い、重複を防ぐ。</dd>
+      <dt id="g-ref">参照番号</dt><dd>コネクタへのリクエストごとの一意の番号。再送・照会・取り消しを同じ番号で行い、重複を防ぐ。</dd>
       <dt id="g-chargeback">チャージバック</dt><dd>顧客の異議を受けて、イシュアが加盟店から代金を取り戻す仕組み。API では Dispute（<code>du_</code>）。</dd>
       <dt id="g-inquiry">照会（inquiry）</dt><dd>チャージバックの前の段階の問い合わせ。お金は動かない。</dd>
-      <dt id="g-double-entry">複式簿記</dt><dd>1 つの取引を、借方と貸方の 2 つ以上の口座の動きとして、合計が釣り合うように記録する方法。</dd>
+      <dt id="g-double-entry">複式簿記</dt><dd>1 つの取引を、借方と貸方の 2 つ以上の口座の動きとして、借方と貸方の合計が一致するように記録する方法。</dd>
       <dt id="g-journal">仕訳</dt><dd>台帳への 1 回の記録（<code>journal_entries</code>）。行（<code>ledger_postings</code>）の合計は通貨ごとに 0。</dd>
       <dt id="g-bt">BalanceTransaction</dt><dd>加盟店の残高を動かす 1 件ごとの記録（<code>txn_</code>）。<code>amount</code>・<code>fee</code>・<code>net</code>・<code>available_on</code> を持つ。</dd>
-      <dt id="g-recon">3 者照合</dt><dd>台帳・決済代行の精算・銀行の明細の 3 つが一致することを確かめる処理。</dd>
+      <dt id="g-recon">3 者照合</dt><dd>台帳・決済代行の精算・銀行明細の 3 つが一致することを確かめる処理。</dd>
       <dt id="g-suspense">仮勘定</dt><dd>実際に動いたが行き先・出どころが分からないお金を一時的に置く口座（<code>suspense:*</code>）。</dd>
       <dt id="g-zengin">全銀フォーマット</dt><dd>全国銀行協会が定めた、総合振込や入出金明細のファイルの固定長の形式。</dd>
       <dt id="g-konbini-agent">収納代行</dt><dd>コンビニでの支払いを受け付け、事業者に代金を渡す事業者。</dd>
@@ -1054,7 +1054,7 @@
       <dt id="g-hmac">HMAC</dt><dd>共有の秘密の鍵とハッシュ関数で作る、改ざん検知用の署名。</dd>
       <dt id="g-kyc">KYC</dt><dd>Know Your Customer。事業者の本人確認と審査。オンラインで行うものを eKYC と呼ぶ。</dd>
       <dt id="g-liability-shift">ライアビリティシフト</dt><dd>3D セキュアで認証した取引の、不正利用のチャージバックの責任が加盟店からイシュアへ移ること。適用の条件はカードブランドの規則で決まる。</dd>
-      <dt id="g-shadow">影の実行</dt><dd>dual-run。新しい計算を本番の実際の取引に対して古い計算と並べて実行し、結果を比べる方法。台帳には書かない。理由のない差が 1 件でもあれば先へ進めない（ADR-0032）。</dd>
+      <dt id="g-shadow">シャドー実行</dt><dd>dual-run。新しい計算を本番の実際の取引に対して古い計算と並べて実行し、結果を比べる方法。台帳には書かない。理由のない差が 1 件でもあれば先へ進めない（ADR-0032）。</dd>
       <dt id="g-iso4217">ISO 4217</dt><dd>通貨コードの国際規格（JPY・USD など）。通貨ごとの小数の桁数も定める。</dd>
     </dl>
   </section>
@@ -1073,7 +1073,7 @@
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/api.md">api.md</a> → <a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/events-and-webhooks.md">events-and-webhooks.md</a> <span>— 開発者との約束</span></li>
         <li><a href="https://github.com/shoito/rebuilds/tree/main/systems/stripe/docs/decisions">decisions/</a> <span>— 特に 0003（台帳）、0004（冪等）、0005（CDE）、0011（結果不明）</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/data-model.md">data-model.md</a> <span>— 表・制約・索引の正本</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/design-log.md">architecture/design-log.md</a> <span>— 決めた経緯。設計の工程ごとに決めたことと、その理由</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/design-log.md">architecture/design-log.md</a> <span>— 決めた経緯。設計工程ごとに決めたことと、その理由</span></li>
       </ol>
     </div>
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>

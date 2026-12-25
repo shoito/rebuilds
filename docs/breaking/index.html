@@ -16,11 +16,11 @@
 <meta property="og:site_name" content="rebuilds">
 <meta property="og:type" content="website">
 <meta property="og:title" content="壊れる順番の型 | rebuilds">
-<meta property="og:description" content="約束が破れる順番を、18 の型に分けた一覧。型ごとに、例と直し方と、順番を選んで壊せるページ。">
+<meta property="og:description" content="設計が壊れる順番を 18 の型に分けた一覧。型ごとに、例、直し方、自分で順番を選んで試せるページをまとめました。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/docs/breaking/">
 <meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="約束が破れる順番を、18 の型に分けた一覧。型ごとに、例と直し方と、順番を選んで壊せるページ。">
+<meta name="description" content="設計が壊れる順番を 18 の型に分けた一覧。型ごとに、例、直し方、自分で順番を選んで試せるページをまとめました。">
 <link rel="icon" href="../../docs/primer/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../../docs/primer/assets/primer.css?v=20261223f">
 <style>
@@ -46,9 +46,9 @@
 <main class="page" id="page">
 <header class="hero">
   <h1>壊れる順番の型</h1>
-  <p class="page-lead">1 つずつは正しく動くのに、ある順番で起きると、約束が破れます。それを自分の設計で探すための一覧です。 ↗ の付いたリンクは、GitHub の設計の文書に移ります。</p>
+  <p class="page-lead">1 つずつの処理は正しくても、起きる順番によっては、守るはずの約束が守られなくなります。そういう順番を、自分の設計の中で探すための一覧です。 ↗ の付いたリンクは、GitHub の設計文書に移ります。</p>
 </header>
-<p>30 の題材の設計を、「どの順番で起きたら、約束が破れるか」だけを探して読み直した。見つけた穴の多くは、サービスが違っても、同じ型だった。その型を 18 に分け、それぞれを、自分の設計に当てられる問いにした。</p>
+<p>30 の題材の設計を、「どんな順番で起きると約束が守られなくなるか」だけに絞って読み直した。見つかった問題の多くは、サービスが違っても同じ型だった。その型を 18 に整理し、それぞれを、自分の設計に当てはめられる問いにした。</p>
 <table>
 <thead>
 <tr>
@@ -57,333 +57,333 @@
 </tr>
 </thead>
 <tbody><tr>
-<td><strong>2 つのことが、同時に進む</strong></td>
+<td><strong>2 つのことが同時に進む</strong></td>
 <td></td>
 </tr>
 <tr>
-<td><a href="#k1">1. 確かめてから書くまでの間に、変わる</a></td>
-<td>書く時に、確かめた答えはまだ正しいか</td>
+<td><a href="#k1">1. 確かめてから書くまでの間に変わる</a></td>
+<td>書く時点で、確かめた答えはまだ正しいか</td>
 </tr>
 <tr>
-<td><a href="#k2">2. 決める係が、2 つある</a></td>
-<td>それを決めるのは、だれか 1 人か</td>
+<td><a href="#k2">2. 同じことを 2 か所で決めている</a></td>
+<td>それを決めるのは、1 か所だけか</td>
 </tr>
 <tr>
-<td><a href="#k3">3. 止まったはずの持ち主が、目を覚ます</a></td>
-<td>遅れていただけだったら、その書き込みを断れるか</td>
+<td><a href="#k3">3. 止まったはずの処理が動き出す</a></td>
+<td>止まったのではなく遅れていただけの時、その書き込みを断れるか</td>
 </tr>
 <tr>
-<td><strong>知らせが、思ったとおりに届かない</strong></td>
+<td><strong>通知が思ったとおりに届かない</strong></td>
 <td></td>
 </tr>
 <tr>
-<td><a href="#k4">4. 送ったのに、返事が来ない</a></td>
-<td>もう一度送ったら、2 回起きないか</td>
+<td><a href="#k4">4. 送ったのに返事が来ない</a></td>
+<td>もう一度送っても、処理が 2 回行われないか</td>
 </tr>
 <tr>
-<td><a href="#k5">5. 最後の知らせが落ちる</a></td>
-<td>次の変更が来なくても、気づけるか</td>
+<td><a href="#k5">5. 最後の通知が届かない</a></td>
+<td>次の変更が来なくても気づけるか</td>
 </tr>
 <tr>
-<td><a href="#k6">6. 古い知らせが、後から着く</a></td>
-<td>前の知らせが今届いたら、受け取る側は断れるか</td>
+<td><a href="#k6">6. 古い通知が後から届く</a></td>
+<td>前に送った通知が今ごろ届いても、受け取る側で捨てられるか</td>
 </tr>
 <tr>
-<td><a href="#k7">7. 分からないことを、「ない」と読む</a></td>
-<td>空の答えと、答えがないことを、分けているか</td>
+<td><a href="#k7">7. 「分からない」を「ない」とみなす</a></td>
+<td>空の答えと、応答が返ってこないことを区別しているか</td>
 </tr>
 <tr>
-<td><strong>途中で止まる。動く場所が替わる</strong></td>
+<td><strong>途中で止まる、動く場所が替わる</strong></td>
 <td></td>
 </tr>
 <tr>
-<td><a href="#k8">8. 残る前に、先へ進む</a></td>
-<td>今止まったら、何を忘れるか</td>
+<td><a href="#k8">8. 保存する前に先へ進む</a></td>
+<td>今止まったら、何が失われるか</td>
 </tr>
 <tr>
-<td><a href="#k9">9. 「済み」の印だけが残る</a></td>
-<td>印を書いた直後に止まったら、続きはだれがするか</td>
+<td><a href="#k9">9. 「済み」の記録だけが残る</a></td>
+<td>「済み」と書いた直後に止まったら、続きは誰がするか</td>
 </tr>
 <tr>
-<td><a href="#k10">10. 引き継いだ側に、最後の数秒がない</a></td>
-<td>切り替えの直前の変更や「やめる」は、残るか。見た相手は、どうなるか</td>
+<td><a href="#k10">10. 引き継いだ側に最後の数秒がない</a></td>
+<td>切り替える直前の変更や取り消しは残るか。それを見た相手はどうなるか</td>
 </tr>
 <tr>
-<td><a href="#k11">11. 見張りが、一緒に止まる</a></td>
-<td>見張りが止まったことに、だれが気づくか</td>
+<td><a href="#k11">11. 監視も一緒に止まる</a></td>
+<td>監視が止まったことに、誰が気づくか</td>
 </tr>
 <tr>
-<td><strong>古いもので決める</strong></td>
+<td><strong>古い情報で決める</strong></td>
 <td></td>
 </tr>
 <tr>
-<td><a href="#k12">12. 古い写しで決める</a></td>
-<td>その写しは、いつ読んだものか</td>
+<td><a href="#k12">12. 古いコピーを見て決める</a></td>
+<td>そのコピーは、いつ読んだものか</td>
 </tr>
 <tr>
-<td><a href="#k13">13. 長くつながらなかった端末が、戻る</a></td>
-<td>30 日前の画面で押された操作を、どう当てるか</td>
+<td><a href="#k13">13. 長くオフラインだった端末が戻ってくる</a></td>
+<td>30 日前の画面で押された操作を、今の状態にどう反映するか</td>
 </tr>
 <tr>
-<td><a href="#k14">14. どれのことかを、言わない</a></td>
-<td>人が見ていたものと、操作が当たるものは、同じか</td>
+<td><a href="#k14">14. どれを指しているかを伝えない</a></td>
+<td>人が見ていたものと、操作の対象は同じか</td>
 </tr>
 <tr>
-<td><a href="#k15">15. 締めた後に、前の分が届く</a></td>
-<td>今日締めた分が明日届いたら、どこに入れるか</td>
+<td><a href="#k15">15. 締めた後に前の分が届く</a></td>
+<td>今日で締めた分が明日届いたら、どこに入れるか</td>
 </tr>
 <tr>
-<td><a href="#k16">16. 規則や時計が、後から変わる</a></td>
-<td>計算した結果だけを、保存していないか</td>
+<td><a href="#k16">16. 規則や時計が後から変わる</a></td>
+<td>計算した結果だけを保存していないか</td>
 </tr>
 <tr>
 <td><strong>止める、戻す</strong></td>
 <td></td>
 </tr>
 <tr>
-<td><a href="#k17">17. 止めた後に、前からあったものが動く</a></td>
-<td>止める前に頼まれたことを、動かす直前に見直しているか</td>
+<td><a href="#k17">17. 止めた後も、前からの依頼や鍵が生きている</a></td>
+<td>止める前に受けた依頼を、実行する直前に見直しているか</td>
 </tr>
 <tr>
-<td><a href="#k18">18. 止める理由が、2 つ重なる</a></td>
-<td>片方の理由が終わった時、もう片方は残るか</td>
+<td><a href="#k18">18. 止める理由が 2 つ重なる</a></td>
+<td>片方の理由がなくなった時、もう片方は残るか</td>
 </tr>
 </tbody></table>
 <h2 id="s1">使い方</h2>
 <ol>
-<li><strong>守りたい約束を、1 つの文にする。</strong> 例：「成功と答えた支払いは、消えない」。</li>
-<li><strong>出てくるものを並べる。</strong> DB、その写し、端末、知らせ、外の相手、途中で止まるかもしれないプロセス。</li>
-<li><strong>「読む」と「書く」、「送る」と「届く」を、2 つの手順に分ける。</strong> 穴の多くは、この間にある。</li>
-<li><strong>上の表の問いを当てて、「この順番で起きたら、約束はどうなるか」と聞く。</strong></li>
-<li><strong>怪しければ、起こりうる順番を全部試す。</strong> 直した後も、もう一度試す。1 つの直しで足りるか、2 つとも要るかは、読むだけでは決めにくい。道具は <a href="https://github.com/shoito/rebuilds/blob/main/docs/lab/explore.js" class="gh">explore.js</a>、例は各題材の <code>lab/model.js</code>（150 行まで）。</li>
+<li><strong>守りたい約束を 1 つの文で書く。</strong> 例：「成功と答えた支払いは消えない」。</li>
+<li><strong>登場するものを並べる。</strong> DB、そのレプリカやキャッシュ、端末、通知、外部のサービス、途中で止まるかもしれないプロセス。</li>
+<li><strong>「読む」と「書く」、「送る」と「届く」を、それぞれ 2 つの手順に分ける。</strong> 問題の多くは、その間で起きる。</li>
+<li><strong>上の表の問いを順に当てはめ、「この順番で起きたら約束はどうなるか」を考える。</strong></li>
+<li><strong>怪しければ、起こりうる順番を全部試す。</strong> 直した後も、もう一度試す。1 か所を直せば足りるのか、2 か所とも直す必要があるのかは、読むだけでは判断しにくい。試すためのコードは <a href="https://github.com/shoito/rebuilds/blob/main/docs/lab/explore.js" class="gh">explore.js</a>、使い方の例は各題材の <code>lab/model.js</code>（150 行まで）にある。</li>
 </ol>
-<p>例の手順は、題材の文書で実際に見つけ、直したものである。どれも、小さなモデルで順番を全部試して確かめた。「試す」は、順番を自分で選んで壊せるページ、「同じ型」は、その題材の見直しの記録である。</p>
-<h2 id="s2">2 つのことが、同時に進む</h2>
-<h3 id="k1">1. 確かめてから書くまでの間に、変わる</h3>
-<p>空いているのを見てから、書く。その間に、別の人が書く。</p>
+<p>例に挙げた順番は、題材の文書で実際に見つけて直したものである。どれも、小さなモデルで順番を全部試して確かめた。「試す」のリンク先は、順番を自分で選んで設計を壊してみるページ、「同じ型」のリンク先は、その題材を見直した時の記録である。</p>
+<h2 id="s2">2 つのことが同時に進む</h2>
+<h3 id="k1">1. 確かめてから書くまでの間に変わる</h3>
+<p>空いているのを確かめてから書く。その間に別の人が書いてしまう。</p>
 <p><strong>例（Airbnb）</strong></p>
 <ol>
 <li>A が部屋を 10 分だけ仮押さえし、支払う。</li>
 <li>10 分が過ぎ、B の予約が、期限の切れた A の仮押さえを外して入る。</li>
-<li>「A の支払いが済んだ」という知らせが届く。今の行を見ずに確定し、同じ夜が 2 組に売れる。</li>
+<li>「A の支払いが済んだ」という通知が届く。今の行を見ずに確定し、同じ夜が 2 組に売れる。</li>
 </ol>
 <p><strong>直し方</strong></p>
 <ul>
 <li>書くのと同じトランザクションの中で、もう一度確かめる。</li>
 <li>できなければ、「確かめた時のままなら書く」という条件を付ける。</li>
 <li>作る側と止める側は、同じ行をロックする。止める時に集めた一覧には、作りかけのものが出ないからである。</li>
-<li>書くのが外の部品で、同じトランザクションにできない時は、書いた後にもう一度見る。合わなければ、消して断る。見終わるまで、「できた」と答えない。</li>
+<li>書き込む先が外部の部品で、同じトランザクションにできない時は、書いた後にもう一度確かめる。合わなければ、消して断る。確かめ終わるまで、「できた」と答えない。</li>
 </ul>
 <p><strong>試す</strong>：<a href="../../systems/airbnb/lab/index.html">Airbnb</a>（工夫なし、工夫 1）、<a href="../../systems/mercari/lab/index.html">メルカリ</a>（工夫なし）、<a href="../../systems/shopify/lab/index.html">Shopify</a>（工夫なし）、<a href="../../systems/dropbox/lab/index.html">Dropbox</a>（工夫 2）、<a href="../../systems/workday/lab/index.html">Workday</a>（工夫 2）</p>
-<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/architecture/design-log.md" class="gh">Auth0</a>（ログアウトの直前に始まった手続きが、後から新しいトークンを出す）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/design-log.md" class="gh">Browser Run</a>（失効したキーで作りかけていたブラウザが、動き出す）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/architecture/design-log.md" class="gh">GitHub</a>（マージの直後に push した分が、ブランチの自動削除で消える）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/design-log.md" class="gh">Salesforce</a>（合計を数え直す係が、保存の前の値で上書きする）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/design-log.md" class="gh">メルカリ</a>（退会を受け付ける途中で、その人の品が売れる）</p>
-<h3 id="k2">2. 決める係が、2 つある</h3>
-<p>どちらの係も、正しく動く。ただ、見た時が違うので、合わせると穴になる。</p>
+<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/architecture/design-log.md" class="gh">Auth0</a>（ログアウトの直前に始まった手続きが、後から新しいトークンを出す）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/design-log.md" class="gh">Browser Run</a>（失効したキーで作りかけていたブラウザが動き出す）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/architecture/design-log.md" class="gh">GitHub</a>（マージの直後に push した分が、ブランチの自動削除で消える）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/design-log.md" class="gh">Salesforce</a>（合計を計算し直す処理が、保存する前の値で上書きする）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/design-log.md" class="gh">メルカリ</a>（退会を受け付けている途中に、その人の商品が売れる）</p>
+<h3 id="k2">2. 同じことを 2 か所で決めている</h3>
+<p>どちらの処理も、それぞれは正しく動く。ただ、確かめた時点が違うので、合わせるとつじつまが合わなくなる。</p>
 <p><strong>例（Airbnb）</strong></p>
 <ol>
-<li>見回りの係が、A が払ったかをカード会社に聞く。まだ払っていない。</li>
-<li>A が払う。支払いの係は、予約が続いているのを見て、「返さなくてよい」と記録する。</li>
-<li>見回りの係が、聞いた答えのとおりに予約を取り消す。返金は、支払いの係がすると思っている。お金は、だれも返さない。</li>
+<li>期限切れの予約を定期的に調べる処理が、A が払ったかをカード会社に聞く。まだ払っていない。</li>
+<li>A が払う。支払いの処理は、予約がまだ有効なのを見て、「返金しなくてよい」と記録する。</li>
+<li>定期的に調べる処理が、先に聞いた答えのとおりに予約を取り消す。返金は支払いの処理に任せてあるので、何もしない。結局、お金は誰も返さない。</li>
 </ol>
 <p><strong>直し方</strong></p>
 <ul>
-<li>決める係を 1 つにする。ほかの係は、その係に頼む。</li>
-<li>同じ仕事を 2 つの係がするなら、終える直前に、もう片方が済ませていないかを見る。</li>
+<li>決める場所を 1 つにする。ほかの処理は、そこに頼む。</li>
+<li>同じ仕事を 2 つの処理が受け持つなら、終える直前に、もう片方が済ませていないかを見る。</li>
 <li>終わったものに後から届いたお金や操作を、どう扱うかを先に決めておく。</li>
 </ul>
 <p><strong>試す</strong>：<a href="../../systems/airbnb/lab/index.html">Airbnb</a>（工夫 2）、<a href="../../systems/mercari/lab/index.html">メルカリ</a>（工夫 3）、<a href="../../systems/workday/lab/index.html">Workday</a>（工夫 3）</p>
-<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/architecture/design-log.md" class="gh">GitHub</a>（受付と後片付けの係が、同じ push を違う結果にする）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/architecture/design-log.md" class="gh">VS Code</a>（2 つの拡張が、同じキーに違う決まりを書き、先に読み終えたほうが負ける）</p>
-<h3 id="k3">3. 止まったはずの持ち主が、目を覚ます</h3>
-<p>返事がないので、別の者が引き継ぐ。前の持ち主は、止まったのではなく、遅れていただけかもしれない。</p>
+<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/architecture/design-log.md" class="gh">GitHub</a>（受け付けの処理と後片付けの処理が、同じ push に違う結果を付ける）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/architecture/design-log.md" class="gh">VS Code</a>（2 つの拡張機能が同じキーに違う動作を割り当て、先に読み込んだほうが負ける）</p>
+<h3 id="k3">3. 止まったはずの処理が動き出す</h3>
+<p>返事がないので、別のサーバーが引き継ぐ。しかし、前のサーバーは止まったのではなく、遅れていただけかもしれない。</p>
 <p><strong>例（GitHub）</strong></p>
 <ol>
-<li>push を受け付ける係が、サーバーへ送っている途中で遅れる。</li>
-<li>後片付けの係が、「止まった」とみなして、台帳に「取り消し」と書く。</li>
-<li>遅れていた分が、サーバーに届く。台帳と同じ中身のサーバーが 1 台もなくなり、だれも読めない。</li>
+<li>push を受け付ける処理が、サーバーへ送っている途中で遅れる。</li>
+<li>後片付けのジョブが、「止まった」とみなして、台帳に「取り消し」と書く。</li>
+<li>遅れていた分がサーバーに届く。台帳と同じ中身のサーバーが 1 台もなくなり、誰も読めない。</li>
 </ol>
 <p><strong>直し方</strong></p>
 <ul>
-<li>持ち主が替わるたびに番号を上げ、書く時に、その番号を確かめる。</li>
-<li>片付ける側は、調べる前に、前の仕事を止める。</li>
-<li>持ち主でいられる期限は、仕事をしている本人が延ばす。別の係が代わりに延ばすと、固まっても気づけない。</li>
-<li>「止まった」と決めるのに、1 人の報告だけを使わない。悪いのは、報告した人の回線かもしれない。</li>
+<li>担当が替わるたびに番号を上げ、書く時にその番号を確かめる。</li>
+<li>片付ける側は、調べる前に前の仕事を止める。</li>
+<li>担当でいられる期限は、仕事をしているプロセス自身が延ばす。別の処理が代わりに延ばすと、そのプロセスが固まっても気づけない。</li>
+<li>「止まった」と決める時に、1 人の報告だけに頼らない。悪いのは、報告した人の回線かもしれない。</li>
 </ul>
 <p><strong>試す</strong>：<a href="../../systems/github/lab/index.html">GitHub</a>（工夫 3）</p>
-<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/design-log.md" class="gh">Datadog</a>（眠っていた係が、続きを書く）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/design-log.md" class="gh">Linear</a>（手元が古い状態に戻る）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/design-log.md" class="gh">Figma</a>（手放した持ち主に送られ続け、だれもファイルを開けない）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/design-log.md" class="gh">Zoom</a>（1 人の回線が悪いだけで、動いているサーバーを止まったとみなし、関係のない会議まで移す）</p>
-<h2 id="s3">知らせが、思ったとおりに届かない</h2>
-<h3 id="k4">4. 送ったのに、返事が来ない</h3>
+<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/design-log.md" class="gh">Datadog</a>（止まっていた処理が動き出し、続きを書いてしまう）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/design-log.md" class="gh">Linear</a>（手元が古い状態に戻る）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/design-log.md" class="gh">Figma</a>（担当を手放したサーバーに送られ続け、誰もファイルを開けない）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/design-log.md" class="gh">Zoom</a>（1 人の回線が悪いだけで、動いているサーバーを止まったとみなし、関係のない会議まで移す）</p>
+<h2 id="s3">通知が思ったとおりに届かない</h2>
+<h3 id="k4">4. 送ったのに返事が来ない</h3>
 <p>返事がないことと、失敗したことは違う。相手は、もう済ませているかもしれない。</p>
 <p><strong>例（Coinbase）</strong></p>
 <ol>
-<li>東京が、送金に署名して、世界中の台帳に流す。</li>
+<li>東京が送金に署名して、世界中の台帳に流す。</li>
 <li>まだ台帳に載らないうちに、東京が止まる。</li>
-<li>大阪の記録には、送ったことが写っていない。大阪が、別のコインで、もう一度送る。</li>
+<li>大阪の記録には、送ったことがまだ反映されていない。大阪が、別のコインでもう一度送る。</li>
 </ol>
 <p><strong>直し方</strong></p>
 <ul>
 <li>送る前に、「これから送る」と書く。二重に送ってはいけないものは、2 か所に書けてから送る。</li>
-<li>送り直すときは、同じ番号を使う。相手は、2 回目だと分かる。</li>
+<li>再送するときは、同じ番号を使う。そうすれば、相手は 2 回目だと分かる。</li>
 <li>分からない間は、「失敗」と言わない。相手に聞いてから決める。</li>
 </ul>
 <p><strong>試す</strong>：<a href="../../systems/stripe/lab/index.html">Stripe</a>（全部）、<a href="../../systems/coinbase/lab/index.html">Coinbase</a>（全部）、<a href="../../systems/auth0/lab/index.html">Auth0</a>（工夫 1、工夫 2）、<a href="../../systems/uber/lab/index.html">Uber</a>（工夫 2）、<a href="../../systems/youtube/lab/index.html">YouTube</a>（工夫 1）</p>
-<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/design-log.md" class="gh">Gmail</a>（「元に戻した」と示したメールが、送られている）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/design-log.md" class="gh">Shopify</a>（在庫を足す更新を繰り返し、2 回足す）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/architecture/design-log.md" class="gh">Workday</a>（同じ振込ファイルを、銀行に 2 回渡す）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/design-log.md" class="gh">Browser Run</a>（ページの「送信」が、2 回押される）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/design-log.md" class="gh">Uber</a>（ログインの更新の答えが失われ、何もしていない人がログアウトする）</p>
-<h3 id="k5">5. 最後の知らせが落ちる</h3>
-<p>途中の知らせが落ちても、次が来れば気づく。最後の 1 件の後には、何も来ない。</p>
+<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/design-log.md" class="gh">Gmail</a>（「元に戻した」と示したメールが送られている）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/design-log.md" class="gh">Shopify</a>（在庫を足す更新を繰り返し、2 回足す）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/architecture/design-log.md" class="gh">Workday</a>（同じ振込ファイルを銀行に 2 回渡す）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/design-log.md" class="gh">Browser Run</a>（ページの「送信」が 2 回押される）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/design-log.md" class="gh">Uber</a>（ログインを更新した返事が届かず、何もしていない人がログアウトさせられる）</p>
+<h3 id="k5">5. 最後の通知が届かない</h3>
+<p>途中の通知が届かなくても、次が来れば気づける。しかし、最後の 1 件の後には何も来ない。</p>
 <p><strong>例（Shopify）</strong></p>
 <ol>
 <li>在庫が 5 個になり、外の販売先に知らせる。</li>
-<li>同じ 1 秒のうちに 3 個になる。「知らせは 1 秒に 1 回まで」なので、この知らせは捨てる。</li>
+<li>同じ 1 秒のうちに 3 個になる。「通知は 1 秒に 1 回まで」なので、この通知は捨てる。</li>
 <li>在庫が次に動くまで、外の販売先は、5 個あるつもりで売る。</li>
 </ol>
 <p><strong>直し方</strong></p>
 <ul>
-<li>知らせだけに頼らず、ときどき、最後の番号を比べる。</li>
-<li>「変わった番号」と「知らせた番号」を、DB の同じ行に持つ。違っていれば、まだ知らせていない。</li>
-<li>知らせをまとめるなら、まとめの終わりに、今の値を読んで送る。</li>
-<li>頼みごとは、済んだと分かるまで、繰り返し頼む。</li>
+<li>通知だけに頼らず、ときどき最後の番号を比べる。</li>
+<li>「最後に変わった時の番号」と「最後に通知した番号」を DB の同じ行に持つ。違っていれば、まだ通知していない変更がある。</li>
+<li>通知をまとめて送るなら、まとめる時間が終わった時に、今の値を読んで送る。</li>
+<li>頼んだ処理が済んだと分かるまで、繰り返し頼む。</li>
 </ul>
 <p><strong>試す</strong>：<a href="../../systems/slack/lab/index.html">Slack</a>（工夫 1、工夫 3）、<a href="../../systems/app-store/lab/index.html">App Store</a>（工夫 1）、<a href="../../systems/zoom/lab/index.html">Zoom</a>（工夫 2）</p>
-<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/design-log.md" class="gh">Linear</a>（画面が古いまま残り、だれも気づかない）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/design-log.md" class="gh">Google カレンダー</a>（つないだサービスが、次の変更まで古い）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/design-log.md" class="gh">Notion</a>（遅れて書かれた変更を飛ばし、だれにも届けない）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/design-log.md" class="gh">Browser Run</a>（終えたはずのブラウザが、動き続ける）</p>
-<h3 id="k6">6. 古い知らせが、後から着く</h3>
-<p>送った順に着くとは限らない。送り直しがあると、なおさらである。前に掛けたタイマーや、予約した削除も、後から着く知らせである。</p>
+<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/design-log.md" class="gh">Linear</a>（画面が古いまま残り、誰も気づかない）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/design-log.md" class="gh">Google カレンダー</a>（連携しているサービスが、次の変更まで古いままになる）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/design-log.md" class="gh">Notion</a>（遅れて書かれた変更を飛ばし、誰にも届けない）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/design-log.md" class="gh">Browser Run</a>（終えたはずのブラウザが動き続ける）</p>
+<h3 id="k6">6. 古い通知が後から届く</h3>
+<p>送った順に届くとは限らない。再送があると、なおさらである。前に設定したタイマーや予約した削除も、後から届く通知と同じように扱う。</p>
 <p><strong>例（Datadog）</strong></p>
 <ol>
-<li>障害が収まり、「閉じる」を送る。失敗したので、後で送り直すことにする。</li>
+<li>障害が収まり、「閉じる」を送る。失敗したので、後で再送することにする。</li>
 <li>また障害が起き、「開く」が先に届く。</li>
-<li>送り直した「閉じる」が届く。障害は続いているのに、当番の画面から消える。</li>
+<li>再送した「閉じる」が届く。障害は続いているのに、当番の画面から消える。</li>
 </ol>
 <p><strong>直し方</strong></p>
 <ul>
-<li>知らせは合図にだけ使う。受け取ったら、今の状態を読みに行く。</li>
-<li>知らせに、どの試みの、何番目のものかを書く。古ければ、受け取る側が捨てる。</li>
-<li>順番が大事なら、前の答えが来るまで、次を送らない。</li>
+<li>通知は、きっかけとしてだけ使う。受け取ったら、今の状態を読みに行く。</li>
+<li>通知に、どの試行の何番目のものかを書く。古ければ、受け取る側が捨てる。</li>
+<li>順番が大事なら、前の答えが来るまで次を送らない。</li>
 </ul>
 <p><strong>試す</strong>：<a href="../../systems/linear/lab/index.html">Linear</a>（工夫なし、工夫 2）、<a href="../../systems/shopify/lab/index.html">Shopify</a>（工夫 3）、<a href="../../systems/app-store/lab/index.html">App Store</a>（工夫 2）、<a href="../../systems/figma/lab/index.html">Figma</a>（工夫 1）、<a href="../../systems/vscode/lab/index.html">VS Code</a>（工夫 2）、<a href="../../systems/servicenow/lab/index.html">ServiceNow</a>（工夫 2）</p>
-<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/architecture/design-log.md" class="gh">GitHub</a>（プルリクエストの最新のコミットが、前に戻る）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/design-log.md" class="gh">Notion</a>（打った文字が「適用済み」と答えられ、消える）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/design-log.md" class="gh">Salesforce</a>（取り消した削除が、15 日後に行われる）</p>
-<h3 id="k7">7. 分からないことを、「ない」と読む</h3>
-<p>空の答えは、「ない」のことも、「失った」「まだ届いていない」のこともある。「今はだれも使っていない」も、「要らない」ではない。</p>
+<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/architecture/design-log.md" class="gh">GitHub</a>（プルリクエストの最新のコミットが前に戻る）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/design-log.md" class="gh">Notion</a>（サーバーが「適用済み」と答えたのに、打った文字が消える）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/design-log.md" class="gh">Salesforce</a>（取り消した削除が 15 日後に行われる）</p>
+<h3 id="k7">7. 「分からない」を「ない」とみなす</h3>
+<p>空の答えは、本当に「ない」時だけでなく、「失った」時や「まだ届いていない」時にも返ってくる。「今は誰も使っていない」も、「もう不要」という意味ではない。</p>
 <p><strong>例（Google カレンダー）</strong></p>
 <ol>
-<li>変更を知らせる相手のいるカレンダーを、メモリーの一覧に持つ。</li>
-<li>一覧を持つ機械が替わり、空の一覧から始まる。</li>
+<li>変更を知らせる相手がいるカレンダーの一覧をメモリに持つ。</li>
+<li>一覧を持つサーバーが替わり、空の一覧から始まる。</li>
 <li>予定が変わる。一覧にないので、「知らせる相手はいない」と判断する。どの相手にも、何も届かなくなる。</li>
 </ol>
 <p><strong>直し方</strong></p>
 <ul>
-<li>「ない」と「分からない」を、別の答えにする。分からなければ、元の DB を見る。</li>
+<li>「ない」と「分からない」を別の答えにする。分からなければ、元の DB を見る。</li>
 <li>分からない間は、安全な側に倒す。どちらが安全かは、約束から決める。</li>
-<li>知らせが来ないことを、「無事」と数えない。</li>
+<li>連絡が来ないことを、「無事」とみなさない。</li>
 </ul>
 <p><strong>試す</strong>：<a href="../../systems/datadog/lab/index.html">Datadog</a>（工夫なし、工夫 1）、<a href="../../systems/x/lab/index.html">X</a>（工夫 3）、<a href="../../systems/crowdstrike/lab/index.html">CrowdStrike</a>（工夫 1）、<a href="../../systems/netskope/lab/index.html">Netskope</a>（工夫 2）、<a href="../../systems/vscode/lab/index.html">VS Code</a>（工夫 3）、<a href="../../systems/servicenow/lab/index.html">ServiceNow</a>（工夫 3）、<a href="../../systems/zoom/lab/index.html">Zoom</a>（工夫 3）</p>
-<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/design-log.md" class="gh">Netskope</a>（何が送られるか分からない接続を、「調べなくてよい」とみなす）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/design-log.md" class="gh">CrowdStrike</a>（すぐ固まって報告できない端末を、数えずに先へ進む）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/design-log.md" class="gh">Figma</a>（権限の番号が見つからないのを、「変わっていない」と読む）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/design-log.md" class="gh">Browser Run</a>（引き継いだ中継が、空の一覧を「隠す値はない」と読む）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/design-log.md" class="gh">Uber</a>（読む方針のない役割に返った 0 行を、「止まっていない」と読む）</p>
-<h2 id="s4">途中で止まる。動く場所が替わる</h2>
-<h3 id="k8">8. 残る前に、先へ進む</h3>
-<p>メモリーにあるだけのものは、止まると消える。先に「できました」と答えたり、先に通したりすると、後で取り返せない。</p>
+<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/design-log.md" class="gh">Netskope</a>（何が送られるか分からない接続を、「調べなくてよい」とみなす）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/design-log.md" class="gh">CrowdStrike</a>（すぐ固まって報告できない端末を数えずに先へ進む）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/design-log.md" class="gh">Figma</a>（権限の番号が見つからないのを、「変わっていない」とみなす）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/browser-run/docs/architecture/design-log.md" class="gh">Browser Run</a>（引き継いだ中継サーバーが、空の一覧を「隠す値はない」とみなす）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/design-log.md" class="gh">Uber</a>（読み取りのポリシーがないロールに返った 0 行を、「止まっていない」とみなす）</p>
+<h2 id="s4">途中で止まる、動く場所が替わる</h2>
+<h3 id="k8">8. 保存する前に先へ進む</h3>
+<p>メモリにしかないデータは、プロセスが止まると消える。保存する前に「できました」と答えたり、通信を通したりすると、後で取り返しがつかない。</p>
 <p><strong>例（Gmail）</strong></p>
 <ol>
-<li>2 人の宛先に届かない。知らせを 1 通にまとめるため、しばらく待つ。</li>
-<li>待っている間に、覚えていた機械が止まる。</li>
-<li>送った人は、届かなかったことを、知らないままになる。</li>
+<li>2 人の宛先に届かない。「届かなかった」という通知を 1 通にまとめるため、しばらく待つ。</li>
+<li>待っている間に、それを覚えていたサーバーが止まる。</li>
+<li>送った人は、届かなかったことを知らないままになる。</li>
 </ol>
 <p><strong>直し方</strong></p>
 <ul>
-<li>書いてから、答える。書いてから、通す。書いてから、渡す。</li>
-<li>待っている仕事は、きっかけの出来事と同じトランザクションで、DB の行にする。メモリーは、速くするためだけに使う。</li>
+<li>答えるのも通すのも渡すのも、書き終えてからにする。</li>
+<li>待っている仕事は、きっかけのイベントと同じトランザクションで、DB の行にする。メモリは、速くするためだけに使う。</li>
 <li>画面に「止めた」と出すのは、止めたという答えが来てからにする。</li>
 </ul>
 <p><strong>試す</strong>：<a href="../../systems/github/lab/index.html">GitHub</a>（工夫なし）、<a href="../../systems/figma/lab/index.html">Figma</a>（工夫 2）、<a href="../../systems/netskope/lab/index.html">Netskope</a>（工夫 3）、<a href="../../systems/browser-run/lab/index.html">Browser Run</a>（工夫 3）</p>
-<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/design-log.md" class="gh">Netskope</a>（検査せずに通したことが、記録に残らない）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/design-log.md" class="gh">Google カレンダー</a>（時刻の変更が、参加者に知らされない）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/design-log.md" class="gh">Dropbox</a>（つないだアプリへの知らせが消える）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/design-log.md" class="gh">YouTube</a>（「受けた」と答えた視聴が、どこにも残らない）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/design-log.md" class="gh">Zoom</a>（画面は「一時停止中」なのに、録画が続く）</p>
-<h3 id="k9">9. 「済み」の印だけが残る</h3>
-<p>同じことを 2 回しないために、印を書く。印を書いてから止まると、していないのに「済み」になる。</p>
+<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/design-log.md" class="gh">Netskope</a>（検査せずに通したことが、記録に残らない）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/design-log.md" class="gh">Google カレンダー</a>（時刻の変更が参加者に知らされない）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/design-log.md" class="gh">Dropbox</a>（連携しているアプリへの通知が消える）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/design-log.md" class="gh">YouTube</a>（「受けた」と答えた視聴がどこにも残らない）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/design-log.md" class="gh">Zoom</a>（画面は「一時停止中」なのに、録画が続く）</p>
+<h3 id="k9">9. 「済み」の記録だけが残る</h3>
+<p>同じ処理を 2 回しないように、「済み」という記録を付ける。付けた直後に止まると、まだしていないのに「済み」になる。</p>
 <p><strong>例（Gmail）</strong></p>
 <ol>
-<li>2 通目を見分けるために、「受け取った」という印を書く。</li>
-<li>箱に配る前に、プロセスが止まる。</li>
-<li>動き直したプロセスが、その印を見て「2 通目だ」と判断する。メールは、どの箱にも入らない。</li>
+<li>2 通目を見分けるために、「受け取った」という記録を書く。</li>
+<li>メールボックスに入れる前に、プロセスが止まる。</li>
+<li>再起動したプロセスが、その記録を見て「2 通目だ」と判断する。メールは、どのメールボックスにも入らない。</li>
 </ol>
 <p><strong>直し方</strong></p>
 <ul>
-<li>印は、することと同じトランザクションで書く。できなければ、終わった後に書く。</li>
-<li>印に、どの仕事が書いたかを入れる。自分の印なら、続きをする。</li>
-<li>復元や切り替えの後は、印ではなく、物が本当にあるかを見る。</li>
+<li>「済み」の記録は、処理結果と同じトランザクションで書く。できなければ、処理が終わった後に書く。</li>
+<li>記録に、どのジョブが書いたかを入れる。自分が書いた記録なら、続きをする。</li>
+<li>復元や切り替え後は、記録ではなく、データが本当にあるかを見る。</li>
 </ul>
 <p><strong>試す</strong>：<a href="../../systems/gmail/lab/index.html">Gmail</a>（工夫 3）、<a href="../../systems/unix-like/lab/index.html">UNIX 系 OS</a>（工夫 1、工夫 2）</p>
-<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/architecture/design-log.md" class="gh">GitHub</a>（「作り直しは済んだ」と判定し、非公開のコードが検索に出る）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/design-log.md" class="gh">Google カレンダー</a>（規則を戻してからもう一度上げると、計算し直しが走らない）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/design-log.md" class="gh">Netskope</a>（切り替えの後、「ここまで書いた」の印だけが先に届く）</p>
-<h3 id="k10">10. 引き継いだ側に、最後の数秒がない</h3>
+<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/architecture/design-log.md" class="gh">GitHub</a>（「作り直しは済んだ」と判定し、非公開のコードが検索に出る）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/design-log.md" class="gh">Google カレンダー</a>（規則のバージョンを戻してからもう一度上げると、再計算が走らない）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/design-log.md" class="gh">Netskope</a>（切り替え後、「ここまで書いた」という記録だけが先に届く）</p>
+<h3 id="k10">10. 引き継いだ側に最後の数秒がない</h3>
 <p>壊れた場所から引き継ぐと、最後の数秒が失われる。その数秒を、相手はもう見ているかもしれない。</p>
 <p><strong>例（Google カレンダー）</strong></p>
 <ol>
 <li>主催者が会議を動かし、参加者の端末が、新しい時刻を読む。</li>
-<li>その変更が大阪に写る前に、東京が止まる。</li>
+<li>その変更が大阪にコピーされる前に、東京が止まる。</li>
 <li>次の変更に、失われた変更と同じ番号が付く。端末は「変わっていない」とみなし、消えた時刻を持ち続ける。</li>
 </ol>
 <p><strong>直し方</strong></p>
 <ul>
-<li>番号の横に「世代」を持ち、引き継いだら 1 つ進める。または、前に出したどの番号よりも先へ、番号を跳ばす。</li>
+<li>番号の横に「世代」を持ち、引き継いだら 1 つ進める。または、前に出したどの番号よりも大きい番号まで飛ばす。</li>
 <li>失ってはいけないものは、両方に書けてから「済み」と答える。</li>
-<li>引き継いだ側から、相手に「何を持っているか」を聞く。足りなければ、送り直してもらう。</li>
-<li><strong>「やめる」「止める」も、最後の数秒に入っている。</strong> 相手は済んだと思っているので、だれも気づかない。<ul>
-<li>待ってから行う仕事（削除、変えた口座への送金、回復）は、知らせからやり直し、待ちを数え直す。終わったばかりの待ちも含める。</li>
-<li>担当が止めたものは、開ける前に担当に聞く。1 つの対象につき、最後の決定だけを入れ直す。順に全部やり直すと、解いたものをまた止める。<ul>
-<li>ただし、乗っ取りの疑いで止めたものは、解いた後でも、もう一度止めて見直す。見直しで外した鍵が、引き継いだ側では戻っているからである。</li>
+<li>引き継いだ側から、相手に「何を持っているか」を聞く。足りなければ、再送してもらう。</li>
+<li><strong>「やめる」「止める」も、最後の数秒に入っている。</strong> 相手は済んだと思っているので、誰も気づかない。<ul>
+<li>期間を置いてから行う処理（削除、変えた口座への送金、アカウントの回復）は、本人への通知からやり直し、待つ期間を数え直す。待ち終わったばかりのものも含める。</li>
+<li>担当者が止めたものは、受け付けを再開する前に担当者に聞く。1 つの対象につき、最後の決定だけを入れ直す。順に全部やり直すと、もう解除したものをまた止めてしまう。<ul>
+<li>ただし、乗っ取りの疑いで止めたものは、解除した後でも、もう一度止めて見直す。見直しで外した鍵が、引き継いだ側では元に戻っているからである。</li>
 </ul>
 </li>
-<li>相手が止めたものは、こちらからは分からない。失った時間を知らせ、もう一度確かめてもらう。</li>
+<li>利用者が自分で止めたものは、こちらからは分からない。記録が失われた時間帯を知らせ、もう一度確かめてもらう。</li>
 </ul>
 </li>
 </ul>
 <p><strong>試す</strong>：<a href="../../systems/app-store/lab/index.html">App Store</a>（工夫 3）、<a href="../../systems/dropbox/lab/index.html">Dropbox</a>（工夫 3）、<a href="../../systems/coinbase/lab/index.html">Coinbase</a>（工夫 1、工夫 2）</p>
-<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/design-log.md" class="gh">Notion</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/design-log.md" class="gh">Figma</a>（1 台の画面だけが、分かれたままになる）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/design-log.md" class="gh">Uber</a>（乗客の画面が、古いまま止まる）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/design-log.md" class="gh">Netskope</a>（退職した人が、入れるままになる）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/design-log.md" class="gh">YouTube</a>（完了と答えた動画が、37 日後に消える）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/design-log.md" class="gh">Salesforce</a>（保存した値が、別の項目に入る）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/design-log.md" class="gh">Airbnb</a> ほか 26 題材（直前に押した「やめる」「止める」が失われる）</p>
-<h3 id="k11">11. 見張りが、一緒に止まる</h3>
-<p>見張りが、見張られるものと同じ道を使っていると、同じ時に黙る。</p>
+<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/design-log.md" class="gh">Notion</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/design-log.md" class="gh">Figma</a>（1 台の画面だけが、食い違ったままになる）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/design-log.md" class="gh">Uber</a>（乗客の画面が、古いまま止まる）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/design-log.md" class="gh">Netskope</a>（退職した人が、まだログインできる）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/design-log.md" class="gh">YouTube</a>（完了と答えた動画が 37 日後に消える）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/salesforce/docs/architecture/design-log.md" class="gh">Salesforce</a>（保存した値が別の項目に入る）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/design-log.md" class="gh">Airbnb</a> ほか 26 題材（直前に押した「やめる」「止める」が失われる）</p>
+<h3 id="k11">11. 監視も一緒に止まる</h3>
+<p>監視が監視対象と同じ経路に頼っていると、監視対象と一緒に止まり、何も知らせなくなる。</p>
 <p><strong>例（Datadog）</strong></p>
 <ol>
-<li>電話までの道が切れる。それ自体は、どこも鳴らさない。</li>
-<li>監視のサービスが固まる。</li>
-<li>見張りは気づくが、知らせる道がない。だれも呼び出されない。</li>
+<li>担当者に電話をかけるまでの経路が切れる。切れただけでは、どの警報も鳴らない。</li>
+<li>監視サービスが固まる。</li>
+<li>監視サービスを外から監視する仕組みは気づくが、知らせる経路がない。誰も呼び出されない。</li>
 </ol>
 <p><strong>直し方</strong></p>
 <ul>
-<li>見張りの道は、見張られるものと何も共有しない所に置く。</li>
-<li>合図が「来ない」ことで鳴らす。合図は、道のいちばん先で待つ。</li>
-<li>毎日決まった時に、端から端まで試す。鳴らないことに気づくのは、人である。</li>
+<li>監視の経路は、監視対象と何も共有しない所に置く。</li>
+<li>決まった間隔で合図を送り、それが「来ない」時に警報を鳴らす。合図は、経路のいちばん先で受け取る。</li>
+<li>毎日決まった時刻に、エンドツーエンドで試す。鳴らなかったことに気づくのは、人である。</li>
 </ul>
 <p><strong>試す</strong>：<a href="../../systems/datadog/lab/index.html">Datadog</a>（全部）</p>
-<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/design-log.md" class="gh">CrowdStrike</a>（更新で通信を切られた PC が、自分を「元気」と判断する）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/design-log.md" class="gh">Netskope</a>（記録と、欠けを見つけるための件数が、同じディスクと一緒に消える）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/design-log.md" class="gh">ServiceNow</a>（呼び出す係が止まり、だれも呼ばれないまま「当番の応答なし」になる）</p>
-<h2 id="s5">古いもので決める</h2>
-<h3 id="k12">12. 古い写しで決める</h3>
-<p>速くするための写しは、いつも少し古い。写しを作る途中で、元が変わることもある。</p>
+<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/design-log.md" class="gh">CrowdStrike</a>（更新で通信を切られた PC が、自分を「元気」と判断する）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/design-log.md" class="gh">Netskope</a>（記録と、欠けを見つけるための件数が、同じディスクと一緒に消える）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/design-log.md" class="gh">ServiceNow</a>（呼び出す処理が止まり、誰も呼ばれないまま「当番の応答なし」になる）</p>
+<h2 id="s5">古い情報で決める</h2>
+<h3 id="k12">12. 古いコピーを見て決める</h3>
+<p>速くするためのキャッシュやレプリカは、いつも少し古い。コピーを作っている途中で、元のデータが変わることもある。</p>
 <p><strong>例（X）</strong></p>
 <ol>
-<li>ある要求が、ログインの写しを探す。ないので、DB を読む。まだ有効である。</li>
-<li>利用者が、別の端末からログアウトさせる。写しも消す。</li>
-<li>さっきの要求が、読んでおいた値で写しを作る。ログアウトしたはずの端末が、最長 10 分使える。</li>
+<li>あるリクエストが、ログイン情報のキャッシュを探す。ないので、DB を読む。まだ有効である。</li>
+<li>利用者が別の端末からログアウトさせる。キャッシュも消す。</li>
+<li>さっきのリクエストが、先に読んでおいた値でキャッシュを作る。ログアウトしたはずの端末を最長 10 分使えてしまう。</li>
 </ol>
 <p><strong>直し方</strong></p>
 <ul>
-<li>断る、消す、見せる、を決めるときは、写しではなく、元を読む。</li>
-<li>写しを作る前に「作りかけ」の印を置く。印が残っているときだけ、写しにする。</li>
-<li>写しの期限は、写しに書いた時ではなく、元を読んだ時から数える。</li>
+<li>断るか、消すか、見せるかを決めるときは、コピーではなく元のデータを読む。</li>
+<li>キャッシュを作る前に「作りかけ」の目印を書いておく。作る時に目印がまだ残っていれば、キャッシュに書く。</li>
+<li>キャッシュの期限は、キャッシュに書いた時ではなく、元のデータを読んだ時から数える。</li>
 </ul>
 <p><strong>試す</strong>：<a href="../../systems/github/lab/index.html">GitHub</a>（工夫 1）、<a href="../../systems/slack/lab/index.html">Slack</a>（工夫 2）、<a href="../../systems/salesforce/lab/index.html">Salesforce</a>（工夫 2）</p>
-<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/design-log.md" class="gh">Datadog</a>（権限を狭めた後も、前の広い権限で見える）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/design-log.md" class="gh">Notion</a>（共有を外した人が、読み続ける）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/design-log.md" class="gh">Airbnb</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/design-log.md" class="gh">Linear</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/design-log.md" class="gh">Shopify</a>（例と同じ穴）</p>
-<h3 id="k13">13. 長くつながらなかった端末が、戻る</h3>
-<p>圏外の端末は、古い画面を見て操作する。その操作が、今の状態に当たる。</p>
+<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/datadog/docs/architecture/design-log.md" class="gh">Datadog</a>（権限を狭めた後も、前の広い権限で見える）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/design-log.md" class="gh">Notion</a>（共有を外した人が読み続ける）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/design-log.md" class="gh">Airbnb</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/linear/docs/architecture/design-log.md" class="gh">Linear</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/design-log.md" class="gh">Shopify</a>（例と同じ問題）</p>
+<h3 id="k13">13. 長くオフラインだった端末が戻ってくる</h3>
+<p>圏外の端末では、古い画面を見て操作する。その操作が後で今の状態に適用されてしまう。</p>
 <p><strong>例（Gmail）</strong></p>
 <ol>
 <li>圏外の端末で、やり取りをゴミ箱へ移す。</li>
-<li>その間に、新しい返信が届く。</li>
-<li>端末がつながり、今のやり取りの全部をゴミ箱へ移す。だれも見ていない返信が、30 日後に消える。</li>
+<li>その間に新しい返信が届く。</li>
+<li>端末がつながり、新しい返信も含めて、やり取り全体をゴミ箱へ移す。誰も読んでいない返信が、30 日後に消える。</li>
 </ol>
 <p><strong>直し方</strong></p>
 <ul>
 <li>操作に、押した時に見ていたものを添える。どのメッセージか、どの値か。</li>
-<li>「消した」という印は、しばらく残す。残さないと、戻ってきた端末が、消したものを送り返す。</li>
-<li>送り終えていない手元の変更を、先に消さない。</li>
+<li>「消した」という記録は、しばらく残す。残さないと、久しぶりにつながった端末が、消したはずのものを送り返す。</li>
+<li>送り終えていない手元の変更を先に消さない。</li>
 </ul>
 <p><strong>試す</strong>：<a href="../../systems/dropbox/lab/index.html">Dropbox</a>（工夫なし、工夫 1）、<a href="../../systems/kindle/lab/index.html">Kindle</a>（工夫 1）、<a href="../../systems/notion/lab/index.html">Notion</a>（工夫なし）、<a href="../../systems/bitwarden/lab/index.html">Bitwarden</a>（工夫 1、工夫 3）、<a href="../../systems/crowdstrike/lab/index.html">CrowdStrike</a>（工夫 3）</p>
 <p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/architecture/design-log.md" class="gh">CrowdStrike</a>（止めた更新を、翌朝に電源を入れた PC が読み込む）</p>
-<h3 id="k14">14. どれのことかを、言わない</h3>
-<p>「あの名前のもの」「次の 1 回」は、言った時と当たる時で、別のものを指すことがある。</p>
+<h3 id="k14">14. どれを指しているかを伝えない</h3>
+<p>「あの名前のもの」「次の 1 回」という指し方では、伝えた時と実行される時で、別のものを指すことがある。</p>
 <p><strong>例（Salesforce）</strong></p>
 <ol>
 <li>営業の人が画面を開く。社内だけで読む「メモ」が出ている。</li>
@@ -394,86 +394,86 @@
 <ul>
 <li>操作には、名前ではなく、見ていたものの ID を添える。もうなければ、断って見せ直す。</li>
 <li>人の承認には、承認した相手と中身を書き込む。「次の 1 回」を許さない。</li>
-<li>使い終わった番号を、別のものに使い回さない。</li>
+<li>使い終わった番号を別のものに使い回さない。</li>
 </ul>
 <p><strong>試す</strong>：<a href="../../systems/salesforce/lab/index.html">Salesforce</a>（工夫 1、工夫 3）、<a href="../../systems/browser-run/lab/index.html">Browser Run</a>（工夫 2）</p>
-<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/design-log.md" class="gh">Google カレンダー</a>（参加者が見ていない日時に、承諾が付く）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/design-log.md" class="gh">Dropbox</a>（フォルダーの削除が、だれも見ていないファイルを巻き込む）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/architecture/design-log.md" class="gh">VS Code</a>（<code>Enter</code> を押すと、画面に出ていない候補が入る）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/design-log.md" class="gh">Shopify</a>（ショップを移した後の片付けが、戻ってきたショップの今の行を消す）</p>
-<h3 id="k15">15. 締めた後に、前の分が届く</h3>
+<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/design-log.md" class="gh">Google カレンダー</a>（参加者が見ていない日時に、承諾が付く）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/design-log.md" class="gh">Dropbox</a>（フォルダーの削除が、誰も見ていないファイルを巻き込む）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/architecture/design-log.md" class="gh">VS Code</a>（<code>Enter</code> を押すと、画面に出ていない候補が入る）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/design-log.md" class="gh">Shopify</a>（ショップを移した後の片付けが、戻ってきたショップの今の行を消す）</p>
+<h3 id="k15">15. 締めた後に前の分が届く</h3>
 <p>日や月で区切って数えると、区切りをまたぐものが、2 回数えられるか、どこにも入らない。</p>
 <p><strong>例（YouTube）</strong></p>
 <ol>
 <li>大みそかの夜に動画を見る。見た記録は届くが、返事が端末に届かない。</li>
 <li>日付が変わる。端末が、同じ記録をもう一度送る。</li>
-<li>元日の分では、初めて見る番号である。大みそかの分にも、元日の分にも数え、2 回支払う。</li>
+<li>元日の分では、初めて見る番号である。大みそかの分にも元日の分にも数え、2 回支払う。</li>
 </ol>
 <p><strong>直し方</strong></p>
 <ul>
-<li>締めた後に届いたものを、どの区切りに入れるかを、先に決める。締めた区切りは書き換えず、次の区切りで直す。</li>
+<li>締めた後に届いたものをどの区切りに入れるかを先に決める。締めた区切りは書き換えず、次の区切りで直す。</li>
 <li>同じものかどうかは、前の区切りの分とも比べる。</li>
 <li>済ませた額や数を残しておき、「変わった分」ではなく、「済ませた分との差」を足す。</li>
 </ul>
 <p><strong>試す</strong>：<a href="../../systems/youtube/lab/index.html">YouTube</a>（工夫 2、工夫 3）、<a href="../../systems/workday/lab/index.html">Workday</a>（工夫なし、工夫 1）</p>
-<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/architecture/design-log.md" class="gh">Workday</a>（月を締めた後に届いた打刻の分を、だれも払わない）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/design-log.md" class="gh">YouTube</a>（申し立てが終わった後に計上された 3 日分を、だれも受け取れない）</p>
-<h3 id="k16">16. 規則や時計が、後から変わる</h3>
-<p>計算した結果だけを保存すると、計算の規則が変わった時に、直せない。</p>
+<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/architecture/design-log.md" class="gh">Workday</a>（月を締めた後に届いた打刻の分を誰も払わない）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/design-log.md" class="gh">YouTube</a>（申し立てが終わった後に計上された 3 日分を誰も受け取れない）</p>
+<h3 id="k16">16. 規則や時計が後から変わる</h3>
+<p>計算した結果だけを保存していると、計算の規則が変わった時に直せない。</p>
 <p><strong>例（Google カレンダー）</strong></p>
 <ol>
-<li>毎週の会議の終わりを、世界の標準の時刻で保存する。</li>
+<li>毎週の会議をいつまで繰り返すかを UTC で保存する。</li>
 <li>国が夏時間をやめ、会議の時刻だけが 1 時間動く。</li>
-<li>最後の回が、保存した終わりの外に出て、消える。</li>
+<li>最後の回が、保存した期限より後ろにずれて消える。</li>
 </ol>
 <p><strong>直し方</strong></p>
 <ul>
-<li>人が選んだもの（街と、その街の時刻）を、そのまま保存する。</li>
-<li>計算した結果は、作り直せる写しとして扱う。規則が変わったら、計算し直す。</li>
-<li>端末の時計を信じない。新しい順は、サーバーに届いた順か、番号で決める。</li>
+<li>人が選んだもの（街と、その街の時刻）をそのまま保存する。</li>
+<li>計算した結果は、いつでも作り直せるキャッシュとして扱う。規則が変わったら、計算し直す。</li>
+<li>端末の時計を信用しない。どちらが新しいかは、サーバーに届いた順か、番号で決める。</li>
 </ul>
 <p><strong>試す</strong>：<a href="../../systems/google-calendar/lab/index.html">Google カレンダー</a>（全部）、<a href="../../systems/kindle/lab/index.html">Kindle</a>（工夫なし、工夫 3）、<a href="../../systems/linear/lab/index.html">Linear</a>（工夫 1）</p>
 <p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/design-log.md" class="gh">ServiceNow</a>（登録し忘れた休日を足しても、「違反」のまま残る）</p>
 <h2 id="s6">止める、戻す</h2>
-<h3 id="k17">17. 止めた後に、前からあったものが動く</h3>
-<p>止めても、前に頼まれたことや、前に渡した鍵は残っている。止め終わって開けると、それが動き出す。</p>
+<h3 id="k17">17. 止めた後も、前からの依頼や鍵が生きている</h3>
+<p>アカウントを止めても、それまでに受けた依頼や、渡した鍵は残っている。停止を解くと、それが動き出す。</p>
 <p><strong>例（Coinbase）</strong></p>
 <ol>
-<li>口座を乗っ取った人が、コインを送るように頼む。頼みは、承認を待つ。</li>
-<li>持ち主が気づき、口座を止める。窓口が本人を確かめ、口座を返す。</li>
-<li>待っていた頼みの承認がそろい、コインが出ていく。</li>
+<li>口座を乗っ取った人が、コインの送金を依頼する。依頼は承認を待つ。</li>
+<li>持ち主が気づき、口座を止める。窓口が本人だと確かめ、口座をまた使えるようにする。</li>
+<li>待っていた依頼の承認がそろい、コインが出ていく。</li>
 </ol>
 <p><strong>直し方</strong></p>
 <ul>
-<li>動かす直前に、「頼まれた後に、止まったことがあるか」を見る。今は開いていても、見る。</li>
-<li>返す前に、生きている鍵、連絡先、待っている頼みを全部見せる。本人が残すと言ったものだけを残す。</li>
-<li>書きかけのものは、見せた一覧に出ない。書き終える時に、始めた時のログインと鍵が、今も生きているかを見る。「今は止まっていない」を見るだけでは、開けた後に書き終わるものを通す。</li>
-<li>開けるのは、いちばん後にする。先に開けると、見直している間に、残った鍵で入られる。1 つずつ取り消せない鍵は、開けた時刻より前に出たものを断る。</li>
-<li>止めてから開けるまでに、途中だった要求が終わるだけの間を置く。すぐに開けると、その後に書き終わるものがある。</li>
-<li>知らせの宛先は、登録した時のログインに結ぶ。送る直前に、そのログインが今もあるかを見る。切る時に消すだけでは、期限の切れた端末に届き続ける。</li>
-<li>止めている間は、消さない。消すように頼んだのが、本人とは限らない。</li>
-<li>待ってから消すなら、頼まれた時に本人へ知らせ、その知らせから止められるようにする。日数を置くだけでは、本人は気づけない。頼みを取り消すだけでも足りない。入り込んだ人が、もう一度頼む。</li>
+<li>実行する直前に、「依頼を受けた後に、停止されたことがあるか」を見る。今は停止が解けていても、必ず見る。</li>
+<li>本人に返す前に、有効な鍵、連絡先、待っている依頼を全部見せる。本人が残すと言ったものだけを残す。</li>
+<li>書きかけのものは、見せた一覧に出ない。書き終える時に、始めた時のログインと鍵が今も有効かを見る。「今は止まっていない」ことを見るだけでは、停止を解いた後に書き終わるものを通してしまう。</li>
+<li>停止を解くのは、いちばん後にする。先に解くと、見直している間に残った鍵で入られる。1 つずつ取り消せない鍵は、停止を解いた時刻より前に発行したものを断る。</li>
+<li>止めてから停止を解くまでに、途中だったリクエストが終わるだけの間を置く。すぐに解くと、その後に書き終わるものがある。</li>
+<li>通知の宛先は、登録した時のログインと結び付けておく。送る直前に、そのログインが今もあるかを見る。ログアウトさせる時に宛先を消すだけでは、期限の切れた端末に届き続ける。</li>
+<li>止めている間は、消さない。削除を頼んだのが、本人とは限らない。</li>
+<li>日を置いてから消すなら、頼まれた時に本人へ通知し、その通知から止められるようにする。日を置くだけでは、本人は気づけない。依頼を取り消すだけでも足りない。入り込んだ人が、もう一度頼めるからである。</li>
 </ul>
-<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/design-log.md" class="gh">メルカリ</a>（止める前に頼まれた振り込みが、返した後に出る）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/design-log.md" class="gh">Airbnb</a>（朝に作った送金の一覧が、止めた後に銀行へ行く）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/design-log.md" class="gh">Gmail</a>（乗っ取った人が予約したメールが、返した後に送られる）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/design-log.md" class="gh">App Store</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/design-log.md" class="gh">Kindle</a>（足された鍵で、また入られる）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/design-log.md" class="gh">YouTube</a>（足された口座に、収益が支払われる）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/design-log.md" class="gh">X</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/design-log.md" class="gh">Slack</a>（途中だったログインが、返した後に使える）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/design-log.md" class="gh">Uber</a>（ほかの端末から切った端末に、知らせが届き続ける）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/design-log.md" class="gh">Notion</a>（取り消した削除を、もう一度頼まれて、アカウントが消える）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/design-log.md" class="gh">Figma</a>（乗っ取った人が頼んだ削除が、見直しの間に進む）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/architecture/design-log.md" class="gh">Workday</a>（前に渡した取り出しの URL で、取り消した振り込みのファイルが開く）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/architecture/design-log.md" class="gh">GitHub</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/design-log.md" class="gh">Stripe</a>（外した人が、前に送られた別の招待で戻る）</p>
-<h3 id="k18">18. 止める理由が、2 つ重なる</h3>
-<p>20 を超える題材で見つけた。止めたことを 1 つの値で持つと、2 つ目の理由は、どこにも残らない。片方が終わると、開く。</p>
+<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/mercari/docs/architecture/design-log.md" class="gh">メルカリ</a>（止める前に頼まれた振り込みが、アカウントを返した後に実行される）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/architecture/design-log.md" class="gh">Airbnb</a>（朝に作った送金の一覧が、止めた後に銀行へ行く）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/gmail/docs/architecture/design-log.md" class="gh">Gmail</a>（乗っ取った人が予約したメールが、アカウントを返した後に送られる）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/app-store/docs/architecture/design-log.md" class="gh">App Store</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/kindle/docs/architecture/design-log.md" class="gh">Kindle</a>（乗っ取った人が足した鍵で、また入られる）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/youtube/docs/architecture/design-log.md" class="gh">YouTube</a>（乗っ取った人が足した口座に、収益が支払われる）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/design-log.md" class="gh">X</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/slack/docs/architecture/design-log.md" class="gh">Slack</a>（途中だったログインが、アカウントを返した後に使える）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/uber/docs/architecture/design-log.md" class="gh">Uber</a>（ほかの端末からログアウトさせた端末に、通知が届き続ける）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/notion/docs/architecture/design-log.md" class="gh">Notion</a>（取り消した削除を、もう一度頼まれて、アカウントが消える）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/figma/docs/architecture/design-log.md" class="gh">Figma</a>（乗っ取った人が頼んだ削除が見直しの間に進む）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/workday/docs/architecture/design-log.md" class="gh">Workday</a>（前に渡した取り出しの URL で、取り消した振り込みのファイルが開く）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/github/docs/architecture/design-log.md" class="gh">GitHub</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/stripe/docs/architecture/design-log.md" class="gh">Stripe</a>（外した人が、前に送られた別の招待で戻る）</p>
+<h3 id="k18">18. 止める理由が 2 つ重なる</h3>
+<p>20 を超える題材で見つけた。止めたことを 1 つの値で持つと、2 つ目の理由がどこにも残らない。片方が片付くと、停止が解けてしまう。</p>
 <p><strong>例（Slack）</strong></p>
 <ol>
 <li>通報を受けて、運営がワークスペースを止める。状態は「止めた」になる。</li>
-<li>持ち主が、ワークスペースの削除を頼む。状態は「削除待ち」に変わる。</li>
-<li>持ち主が、削除を取り消す。状態は「使える」に戻る。通報は、まだ片付いていない。</li>
+<li>持ち主がワークスペースの削除を頼む。状態は「削除待ち」に変わる。</li>
+<li>持ち主が削除を取り消す。状態は「使える」に戻る。通報は、まだ片付いていない。</li>
 </ol>
 <p><strong>直し方</strong></p>
 <ul>
 <li>止める理由は、1 件ずつ別の行に書く。外す時は、自分の行だけを外す。</li>
-<li>状態は、残っている行から求める。1 行も残っていない時だけ、開ける。</li>
+<li>状態は、残っている行から求める。1 行も残っていない時だけ、停止を解く。</li>
 <li>状態を求める前に、止めるものの行をロックする。行を読んでからロックすると、その間に足された理由を見落とす。</li>
-<li>親を止めたことを、子の状態に写さない。使うたびに、両方を見る。</li>
-<li>外した人も、外したことを覚えておく。行ごと消すと、会社の名簿との照合や次のログインが、同じ人を作り直す。</li>
+<li>親を止めたことを子の状態にはコピーしない。使うたびに両方を見る。</li>
+<li>外したメンバーは、外したという記録を残しておく。行ごと消すと、会社の名簿との照合や次のログインで、同じ人がまた作られる。</li>
 </ul>
-<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/design-log.md" class="gh">Dropbox</a>（2 件の通報で止めたファイルが、1 件の片付けで開く）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/design-log.md" class="gh">Google カレンダー</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/design-log.md" class="gh">ServiceNow</a>（管理者が止めた人が、会社の名簿との照合で、また入れる）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/design-log.md" class="gh">Shopify</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/architecture/design-log.md" class="gh">Auth0</a>（外した人が、もう一度ログインするだけで、また入れる）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/design-log.md" class="gh">Zoom</a>（組織の管理者が解くと、運営が止めた人が使える）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/design-log.md" class="gh">Netskope</a>（漏れの疑いが残る鍵を、また使う）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/architecture/design-log.md" class="gh">VS Code</a>（調べている公開者が、また公開できる）</p>
+<p><strong>同じ型</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/design-log.md" class="gh">Dropbox</a>（2 件の通報で止めたファイルが、1 件を片付けただけで、また見られる）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/google-calendar/docs/architecture/design-log.md" class="gh">Google カレンダー</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/design-log.md" class="gh">ServiceNow</a>（管理者が止めた人が、会社の名簿との照合で、また入れる）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/shopify/docs/architecture/design-log.md" class="gh">Shopify</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/auth0/docs/architecture/design-log.md" class="gh">Auth0</a>（外した人が、もう一度ログインするだけで、また入れる）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/zoom/docs/architecture/design-log.md" class="gh">Zoom</a>（組織の管理者が停止を解くと、運営が止めた人まで使える）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/netskope/docs/architecture/design-log.md" class="gh">Netskope</a>（漏れの疑いが残る鍵を、また使う）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/vscode/docs/architecture/design-log.md" class="gh">VS Code</a>（調べている公開者が、また公開できる）</p>
 <h2 id="s7">この一覧で分からないこと</h2>
 <ul>
-<li><strong>漏れはある。</strong> AI エージェントが文書を読み、小さなモデルで確かめたものである。人のレビューは受けていない。モデルに入れていないことは、全部の順番を試しても分からない。</li>
-<li><strong>扱ったのは、順番の穴だけである。</strong> 重さ、費用、使いやすさ、攻撃は、別に確かめる。</li>
-<li><strong>本家のサービスに、この穴があるという意味ではない。</strong> 見つけたのは、このリポジトリの設計の文書の穴である。</li>
-<li>見つけた穴の全部と、どう決めたかは、<a href="https://github.com/shoito/rebuilds/blob/main/docs/open-decisions.md" class="gh">open-decisions.md</a> の 4 節にある（DOC-112 から後の行）。まだ決まっていないものもある。</li>
+<li><strong>漏れはある。</strong> AI エージェントが文書を読み、小さなモデルで確かめたものである。人のレビューは受けていない。モデルに入れていないことは、すべての順番を試しても分からない。</li>
+<li><strong>扱ったのは、順番の問題だけである。</strong> 性能、費用、使いやすさ、攻撃への強さは、別に確かめる。</li>
+<li><strong>本家のサービスに同じ問題があるという意味ではない。</strong> 見つけたのは、このリポジトリの設計文書にあった問題である。</li>
+<li>見つけた問題の全部と、それぞれをどう決めたかは、<a href="https://github.com/shoito/rebuilds/blob/main/docs/open-decisions.md" class="gh">open-decisions.md</a> の 4 節にある（DOC-112 以降の行）。まだ決まっていないものもある。</li>
 </ul>
 <p class="source">このページは <a href="https://github.com/shoito/rebuilds/blob/main/docs/breaking.md">docs/breaking.md</a> から生成しています。</p>
 </main>

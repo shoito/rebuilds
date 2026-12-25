@@ -1,9 +1,9 @@
 # Data model: 作者と出版社
 
-作者・出版社のアカウント、担当者、回復、大事な操作の待ちを持つ。振る舞いは [security.md](../security.md) の DT-ATO と [publisher-portal-and-catalog.md](../publisher-portal-and-catalog.md)、決定は [ADR-0073](../../decisions/0073-author-account-takeover.md)。規約・道筋・横断の不変条件は [data-model.md](../data-model.md) にある。
+作者・出版社のアカウント、担当者、回復、重要な操作の待ちを持つ。振る舞いは [security.md](../security.md) の DT-ATO と [publisher-portal-and-catalog.md](../publisher-portal-and-catalog.md)、決定は [ADR-0073](../../decisions/0073-author-account-takeover.md)。規約・流れ・横断的な不変条件は [data-model.md](../data-model.md) にある。
 
 - 作者のアカウントと読者のアカウントは別の番号である。同じ人でも、どの列でも結ばない。
-- 口座の番号と税の番号を持たない。振り込みの側の参照だけを持つ。
+- 口座番号と税の番号を持たない。振り込み側の参照だけを持つ。
 - 公開の名前（題の横に出る著者の名前）は `metadata_revisions.contributors` にあり、`legal_name` とは結ばずに出す（L10）。
 
 ## 1. ER 図
@@ -38,9 +38,9 @@ erDiagram
 
 個人の作者か出版社。読者のアカウントとは別の番号。
 
-- 置き場：`rights`。書くのは `catalog-service` だけ。
+- 保存先：`rights`。書くのは `catalog-service` だけ。
 - 読者の行ではない。運用者に読書が見えるか：読書を含まない。
-- 量：約 3 万（想定）。分割：しない。保持：退会の後は税と会計の期間。
+- 量：約 3 万（想定）。分割：しない。保持：退会後は税と会計の期間。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -50,9 +50,9 @@ erDiagram
 | `contact_ref` | `text` | 不可 | 連絡先の参照 |
 | `identity_verified_at` | `timestamptz` | 可 | 本人か会社の確認 |
 | `identity_expires_at` | `timestamptz` | 可 | 切れても販売は止めない |
-| `tax_profile_ref` | `text` | 可 | 税の情報。中身は振り込みの側 |
-| `payout_account_ref` | `text` | 可 | 口座。番号は振り込みの側にだけある |
-| `payout_hold_until` | `timestamptz` | 可 | 口座の変更から 7 日（[ADR-0073](../../decisions/0073-author-account-takeover.md)） |
+| `tax_profile_ref` | `text` | 可 | 税の情報。中身は振り込み側 |
+| `payout_account_ref` | `text` | 可 | 口座。番号は振り込み側にだけある |
+| `payout_hold_until` | `timestamptz` | 可 | 口座変更から 7 日（[ADR-0073](../../decisions/0073-author-account-takeover.md)） |
 | `payout_block_reason` | `text` | 可 | `takeover_suspected`・`tax_missing` |
 | `submission_hold` | `boolean` | 不可 | — |
 | `account_suspended` | `boolean` | 不可 | — |
@@ -65,26 +65,26 @@ erDiagram
 
 担当者と役割。
 
-- 置き場：`rights`。書くのは `catalog-service` だけ。
+- 保存先：`rights`。書くのは `catalog-service` だけ。
 - 読者の行ではない。運用者に読書が見えるか：読書を含まない。
 - 量：約 5 万（想定）。分割：しない。保持：外してから 1 年（案）。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `author_account_id` | `uuid` | 不可 | 主キーの 1 つ目 |
-| `member_id` | `uuid` | 不可 | 主キーの 2 つ目。作者の側のログインの ID |
+| `member_id` | `uuid` | 不可 | 主キーの 2 つ目。作者側のログインの ID |
 | `roles` | `text[]` | 不可 | `owner`・`editor`・`rights`・`sales`・`finance` |
-| `imprint_ids` | `uuid[]` | 可 | 空なら全部 |
+| `imprint_ids` | `uuid[]` | 可 | 空ならすべて |
 | `added_at` | `timestamptz` | 不可 | — |
 | `removed_at` | `timestamptz` | 可 | — |
 
-- `owner` は 1 人以上（遅らせた制約のトリガー）。
+- `owner` は 1 人以上（遅らせた制約トリガー）。
 
 ### 2.3 `author_recovery_requests`
 
 パスキーをなくした作者の回復。
 
-- 置き場：`rights`。書くのは `catalog-service` だけ。
+- 保存先：`rights`。書くのは `catalog-service` だけ。
 - 読者の行ではない。運用者に読書が見えるか：読書を含まない。
 - 量：年 数百。分割：しない。保持：2 年（案）。
 
@@ -93,15 +93,15 @@ erDiagram
 | `request_id` | `uuid` | 不可 | 主キー |
 | `author_account_id` | `uuid` | 不可 | — |
 | `method` | `text` | 不可 | `recovery_code`・`owner_approval`・`identity_recheck` |
-| `effective_at` | `timestamptz` | 不可 | 72 時間か 7 日の後 |
+| `effective_at` | `timestamptz` | 不可 | 72 時間か 7 日後 |
 | `state` | `text` | 不可 | `waiting`・`applied`・`cancelled` |
 | `cancelled_via` | `text` | 可 | 前からの連絡先など |
 
 ### 2.4 `author_sensitive_changes`
 
-DT-ATO の大事な操作と待ち。
+DT-ATO の重要な操作と待ち。
 
-- 置き場：`rights`。書くのは `catalog-service` だけ。
+- 保存先：`rights`。書くのは `catalog-service` だけ。
 - 読者の行ではない。運用者に読書が見えるか：読書を含まない。
 - 量：年 約 10 万。分割：しない。保持：7 年（監査と同じ）。
 
@@ -117,4 +117,4 @@ DT-ATO の大事な操作と待ち。
 | `state` | `text` | 不可 | `requested`・`waiting`・`applied`・`cancelled`・`rejected` |
 | `cancelled_by` | `text` | 可 | — |
 
-- `T1` の `effective_at` は求めた時刻の 7 日の後より前にできない（CHECK）。
+- `T1` の `effective_at` は求めた時刻の 7 日後より前にできない（CHECK）。

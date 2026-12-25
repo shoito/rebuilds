@@ -2,9 +2,9 @@
 
 スレッド、参加者、メッセージ、連絡先の絞り込みの記録、訳文、雛形、予約の時刻に送る文、通報の証拠、通知と配信と設定。振る舞いは [messaging.md](../messaging.md)、方針は [ADR-0052](../../decisions/0052-message-threads-and-stages.md)〜[ADR-0054](../../decisions/0054-notification-kinds-lanes-and-quiet-hours.md)。プッシュ・メールの中身の規則は [stores.md](stores.md) の 7 節。規約は [data-model.md](../data-model.md) の 3 節。
 
-- どの表も content にあり、`messaging`（メッセージ）と `notifier`（通知）が書く。core の予約・リスティング・利用者へは論理の参照（外部キーなし）。
+- どの表も content にあり、`messaging`（メッセージ）と `notifier`（通知）が書く。core の予約・リスティング・利用者へは論理参照（外部キーなし）。
 - 送る時の段（`pre_booking`・`booked`・`post_stay`）はスレッドに書かず、送るたびに予約の状態から求める。
-- 保存するのは絞り込みの後の文だけ。伏せる前の文と、一致した文字を残さない。
+- 保存するのは絞り込みの後の文だけ。マスクする前の文と、一致した文字を残さない。
 - 通報のあったスレッドと案件の外で、運用者は本文を読まない（JIT の権限。範囲は法務の確認待ち：L9）。
 
 ## 1. ER 図
@@ -92,8 +92,8 @@ erDiagram
 ```
 
 - `message_threads ||--|{ thread_participants`：作成と同じトランザクションで参加者を入れる。
-- `notifications ||--|{ notification_deliveries`：経路（プッシュ、メール、SMS、アプリの中のお知らせ）ごとに 1 行。`critical` の 15 分の未読の SMS は同じ通知に行を足す。
-- `notification_preferences ||--o{ notifications`：外部キーではなく、受け手の設定が経路と静かな時間を決める関係。
+- `notifications ||--|{ notification_deliveries`：経路（プッシュ、メール、SMS、アプリの中のお知らせ）ごとに 1 行。`critical` の 15 分の未読の SMS は同じ通知に行を追加する。
+- `notification_preferences ||--o{ notifications`：外部キーではなく、受け手の設定が経路と通知を控える時間帯を決める関係。
 
 ## 2. 表
 
@@ -103,7 +103,7 @@ erDiagram
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `id` | `uuid` | NOT NULL | `uuidv7()` | 分割の鍵（`messages`） |
+| `id` | `uuid` | NOT NULL | `uuidv7()` | パーティションキー（`messages`） |
 | `kind` | `text` | NOT NULL | — | `inquiry`・`reservation`・`support` |
 | `guest_id` | `uuid` | NULL | — | |
 | `listing_id` | `uuid` | NULL | — | |
@@ -112,7 +112,7 @@ erDiagram
 | `case_id` | `uuid` | NULL | — | `support` のスレッドの案件 |
 | `last_seq` | `integer` | NOT NULL | `0` | 送信と同じトランザクションで 1 上げる |
 | `last_message_at` | `timestamptz` | NULL | — | |
-| `retain_until` | `timestamptz` | NULL | — | 保持の期限（予約のチェックアウトか最後のメッセージから 3 年。D-21） |
+| `retain_until` | `timestamptz` | NULL | — | 保持期限（予約のチェックアウトか最後のメッセージから 3 年。D-21） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(id)`。部分 UK `(reservation_id) WHERE reservation_id IS NOT NULL`。部分 UK `(guest_id, listing_id) WHERE kind = 'inquiry'`。
@@ -123,7 +123,7 @@ erDiagram
 
 ### 2.2 `thread_participants`
 
-参加者（確定の後の共同の宿泊者、運用の担当を含む）。定義元：同 4.1 節。
+参加者（確定後の共同の宿泊者、運用担当を含む）。定義元：同 4.1 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -143,7 +143,7 @@ erDiagram
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `thread_id` | `uuid` | NOT NULL | — | 分割の鍵 |
+| `thread_id` | `uuid` | NOT NULL | — | パーティションキー |
 | `seq` | `integer` | NOT NULL | — | |
 | `sender_id` | `uuid` | NULL | — | `system` は NULL |
 | `sender_role` | `text` | NOT NULL | — | `guest`・`co_guest`・`host_member`・`pms_app`・`operator`・`system` |
@@ -158,7 +158,7 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(thread_id, seq)`。UK `(thread_id, client_msg_id)`。FK `thread_id → message_threads`。
-- 分割：`thread_id` の範囲（UUIDv7 の月の境。D-21）。区切りの全部のスレッドの `retain_until` を過ぎたら `DROP`。
+- 分割：`thread_id` の範囲（UUIDv7 の月の境目。D-21）。区切りのすべてのスレッドの `retain_until` を過ぎたら `DROP`。
 - CHECK：`kind IN (...)`、`char_length(body) <= 5000`、`cardinality(attachment_ids) <= 5`、`kind <> 'text' OR body IS NOT NULL`。
 - RLS：`message_threads` と同じ。区分：P（本文をログに出さない）。
 - S1 の量：1 日 43 万行（5 件/秒）、3 年で 4.7 億行。1 行 300 バイトで 140 GB（content の最大の表）。
@@ -169,7 +169,7 @@ erDiagram
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `id` | `uuid` | NOT NULL | `uuidv7()` | 分割の鍵 |
+| `id` | `uuid` | NOT NULL | `uuidv7()` | パーティションキー |
 | `thread_id` | `uuid` | NOT NULL | — | |
 | `sender_id` | `uuid` | NULL | — | |
 | `stage` | `text` | NOT NULL | — | `pre_booking`・`booked`・`post_stay` |
@@ -178,7 +178,7 @@ erDiagram
 | `result` | `text` | NOT NULL | — | `allow`・`mask`・`block`・`warn` |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(id)`。索引：`(thread_id)`、`(sender_id, created_at)` — T&S の信号の数え。
+- キー：PK `(id)`。索引：`(thread_id)`、`(sender_id, created_at)` — T&S の信号のカウント。
 - 分割：`id` の月。90 日で `DROP`。
 - RLS：サービス（`messaging`、`trust-safety`）。区分：M。S1 の量：1 日 5 万行（検出のあった送信）。
 
@@ -224,7 +224,7 @@ erDiagram
 | `template_id` | `uuid` | NOT NULL | — | |
 | `trigger_kind` | `text` | NOT NULL | — | `on_confirmed`・`before_check_in`・`checkout_morning`・`after_check_out` |
 | `offset_hours` | `smallint` | NOT NULL | `0` | |
-| `listing_ids` | `uuid[]` | NULL | — | 対象（NULL は全部） |
+| `listing_ids` | `uuid[]` | NULL | — | 対象（NULL はすべて） |
 | `active` | `boolean` | NOT NULL | `true` | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
@@ -250,7 +250,7 @@ erDiagram
 
 ### 2.9 `report_evidence`
 
-通報の証拠（対象のメッセージと前後 10 件の写し）。範囲は法務の L9 の結論で直す。定義元：同 8 節、[trust-and-safety.md](../trust-and-safety.md) の 5.4 節。
+通報の証拠（対象のメッセージと前後 10 件のコピー）。範囲は法務の L9 の結論で直す。定義元：同 8 節、[trust-and-safety.md](../trust-and-safety.md) の 5.4 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -258,7 +258,7 @@ erDiagram
 | `case_id` | `uuid` | NOT NULL | — | `ts_cases` |
 | `thread_id` | `uuid` | NOT NULL | — | |
 | `from_seq`・`to_seq` | `integer` | NOT NULL | — | |
-| `snapshot` | `jsonb` | NOT NULL | — | 写したメッセージ（`seq`、送り手の役割、本文、時刻） |
+| `snapshot` | `jsonb` | NOT NULL | — | コピーしたメッセージ（`seq`、送り手の役割、本文、時刻） |
 | `reported_by` | `uuid` | NOT NULL | — | |
 | `report_kind` | `text` | NOT NULL | — | `fraud_offplatform`・`harassment`・`discrimination`・`safety`・`other` |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -272,21 +272,21 @@ erDiagram
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `source_event_id` | `uuid` | NOT NULL | — | 元の outbox の事象の ID（UUIDv7。分割の鍵） |
+| `source_event_id` | `uuid` | NOT NULL | — | 元の outbox のイベントの ID（UUIDv7。パーティションキー） |
 | `kind` | `text` | NOT NULL | — | `booking.request_received` など（バージョンの付いた一覧） |
 | `recipient_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `lane` | `text` | NOT NULL | — | `critical`・`transactional`・`engagement` |
 | `subject_type`・`subject_id` | `text`・`uuid` | NOT NULL | — | 予約、スレッド、レビューの組など |
-| `subject_seq` | `bigint` | NULL | — | 対象のバージョンの番号（領域の文書の重複の鍵の一部） |
+| `subject_seq` | `bigint` | NULL | — | 対象のバージョン番号（領域の文書の重複の鍵の一部） |
 | `template_version` | `text` | NOT NULL | — | 言語ごとの雛形のバージョン |
 | `locale` | `text` | NOT NULL | — | |
-| `args` | `jsonb` | NOT NULL | `'{}'` | 許可の一覧の欄だけ（住所・鍵の番号・旅券・カード・口座を入れない） |
-| `deliver_after` | `timestamptz` | NULL | — | 静かな時間で止めた分の送る時刻 |
+| `args` | `jsonb` | NOT NULL | `'{}'` | 許可リストの欄だけ（住所・鍵の番号・旅券・カード・口座を入れない） |
+| `deliver_after` | `timestamptz` | NULL | — | 通知を控える時間帯で止めた分の送る時刻 |
 | `read_at` | `timestamptz` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(source_event_id, kind, recipient_id)`（重複の鍵。領域の文書の `dedupe_key` を、分割の鍵を含む主キーにした。D-35）。UK `(id, source_event_id)`。
+- キー：PK `(source_event_id, kind, recipient_id)`（重複の鍵。領域の文書の `dedupe_key` を、パーティションキーを含む主キーにした。D-35）。UK `(id, source_event_id)`。
 - 分割：`source_event_id` の範囲（日）。90 日で `DROP`。
 - 索引：`(recipient_id, created_at)` — お知らせの一覧。`(deliver_after) WHERE deliver_after IS NOT NULL`。
 - CHECK：`lane IN (...)`。
@@ -299,14 +299,14 @@ erDiagram
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `source_event_id` | `uuid` | NOT NULL | — | 分割の鍵 |
+| `source_event_id` | `uuid` | NOT NULL | — | パーティションキー |
 | `notification_id` | `uuid` | NOT NULL | — | |
 | `channel` | `text` | NOT NULL | — | `push`・`email`・`sms`・`in_app` |
 | `status` | `text` | NOT NULL | `'queued'` | `queued`・`sent`・`failed`・`suppressed` |
 | `provider_ref` | `text` | NULL | — | |
 | `attempt` | `smallint` | NOT NULL | `1` | |
 | `failure_code` | `text` | NULL | — | |
-| `sent_at` | `timestamptz` | NULL | — | 送った時刻。`suppressed` では、送らないと決めた時刻（2026-12-25 に足した） |
+| `sent_at` | `timestamptz` | NULL | — | 送った時刻。`suppressed` では、送らないと決めた時刻 |
 | `opened_at` | `timestamptz` | NULL | — | アプリの既読（メールの開封の追跡はしない） |
 
 - キー：PK `(source_event_id, notification_id, channel)`。索引：`(status, sent_at) WHERE channel = 'push'` — 15 分の未読の SMS の判定（`sent` と `suppressed`）。
@@ -316,7 +316,7 @@ erDiagram
 
 ### 2.12 `notification_preferences`
 
-受け手の通知の設定（1 人 1 行）。定義元：同 9.4 節。
+受け手の通知設定（1 人 1 行）。定義元：同 9.4 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |

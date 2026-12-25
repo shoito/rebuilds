@@ -83,7 +83,7 @@ erDiagram
     }
 ```
 
-`resource_roles`・`general_access` は多態の参照（`resource_type` と `resource_id`）なので、DB の外部キーを張れない。書き込むサービス関数が、同じ組織に資源があることを確かめる。資源を消すとき（チームの削除の期限、ファイルの完全な削除）は、同じトランザクションで行を消す。
+`resource_roles`・`general_access` は多態の参照（`resource_type` と `resource_id`）なので、DB の外部キーを張れない。書き込むサービス関数が、同じ組織にリソースがあることを確認する。リソースを消すとき（チームの削除期限、ファイルの完全な削除）は、同じトランザクションで行を消す。
 
 ## 2. 表
 
@@ -103,9 +103,9 @@ erDiagram
 
 - 主キー：`(org_id, resource_type, resource_id, account_id)`。
 - 外部キー：`(org_id, account_id)` → `org_members`。
-- CHECK：`resource_type IN (...)`、`level IN (...)`、`NOT (resource_type = 'file' AND level = 'owner')`。ファイルの所有者は `files.owner_account_id` だけで表す（二重に持たない。data-model.md の 9.1 節の D-12）。チーム・プロジェクトの `owner` は `admin` の役割を写したもの。
+- CHECK：`resource_type IN (...)`、`level IN (...)`、`NOT (resource_type = 'file' AND level = 'owner')`。ファイルの所有者は `files.owner_account_id` だけで表す（二重に持たない。data-model.md の 9.1 節の D-12）。チーム・プロジェクトの `owner` は `admin` のロールと同じ。
 - 索引：
-  - 主キー：判定関数の段階 2（資源ごとの役割）、共有の画面（`fileAccess(file_id)`）。
+  - 主キー：判定関数の段階 2（リソースごとの役割）、共有の画面（`fileAccess(file_id)`）。
   - `(org_id, account_id, resource_type)`：`readableScopes`（役割を持つチーム・プロジェクト・ファイル。[search.md](../search.md) の 3.3 節）。
 - S1 の規模：約 500 万行（仮定）。
 
@@ -120,7 +120,7 @@ erDiagram
 | `resource_id` | `uuid` | NO | | |
 | `scope` | `text` | NO | | `invited_only`・`org`・`anyone`。ファイルの `invited_only` は上位の一般アクセスを遮る |
 | `level` | `text` | YES | | `view`・`edit`（`view_prototype` は MVP の後）。`invited_only` では NULL |
-| `expires_at` | `timestamptz` | YES | | `anyone` の期限（有料のプラン。1 時間〜1 年） |
+| `expires_at` | `timestamptz` | YES | | `anyone` の期限（有料プラン。1 時間〜1 年） |
 | `previous_scope`・`previous_level` | `text` | YES | | 期限の前の設定。期限で戻す先 |
 | `viewers_can_copy_share_export` | `boolean` | NO | `true` | 閲覧者に複製・共有・書き出しを許す |
 | `updated_by` | `uuid` | NO | | |
@@ -130,9 +130,9 @@ erDiagram
 - CHECK：`resource_type IN ('project','file')`、`scope IN (...)`、`(scope = 'invited_only') = (level IS NULL)`、`expires_at IS NULL OR scope = 'anyone'`、`previous_scope IS NULL OR previous_scope <> 'anyone'`。
 - 索引：
   - 主キー：判定関数の段階 1。
-  - `(org_id, scope, resource_type) WHERE scope = 'org'`：`readableScopes` の「一般アクセスが `org` の資源」。
-  - `(expires_at) WHERE expires_at IS NOT NULL`：1 分ごとの期限のスケジューラー（`scheduler_due_items('general_access_expiry', …)`）。期限の過ぎた行を `previous_*` に戻す。
-- 期限：判定の時点で `expires_at < now()` なら無効とみなす。スケジューラーの前でも後でも届かない（PROP の「期限」）。
+  - `(org_id, scope, resource_type) WHERE scope = 'org'`：`readableScopes` の「一般アクセスが `org` のリソース」。
+  - `(expires_at) WHERE expires_at IS NOT NULL`：1 分ごとの期限のスケジューラ（`scheduler_due_items('general_access_expiry', …)`）。期限の過ぎた行を `previous_*` に戻す。
+- 期限：判定の時点で `expires_at < now()` なら無効とみなす。スケジューラの前でも後でも届かない（PROP の「期限」）。
 - S1 の規模：約 100 万行（仮定）。
 
 ### invitations

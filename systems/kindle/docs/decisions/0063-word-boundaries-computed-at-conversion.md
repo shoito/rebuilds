@@ -21,13 +21,13 @@ date: 2026-12-23
 
 1 を採用する。
 
-- 解析器は Sudachi の Rust の実装（[sudachi.rs](https://github.com/WorksApplications/sudachi.rs)、Apache-2.0）、辞書は [SudachiDict](https://github.com/WorksApplications/SudachiDict)（Apache-2.0）の core。バージョンを固定する。どちらも本家と関係のない汎用の部品である（[ADR-0001](0001-platform-and-stack.md) の表への追加が要る）。sudachi.rs の README は、0.7 系を不安定と書く。バージョンの固定と、結果の比べで受ける。
-- 1 つの語につき、範囲、長い区切りと短い区切り、辞書の形、読みを持つ。固有の名前は長い区切りで取れる（[メルカリの ADR-0018](../../../mercari/docs/decisions/0018-search-index-layout-and-japanese-analysis.md) も同じ解析器を使う）。
+- 解析器は Sudachi の Rust の実装（[sudachi.rs](https://github.com/WorksApplications/sudachi.rs)、Apache-2.0）、辞書は [SudachiDict](https://github.com/WorksApplications/SudachiDict)（Apache-2.0）の core。バージョンを固定する。どちらも本家と関係のない汎用部品である（[ADR-0001](0001-platform-and-stack.md) の表への追加が必要）。sudachi.rs の README は、0.7 系を不安定と書く。バージョンの固定と、結果の比較で受ける。
+- 1 つの語につき、範囲、長い区切りと短い区切り、辞書の構造、読みを持つ。固有の名前は長い区切りで取れる（[メルカリの ADR-0018](../../../mercari/docs/decisions/0018-search-index-layout-and-japanese-analysis.md) も同じ解析器を使う）。
 - 作者のルビは、解析の結果より優先する。作者の読みの一覧（[ADR-0065](0065-speech-spans-over-canonical-text.md)）は、使うときに優先する。
-- `words` は正本の文字の列・位置・組版に影響しない。無くても本は読める。無いときは 3 の方法で引く。
+- `words` は正本の文字列・位置・組版に影響しない。無くても本は読める。無いときは 3 の方法で引く。
 - 本文を外部の API へ送らない。解析はサンドボックスの中で動かす（[ADR-0025](0025-conversion-sandbox-and-sealer.md)）。
 
-2 は、アプリが数十 MB 増え、端末 C のメモリと電気に響く。3 は、活用した語（「食べられなかった」）が引けない。
+2 は、アプリが数十 MB 増え、端末 C のメモリと電力消費に響く。3 は、活用した語（「食べられなかった」）が引けない。
 
 ## Consequences
 
@@ -37,5 +37,5 @@ date: 2026-12-23
 
 ## Confirmation
 
-- PROP-WORDS：短い区切りの語の範囲は、正本の文字の列を隙間と重なりなく覆う。長い区切りの境目は、必ず短い区切りの境目でもある。境目は、どれも書記素の区切りの上にある。
-- 自作の文 1,000 文で、選ばれる語と辞書の形を QA が期待する値として持つ。解析器の更新では、その差を見る。
+- PROP-WORDS：短い区切りの語の範囲は、正本の文字列を隙間と重なりなく覆う。長い区切りの境目は、必ず短い区切りの境目でもある。境目は、どれも書記素の区切りの上にある。
+- 自作の文 1,000 文で、選ばれる語と辞書の構造を QA が期待する値として持つ。解析器の更新では、その差を見る。

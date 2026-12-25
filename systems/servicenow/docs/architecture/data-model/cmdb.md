@@ -1,9 +1,9 @@
 # Data model: CMDB（CI・識別・調整・関係）
 
-[data-model.md](../data-model.md) の一部。CI の物理の表 `ci`、CI の属性と識別の規則（組み込みは NULL の行）、識別の値と除外、取り込み元・データ源の規則・優先度、取り込み元ごとの観測の状態、取り込みのまとまりと項目、保留・統合の記録、関係の型・関係・関係の観測の状態を定義する。振る舞い（1 つの入口、識別の手順 DT-CMDB-001、調整の `merge` と `choose`、関係の検査、影響の走査）は [cmdb-and-reconciliation.md](../cmdb-and-reconciliation.md) を正とする。
+[data-model.md](../data-model.md) の一部。CI の物理の表 `ci`、CI の属性と識別の規則（組み込みは NULL の行）、識別の値と除外、取り込み元・データソースの規則・優先度、取り込み元ごとの観測の状態、取り込みのまとまりと項目、保留・統合の記録、関係の型・関係・関係の観測状態を定義する。振る舞い（1 つの入口、識別の手順 DT-CMDB-001、調整の `merge` と `choose`、関係の検査、影響の走査）は [cmdb-and-reconciliation.md](../cmdb-and-reconciliation.md) を正とする。
 
 - **CI の作成・更新は識別と調整の 1 つの入口だけが行う**（[ADR-0005](../../decisions/0005-cmdb-identification-and-reconciliation.md)、[ADR-0037](../../decisions/0037-ci-ingest-entry-point-and-ambiguity-hold.md)）。取り込みの変換（`import_run`）も CI の表を直接書かない。
-- **重複の防止の要は `ci_identifier` の一意の制約**である。並行の取り込みの片方は一意の違反で巻き戻り、識別からやり直す。
+- **重複の防止の要は `ci_identifier` の一意制約**である。並行の取り込みの片方は一意の違反で巻き戻り、識別からやり直す。
 - `ci_attribute`・`ci_identification_rule`・`ci_relation_type` は NULL の行（組み込み）を持つ。主キーは `id` だけ（[data-model.md](../data-model.md) の 3.3 節）。
 
 ## 1. ER 図
@@ -171,7 +171,7 @@ CI の全クラス（`hardware` の子、`virtual_machine`、`cloud_resource`、
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `class_id` | `uuid` | NOT NULL | — | 作成の後に変えない（付け替えは持ち越し） |
+| `class_id` | `uuid` | NOT NULL | — | 作成後に変えない（付け替えは持ち越し） |
 | `name` | `text` | NOT NULL | — | NFC |
 | `operational_status` | `text` | NOT NULL | `'operational'` | `operational`・`non_operational`・`repair`・`retired`・`stale_candidate` |
 | `owner_group_id`・`support_group_id` | `uuid` | NULL | — | → `group` |
@@ -189,13 +189,13 @@ CI の全クラス（`hardware` の子、`virtual_machine`、`cloud_resource`、
 
 | 索引 | 支える問い合わせ |
 | --- | --- |
-| `(tenant_id, class_id, operational_status)` | クラスごとの一覧、影響の走査の結果の絞り込み |
+| `(tenant_id, class_id, operational_status)` | クラスごとの一覧、影響の走査結果の絞り込み |
 | `(tenant_id, lower(name))` | 参照の候補、`name` の識別（サービスなど） |
 | `(tenant_id, support_group_id) WHERE operational_status <> 'retired'` | 割り当ての規則の式、変更の承認者 |
-| `(tenant_id, last_seen_at) WHERE operational_status = 'operational'` | 廃止の候補の日次のジョブ |
-| `(tenant_id, merged_into_id) WHERE merged_into_id IS NOT NULL` | 統合の鎖のたどり（5 段まで） |
+| `(tenant_id, last_seen_at) WHERE operational_status = 'operational'` | 廃止の候補の日次ジョブ |
+| `(tenant_id, merged_into_id) WHERE merged_into_id IS NOT NULL` | 統合のチェーンのたどり（5 段まで） |
 
-- 絞り込みに使う `ext` の属性（`serial_number`・`fqdn`・`host_name` など）は組み込みで `ext_index` に写す（[records-and-audit.md](records-and-audit.md) の 4 節）。
+- 絞り込みに使う `ext` の属性（`serial_number`・`fqdn`・`host_name` など）は組み込みで `ext_index` にコピーする（[records-and-audit.md](records-and-audit.md) の 4 節）。
 - CHECK：`criticality BETWEEN 1 AND 4`、`merged_into_id IS NULL OR operational_status = 'retired'`、`merged_into_id <> id`。
 - パーティション：S1 では分けない（[ADR-0007](../../decisions/0007-physical-layout-and-extension-index.md)）。
 - 保持：テナント（入口からは削除しない。廃止は `retired`）。S1 の量：5,000 万行（最大のテナント 500 万）、1 行 平均 1.5 KB で 約 75 GB。
@@ -204,7 +204,7 @@ CI の全クラス（`hardware` の子、`virtual_machine`、`cloud_resource`、
 
 ### 3.1 `ci_attribute`
 
-CI の属性の定義（辞書のフィールドに、CMDB の正規化の種類と `multi` の印を足す）。定義元：同じ文書の 3.2・4.2 節、[data-dictionary-and-tables.md](../data-dictionary-and-tables.md) の 3.3 節。
+CI の属性の定義（辞書のフィールドに、CMDB の正規化の種類と `multi` の印を追加する）。定義元：同じ文書の 3.2・4.2 節、[data-dictionary-and-tables.md](../data-dictionary-and-tables.md) の 3.3 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -215,7 +215,7 @@ CI の属性の定義（辞書のフィールドに、CMDB の正規化の種類
 | `name` | `text` | NOT NULL | — | ペイロードの `attributes` のキー |
 | `norm_kind` | `text` | NOT NULL | `'generic'` | `serial`・`mac`・`bios_uuid`・`fqdn`・`name`・`cloud_resource_id`・`generic` |
 | `multi` | `boolean` | NOT NULL | `false` | 配列を持てる（CMDB の入口だけの例外） |
-| `retire_signal` | `boolean` | NOT NULL | `false` | 取り込み元の明示の「廃止」の属性 |
+| `retire_signal` | `boolean` | NOT NULL | `false` | 取り込み元の明示的な「廃止」の属性 |
 | メタデータの共通の列 | | | | |
 
 - キー：PK `(id)`。UK `NULLS NOT DISTINCT (tenant_id, class_id, name)`。FK `class_id` → `dict_table(id)`、`field_id` → `dict_field(id)`（`check_shared_ref()`）。
@@ -233,17 +233,17 @@ CI の属性の定義（辞書のフィールドに、CMDB の正規化の種類
 | `class_id` | `uuid` | NOT NULL | — | 規則を持つクラス（`ci_identifier.rule_class_id` の値） |
 | `kind` | `text` | NOT NULL | — | `independent`・`dependent` |
 | `depends_on` | `jsonb` | NULL | — | `{relation_type_id, parent_class_id}` |
-| `entries` | `jsonb` | NOT NULL | — | `[{id, priority, attributes: [attr_id], allow_partial: false}]`。`native`（取り込み元の固有のキー）は暗黙の最優先の項目 |
+| `entries` | `jsonb` | NOT NULL | — | `[{id, priority, attributes: [attr_id], allow_partial: false}]`。`native`（取り込み元の固有のキー）は暗黙的な最優先の項目 |
 | メタデータの共通の列 | | | | |
 
 - キー：PK `(id)`。UK `NULLS NOT DISTINCT (tenant_id, class_id)`。
 - CHECK：`(kind = 'dependent') = (depends_on IS NOT NULL)`。項目の ID に `native` を使わない（予約）。
-- 規則の項目を消すと、その項目の識別の値が使われなくなる。規則の変更は既存の `ci_identifier` を書き換えない（新しい取り込みから効く）。
+- 規則の項目を消すと、その項目の識別の値が使われなくなる。規則変更は既存の `ci_identifier` を書き換えない（新しい取り込みから効く）。
 - 保持：メタデータ。S1 の量：組み込み 約 10 行。
 
 ### 3.3 `ci_identifier`
 
-識別の値。**一意の制約が重複の防止の要**。定義元：同じ文書の 4.3・5.4 節。
+識別の値。**一意制約が重複の防止の要**。定義元：同じ文書の 4.3・5.4 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -262,12 +262,12 @@ CI の属性の定義（辞書のフィールドに、CMDB の正規化の種類
 
 ### 3.4 `ci_identifier_exclusion`・`ci_invalid_value`
 
-「別の機器である」と人が決めた識別の値の除外と、識別に使わない無効の値のテナントの追加（組み込みの一覧はコードのバージョン）。`ci_invalid_value` は 2026-09-28 の統合で最小の形で定義した（同じ文書の 4.2 節の「組み込みの一覧 ＋ テナントの追加」）。
+「別の機器である」と人が決めた識別の値の除外と、識別に使わない無効の値のテナントの追加（組み込みの一覧はコードのバージョン）。`ci_invalid_value` は 2026-09-28 の統合で最小構成で定義した（同じ文書の 4.2 節の「組み込みの一覧 ＋ テナントの追加」）。
 
 | 表 | 列 |
 | --- | --- |
 | `ci_identifier_exclusion` | `tenant_id`、`id`、`rule_class_id`、`entry_id`、`value_hash`、`hold_id`（→ `ci_hold`）、`reason`、`created_at`、`created_by` |
-| `ci_invalid_value` | `tenant_id`、`norm_kind`（`serial`・`mac` など）、`value`（正規化の後の値）、`created_at`、`created_by` |
+| `ci_invalid_value` | `tenant_id`、`norm_kind`（`serial`・`mac` など）、`value`（正規化後の値）、`created_at`、`created_by` |
 
 - キー：`ci_identifier_exclusion` PK `(tenant_id, id)`、UK `(tenant_id, rule_class_id, entry_id, value_hash)`。`ci_invalid_value` PK `(tenant_id, norm_kind, value)`。
 - 識別の手順は、除外と無効の値に当たる識別の値を「使える項目」から外す。
@@ -275,7 +275,7 @@ CI の属性の定義（辞書のフィールドに、CMDB の正規化の種類
 
 ### 3.5 `ci_class_policy`
 
-クラスごとの廃止の候補の日数。2026-09-28 の統合で最小の形で定義した（同じ文書の 6.4 節の `retire_after_days`）。行がなければ既定の 90 日（コードのバージョン）。
+クラスごとの廃止の候補の日数。2026-09-28 の統合で最小構成で定義した（同じ文書の 6.4 節の `retire_after_days`）。行がなければ既定の 90 日（コードのバージョン）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -291,7 +291,7 @@ CI の属性の定義（辞書のフィールドに、CMDB の正規化の種類
 
 ### 4.1 `ci_source`・`ci_source_rule`
 
-取り込み元とデータ源の規則（DT-CMDB-003）。組み込みの取り込み元（`manual`・`system_group`）はテナントの作成の時にテナントの行として作る。規則の既定はコードのバージョン。定義元：同じ文書の 5.1 節。
+取り込み元とデータソースの規則（DT-CMDB-003）。組み込みの取り込み元（`manual`・`system_group`）はテナントの作成時にテナントの行として作る。規則の既定はコードのバージョン。定義元：同じ文書の 5.1 節。
 
 | 表 | 列 |
 | --- | --- |
@@ -313,7 +313,7 @@ CI の属性の定義（辞書のフィールドに、CMDB の正規化の種類
 | `attr_id` | `uuid` | NULL | — | NULL はそのクラスのすべての属性（`*`）（→ `ci_attribute`） |
 | `source_id` | `uuid` | NOT NULL | — | |
 | `priority` | `integer` | NOT NULL | — | 小さいほど強い |
-| `staleness_days` | `integer` | NOT NULL | `30` | その属性の最新の観測の時刻から測る |
+| `staleness_days` | `integer` | NOT NULL | `30` | その属性の最新の観測時刻から測る |
 | `may_write` | `boolean` | NOT NULL | `true` | |
 | メタデータの共通の列 | | | | |
 
@@ -330,16 +330,16 @@ CI の属性の定義（辞書のフィールドに、CMDB の正規化の種類
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `ci_id` | `uuid` | NOT NULL | — | |
 | `source_id` | `uuid` | NOT NULL | — | |
-| `attrs` | `jsonb` | NOT NULL | `'{}'` | `{attr_id: {v: 正準の値, t: observed_at}}`。明示の「空」は `v = null` |
+| `attrs` | `jsonb` | NOT NULL | `'{}'` | `{attr_id: {v: 正準の値, t: observed_at}}`。明示的な「空」は `v = null` |
 | `last_seen_at` | `timestamptz` | NOT NULL | — | この取り込み元がこの CI を見た最新の `observed_at`（`may_update` が偽でも進める） |
 
 - キー：PK `(tenant_id, ci_id, source_id)`。FK `(tenant_id, ci_id)` → `ci`、`(tenant_id, source_id)` → `ci_source`。
-- 更新は `ci` の行を `FOR UPDATE` した同じトランザクションで行う（属性ごとの行を持たない。NFR-005 の書き込みの量のため）。
+- 更新は `ci` の行を `FOR UPDATE` した同じトランザクションで行う（属性ごとの行を持たない。NFR-005 の書き込み量のため）。
 - 保持：CI に従う（統合では `s` に結合する）。S1 の量：約 7,500 万行。
 
 ### 4.4 `ingest_batch`・`ingest_item`
 
-取り込みのまとまりと、項目ごとの結果。`(tenant_id, source_id, batch_key)` は 7 日の中で一意（同じキーの送り直しは前の結果を返す）。定義元：同じ文書の 5.2・5.4 節、[api-and-integrations.md](../api-and-integrations.md) の 5.5 節。
+取り込みのまとまりと、項目ごとの結果。`(tenant_id, source_id, batch_key)` は 7 日以内に一意（同じキーの再送は前の結果を返す）。定義元：同じ文書の 5.2・5.4 節、[api-and-integrations.md](../api-and-integrations.md) の 5.5 節。
 
 `ingest_batch`：
 
@@ -347,9 +347,9 @@ CI の属性の定義（辞書のフィールドに、CMDB の正規化の種類
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `received_at` | `timestamptz` | NOT NULL | `now()` | パーティションのキー（日） |
+| `received_at` | `timestamptz` | NOT NULL | `now()` | パーティションキー（日） |
 | `source_id` | `uuid` | NOT NULL | — | |
-| `batch_key` | `text` | NOT NULL | — | 取り込み元が付ける冪等のキー |
+| `batch_key` | `text` | NOT NULL | — | 取り込み元が付ける冪等キー |
 | `import_run_id` | `uuid` | NULL | — | CSV の取り込みの変換から来たとき |
 | `item_count`・`relation_count` | `integer` | NOT NULL | — | 項目 1,000・関係 5,000 まで |
 | `state` | `text` | NOT NULL | `'accepted'` | `accepted`・`processing`・`completed`・`failed` |
@@ -357,7 +357,7 @@ CI の属性の定義（辞書のフィールドに、CMDB の正規化の種類
 | `payload_s3_key` | `text` | NOT NULL | — | ペイロードの原本（[stores.md](stores.md) の 2 節） |
 | `completed_at` | `timestamptz` | NULL | — | |
 
-- キー：PK `(tenant_id, id, received_at)`。索引 `(tenant_id, source_id, batch_key, received_at)` — 受け付けのとき、`pg_advisory_xact_lock(hash(tenant_id, source_id, batch_key))` の下で 7 日の中の同じキーを探す（パーティションをまたぐ一意を索引で張れないため）。
+- キー：PK `(tenant_id, id, received_at)`。索引 `(tenant_id, source_id, batch_key, received_at)` — 受け付けのとき、`pg_advisory_xact_lock(hash(tenant_id, source_id, batch_key))` の下で 7 日以内の同じキーを探す（パーティションをまたぐ一意を索引で張れないため）。
 - CHECK：`item_count <= 1000`、`relation_count <= 5000`。
 
 `ingest_item`：
@@ -365,7 +365,7 @@ CI の属性の定義（辞書のフィールドに、CMDB の正規化の種類
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
-| `received_at` | `timestamptz` | NOT NULL | — | まとまりの値の写し（パーティションのキー） |
+| `received_at` | `timestamptz` | NOT NULL | — | まとまりの値のコピー（パーティションキー） |
 | `batch_id` | `uuid` | NOT NULL | — | |
 | `seq` | `integer` | NOT NULL | — | ペイロードの中の順 |
 | `ref` | `text` | NULL | — | |
@@ -401,7 +401,7 @@ CI の属性の定義（辞書のフィールドに、CMDB の正規化の種類
 | `resolution` | `text` | NULL | — | `merged`・`distinct`・`source_error` |
 | `first_held_at`・`last_held_at` | `timestamptz` | NOT NULL | — | |
 | `hold_count` | `integer` | NOT NULL | `1` | |
-| `sample_items` | `jsonb` | NOT NULL | — | 最新の 5 件のペイロードの項目の写し（PII を含みうる） |
+| `sample_items` | `jsonb` | NOT NULL | — | 最新の 5 件のペイロードの項目のコピー（PII を含みうる） |
 | `resolved_by`・`resolved_at` | | NULL | — | |
 | `version` | `bigint` | NOT NULL | `1` | |
 
@@ -411,19 +411,19 @@ CI の属性の定義（辞書のフィールドに、CMDB の正規化の種類
 
 ### 5.2 `ci_merge_log`
 
-統合の前の状態（統合を戻す操作は MVP に持たず、人が手で直す材料）。定義元：同じ文書の 5.6 節。
+統合前の状態（統合を戻す操作は MVP に持たず、人が手で直す材料）。定義元：同じ文書の 5.6 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `merged_at` | `timestamptz` | NOT NULL | `now()` | パーティションのキー（月） |
+| `merged_at` | `timestamptz` | NOT NULL | `now()` | パーティションキー（月） |
 | `survivor_ci_id` | `uuid` | NOT NULL | — | 統合の先 `s` |
 | `merged_ci_id` | `uuid` | NOT NULL | — | 統合される側 `d` |
 | `hold_id` | `uuid` | NULL | — | |
 | `reason` | `text` | NOT NULL | — | 必須 |
 | `actor_id` | `uuid` | NOT NULL | — | `cmdb_admin` |
-| `before` | `jsonb` | NOT NULL | — | `s` と `d` の `ci` の行、識別の値、観測の状態、関係の統合の前の写し |
+| `before` | `jsonb` | NOT NULL | — | `s` と `d` の `ci` の行、識別の値、観測の状態、関係の統合前のコピー |
 
 - キー：PK `(tenant_id, id, merged_at)`。索引 `(tenant_id, merged_ci_id)`・`(tenant_id, survivor_ci_id)`。
 - 追記だけ。パーティション：`merged_at` の月。保持：監査と同じ 7 年（パーティションを外して消す）。S1 の量：年 数万行。
@@ -432,7 +432,7 @@ CI の属性の定義（辞書のフィールドに、CMDB の正規化の種類
 
 ### 6.1 `ci_relation_type`
 
-関係の型。組み込み（`depends_on`・`runs_on`・`hosted_on`・`contains`・`connected_to`・`member_of`）は NULL の行。テナントは型を足せる。定義元：同じ文書の 7.1 節。
+関係の型。組み込み（`depends_on`・`runs_on`・`hosted_on`・`contains`・`connected_to`・`member_of`）は NULL の行。テナントは型を追加できる。定義元：同じ文書の 7.1 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |

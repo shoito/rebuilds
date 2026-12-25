@@ -14,22 +14,22 @@ date: 2026-12-23
 
 ## Options
 
-1. **案件に結んだ期限つきの権限、別のアカウントの消せない写し、読者と本を同じ行に書かない監査**
-2. 役割ごとの常設の権限と、アプリの中の監査の表
+1. **案件に結んだ期限付きの権限、別のアカウントの消せないコピー、読者と本を同じ行に書かない監査**
+2. 役割ごとの常設の権限と、アプリ内の監査の表
 3. 人の経路をすべてなくす
 
 ## Decision
 
-1 を採用する。期限つき（JIT）の権限と「見せる」操作の形は [メルカリの ADR-0070](../../../mercari/docs/decisions/0070-operator-access-vault-reveal-and-audit.md)、本人が渡した範囲だけを見る形は [Auth0 の ADR-0056](../../../auth0/docs/decisions/0056-operator-access.md)、ハッシュの鎖は [Workday の ADR-0048](../../../workday/docs/decisions/0048-audit-log-hash-chain-and-anchoring.md) を引き継ぐ。この題材で決めるのは次の 4 つ。
+1 を採用する。期限付き（JIT）の権限と「表示する」操作の形式は [メルカリの ADR-0070](../../../mercari/docs/decisions/0070-operator-access-vault-reveal-and-audit.md)、本人が渡した範囲だけを見る形は [Auth0 の ADR-0056](../../../auth0/docs/decisions/0056-operator-access.md)、ハッシュチェーンは [Workday の ADR-0048](../../../workday/docs/decisions/0048-audit-log-hash-chain-and-anchoring.md) を引き継ぐ。この題材で決めるのは次の 4 つ。
 
-1. **操作と権限の組は DT-OPS**（[security.md](../architecture/security.md) の 4.3 節）で決め、表にない組は API が拒む。人数の正本が別の ADR にある行は、そちらに従う。
-2. **緊急の DB の読み取りは `rights` のクラスタだけ。** 位置とメモの `reading`、読んだ量の `metering`（[ADR-0074](0074-aurora-clusters-by-purpose.md)）には、人が入る役割を作らない。`rights` の中でも、会員と支払いの番号の対応（`store_link`。[ADR-0068](0068-reading-stores-and-monthly-pseudonyms.md)）と、読者のサインインの表（`signin`。[ADR-0082](0082-reader-sign-in-and-staged-recovery.md)）は、この読み取りから除く。調べは、レビューを通した集計の処理を CI から流し、20 人未満の数を伏せて返す。
-3. **監査の行に、読者の ID と本の ID を一緒に書かない。** 両方に関わる操作は、案件の ID だけを書く。組は案件の中にあり、開くには権限が要る。
-4. **監査は操作と同じトランザクションで書く。** 書けなければ操作も失敗させる。1 分ごとに `log-archive` へ写し、変更できない設定にする。
+1. **操作と権限の組は DT-OPS**（[security.md](../architecture/security.md) の 4.3 節）で決め、表にない組は API が拒否する。人数の正本が別の ADR にある行は、そちらに従う。
+2. **緊急の DB の読み取りは `rights` のクラスタだけ。** 位置とメモの `reading`、読んだ量の `metering`（[ADR-0074](0074-aurora-clusters-by-purpose.md)）には、人が入る役割を作らない。`rights` の中でも、会員と支払いの番号の対応（`store_link`。[ADR-0068](0068-reading-stores-and-monthly-pseudonyms.md)）と、読者のサインインの表（`signin`。[ADR-0082](0082-reader-sign-in-and-staged-recovery.md)）は、この読み取りから除く。調査は、レビューを通した集計処理を CI から流し、20 人未満の数をマスクして返す。
+3. **監査の行に、読者の ID と本の ID を一緒に書かない。** 両方に関わる操作は、案件の ID だけを書く。組は案件の中にあり、開くには権限が必要である。
+4. **監査は操作と同じトランザクションで書く。** 書けなければ操作も失敗させる。1 分ごとに `log-archive` へコピーし、変更できない設定にする。
 
-- 承認は、画面のボタンではなく、対象・理由・人数を含む中身へのパスキーの署名にする。承認の後に対象が変わったら、署名が合わず実行されない。
+- 承認は、画面のボタンではなく、対象・理由・人数を含む中身へのパスキーの署名にする。承認後に対象が変わったら、署名が合わず実行されない。
 - 読者や作者になりすまして入る機能を作らない。
-- 監査の保持の期間は `legal.retention` の `retention.audit` の行に置く（[ADR-0070](0070-legal-catalogue-and-notices.md)）。仮の値は 7 年（[app-store の ADR-0099](../../../app-store/docs/decisions/0099-data-classes-and-retention.md) と同じ）で、L9 と合わせて法務が確かめる。
+- 監査の保持期間は `legal.retention` の `retention.audit` の行に置く（[ADR-0070](0070-legal-catalogue-and-notices.md)）。暫定値は 7 年（[app-store の ADR-0099](../../../app-store/docs/decisions/0099-data-classes-and-retention.md) と同じ）で、L9 と合わせて法務が確認する。
 
 ### 他の案を選ばなかった理由
 
@@ -39,12 +39,12 @@ date: 2026-12-23
 ## Consequences
 
 - 良くなること：運用者のアカウントが盗まれても、位置・メモ・読んだ量には届かない。
-- 引き受けるコスト：同期の不具合を、本番の行を見て調べられない。端末の側の再現と、本人が渡した記録に頼るので、直すまでが延びる。
+- 引き受けるコスト：同期の不具合を、本番の行を見て調べられない。端末側の再現と、本人が渡した記録に頼るので、直すまでが延びる。
 - 監査ログだけでは「どの本の話か」が分からない行ができる。調べる人は案件を開く必要がある。
-- `rights` には、だれが何を買ったかがある。緊急の読み取りは 2 人の承認と記録で守り、読んだ行の数を翌日に見直す。
+- `rights` には、誰が何を買ったかがある。緊急の読み取りは 2 人の承認と記録で守り、読んだ行数を翌日に見直す。
 
 ## Confirmation
 
-- DT-OPS の全行と、表にない組の拒否。エージェントの資格で全操作を毎日試し、すべて拒まれる。
-- PROP-SEC-002：任意の操作の列で、監査の行のない変更がなく、鎖が切れない。
+- DT-OPS の全行と、表にない組の拒否。エージェントの資格情報で全操作を毎日試し、すべて拒否される。
+- PROP-SEC-002：任意の操作の列で、監査の行のない変更がなく、チェーンが切れない。
 - PROP-SEC-003：監査の行に、読者の ID と本の ID の組が現れない。`log-archive` を毎日走査する。

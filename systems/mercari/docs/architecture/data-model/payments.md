@@ -4,7 +4,7 @@
 
 - どの表も core のクラスタにあり、`payments` のサービスだけが書く。
 - カード番号・セキュリティコードの列はない。持つのは提供者の参照、ブランド、下 4 桁、有効期限の月と年だけ（ADR-0005）。
-- お金の正本は ledger の仕訳。ここは提供者との約束と結果の記録で、仕訳との対応は 3 段の照合で確かめる（[ledger-and-proceeds.md](ledger-and-proceeds.md)）。
+- お金の正本は ledger の仕訳。ここは提供者との約束と結果の記録で、仕訳との対応は 3 段の照合で確認する（[ledger-and-proceeds.md](ledger-and-proceeds.md)）。
 
 ## 1. ER 図
 
@@ -74,23 +74,23 @@ erDiagram
 
 ### 2.1 `payment_attempts`
 
-支払いの試行。提供者を呼ぶ前にコミットし、ID を提供者への参照の番号にする。定義元：[payments-and-escrow.md](../payments-and-escrow.md) の 5・6・8 節。
+支払いの試行。提供者を呼ぶ前にコミットし、ID を提供者への参照番号にする。定義元：[payments-and-escrow.md](../payments-and-escrow.md) の 5・6・8 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `id` | `uuid` | NOT NULL | `uuidv7()` | 提供者への参照の番号 |
+| `id` | `uuid` | NOT NULL | `uuidv7()` | 提供者への参照番号 |
 | `transaction_id` | `uuid` | NOT NULL | — | |
 | `buyer_id` | `uuid` | NOT NULL | — | RLS（買い手だけ） |
 | `provider` | `text` | NOT NULL | — | 提供者のコード |
 | `method` | `text` | NOT NULL | — | `card`・`konbini` |
-| `payment_method_id` | `uuid` | NULL | — | 保存したカードで払ったとき |
-| `amount` | `bigint` | NOT NULL | — | 提供者に依頼した額（代金 ＋ 支払いの手数料 − 残高で払う額） |
+| `payment_method_id` | `uuid` | NULL | — | 保存したカードで支払ったとき |
+| `amount` | `bigint` | NOT NULL | — | 提供者に依頼した額（代金 ＋ 支払いの手数料 − 残高で支払う額） |
 | `state` | `text` | NOT NULL | `'created'` | `created`・`submitted`・`requires_action`・`awaiting_payment`・`unknown`・`succeeded`・`failed`・`voided`・`expired` |
 | `outcome` | `text` | NULL | — | 最後の正規の結果（DT-PAY-001。`mismatch` を含む） |
-| `dt_pay_row` | `smallint` | NULL | — | 当てた DT-PAY-001 の行 |
+| `dt_pay_row` | `smallint` | NULL | — | 適用した DT-PAY-001 の行 |
 | `provider_payment_id` | `text` | NULL | — | |
 | `konbini_type` | `text` | NULL | — | コンビニの種類 |
-| `konbini_ref` | `text` | NULL | — | 支払いの番号・払込票の参照（買い手に見せる値） |
+| `konbini_ref` | `text` | NULL | — | 支払いの番号・払込票の参照（買い手に表示する値） |
 | `provider_expires_at` | `timestamptz` | NULL | — | 提供者の期限（`payment_due_at` 以前） |
 | `decline_code` | `text` | NULL | — | `insufficient_funds`・`card_declined`・`authentication_failed`・`expired_card`・`fraud_suspected`・`other` |
 | `orphan` | `boolean` | NOT NULL | `false` | 終わった取引への入金（全額を返す。[payments-and-escrow.md](../payments-and-escrow.md) の 8.3 節） |
@@ -103,32 +103,32 @@ erDiagram
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(id)`。UK `(transaction_id)` — 提供者の冪等キー `<transaction_id>:capture` と同じく、1 取引 1 試行（D-17）。部分 UK `(provider, provider_payment_id) WHERE provider_payment_id IS NOT NULL`。
-- 索引：`(next_inquiry_at) WHERE next_inquiry_at IS NOT NULL` — 照会の予定。`(state, updated_at) WHERE state = 'unknown'` — 24 時間の呼び出し。`(buyer_id, created_at)` — 買い手の履歴と、未払いのコンビニ払いの数え（取引の側でも数える）。
+- 索引：`(next_inquiry_at) WHERE next_inquiry_at IS NOT NULL` — 照会の予定。`(state, updated_at) WHERE state = 'unknown'` — 24 時間の呼び出し。`(buyer_id, created_at)` — 買い手の履歴と、未払いのコンビニ払いのカウント（取引側でも数える）。
 - CHECK：`method IN ('card','konbini')`。`state IN (...)`。`amount > 0`。`method <> 'konbini' OR payment_method_id IS NULL`。`(state IN ('succeeded','failed','voided','expired')) = (finished_at IS NOT NULL)`。
-- 状態の更新：`UPDATE … WHERE id = $1 AND state = $from`（条件つき）。終わった状態から動かさない（トリガーで拒む）。`orphan` の印は、終わった後でも付けられる。
-- RLS：買い手だけ（`buyer_id = app.actor_id`）。売り手には見せない。サービスの役割：`payments`、照合。
+- 状態の更新：`UPDATE … WHERE id = $1 AND state = $from`（条件付き）。終わった状態から動かさない（トリガーで拒否する）。`orphan` の印は、終わった後でも付けられる。
+- RLS：買い手だけ（`buyer_id = app.actor_id`）。売り手には表示しない。サービスのロール：`payments`、照合。
 - 区分：P（金額は F）。保持：10 年（お金の記録）。S1 の量：1 日 9 万行（残高だけの取引を除く見込み）。
 
 ### 2.2 `payment_inbox`
 
-提供者の Webhook の inbox。中身を信じず、照会の結果で試行を進める。定義元：同 6 節。
+提供者の Webhook の inbox。中身を信じず、照会結果で試行を進める。定義元：同 6 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `provider` | `text` | NOT NULL | — | |
 | `provider_event_id` | `text` | NOT NULL | — | |
-| `event_type` | `text` | NOT NULL | — | 正規の事象の種類 |
-| `reference` | `text` | NULL | — | 本文の参照の番号（試行の ID） |
+| `event_type` | `text` | NOT NULL | — | 正規のイベントの種類 |
+| `reference` | `text` | NULL | — | 本文の参照番号（試行の ID） |
 | `attempt_id` | `uuid` | NULL | — | 照会で結べた試行 |
 | `status` | `text` | NOT NULL | `'pending'` | `pending`・`processed`・`unmatched` |
 | `received_at` | `timestamptz` | NOT NULL | `now()` | |
 | `processed_at` | `timestamptz` | NULL | — | |
-| `s3_key` | `text` | NOT NULL | — | 署名を確かめた本文（`records` の `payments/inbox/…`） |
+| `s3_key` | `text` | NOT NULL | — | 署名を検証した本文（`records` の `payments/inbox/…`） |
 
 - キー：PK `(provider, provider_event_id)`（重複を除く。`INSERT … ON CONFLICT DO NOTHING`）。
 - 索引：`(status, received_at) WHERE status = 'pending'` — 処理のジョブ（`FOR UPDATE SKIP LOCKED`）と 2 分の遅れの警告。
-- 分割しない（日をまたぐ重複を除くため）。
-- RLS：なし（`payments` の役割）。区分：M（本文は S3）。保持：13 か月。S1 の量：1 日 30 万行。
+- パーティション分割しない（日をまたぐ重複を除くため）。
+- RLS：なし（`payments` のロール）。区分：M（本文は S3）。保持：13 か月。S1 の量：1 日 30 万行。
 
 ### 2.3 `payment_methods`
 
@@ -150,7 +150,7 @@ erDiagram
 | `disabled_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(id)`。UK `(provider, provider_method_ref)`。
-- 索引：`(owner_id, id)` — 一覧。`(method_fingerprint_hmac)` — 兆しの比べ（T&S の役割）。
+- 索引：`(owner_id, id)` — 一覧。`(method_fingerprint_hmac)` — 兆しの比較（T&S の役割）。
 - CHECK：`exp_month BETWEEN 1 AND 12`。`last4 ~ '^[0-9]{4}$'`。
 - RLS：本人。区分：O。保持：消されるか退会まで。S1 の量：200 万行。
 
@@ -164,10 +164,10 @@ erDiagram
 | `transaction_id` | `uuid` | NOT NULL | — | |
 | `refund_no` | `smallint` | NOT NULL | — | 1〜5。冪等キー `<transaction_id>:refund:<n>` |
 | `attempt_id` | `uuid` | NOT NULL | — | 返す元の試行 |
-| `provider` | `text` | NOT NULL | — | 試行の提供者の写し |
+| `provider` | `text` | NOT NULL | — | 試行の提供者のコピー |
 | `kind` | `text` | NOT NULL | — | `full`・`partial`・`orphan` |
-| `amount` | `bigint` | NOT NULL | — | 提供者へ頼む額。提供者で払った額を超えない |
-| `source_journal_id` | `uuid` | NOT NULL | — | 依頼のもとの仕訳（ledger。論理の参照） |
+| `amount` | `bigint` | NOT NULL | — | 提供者へ依頼する額。提供者で支払った額を超えない |
+| `source_journal_id` | `uuid` | NOT NULL | — | 依頼のもとの仕訳（ledger。論理参照） |
 | `state` | `text` | NOT NULL | `'requested'` | `requested`・`submitted`・`unknown`・`succeeded`・`failed` |
 | `provider_refund_id` | `text` | NULL | — | |
 | `failure_code` | `text` | NULL | — | |
@@ -178,7 +178,7 @@ erDiagram
 - キー：PK `(id)`。UK `(transaction_id, refund_no)`。部分 UK `(provider, provider_refund_id) WHERE provider_refund_id IS NOT NULL`。UK `(source_journal_id)` — 1 つの仕訳から依頼は 1 つ。
 - 索引：`(next_inquiry_at) WHERE next_inquiry_at IS NOT NULL`。`(state) WHERE state = 'failed'` — `refund_failed` の待ち行列。
 - CHECK：`refund_no BETWEEN 1 AND 5`。`amount > 0`。`kind IN (...)`。
-- RLS：なし（`payments` の役割。買い手には取引の画面の状態として出す）。区分：F。保持：10 年。S1 の量：1 日 3,000 行（見込み）。
+- RLS：なし（`payments` のロール。買い手には取引の画面の状態として出す）。区分：F。保持：10 年。S1 の量：1 日 3,000 行（見込み）。
 
 ### 2.5 `chargebacks`
 
@@ -194,21 +194,21 @@ erDiagram
 | `reason_kind` | `text` | NOT NULL | — | `fraud`・`not_received`・`not_as_described`・`other` |
 | `amount` | `bigint` | NOT NULL | — | |
 | `state` | `text` | NOT NULL | `'open'` | `open`・`evidence_submitted`・`won`・`lost`・`accepted` |
-| `opened_after_completion` | `boolean` | NOT NULL | — | 開始の時に取引が `completed` だったか |
+| `opened_after_completion` | `boolean` | NOT NULL | — | 開始時に取引が `completed` だったか |
 | `evidence_due_at` | `timestamptz` | NOT NULL | — | 提供者の期限の 2 営業日前 |
-| `dt_cb_row` | `smallint` | NULL | — | 負けたときに当てた DT-CB-001 の行。発送の前の取引には当てないので NULL |
-| `liability` | `text` | NULL | — | `seller`・`platform`。負けた時に 1 回だけ書き、変えない。台帳と取引は、どちらもこの値を読む（[payments-and-escrow.md](../payments-and-escrow.md) の 10.1 節）。発送の前の取引は `seller`（預かりから埋める） |
-| `case_id` | `uuid` | NULL | — | 紛争の案件（content。論理の参照） |
+| `dt_cb_row` | `smallint` | NULL | — | 負けたときに適用した DT-CB-001 の行。発送前の取引には適用しないので NULL |
+| `liability` | `text` | NULL | — | `seller`・`platform`。負けた時に 1 回だけ書き、変えない。台帳と取引は、どちらもこの値を読む（[payments-and-escrow.md](../payments-and-escrow.md) の 10.1 節）。発送前の取引は `seller`（預かりから埋める） |
+| `case_id` | `uuid` | NULL | — | 紛争の案件（content。論理参照） |
 | `opened_at` | `timestamptz` | NOT NULL | `now()` | |
 | `closed_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(id)`。UK `(provider, provider_chargeback_id)`。
-- 索引：`(transaction_id)`。`(state, evidence_due_at) WHERE state IN ('open','evidence_submitted')` — 反証の締めの知らせと照合 I5。
+- 索引：`(transaction_id)`。`(state, evidence_due_at) WHERE state IN ('open','evidence_submitted')` — 反証の締めの通知と照合 I5。
 - CHECK：`amount > 0`。`closed_at IS NULL OR state NOT IN ('lost','accepted') OR liability IS NOT NULL`（負けは、負担を決めてから閉じる）。`dt_cb_row BETWEEN 1 AND 9`。
-- RLS：なし（`payments`・`ops-api` の役割）。区分：F。保持：10 年。S1 の量：月 300 行（見込み）。
+- RLS：なし（`payments`・`ops-api` のロール）。区分：F。保持：10 年。S1 の量：月 300 行（見込み）。
 
 ## 3. 外の置き場所
 
 - S3：`records` の `payments/inbox/<provider>/<yyyy>/<mm>/<dd>/<event_id>.json`（[stores.md](stores.md) の 3 節）。
-- outbox の話題：`payment.succeeded`、`payment.failed`、`payment.orphan_received`、`refund.completed`、`refund.failed`、`chargeback.opened`、`chargeback.closed`。
+- outbox のトピック：`payment.succeeded`、`payment.failed`、`payment.orphan_received`、`refund.completed`、`refund.failed`、`chargeback.opened`、`chargeback.closed`。
 - Valkey：提供者ごとのサーキットブレーカー `psp:cb:{provider}:{method}`（[stores.md](stores.md) の 1 節）。

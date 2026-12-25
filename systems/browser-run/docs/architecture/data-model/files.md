@@ -45,7 +45,7 @@ erDiagram
 
 ファイル 1 つに 1 行。
 
-- 書く者：`file-service`。見える範囲：テナント。区分 S。
+- 書き込み元：`file-service`。見える範囲：テナント。区分 S。
 - 保持：中身は既定 24 時間（1 時間〜7 日）。`blocked`・`unscannable` は 24 時間。行は 90 日。S1 の量：1 日 約 2 万行（仮定）。中身は約 100〜200 GB。
 
 | 列 | 型 | NULL | 説明 |
@@ -64,21 +64,21 @@ erDiagram
 | `scan_reason` | `text` | NULL | |
 | `scanner_version` | `text` | NULL | 定義が変わったら検査し直す |
 | `s3_key` | `text` | NULL | `<tenant_id>/<file_id>` |
-| `wrapped_key` | `bytea` | NULL | ファイルごとの鍵を、テナントの鍵で包んだもの |
+| `wrapped_key` | `bytea` | NULL | ファイルごとの鍵を、テナントの鍵でラップしたもの |
 | `key_version` | `integer` | NULL | → `tenant_keys` |
 | `created_at` | `timestamptz` | NOT NULL | |
 | `expires_at` | `timestamptz` | NOT NULL | |
 | `deleted_at` | `timestamptz` | NULL | |
 
 - `CHECK (deleted_at IS NULL OR (display_name IS NULL AND s3_key IS NULL AND wrapped_key IS NULL))`。
-- 索引：`(expires_at) WHERE deleted_at IS NULL`。1 時間ごとの仕事が消し、24 時間以内に終える。
+- 索引：`(expires_at) WHERE deleted_at IS NULL`。1 時間ごとのジョブが消し、24 時間以内に終える。
 - 1 つのセッションに 100 件・5 GiB、テナントに 50 GiB まで。
 
 ### 2.2 `session_files`
 
 セッションに付けたファイル。エージェントは、ここにある物からだけ選べる。
 
-- 書く者：`file-service`。見える範囲：テナント。区分 M。
+- 書き込み元：`file-service`。見える範囲：テナント。区分 M。
 - 保持：90 日。S1 の量：1 日 約 2 万行（仮定）。
 
 | 列 | 型 | NULL | 説明 |
@@ -86,16 +86,16 @@ erDiagram
 | `tenant_id` | `uuid` | NOT NULL | 主キー |
 | `session_id` | `uuid` | NOT NULL | 主キー |
 | `file_id` | `uuid` | NOT NULL | 主キー。→ `files`。同じテナントだけ（複合の外部キー） |
-| `attached_by` | `text` | NOT NULL | 人か API キー。MCP の主体を `CHECK` で拒む |
+| `attached_by` | `text` | NOT NULL | 人か API キー。MCP の主体を `CHECK` で拒否する |
 | `attached_at` | `timestamptz` | NOT NULL | |
 | `used_at` | `timestamptz` | NULL | VM に入れた時刻 |
-| `target_host` | `text` | NULL | 入れた時の欄のホスト。送り先の保証ではない |
+| `target_host` | `text` | NULL | 入れた時の欄のホスト。送信先の保証ではない |
 
 ### 2.3 `file_deliveries`
 
 取り出しの URL を出した記録。追記だけ。
 
-- 書く者：`file-service`。見える範囲：テナント。区分 A。
+- 書き込み元：`file-service`。見える範囲：テナント。区分 A。
 - 保持：1 年。S1 の量：1 日 約 1 万行（仮定）。
 
 | 列 | 型 | NULL | 説明 |
@@ -104,7 +104,7 @@ erDiagram
 | `delivery_id` | `uuid` | NOT NULL | 主キー |
 | `file_id` | `uuid` | NOT NULL | 外部キーを張らない（`files` より長く残る） |
 | `principal` | `text` | NOT NULL | |
-| `approval_id` | `uuid` | NULL | 一意。承認が要るとき NOT NULL |
+| `approval_id` | `uuid` | NULL | 一意。承認が必要だとき NOT NULL |
 | `issued_at` | `timestamptz` | NOT NULL | |
 | `expires_at` | `timestamptz` | NOT NULL | 5 分 |
 
@@ -114,7 +114,7 @@ erDiagram
 
 テナントのファイルの保持。
 
-- 書く者：`api`。見える範囲：テナント。区分 C。
+- 書き込み元：`api`。見える範囲：テナント。区分 C。
 - 保持：テナントの消去まで。S1 の量：500 行。
 
 | 列 | 型 | NULL | 説明 |

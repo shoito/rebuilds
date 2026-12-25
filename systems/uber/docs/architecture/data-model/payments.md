@@ -1,9 +1,9 @@
 # Data model: 支払い・台帳・精算
 
-乗客の決済の方法、乗車の支払いと PSP の操作、Webhook の受信箱、運賃の訂正と返金、乗客の未払い、複式簿記の台帳、事業者の振込先・締め・振込、照合。振る舞いの正本は [payments-and-payouts.md](../payments-and-payouts.md)、決定は [ADR-0023](../../decisions/0023-psp-authorize-at-request-capture-at-end.md)・[ADR-0024](../../decisions/0024-fare-collection-model.md)・[ADR-0025](../../decisions/0025-ledger-settlement-and-reconciliation.md)。表の形は Stripe の題材の [data-model/ledger.md](../../../../stripe/docs/architecture/data-model/ledger.md)・[data-model/payouts-and-reconciliation.md](../../../../stripe/docs/architecture/data-model/payouts-and-reconciliation.md) を引き継ぐ。規約は [data-model.md](../data-model.md) の 3 節。
+乗客の決済方法、乗車の支払いと PSP の操作、Webhook の受信箱、運賃の訂正と返金、乗客の未払い、複式簿記の台帳、事業者の振込先・締め・振込、照合。振る舞いの正本は [payments-and-payouts.md](../payments-and-payouts.md)、決定は [ADR-0023](../../decisions/0023-psp-authorize-at-request-capture-at-end.md)・[ADR-0024](../../decisions/0024-fare-collection-model.md)・[ADR-0025](../../decisions/0025-ledger-settlement-and-reconciliation.md)。表の構造は Stripe の題材の [data-model/ledger.md](../../../../stripe/docs/architecture/data-model/ledger.md)・[data-model/payouts-and-reconciliation.md](../../../../stripe/docs/architecture/data-model/payouts-and-reconciliation.md) を引き継ぐ。規約は [data-model.md](../data-model.md) の 3 節。
 
 - 置き場所はすべて Aurora `money`（ストレージは `money` の鍵）。
-- **`core` の表を外部キーで指さない。** `trip_id`・`rider_id`・`operator_id` は値として持ち、整合は outbox の事象と日次の照合で守る（[ADR-0038](../../decisions/0038-compute-on-fargate-and-data-stores.md)）。`money` にも `outbox_events`（形は [trips.md](trips.md) の 3.8 節）と `audit_events`（形は [operations-and-governance.md](operations-and-governance.md) の 4.1 節。2026-12-25 に足した）を置く。
+- **`core` の表を外部キーで指さない。** `trip_id`・`rider_id`・`operator_id` は値として持ち、整合は outbox のイベントと日次の照合で守る（[ADR-0038](../../decisions/0038-compute-on-fargate-and-data-stores.md)）。`money` にも `outbox_events`（形は [trips.md](trips.md) の 3.8 節）と `audit_events`（形は [operations-and-governance.md](operations-and-governance.md) の 4.1 節）を置く。
 - **お金が動く状態の更新と仕訳は、同じトランザクションで書く。** 与信はお金を動かさないので仕訳を書かない。
 - `operator_id` を持つ表は RLS を掛け、事業者の管理画面（`operator_api`）は自社の明細・振込・訂正だけを読む。
 
@@ -172,7 +172,7 @@ erDiagram
 
 ### 2.1 `rider_payment_methods`
 
-乗客の決済の方法（PSP のトークンと表示用の情報だけ）。定義元：payments の 3・4 節。
+乗客の決済方法（PSP のトークンと表示用の情報だけ）。定義元：payments の 3・4 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -192,7 +192,7 @@ erDiagram
 
 - キー：PK `(id)`。UK `(psp, payment_method_ref)`。部分一意：`UNIQUE (rider_id) WHERE is_default AND status = 'active'`。
 - 索引：`(rider_id)`。`(card_fingerprint_hash)` — 1 枚のカードのアカウントの数の上限（[security.md](../security.md) の 3.5・9 節）。
-- CHECK：`last4 ~ '^[0-9]{4}$'`、`exp_month BETWEEN 1 AND 12`。**カードの番号の列を作らない。**
+- CHECK：`last4 ~ '^[0-9]{4}$'`、`exp_month BETWEEN 1 AND 12`。**カード番号の列を作らない。**
 - 保持：`detached` の後、乗車の記録と同じ 7 年（支払いの記録が指すため）。アカウントの削除で `detached` にする。S1 の量：約 300 万行。
 
 ### 2.2 `trip_payments`
@@ -207,7 +207,7 @@ erDiagram
 | `operator_id` | `uuid` | NULL | — | 受諾の事業者（与信の時点では未定。`trip.fare_finalized` で入れる） |
 | `rider_payment_method_id` | `uuid` | NOT NULL | — | → `rider_payment_methods` |
 | `mode` | `text` | NOT NULL | — | `app`・`in_vehicle` |
-| `collection_model` | `text` | NULL | — | `agent_collection`・`operator_merchant`（確定の時の事業者の値） |
+| `collection_model` | `text` | NULL | — | `agent_collection`・`operator_merchant`（確定時の事業者の値） |
 | `psp` | `text` | NOT NULL | — | |
 | `psp_customer_ref` | `text` | NOT NULL | — | |
 | `payment_method_ref` | `text` | NOT NULL | — | |
@@ -215,10 +215,10 @@ erDiagram
 | `authorized_yen` | `bigint` | NOT NULL | `0` | |
 | `captured_yen` | `bigint` | NOT NULL | `0` | |
 | `refunded_yen` | `bigint` | NOT NULL | `0` | |
-| `additional_charged_yen` | `bigint` | NOT NULL | `0` | 追加の請求の成功の合計 |
+| `additional_charged_yen` | `bigint` | NOT NULL | `0` | 追加請求の成功の合計 |
 | `overcapture_max_yen` | `bigint` | NULL | — | PSP が示したときだけ |
 | `auth_expires_at` | `timestamptz` | NULL | — | |
-| `release_requested_at` | `timestamptz` | NULL | — | 与信の結果が分かる前に、取り消しを頼まれた時刻。与信が取れていたと分かったら、同じトランザクションで `cancel` の操作を書く（payments の 5.4 節） |
+| `release_requested_at` | `timestamptz` | NULL | — | 与信の結果が分かる前に、取り消しを依頼された時刻。与信が取れていたと分かったら、同じトランザクションで `cancel` の操作を書く（payments の 5.4 節） |
 | `version` | `bigint` | NOT NULL | `1` | |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
@@ -239,16 +239,16 @@ PSP への操作（送る前に記録する）。定義元：payments の 5.1・
 | `seq` | `smallint` | NOT NULL | `1` | 同じ `kind` の中の番号。`authorize`・`capture`・`cancel` は 1 だけ |
 | `amount_yen` | `bigint` | NOT NULL | — | |
 | `idempotency_key` | `text` | NOT NULL | — | `trip:{trip_id}:{kind}:{seq}`。PSP の冪等キー |
-| `fare_adjustment_id` | `uuid` | NULL | — | 返金・追加の請求の元の訂正 |
+| `fare_adjustment_id` | `uuid` | NULL | — | 返金・追加請求元の訂正 |
 | `psp_ref` | `text` | NULL | — | |
 | `status` | `text` | NOT NULL | `'pending_send'` | `pending_send`・`sent`・`succeeded`・`failed`・`unknown` |
 | `error_code` | `text` | NULL | — | |
-| `lookup_attempts` | `smallint` | NOT NULL | `0` | 結果不明の照会の回数 |
+| `lookup_attempts` | `smallint` | NOT NULL | `0` | 結果不明の照会回数 |
 | `next_lookup_at` | `timestamptz` | NULL | — | 10 秒・1 分・5 分・以後 15 分 |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `sent_at`・`completed_at` | `timestamptz` | NULL | — | |
 
-- キー：PK `(id)`。UK `(idempotency_key)`。部分一意（二重の請求の防止。[data-model.md](../data-model.md) の 5 節）：
+- キー：PK `(id)`。UK `(idempotency_key)`。部分一意（二重請求の防止。[data-model.md](../data-model.md) の 5 節）：
   - `one_inflight_op_per_payment ON (trip_payment_id) WHERE status IN ('pending_send','sent','unknown')`
   - `one_success_per_kind_seq ON (trip_payment_id, kind, seq) WHERE status = 'succeeded'`
   - `one_capture_per_payment ON (trip_payment_id) WHERE kind = 'capture' AND status IN ('pending_send','sent','unknown','succeeded')`
@@ -258,16 +258,16 @@ PSP への操作（送る前に記録する）。定義元：payments の 5.1・
 
 ### 2.4 `psp_webhook_inbox`
 
-PSP の Webhook の受信箱。署名を確かめてから保存する。定義元：payments の 7 節。
+PSP の Webhook の受信箱。署名を検証してから保存する。定義元：payments の 7 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `psp` | `text` | NOT NULL | — | |
-| `event_id` | `text` | NOT NULL | — | PSP の事象の ID |
+| `event_id` | `text` | NOT NULL | — | PSP のイベントの ID |
 | `event_type` | `text` | NOT NULL | — | |
 | `psp_ref` | `text` | NULL | — | |
-| `payload` | `bytea` | NOT NULL | — | 受け取った本文（カードの表示用の情報より多くを含めないことを PSP の設定で確かめる） |
+| `payload` | `bytea` | NOT NULL | — | 受け取った本文（カードの表示用の情報より多くを含めないことを PSP の設定で確認する） |
 | `received_at` | `timestamptz` | NOT NULL | `now()` | |
 | `status` | `text` | NOT NULL | `'received'` | `received`・`applied`・`ignored`・`failed` |
 | `processed_at` | `timestamptz` | NULL | — | |
@@ -285,12 +285,12 @@ PSP の Webhook の受信箱。署名を確かめてから保存する。定義�
 | `trip_id` | `uuid` | NOT NULL | — | |
 | `trip_payment_id` | `uuid` | NOT NULL | — | |
 | `operator_id` | `uuid` | NOT NULL | — | |
-| `seq` | `smallint` | NOT NULL | — | 乗車の中の番号 |
+| `seq` | `smallint` | NOT NULL | — | 乗車中の番号 |
 | `kind` | `text` | NOT NULL | — | `correction_down`・`correction_up`・`toll_add`・`goodwill_refund`・`cancel_fee_waive` |
 | `amount_yen` | `bigint` | NOT NULL | — | 正の値。向きは `kind` で決まる |
 | `funded_by` | `text` | NOT NULL | — | `operator`・`platform` |
 | `reason_code` | `text` | NOT NULL | — | |
-| `note` | `text` | NULL | — | 個人の情報を書かない |
+| `note` | `text` | NULL | — | 個人情報を書かない |
 | `ticket_ref` | `text` | NULL | — | |
 | `requested_by` | `uuid` | NOT NULL | — | 社内の担当か事業者の利用者（事業者の申請） |
 | `requested_by_kind` | `text` | NOT NULL | — | `staff`・`operator_user`・`auto_rule` |
@@ -308,7 +308,7 @@ PSP の Webhook の受信箱。署名を確かめてから保存する。定義�
 
 ### 2.6 `rider_receivables`
 
-乗客の未払い（追加の請求の失敗）。定義元：payments の 5.3 節。
+乗客の未払い（追加請求の失敗）。定義元：payments の 5.3 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -318,13 +318,13 @@ PSP の Webhook の受信箱。署名を確かめてから保存する。定義�
 | `psp_operation_id` | `uuid` | NOT NULL | — | 失敗した追加の請求 |
 | `amount_yen` | `bigint` | NOT NULL | — | |
 | `status` | `text` | NOT NULL | `'open'` | `open`・`collected`・`written_off` |
-| `attempts` | `smallint` | NOT NULL | `1` | 24 時間・72 時間の後に送り直す |
+| `attempts` | `smallint` | NOT NULL | `1` | 24 時間・72 時間後に再送する |
 | `next_attempt_at` | `timestamptz` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `resolved_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(id)`。UK `(psp_operation_id)`。部分一意：`UNIQUE (trip_id) WHERE status = 'open'`。
-- 索引：`(rider_id) WHERE status = 'open'` — 次の依頼の前の支払いの要求。`(next_attempt_at) WHERE status = 'open'`。
+- 索引：`(rider_id) WHERE status = 'open'` — 次の依頼前の支払いのリクエスト。`(next_attempt_at) WHERE status = 'open'`。
 - CHECK：`amount_yen > 0`、`attempts BETWEEN 1 AND 3`。
 - 保持：10 年。S1 の量：1 日 数百行。
 
@@ -352,7 +352,7 @@ PSP の Webhook の受信箱。署名を確かめてから保存する。定義�
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `created_at` | `timestamptz` | NOT NULL | `now()` | パーティションの鍵 |
+| `created_at` | `timestamptz` | NOT NULL | `now()` | パーティションキー |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `entry_type` | `text` | NOT NULL | — | `capture`・`fee`・`additional_charge`・`refund`・`cancellation_fee`・`in_vehicle_fee`・`receivable_collected`・`receivable_written_off`・`psp_settlement`・`payout_created`・`payout_paid`・`payout_returned`・`recon_suspense`・`recon_resolution`・`correction` |
 | `source_type` | `text` | NOT NULL | — | `trip_payment`・`psp_operation`・`fare_adjustment`・`rider_receivable`・`operator_payout`・`recon_line`・`recon_break` |
@@ -386,9 +386,9 @@ PSP の Webhook の受信箱。署名を確かめてから保存する。定義�
 
 - キー：PK `(created_at, id)`。FK `ledger_account_id` → `ledger_accounts (id)`。
 - パーティション：`created_at` の月（仕訳と同じ扱い）。
-- 索引：`(entry_id)`（パーティションごと）— 釣り合いのトリガー。`(ledger_account_id, created_at)` — 残高の日次の集計と締め。
+- 索引：`(entry_id)`（パーティションごと）— 釣り合いのトリガー。`(ledger_account_id, created_at)` — 残高の日次集計と締め。
 - CHECK：`amount <> 0`。
-- 釣り合い：コミットの時の遅延制約のトリガー `ledger_check_entry_balanced()` が、仕訳ごとに明細が 2 行以上で合計が 0 であることを確かめる（[data-model.md](../data-model.md) の 5 節）。
+- 貸借の一致：コミット時の遅延制約トリガー `ledger_check_entry_balanced()` が、仕訳ごとに明細が 2 行以上で合計が 0 であることを確認する（[data-model.md](../data-model.md) の 5 節）。
 - S1 の量：1 日 約 120 万行。
 
 ### 3.4 `ledger_entry_keys`
@@ -408,7 +408,7 @@ PSP の Webhook の受信箱。署名を確かめてから保存する。定義�
 
 ### 4.1 `operator_bank_accounts`
 
-事業者の振込先の口座。payments の 11・14 節の `bank_account_id` の実体として、統合で最小の形を足した（[data-model.md](../data-model.md) の 10 節）。変更は `change_requests`（`operator_bank_account`）の 2 人の承認。
+事業者の振込先の口座。payments の 11・14 節の `bank_account_id` の実体として、統合で最小構成を追加した（[data-model.md](../data-model.md) の 10 節）。変更は `change_requests`（`operator_bank_account`）の 2 人の承認。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -423,8 +423,8 @@ PSP の Webhook の受信箱。署名を確かめてから保存する。定義�
 | `status` | `text` | NOT NULL | `'pending_approval'` | `pending_approval`・`active`・`disputed`（変更への異議。`finance_ops` の 1 人が付ける。振り込まない）・`superseded`・`rejected` |
 | `change_request_id` | `uuid` | NOT NULL | — | `core` の `change_requests` |
 | `approved_by` | `uuid` | NULL | — | `finance_ops` |
-| `contact_notified_at` | `timestamptz` | NULL | — | 登録済みの連絡先への通知（変更の後の最初の振込の前に必須） |
-| `payable_from` | `timestamptz` | NULL | — | この時刻から振り込める。変更の知らせが届いてから 3 営業日（payments の 14 節）。最初の登録と、前に振り込んだ口座へ戻すときは `activated_at` と同じ |
+| `contact_notified_at` | `timestamptz` | NULL | — | 登録済みの連絡先への通知（変更後の最初の振込の前に必須） |
+| `payable_from` | `timestamptz` | NULL | — | この時刻から振り込める。変更の通知が届いてから 3 営業日（payments の 14 節）。最初の登録と、前に振り込んだ口座へ戻すときは `activated_at` と同じ |
 | `activated_at` | `timestamptz` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
@@ -453,7 +453,7 @@ PSP の Webhook の受信箱。署名を確かめてから保存する。定義�
 
 - キー：PK `(id)`。UK `(operator_id, period_start)`。
 - 排他：同じ事業者の期間は重ならない（`daterange(period_start, period_end, '[]')`）。
-- CHECK：`period_end >= period_start`、`status NOT IN ('statement_final','paid') OR statement_s3_key IS NOT NULL`（明細の確定の後に進む）。
+- CHECK：`period_end >= period_start`、`status NOT IN ('statement_final','paid') OR statement_s3_key IS NOT NULL`（明細の確定後に進む）。
 - 保持：10 年。S1 の量：月に 数百行。
 
 ### 4.3 `operator_payouts`
@@ -469,8 +469,8 @@ PSP の Webhook の受信箱。署名を確かめてから保存する。定義�
 | `amount_yen` | `bigint` | NOT NULL | — | |
 | `status` | `text` | NOT NULL | `'created'` | `created`・`submitted`・`paid`・`returned`・`canceled` |
 | `bank_ref` | `text` | NULL | — | 銀行の参照番号 |
-| `idempotency_key` | `text` | NOT NULL | — | `payout:{settlement_period_id}:{attempt}`。`attempt` は、組戻しや取り消しの後の作り直しで進める |
-| `retry_of` | `uuid` | NULL | — | 組戻しの後の送り直しの元 |
+| `idempotency_key` | `text` | NOT NULL | — | `payout:{settlement_period_id}:{attempt}`。`attempt` は、組戻しや取り消し後の作り直しで進める |
+| `retry_of` | `uuid` | NULL | — | 組戻しの後の再送元 |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `submitted_at`・`paid_at`・`returned_at` | `timestamptz` | NULL | — | |
 
@@ -481,12 +481,12 @@ PSP の Webhook の受信箱。署名を確かめてから保存する。定義�
 
 ### 4.4 `recon_imports`・`recon_lines`
 
-照合の取り込み（PSP の精算のファイル、銀行の明細）と、その行。`recon_lines` は突き合わせの単位として統合で最小の形を足した。定義元：payments の 12 節、Stripe の題材の [ADR-0017](../../../../stripe/docs/decisions/0017-three-way-reconciliation-with-suspense.md)。
+照合の取り込み（PSP の精算ファイル、銀行明細）と、その行。`recon_lines` は突き合わせの単位として統合で最小構成を追加した。定義元：payments の 12 節、Stripe の題材の [ADR-0017](../../../../stripe/docs/decisions/0017-three-way-reconciliation-with-suspense.md)。
 
 | 表 | 列 |
 | --- | --- |
 | `recon_imports` | `id uuid` PK、`source text`（`psp_settlement`・`bank_statement`）、`external_file_id text`、`s3_key text`、`file_sha256 bytea`、`period_on date`、`line_count int`、`status text`（`imported`・`matched`・`failed`）、`imported_at timestamptz`。UK `(source, external_file_id)`（同じファイルを 2 回取り込まない。PROP-PAY-005） |
-| `recon_lines` | `import_id uuid` FK、`line_no int`、`external_ref text`（`psp_ref`・バッチの ID・振込の ID）、`amount_yen bigint`（符号つき）、`fee_yen bigint`、`occurred_on date`、`matched_entry_id uuid`（仕訳）、`status text`（`unmatched`・`matched`・`break`）。PK `(import_id, line_no)`。索引 `(external_ref)` |
+| `recon_lines` | `import_id uuid` FK、`line_no int`、`external_ref text`（`psp_ref`・バッチの ID・振込の ID）、`amount_yen bigint`（符号付き）、`fee_yen bigint`、`occurred_on date`、`matched_entry_id uuid`（仕訳）、`status text`（`unmatched`・`matched`・`break`）。PK `(import_id, line_no)`。索引 `(external_ref)` |
 
 - 保持：10 年。原本は S3 に 10 年（Object Lock）。S1 の量：`recon_lines` 1 日 約 20 万行。
 

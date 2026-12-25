@@ -1,9 +1,9 @@
 # Data model: 装置
 
-PCI の列挙で作る装置の表、virtio の能力の位置、仮想キュー（記述子の表、利用可能の輪、使用済みの輪）、出した要求の表、ブロックの要求の見出し、コンソールと乱数の受け皿を書く。規約は [data-model.md](../data-model.md) の 3 節。
+PCI の列挙で作る装置の表、virtio のケイパビリティの位置、仮想キュー（ディスクリプタテーブル、利用可能リング、使用済みリング）、出したリクエストの表、ブロックのリクエストヘッダー、コンソールと乱数の受信バッファを書く。規約は [data-model.md](../data-model.md) の 3 節。
 
 - 振る舞いの正本は [devices-and-drivers.md](../devices-and-drivers.md) の 4〜6 節。決定は [ADR-0080](../../decisions/0080-pci-enumeration-and-bar-assignment.md)、[ADR-0081](../../decisions/0081-device-interrupts-intx-and-polling.md)、[ADR-0082](../../decisions/0082-virtio-transport-and-virtqueue-validation.md)、[ADR-0083](../../decisions/0083-virtio-blk-flush-and-request-ordering.md)。
-- 仮想キューの輪とブロックの要求の見出しの形は、virtio 1.x の仕様の分割のキューと virtio-blk の節による（公開の標準。項目の並びは仕様で確かめる。**未検証**）。装置の表と出した要求の表は、カーネルのメモリの中の表で、永続しない。
+- 仮想キューのリングとブロックのリクエストヘッダーの形式は、virtio 1.x の仕様の分割キューと virtio-blk の節による（公開の標準。項目の並びは仕様で確認する。**未検証**）。装置の表と出したリクエストの表は、カーネルのメモリ内の表で、永続しない。
 
 ## 1. ER 図
 
@@ -85,17 +85,17 @@ erDiagram
 | `bus`、`dev`、`func` | `u8`×3 | PCI の位置（例：`00:02.0`） |
 | `vendor_id`、`device_id` | `u16`×2 | 例：`0x1AF4`、`0x1042`（ブロック = `0x1040` + 2） |
 | `class` | `u32`（下位 24 ビット） | クラスの番号 |
-| `bars` | `Bar` の並び（6 個まで） | 番号、割り当てた物理の番地、大きさ、64 ビットか。I/O の BAR は割り当てない |
+| `bars` | `Bar` の並び（6 個まで） | 番号、割り当てた物理アドレス、大きさ、64 ビットか。I/O の BAR は割り当てない |
 | `int_pin` | `u8` | INTA〜INTD（0 はなし） |
-| `spi` | `Option<u32>` | `interrupt-map` から引いた INTID。なければ待ち合わせの方式 |
-| `caps` | `VirtioCaps`（2.2 節） | virtio の能力の位置 |
+| `spi` | `Option<u32>` | `interrupt-map` から引いた INTID。なければポーリング方式 |
+| `caps` | `VirtioCaps`（2.2 節） | virtio のケイパビリティの位置 |
 | `features` | `u64` | 交渉で受けた機能 |
 | `state` | 列挙 | `Found`・`Negotiating`・`Live`・`Failed`・`Unusable`・`Broken`・`Stopped`（[devices-and-drivers.md](../devices-and-drivers.md) の 5.1 節の 6 行の表） |
 | `driver` | 列挙 | `Console`・`Block`・`Rng`・なし |
 
 ### 2.2 `VirtioCaps`
 
-PCI の能力の並びから見つける 4 つの位置。どれかが欠けたら `Unusable`。
+PCI のケイパビリティの並びから見つける 4 つの位置。どれかが欠けたら `Unusable`。
 
 | 項目 | 型 | 例（[devices-and-drivers.md](../devices-and-drivers.md) の 7 節） |
 | --- | --- | --- |
@@ -110,30 +110,30 @@ PCI の能力の並びから見つける 4 つの位置。どれかが欠けた�
 
 | 区画 | 1 項目の形 | 大きさ（N = 256） |
 | --- | --- | --- |
-| 記述子の表 | `addr: u64`、`len: u32`、`flags: u16`（`NEXT`・`WRITE`）、`next: u16` の 16 バイト | 4096 バイト |
-| 利用可能の輪 | `flags: u16`、`idx: u16`、`ring: [u16; N]`、`used_event: u16` | 518 バイト |
-| 使用済みの輪 | `flags: u16`、`idx: u16`、`ring: [{id: u32, len: u32}; N]`、`avail_event: u16` | 2054 バイト |
+| ディスクリプタテーブル | `addr: u64`、`len: u32`、`flags: u16`（`NEXT`・`WRITE`）、`next: u16` の 16 バイト | 4096 バイト |
+| 利用可能リング | `flags: u16`、`idx: u16`、`ring: [u16; N]`、`used_event: u16` | 518 バイト |
+| 使用済みリング | `flags: u16`、`idx: u16`、`ring: [{id: u32, len: u32}; N]`、`avail_event: u16` | 2054 バイト |
 
-ドライバの持つ項目：`size`、3 つの区画の物理の番地、`free_head`（空きの記述子の鎖）、`last_used_idx`（前に読んだ使用済みの輪の索引）、`inflight`（2.4 節）。
+ドライバの持つ項目：`size`、3 つの区画の物理アドレス、`free_head`（空きの記述子のチェーン）、`last_used_idx`（前に読んだ使用済みリングの索引）、`inflight`（2.4 節）。
 
-### 2.4 出した要求の表
+### 2.4 出したリクエストの表
 
-先頭の記述子の番号をキーにした表。要求ごとに 1 行。定義元：[devices-and-drivers.md](../devices-and-drivers.md) の 5.2 節。
+先頭の記述子の番号をキーにした表。リクエストごとに 1 行。定義元：[devices-and-drivers.md](../devices-and-drivers.md) の 5.2 節。
 
 | 項目 | 型 | 意味 |
 | --- | --- | --- |
 | `head` | `u16` | 先頭の記述子の番号（鍵） |
 | `desc_count` | `u8` | 記述子の数（ブロック 3、コンソール・乱数 1） |
-| `buffers` | 番地と長さの並び | ドライバの持つ受け皿のページ（上の層のバッファを直接渡さない） |
-| `writable_len` | `u32` | 装置が書ける受け皿の長さの和 |
-| `waiter` | 待ちの印 | 完了を待つ者 |
-| `issued_at` | `u64`（`CNTVCT_EL0`） | 30 秒の時間の上限の判定 |
+| `buffers` | アドレスと長さの並び | ドライバの持つ受信バッファのページ（上の層のバッファを直接渡さない） |
+| `writable_len` | `u32` | 装置が書ける受信バッファの長さの和 |
+| `waiter` | 待機チャネル | 完了を待つ者 |
+| `issued_at` | `u64`（`CNTVCT_EL0`） | 30 秒の時間上限の判定 |
 
-使用済みの項目の照合（DT-DEV-001）：`id` < `size`、`id` が表にある（2 回目の返却でない）、`len` ≤ `writable_len`、索引の進みが出した要求の数を越えない。1 つでも違えば `Broken`。照合が通った行は消す（PROP-DEV-002。1 つの要求はちょうど 1 回だけ完了する）。受け皿のページは、行が消えるか装置が `Broken` になるまで解放しない（PROP-DEV-004）。
+使用済みの項目の照合（DT-DEV-001）：`id` < `size`、`id` が表にある（2 回目の返却でない）、`len` ≤ `writable_len`、索引の進捗が出したリクエスト数を越えない。1 つでも違えば `Broken`。照合が通った行は消す（PROP-DEV-002。1 つのリクエストはちょうど 1 回だけ完了する）。受信バッファのページは、行が消えるか装置が `Broken` になるまで解放しない（PROP-DEV-004）。
 
-### 2.5 ブロックの要求
+### 2.5 ブロックのリクエスト
 
-3 つの記述子：見出し（16 バイト、装置が読む）、中身（4 KiB の倍数、128 KiB まで）、状態（1 バイト、装置が書く）。同時に 85 個まで（256 ÷ 3）。定義元：[devices-and-drivers.md](../devices-and-drivers.md) の 6.2 節、ADR-0083、virtio 1.x の virtio-blk。
+3 つの記述子：ヘッダー（16 バイト、装置が読む）、中身（4 KiB の倍数、128 KiB まで）、状態（1 バイト、装置が書く）。同時に 85 個まで（256 ÷ 3）。定義元：[devices-and-drivers.md](../devices-and-drivers.md) の 6.2 節、ADR-0083、virtio 1.x の virtio-blk。
 
 | 位置 | 項目 | 型 | 値 |
 | --- | --- | --- | --- |
@@ -143,11 +143,11 @@ PCI の能力の並びから見つける 4 つの位置。どれかが欠けた�
 
 状態のバイト：`OK` 0 は成功、`IOERR` 1 は `EIO`、`UNSUPP` 2 は `EOPNOTSUPP`、それ以外は `Broken`（値は virtio の仕様による。未検証）。
 
-### 2.6 コンソールと乱数の受け皿
+### 2.6 コンソールと乱数の受信バッファ
 
-| 装置 | 受け皿 | 定義元 |
+| 装置 | 受信バッファ | 定義元 |
 | --- | --- | --- |
-| コンソールの送信 | 送信用のページの輪 16 KiB。満杯なら書く側が眠る（割り込みの中では捨てて `console.dropped`） | [devices-and-drivers.md](../devices-and-drivers.md) の 6.1 節 |
-| コンソールの受信 | 1 KiB の受け皿を 16 個。届いたバイトを行の規律へ | 同上 |
-| コンソールのパニックの時 | 送信のキューの専用の記述子 1 つ（ロックを取らず待ち合わせ）。`EMERG_WRITE` があれば設定の欄 | 同上、ADR-0141 |
-| 乱数 | キュー 0 に 64 バイトの受け皿 | 6.3 節 |
+| コンソールの送信 | 送信用ページのリング 16 KiB。満杯なら書き込み側が眠る（割り込みの中では捨てて `console.dropped`） | [devices-and-drivers.md](../devices-and-drivers.md) の 6.1 節 |
+| コンソールの受信 | 1 KiB の受信バッファを 16 個。届いたバイトをラインディシプリンへ | 同上 |
+| コンソールのパニックの時 | 送信キューの専用記述子 1 つ（ロックを取らずポーリング）。`EMERG_WRITE` があれば設定の欄 | 同上、ADR-0141 |
+| 乱数 | キュー 0 に 64 バイトの受信バッファ | 6.3 節 |

@@ -1,11 +1,11 @@
 # Data model: DLP
 
-プロファイル、辞書、完全一致の元、指紋の組、索引のバンドル、例外、誤検知の報告、一致の文脈、後での検査。振る舞いは [dlp.md](../dlp.md)。方針は [ADR-0008](../../decisions/0008-dlp-inline-and-async-boundary.md)・[ADR-0048](../../decisions/0048-dlp-pattern-matching-stages.md)・[ADR-0049](../../decisions/0049-edm-and-fingerprint-index.md)・[ADR-0050](../../decisions/0050-text-extraction-worker-and-unscannable.md)・[ADR-0051](../../decisions/0051-dlp-false-positive-handling.md)。
+プロファイル、辞書、完全一致の元、指紋の組、索引のバンドル、例外、誤検知の報告、一致の文脈、事後検査。振る舞いは [dlp.md](../dlp.md)。方針は [ADR-0008](../../decisions/0008-dlp-inline-and-async-boundary.md)・[ADR-0048](../../decisions/0048-dlp-pattern-matching-stages.md)・[ADR-0049](../../decisions/0049-edm-and-fingerprint-index.md)・[ADR-0050](../../decisions/0050-text-extraction-worker-and-unscannable.md)・[ADR-0051](../../decisions/0051-dlp-false-positive-handling.md)。
 
-- どの表も Aurora のテナントの表（FORCE RLS）。`admin-api` と `dlp-indexer` と後での検査の Worker が書く。
-- プロファイル・辞書・例外は、`compiled` でポリシーのバージョンの `content.objects` に写し、次の公開で PoP に効く（[ADR-0036](../../decisions/0036-policy-version-content-snapshots-referenced-objects.md)）。索引の本体は写さず、`dlp_index` のバンドルで配る。
+- どの表も Aurora のテナントの表（FORCE RLS）。`admin-api` と `dlp-indexer` と事後検査の Worker が書く。
+- プロファイル・辞書・例外は、`compiled` でポリシーのバージョンの `content.objects` にコピーし、次の公開で PoP に効く（[ADR-0036](../../decisions/0036-policy-version-content-snapshots-referenced-objects.md)）。索引の本体はコピーせず、`dlp_index` のバンドルで配る。
 - 完全一致の鍵（`edm_hmac`）は `tenant_keys` の行（dlp の `tenant_edm_keys` を合わせた。N10。[tls-and-keys.md](tls-and-keys.md) の 2.3 節）。
-- 完全一致の元の値を持たない。テナントの手元（`dlp-indexer` の画面）で HMAC にして上げる。
+- 完全一致の元の値を持たない。テナント側（`dlp-indexer` の画面）で HMAC にして上げる。
 
 ## 1. ER 図
 
@@ -110,7 +110,7 @@ erDiagram
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `tenant_id`・`edm_source_id` | `uuid` | NOT NULL | 主キー |
-| `columns` | `jsonb` | NOT NULL | 列の名前と型（`digits`・`email`・`phone`・`id`・`text`） |
+| `columns` | `jsonb` | NOT NULL | 列名と型（`digits`・`email`・`phone`・`id`・`text`） |
 | `min_columns` | `integer` | NOT NULL | 既定 2 |
 | `row_count` | `bigint` | NOT NULL | |
 | `index_bundle_id` | `bytea` | NULL | → `dlp_index_bundles` |
@@ -118,7 +118,7 @@ erDiagram
 
 ### 2.4 `dlp_fingerprint_sets`
 
-文書の指紋の組。区分 S。1 テナント 1 万文書・指紋 2,000 万まで。
+文書フィンガープリントの組。区分 S。1 テナント 1 万文書・指紋 2,000 万まで。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -135,11 +135,11 @@ erDiagram
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `tenant_id`・`bundle_id` | | NOT NULL | 主キー |
-| `bundle_seq` | `bigint` | NOT NULL | 境界の `dlp_index` の連番の写し |
+| `bundle_seq` | `bigint` | NOT NULL | 境界の `dlp_index` の連番のコピー |
 | `kind` | `text` | NOT NULL | `edm`・`fingerprint` |
 | `key_generation` | `integer` | NOT NULL | `edm_hmac` と `data` の鍵の世代 |
 | `size_bytes` | `bigint` | NOT NULL | |
-| `state` | `text` | NOT NULL | `building`・`signed`・`distributed`・`retired`。`distributed`（全 PoP が適用を報告した）になるまで、これを指すポリシーのバージョンを公開できない。指すポリシーが `active` かその 1 つ前の間は `retired` にしない。S3 の本体は、`superseded` から 30 日残す（DOC-101。新しい鍵の索引の配布の後に古いものを消す。[ADR-0062](../../decisions/0062-pop-tenant-data-keys-dual-wrap.md)） |
+| `state` | `text` | NOT NULL | `building`・`signed`・`distributed`・`retired`。`distributed`（全 PoP が適用を報告した）になるまで、これを指すポリシーのバージョンを公開できない。指すポリシーが `active` かその 1 つ前の間は `retired` にしない。S3 の本体は、`superseded` から 30 日残す（DOC-101。新しい鍵の索引の配布後に古いものを消す。[ADR-0062](../../decisions/0062-pop-tenant-data-keys-dual-wrap.md)） |
 | `signed_at` | `timestamptz` | NULL | |
 
 ### 2.6 `dlp_exceptions`
@@ -177,26 +177,26 @@ erDiagram
 
 ### 2.8 `dlp_match_snippets`
 
-伏せた一致の文脈（テナントが有効にし、`legal.dlp_match_snippet_allowed` が許すときだけ）。区分 T（暗号化）。日ごとの分割、30 日。
+マスクした一致の文脈（テナントが有効にし、`legal.dlp_match_snippet_allowed` が許すときだけ）。区分 T（暗号化）。日ごとの分割、30 日。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `tenant_id`・`incident_event_id` | `uuid` | NOT NULL | 主キー（イベントの `event_id`） |
-| `ciphertext` | `bytea` | NOT NULL | テナントの `data` の鍵で暗号化。マイナンバーは全桁を伏せ、カード番号は下 4 桁だけ |
+| `ciphertext` | `bytea` | NOT NULL | テナントの `data` の鍵で暗号化。マイナンバーは全桁をマスクし、カード番号は下 4 桁だけ |
 | `key_generation` | `integer` | NOT NULL | |
 | `expires_at` | `timestamptz` | NOT NULL | 作成から 30 日 |
 
 ### 2.9 `async_scan_jobs`
 
-「後で調べる」の写しの検査。写しは S3（テナントの `data` の鍵で暗号化、1 つ 200 MiB まで）。区分 C（写しは T）。日ごとの分割。
+「事後検査」のコピーの検査。コピーは S3（テナントの `data` の鍵で暗号化、1 つ 200 MiB まで）。区分 C（コピーは T）。日ごとの分割。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `tenant_id`・`job_id` | `uuid` | NOT NULL | 主キー |
-| `event_id` | `uuid` | NOT NULL | 元の取引（通す前に書いた 1 件目のイベント） |
-| `copy_ref` | `text` | NULL | 写しの S3 の鍵。消したら NULL |
+| `event_id` | `uuid` | NOT NULL | 元のトランザクション（通す前に書いた 1 件目のイベント） |
+| `copy_ref` | `text` | NULL | コピーの S3 の鍵。消したら NULL |
 | `rule_id` | `text` | NOT NULL | |
-| `state` | `text` | NOT NULL | `queued`・`scanning`・`done`・`failed`・`lost`（写しが届かなかった。1 時間ごとの照らし合わせが足す。[../dlp.md](../dlp.md) の 4.7 節） |
+| `state` | `text` | NOT NULL | `queued`・`scanning`・`done`・`failed`・`lost`（コピーが届かなかった。1 時間ごとの照合が足す。[../dlp.md](../dlp.md) の 4.7 節） |
 | `result` | `jsonb` | NULL | 一致の種類と数、ML の分類（アラートにする） |
 | `created_at` | `timestamptz` | NOT NULL | |
 | `copy_deleted_at` | `timestamptz` | NULL | `CHECK (copy_deleted_at <= created_at + 24 時間)` を Worker が守る |
@@ -205,7 +205,7 @@ erDiagram
 
 | もの | 置き場所 | 中身 |
 | --- | --- | --- |
-| DLP の索引 | 機械のディスク（テナントの `data` の鍵で暗号化）とメモリ | 完全一致：64 ビットのハッシュ → 行の ID の一覧。指紋：64 ビットの鍵つきハッシュ |
+| DLP の索引 | サーバーのディスク（テナントの `data` の鍵で暗号化）とメモリ | 完全一致：64 ビットのハッシュ → 行の ID の一覧。指紋：64 ビットの鍵付きハッシュ |
 | 検査中の本文 | `inline-proxy` のメモリ | 20 MiB まで（`dlp.inline_max_bytes`）。展開は深さ 3・合計 100 MiB・1,000 ファイル |
 | 取り出した文字 | `extract-worker` のメモリ | 2,000 万字まで。ディスクに書かない |
 

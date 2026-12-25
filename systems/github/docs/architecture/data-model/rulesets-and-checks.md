@@ -5,7 +5,7 @@
 - ブランチの保護は ruleset だけで表す。旧来のブランチの保護の規則のテーブルは持たない（ADR-0011）。
 - ruleset はリポジトリか Organization が持つ。Organization の ruleset は `repo_id` を持たない（区分 O。評価のときに対象のリポジトリへ当てはめる）。
 - merge queue の状態は DB が正本で、base のブランチごとに 1 つの単一ライターの Worker が `merge_queues` のリースを取って進める（ADR-0012）。
-- チェック（check suite・check run）と commit status は、コミットの SHA に付く。必須のチェックの判定と Actions のジョブの結果の表示に使う。
+- チェック（check suite・check run）と commit status は、コミットの SHA に付く。必須のチェックの判定と Actions のジョブ結果の表示に使う。
 
 ## ER 図
 
@@ -147,7 +147,7 @@ ruleset の規則。1 つの ruleset に同じ種類は 1 つ。出典：同 5.2
 | `id` | bigint | NO | IDENTITY | |
 | `ruleset_id` | bigint | NO | | |
 | `type` | text | NO | | `creation`・`update`・`deletion`・`non_fast_forward`・`required_linear_history`・`required_signatures`・`pull_request`・`required_status_checks`・`merge_queue` |
-| `parameters` | jsonb | NO | `'{}'` | 承認の数、必須のチェックの名前と送り手の App、merge queue の設定など |
+| `parameters` | jsonb | NO | `'{}'` | 承認数、必須のチェックの名前と送り手の App、merge queue の設定など |
 
 - PK：`id`。FK：`ruleset_id` → `rulesets.id`（CASCADE）。UK：`(ruleset_id, type)`。
 - `parameters` の形は規則の種類ごとの JSON Schema で検証する。
@@ -199,7 +199,7 @@ ruleset を迂回できる主体。バイパスは ruleset ごとに判定する
 
 base のブランチごとのキュー。単一ライターのリースを持つ。出典：同 8.4 節、[ADR-0012](../../decisions/0012-merge-queue-with-speculative-groups.md)。
 
-- 区分：S（画面は PR の判定を通して見せる）／分割：なし／保持：ruleset から merge queue の規則が外れたら消す／S1：1 万行
+- 区分：S（画面は PR の判定を通して表示する）／分割：なし／保持：ruleset から merge queue の規則が外れたら消す／S1：1 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -207,7 +207,7 @@ base のブランチごとのキュー。単一ライターのリースを持つ
 | `base_ref` | text | NO | | |
 | `lease_owner` | text | YES | | Worker のタスクの ID |
 | `lease_until` | timestamptz | YES | | |
-| `fencing_token` | bigint | NO | 0 | リースを取るたびに増やす。古い持ち主の書き込みを `WHERE fencing_token = $1` で拒む |
+| `fencing_token` | bigint | NO | 0 | リースを取るたびに増やす。古い持ち主の書き込みを `WHERE fencing_token = $1` で拒否する |
 | `next_position` | bigint | NO | 1 | |
 | `updated_at` | timestamptz | NO | now() | |
 
@@ -294,7 +294,7 @@ base のブランチごとのキュー。単一ライターのリースを持つ
 | `check_suite_id` | bigint | NO | | |
 | `head_sha` | bytea | NO | | |
 | `name` | text | NO | | |
-| `app_id` | bigint | NO | | `check_suites.app_id` の写し（なりすましの判定を 1 つの索引で行う） |
+| `app_id` | bigint | NO | | `check_suites.app_id` のコピー（なりすましの判定を 1 つの索引で行う） |
 | `status` | text | NO | `'queued'` | |
 | `conclusion` | text | YES | | `success`・`failure`・`neutral`・`cancelled`・`skipped`・`timed_out`・`action_required`・`stale` |
 | `external_id` | text | YES | | |

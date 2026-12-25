@@ -1,6 +1,6 @@
 # Data model: 公開 API・OAuth・Webhook
 
-[data-model.md](../data-model.md) の一部。規約は、そちらの 2 節に従う。振る舞いは [api-and-push.md](../api-and-push.md) を正とする。決定は [ADR-0026](../../decisions/0026-public-rest-api-shape.md)〜[ADR-0028](../../decisions/0028-push-channels-signed-webhooks.md)、[ADR-0041](../../decisions/0041-encryption-keys-and-secret-storage.md)。Webhook の送りの形（ヘッダーと署名）は [stores.md](stores.md) の 4 節、レート制限の鍵は同 1 節。
+[data-model.md](../data-model.md) の一部。規約は、そちらの 2 節に従う。振る舞いは [api-and-push.md](../api-and-push.md) を正とする。決定は [ADR-0026](../../decisions/0026-public-rest-api-shape.md)〜[ADR-0028](../../decisions/0028-push-channels-signed-webhooks.md)、[ADR-0041](../../decisions/0041-encryption-keys-and-secret-storage.md)。Webhook の送信の形（ヘッダーと署名）は [stores.md](stores.md) の 4 節、レート制限の鍵は同 1 節。
 
 | 表 | テナント | 中身 |
 | --- | --- | --- |
@@ -8,10 +8,10 @@
 | `oauth_apps` | 内（組織か個人） | OAuth のアプリ |
 | `ops.oauth_client_directory` | 外 | `client_id` → テナント（X6） |
 | `oauth_grants` | 内（利用者） | 利用者の認可（トークンの一式） |
-| `oauth_tokens` | 内（利用者） | アクセス・更新のトークンのハッシュ |
+| `oauth_tokens` | 内（利用者） | アクセストークン・リフレッシュトークンのハッシュ |
 | `ops.oauth_token_directory` | 外 | トークンのハッシュ → テナント（X6） |
 | `push_channels` | 内 | Webhook の通知の経路 |
-| `push_deliveries` | 内 | 経路ごとの送りの記録（7 日） |
+| `push_deliveries` | 内 | 経路ごとの送信の記録（7 日） |
 
 ## 1. ER 図
 
@@ -110,7 +110,7 @@ erDiagram
     }
 ```
 
-- 個人のアプリは個人のテナントにある。組織の利用者が組織の外の個人のアプリを認可したとき（`oauth_apps_policy = all`）、`oauth_grants` は利用者のテナントに置き、アプリを `app_tenant_id`・`client_id` の論理の参照で指す。
+- 個人のアプリは個人のテナントにある。組織の利用者が組織外の個人のアプリを認可したとき（`oauth_apps_policy = all`）、`oauth_grants` は利用者のテナントに置き、アプリを `app_tenant_id`・`client_id` の論理参照で指す。
 - `push_channels` の `resource_ref` は、`resource_type` に応じてカレンダーの ID か利用者の ID（カレンダーの一覧）。
 
 ## 2. `api_idempotency`
@@ -125,7 +125,7 @@ erDiagram
 | `request_hash` | `bytea` | NOT NULL | — | 方法・経路・本文の SHA-256（同じキーで違えば 422 `idempotencyKeyReuse`） |
 | `status` | `text` | NOT NULL | `'in_progress'` | `in_progress`・`done` |
 | `response_status` | `smallint` | NULL | — | |
-| `response_ciphertext` | `bytea` | NULL | — | 応答の本文（予定の中身を含むので暗号文） |
+| `response_ciphertext` | `bytea` | NULL | — | 応答本文（予定の中身を含むので暗号文） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `expires_at` | `timestamptz` | NOT NULL | `now() + interval '24 hours'` | |
 
@@ -145,7 +145,7 @@ erDiagram
 | `tenant_id` | `uuid` | NOT NULL | — | 登録した組織、または個人のテナント |
 | `client_id` | `uuid` | NOT NULL | `uuidv7()` | 公開の値 |
 | `kind` | `text` | NOT NULL | — | `org`・`personal` |
-| `owner_user_id` | `uuid` | NOT NULL | — | 登録者（停止の知らせの宛先） |
+| `owner_user_id` | `uuid` | NOT NULL | — | 登録者（停止通知の宛先） |
 | `name` | `text` | NOT NULL | — | 認可の画面に出す名前 |
 | `redirect_uris` | `text[]` | NOT NULL | — | 完全一致。`https`（開発用に `http://localhost`・`http://127.0.0.1`） |
 | `scopes` | `text[]` | NOT NULL | — | `calendar.read`・`calendar.events`・`calendar.freebusy`・`calendar.manage` の部分集合 |
@@ -200,20 +200,20 @@ erDiagram
 | `token_hash` | `bytea` | NOT NULL | — | `<brand>_oat_…`・`<brand>_ort_…` の SHA-256 |
 | `rotated_from` | `uuid` | NULL | — | 入れ替えの親（`refresh`） |
 | `expires_at` | `timestamptz` | NOT NULL | — | |
-| `used_at` | `timestamptz` | NULL | — | `refresh` を最初に使った時刻。60 秒の中の送り直しには同じ答えを返し、ほかの 2 回目は再利用とみなす |
-| `token_ciphertext` | `bytea` | NULL | — | `refresh` の行だけ。このトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[api-and-push.md](../api-and-push.md) の 6.1 節。2026-12-25 に足した） |
+| `used_at` | `timestamptz` | NULL | — | `refresh` を最初に使った時刻。60 秒以内の再送には同じ応答を返し、ほかの 2 回目は再利用とみなす |
+| `token_ciphertext` | `bytea` | NULL | — | `refresh` の行だけ。このトークンと、一緒に出したアクセストークンを、1 つ前のトークンから導いた鍵で暗号化した値。鍵は保存しない。使われたら消す（[api-and-push.md](../api-and-push.md) の 6.1 節） |
 | `revoked_at` | `timestamptz` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, id)`。UK `token_hash`。FK `(tenant_id, grant_id)` → `oauth_grants ON DELETE CASCADE`。
-- 索引：UK — Bearer の確かめ（Valkey に 60 秒の写し）。`(tenant_id, grant_id)` — 一式の取り消し。`(expires_at)` — 期限の削除。
+- 索引：UK — Bearer の確認（Valkey に 60 秒のキャッシュ）。`(tenant_id, grant_id)` — 一式の取り消し。`(expires_at)` — 期限の削除。
 - CHECK：`kind IN ('access','refresh')`、`used_at IS NULL OR token_ciphertext IS NULL`。
 - トークンのハッシュからテナントを決めるのは `ops.oauth_token_directory`（3.5 節。ADR-0004 の X6）。トークンを書くトランザクションで両方に書く。
 - RLS：テナント。保持：期限・取り消しの 7 日後に消す。S1 の量：約 300 万行。
 
 ### 3.5 `ops.oauth_token_directory`
 
-Bearer のトークンのハッシュ → テナント（[ADR-0004](../../decisions/0004-tenancy-and-rls.md) の X6、[data-model.md](../data-model.md) の D-29）。`api`・`caldav` は、Valkey の写し（`cred:*`）になければこの表でテナントを決め、そのテナントのコンテキストで `oauth_tokens` を読む。
+Bearer のトークンのハッシュ → テナント（[ADR-0004](../../decisions/0004-tenancy-and-rls.md) の X6、[data-model.md](../data-model.md) の D-29）。`api`・`caldav` は、Valkey のキャッシュ（`cred:*`）になければこの表でテナントを決め、そのテナントのコンテキストで `oauth_tokens` を読む。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -244,32 +244,32 @@ Bearer のトークンのハッシュ → テナント（[ADR-0004](../../decisi
 | `resource_type` | `text` | NOT NULL | — | `events`・`calendar_list`・`acl` |
 | `resource_ref` | `uuid` | NOT NULL | — | カレンダーの ID（`events`・`acl`）か利用者の ID（`calendar_list`） |
 | `resource_tenant_id` | `uuid` | NOT NULL | — | 対象のテナント（共有されたカレンダー） |
-| `resource_id` | `text` | NOT NULL | — | 外に見せる不透明な値 `rsc_…` |
+| `resource_id` | `text` | NOT NULL | — | 外部に公開する不透明な値 `rsc_…` |
 | `address` | `text` | NOT NULL | — | `https` の URL |
-| `token` | `text` | NULL | — | 呼んだ側の値（256 文字。秘密ではない） |
-| `secret_ciphertext` | `bytea` | NOT NULL | — | 署名の秘密 `<brand>_whsec_…`（封筒の暗号化） |
+| `token` | `text` | NULL | — | 呼んだ側の値（256 文字。シークレットではない） |
+| `secret_ciphertext` | `bytea` | NOT NULL | — | 署名シークレット `<brand>_whsec_…`（エンベロープ暗号化） |
 | `expires_at` | `timestamptz` | NOT NULL | — | 既定 7 日、最大 30 日 |
 | `state` | `text` | NOT NULL | `'active'` | `active`・`retrying`・`stopped_failing`・`stopped_revoked`・`expired`・`stopped` |
 | `last_message_number` | `bigint` | NOT NULL | `0` | 送りごとに 1 上げる（I-20） |
 | `pending_seq` | `bigint` | NOT NULL | `0` | 対象に変更があるたびに 1 上げる |
-| `sent_seq` | `bigint` | NOT NULL | `0` | 知らせ終えた `pending_seq`。小さい間は「送りの待ち」 |
+| `sent_seq` | `bigint` | NOT NULL | `0` | 通知し終えた `pending_seq`。小さい間は「送信の待ち」 |
 | `failing_since` | `timestamptz` | NULL | — | 24 時間で `stopped_failing` |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, client_id, user_id, client_channel_id)`。UK `resource_id`。
-- 索引：`(resource_tenant_id, resource_ref) WHERE state IN ('active','retrying')` — 変更のあったカレンダーの経路（振り分け）。`(tenant_id, id) WHERE pending_seq > sent_seq` — 送りの待ち。`(tenant_id, client_id, user_id) WHERE state IN ('active','retrying')` — 上限（（アプリ, 利用者）100、カレンダー 50、テナント 10,000）。
+- 索引：`(resource_tenant_id, resource_ref) WHERE state IN ('active','retrying')` — 変更のあったカレンダーの経路（振り分け）。`(tenant_id, id) WHERE pending_seq > sent_seq` — 送信の待ち。`(tenant_id, client_id, user_id) WHERE state IN ('active','retrying')` — 上限（（アプリ, 利用者）100、カレンダー 50、テナント 10,000）。
 - CHECK：`resource_type IN (...)`、`state IN (...)`、`client_channel_id ~ '^[A-Za-z0-9_-]{1,64}$'`、`char_length(token) <= 256`、`expires_at <= created_at + interval '30 days'`。
-- RLS：テナント。ただし `push_dispatch` のロールには、ID・番号・状態の列だけを全テナントで許す（[ADR-0004](../../decisions/0004-tenancy-and-rls.md) の X12。宛先・`token`・秘密の列は読めない）。作成と停止は監査に書く。保持：止まってから 30 日で消す。S1 の量：数十万行。
+- RLS：テナント。ただし `push_dispatch` のロールには、ID・番号・状態の列だけを全テナントで許す（[ADR-0004](../../decisions/0004-tenancy-and-rls.md) の X12。宛先・`token`・シークレットの列は読めない）。作成と停止は監査に書く。保持：止まってから 30 日で消す。S1 の量：数十万行。
 
 ### 4.2 `push_deliveries`
 
-経路ごとの送りの記録（7 日。SLI「最初の送信まで 30 秒」の元）。
+経路ごとの送信の記録（7 日。SLI「最初の送信まで 30 秒」の元）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id`・`channel_id` | `uuid` | NOT NULL | — | |
 | `message_number` | `bigint` | NOT NULL | — | |
-| `created_on` | `date` | NOT NULL | — | 分割の鍵（D-21） |
+| `created_on` | `date` | NOT NULL | — | パーティションキー（D-21） |
 | `resource_state` | `text` | NOT NULL | — | `sync`・`exists`・`not_exists` |
 | `up_to_seq` | `bigint` | NOT NULL | — | 準備の時に読んだ `push_channels.pending_seq`。送り終えたら `sent_seq` に書く値 |
 | `first_change_at` | `timestamptz` | NOT NULL | — | まとめた最初の変更の確定の時刻 |
@@ -277,9 +277,9 @@ Bearer のトークンのハッシュ → テナント（[ADR-0004](../../decisi
 | `http_status` | `smallint` | NULL | — | |
 | `latency_ms` | `integer` | NULL | — | |
 | `first_sent_at`・`succeeded_at` | `timestamptz` | NULL | — | |
-| `next_retry_at` | `timestamptz` | NULL | — | 次に出す時刻。行を書く時は 1 分後を入れる（答えが来なければ出し直す） |
+| `next_retry_at` | `timestamptz` | NULL | — | 次に出す時刻。行を書く時は 1 分後を入れる（応答が来なければ出し直す） |
 
-- キー：PK `(tenant_id, channel_id, message_number, created_on)`。番号は経路の行のロックの中で振るので、日をまたいでも重ならない。
+- キー：PK `(tenant_id, channel_id, message_number, created_on)`。番号は経路の行ロックの中で振るので、日をまたいでも重ならない。
 - 索引：`(next_retry_at) WHERE succeeded_at IS NULL` — 再試行（分割ごと）。
 - CHECK：`resource_state IN ('sync','exists','not_exists')`。
 - 分割：`RANGE (created_on)`、1 日、7 日。

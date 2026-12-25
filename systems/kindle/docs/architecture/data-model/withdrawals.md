@@ -1,9 +1,9 @@
 # Data model: 取り下げと申し立て
 
-停止の印、操作、知らせの進み、権利の申し立てを持つ。振る舞いは [revisions-and-withdrawals.md](../revisions-and-withdrawals.md)、決定は [ADR-0007](../../decisions/0007-revision-and-withdrawal.md)、[ADR-0049](../../decisions/0049-revision-kind-from-measured-diff.md)〜[ADR-0051](../../decisions/0051-withdrawal-approval-wait-and-limits.md)。規約・道筋・横断の不変条件は [data-model.md](../data-model.md) にある。
+停止フラグ、操作、通知の進捗、権利の申し立てを持つ。振る舞いは [revisions-and-withdrawals.md](../revisions-and-withdrawals.md)、決定は [ADR-0007](../../decisions/0007-revision-and-withdrawal.md)、[ADR-0049](../../decisions/0049-revision-kind-from-measured-diff.md)〜[ADR-0051](../../decisions/0051-withdrawal-approval-wait-and-limits.md)。規約・流れ・横断的な不変条件は [data-model.md](../data-model.md) にある。
 
-- 停止の印（いま何を止めているか）と、操作（誰が何をしたか）を分ける。停止の印を外しても、操作の行は残る。
-- 読者の行を持たない。影響は人数だけで書く。W6（1 人の取り消し）は停止の印ではなく、`entitlements.revoked_at` である。
+- 停止フラグ（いま何を止めているか）と、操作（誰が何をしたか）を分ける。停止フラグを外しても、操作の行は残る。
+- 読者の行を持たない。影響は人数だけで書く。W6（1 人の取り消し）は停止フラグではなく、`entitlements.revoked_at` である。
 - 承認は `approvals` にある（[operations.md](operations.md)）。前の案の `withdrawal_approvals` は作らない。
 - 列の `content_revs` は、範囲の値として残した。表の `content_revisions` とは別のものである。
 
@@ -49,9 +49,9 @@ erDiagram
 
 ### 2.1 `availability_holds`
 
-停止の印。理由ごとに 1 行（[ADR-0050](../../decisions/0050-availability-holds-per-reason.md)）。
+停止フラグ。理由ごとに 1 行（[ADR-0050](../../decisions/0050-availability-holds-per-reason.md)）。
 
-- 置き場：`rights`。書くのは `catalog-service` の取り下げの部品だけ。
+- 保存先：`rights`。書くのは `catalog-service` の取り下げの部品だけ。
 - 読者の行ではない。運用者に読書が見えるか：読書を含まない。
 - 量：年 約 1 万（想定）。分割：しない。保持：消さない。
 
@@ -63,7 +63,7 @@ erDiagram
 | `scope` | `text` | 不可 | `edition`・`content_revs` |
 | `content_revs` | `integer[]` | 可 | `content_revs` のときだけ |
 | `use_scope` | `text` | 可 | `none`・`content_revs`・`edition`。W4 で必須 |
-| `operation_id` | `uuid` | 不可 | 足した操作 |
+| `operation_id` | `uuid` | 不可 | 追加した操作 |
 | `evidence_ref` | `text` | 可 | — |
 | `starts_at` | `timestamptz` | 不可 | — |
 | `ended_at` | `timestamptz` | 可 | 外した時刻 |
@@ -76,7 +76,7 @@ erDiagram
 
 止める・戻す操作の状態（DT-WDSTATE）。読者の ID は書かず、人数だけを書く。
 
-- 置き場：`rights`。書くのは `catalog-service` の取り下げの部品だけ。
+- 保存先：`rights`。書くのは `catalog-service` の取り下げの部品だけ。
 - 読者の行ではない。運用者に読書が見えるか：読書を含まない。
 - 量：年 約 1 万（想定）。分割：しない。保持：消さない。
 
@@ -88,22 +88,22 @@ erDiagram
 | `reverts_operation_id` | `uuid` | 可 | W7 で戻す相手 |
 | `reason` | `text` | 不可 | `W1`〜`W5`・`W7` |
 | `state` | `text` | 不可 | `drafted`・`awaiting_approval`・`waiting`・`executing`・`held_by_limit`・`in_effect`・`reverted`・`ended`・`cancelled` |
-| `version` | `integer` | 不可 | 条件つきの更新 |
-| `content_hash` | `bytea` | 不可 | 承認の画面に出した全部のハッシュ |
+| `version` | `integer` | 不可 | 条件付きの更新 |
+| `content_hash` | `bytea` | 不可 | 承認画面に出したすべてのハッシュ |
 | `effective_at` | `timestamptz` | 可 | — |
 | `affected_at_draft` | `integer` | 不可 | — |
 | `affected_at_execution` | `integer` | 可 | — |
 | `claim_id` | `uuid` | 可 | `rights_claims` |
 | `created_by` | `text` | 不可 | — |
 
-- `executing` へ進むには、今の `content_hash` への `approvals` が DT-WDGUARD の役割と人数だけある。
+- `executing` へ進むには、現在の `content_hash` への `approvals` が DT-WDGUARD の役割と人数だけある。
 - 買った人に響く操作は、直近 1 時間に 10 冊まで（ADR-0051）。
 
 ### 2.3 `withdrawal_notices`
 
-知らせの流しの進み。相手の一覧は持たず、続きの場所だけを持つ。
+通知のストリーミングの進捗。相手の一覧は持たず、続きの場所だけを持つ。
 
-- 置き場：`rights`。書くのは `catalog-service` の取り下げの部品だけ。
+- 保存先：`rights`。書くのは `catalog-service` の取り下げの部品だけ。
 - 読者の行ではない。運用者に読書が見えるか：読書を含まない。
 - 量：年 約 1 万。分割：しない。保持：2 年。
 
@@ -113,13 +113,13 @@ erDiagram
 | `cursor` | `text` | 可 | 流し終えた所 |
 | `sent_count` | `integer` | 不可 | — |
 | `target_count` | `integer` | 不可 | — |
-| `refund_requested_at` | `timestamptz` | 可 | 止めてから 72 時間の後 |
+| `refund_requested_at` | `timestamptz` | 可 | 止めてから 72 時間後 |
 
 ### 2.4 `rights_claims`
 
 権利の申し立て（DT-CLAIM）。
 
-- 置き場：`rights`。書くのは `catalog-service` の取り下げの部品だけ。
+- 保存先：`rights`。書くのは `catalog-service` の取り下げの部品だけ。
 - 読者の行ではない。運用者に読書が見えるか：読書を含まない。
 - 量：年 数千（想定）。分割：しない。保持：結論から 7 年（案）。
 
@@ -127,10 +127,10 @@ erDiagram
 | --- | --- | --- | --- |
 | `claim_id` | `uuid` | 不可 | 主キー |
 | `edition_id` | `uuid` | 可 | 対象が決まるまで空 |
-| `claimant_ref` | `text` | 不可 | 申し立てた人。中身は案件の置き場（L14） |
+| `claimant_ref` | `text` | 不可 | 申し立てた人。中身は案件の保存先（L14） |
 | `basis` | `text` | 不可 | 権利の種類と根拠 |
 | `state` | `text` | 不可 | `received`・`needs_info`・`investigating`・`deciding`・`rejected`・`upheld`・`withdrawn`・`closed`・`court_order` |
 | `info_due_at` | `timestamptz` | 可 | — |
 | `author_due_at` | `timestamptz` | 可 | — |
-| `decided_by` | `text[]` | 可 | 権利の担当と法務 |
+| `decided_by` | `text[]` | 可 | 権利担当と法務 |
 | `decision_reason` | `text` | 可 | — |

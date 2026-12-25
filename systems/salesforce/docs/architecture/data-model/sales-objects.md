@@ -1,8 +1,8 @@
 # Data model: 営業のオブジェクト
 
-標準オブジェクト（取引先、取引先責任者、リード、商談、活動、メール）の項目、商談の履歴、活動の関係者、リードの変換、重複の規則と照合の鍵、メールの記録。振る舞いは [sales-objects.md](../sales-objects.md)、決定は [ADR-0021](../../decisions/0021-lead-conversion-and-activity-parents.md)・[ADR-0022](../../decisions/0022-duplicate-rules-and-japanese-matching.md) にある。規約は [data-model.md](../data-model.md) の 3 節。
+標準オブジェクト（取引先、取引先責任者、リード、商談、活動、メール）の項目、商談の履歴、活動の関係者、リードの変換、重複ルールと照合キー、メールの記録。振る舞いは [sales-objects.md](../sales-objects.md)、決定は [ADR-0021](../../decisions/0021-lead-conversion-and-activity-parents.md)・[ADR-0022](../../decisions/0022-duplicate-rules-and-japanese-matching.md) にある。規約は [data-model.md](../data-model.md) の 3 節。
 
-標準オブジェクトのレコードは、カスタムオブジェクトと同じく `records` の 1 行で、項目は `md_fields` の行（組織の作成時に種から入れる）。この文書の表は、`records` の外に持つ補助の表である。
+標準オブジェクトのレコードは、カスタムオブジェクトと同じく `records` の 1 行で、項目は `md_fields` の行（組織の作成時にシードから入れる）。この文書の表は、`records` の外に持つ補助の表である。
 
 ## 1. ER 図
 
@@ -144,15 +144,15 @@ erDiagram
 
 ## 2. 標準オブジェクトの項目（`records` の中）
 
-項目の全ての一覧は [sales-objects.md](../sales-objects.md) の 3 節。ここは型と写し先の要点。住所は 6 つの項目（`postal_code`・`prefecture`・`city`・`street`・`building`・`country`）の組。
+項目のすべての一覧は [sales-objects.md](../sales-objects.md) の 3 節。ここは型とコピー先の要点。住所は 6 つの項目（`postal_code`・`prefecture`・`city`・`street`・`building`・`country`）の組。
 
 | オブジェクト | 名前（`records.name`） | 主な項目 | `records.parent_id` | OWD の既定 |
 | --- | --- | --- | --- | --- |
 | `account` | `name` | `name_kana`、`corporate_number`（一意・外部 ID にできる）、`parent`（`lookup`）、`billing_*`・`shipping_*` | 空 | `private` |
-| `contact` | `last_name`＋`first_name` | カナ、`account`（`lookup`）、`email`・`phone`（PII、照合）、`reports_to`、`mailing_*`、`email_opt_out`・`do_not_call` | 空 | `private`（暗黙の共有） |
+| `contact` | `last_name`＋`first_name` | カナ、`account`（`lookup`）、`email`・`phone`（PII、照合）、`reports_to`、`mailing_*`、`email_opt_out`・`do_not_call` | 空 | `private`（暗黙的な共有） |
 | `lead` | `last_name`＋`first_name` | `company`・`company_kana`、`status`（選択リスト、`attrs.converted`）、`is_converted`・`converted_*`（システム） | 空 | `private`。キューが所有できる |
-| `opportunity` | `name` | `account`、`amount`（`currency`）、`close_date`、`stage`（`attrs`）、`probability`、`forecast_category`・`is_closed`・`is_won`（フェーズから） | 空 | `private`（暗黙の共有） |
-| `opportunity_contact_role` | — | `opportunity`（主従）、`contact`（`lookup`）、`role`、`is_primary`（商談ごとに 1 件。一意の写しで守る） | 商談 | `controlled_by_parent` |
+| `opportunity` | `name` | `account`、`amount`（`currency`）、`close_date`、`stage`（`attrs`）、`probability`、`forecast_category`・`is_closed`・`is_won`（フェーズから） | 空 | `private`（暗黙的な共有） |
+| `opportunity_contact_role` | — | `opportunity`（主従）、`contact`（`lookup`）、`role`、`is_primary`（商談ごとに 1 件。一意のコピーで守る） | 商談 | `controlled_by_parent` |
 | `task` | `subject` | `due_date`、`status`（`attrs.is_closed`）、`priority`、`who`・`what`（`polymorphic_lookup`） | 主の親（`what`、なければ `who`） | `controlled_by_parent` |
 | `event` | `subject` | `start_at`・`end_at`、`is_all_day`、`who`・`what` | 同上 | `controlled_by_parent` |
 | `email_message` | `subject` | `direction`（`inbound`・`outbound`）、`message_id`（一意・外部 ID）、`from_address`・`to_addresses`・`cc_addresses`（PII）、`sent_at`、本文（`record_long_texts`）、`who`・`what` | 同上 | `controlled_by_parent` |
@@ -161,7 +161,7 @@ erDiagram
 
 ### 3.1 `opportunity_history`
 
-商談の `stage`・`amount`・`probability`・`close_date`・`forecast_category` が変わるたびに 1 行。保存の手順 9 で、主のクラスタに同じトランザクションで書く（レポートで商談と結ぶため、`history` のクラスタに置かない）。
+商談の `stage`・`amount`・`probability`・`close_date`・`forecast_category` が変わるたびに 1 行。保存の手順 9 で、プライマリクラスタに同じトランザクションで書く（レポートで商談と結ぶため、`history` のクラスタに置かない）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -182,7 +182,7 @@ erDiagram
 
 ### 3.2 `activity_relations`
 
-活動・メールの追加の関係者（取引先責任者 50 件まで、またはリード 1 件）と、行動の出席者の返事。
+活動・メール追加の関係者（取引先責任者 50 件まで、またはリード 1 件）と、行動の出席者の応答。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -202,9 +202,9 @@ erDiagram
 | --- | --- | --- | --- |
 | `lead_convert_mappings` | `org_id`、`lead_field_id`、`target_object`（`account`・`contact`・`opportunity`）、`target_field_id` | PK `(org_id, lead_field_id, target_object)`、UK `(org_id, target_field_id)`（1 つの先に 2 つの元を向けない） | `meta` |
 | `lead_convert_settings` | `org_id`、`opportunity_creation`（`optional`・`required`・`hidden`） | PK `(org_id)` | `meta` |
-| `lead_conversions` | `org_id`、`lead_id`、`account_id`、`contact_id`、`opportunity_id`（空可）、`converted_status`（`value_id`）、`converted_by`、`converted_at`、`skipped_fields`（`text[]`、項目の名前だけ） | PK `(org_id, lead_id)`（1 つのリードは 1 回だけ変換）。索引 `(org_id, account_id)` | `data` |
+| `lead_conversions` | `org_id`、`lead_id`、`account_id`、`contact_id`、`opportunity_id`（空可）、`converted_status`（`value_id`）、`converted_by`、`converted_at`、`skipped_fields`（`text[]`、項目名だけ） | PK `(org_id, lead_id)`（1 つのリードは 1 回だけ変換）。索引 `(org_id, account_id)` | `data` |
 
-- 型が合うこと（同じ型か、変換できる型）はメタデータの保存の時にデータ層で検査する。
+- 型が合うこと（同じ型か、変換できる型）はメタデータの保存時にデータ層で検査する。
 
 ### 3.4 `matching_rules`・`matching_rule_items`
 
@@ -213,7 +213,7 @@ erDiagram
 | `matching_rules` | `org_id`、`rule_id`、`api_name`、`object_id`、`logic`（`text`、「(1 AND 2) OR 3」）、`state`（`building`・`active`・`inactive`） | PK `(org_id, rule_id)`、UK `(org_id, object_id, api_name)` |
 | `matching_rule_items` | `org_id`、`rule_id`、`item_no`（1〜10）、`field_id`、`method`（`exact`・`person_name`・`company_name`・`phone`・`email`・`postal_code`・`address`）、`blank`（`null_not_allowed`・`match_blanks`）、`threshold`（`numeric(4,3)`、既定 0.92・0.90） | PK `(org_id, rule_id, item_no)` |
 
-- 種類 `meta`。有効にする時に Worker が照合の鍵を作る（`building`）。
+- 種類 `meta`。有効にする時に Worker が照合キーを作る（`building`）。
 
 ### 3.5 `duplicate_rules`・`duplicate_rule_matchers`
 
@@ -222,7 +222,7 @@ erDiagram
 | `duplicate_rules` | `org_id`、`id`、`api_name`、`object_id`、`sort_order`（`smallint`）、`active`、`on_create`・`on_update`（`allow_alert`・`allow_report`・`allow_alert_report`・`block`・`off`）、`sharing`（`enforce`・`bypass`）、`condition`（数式、分類 A） | PK `(org_id, id)`、UK `(org_id, object_id, api_name)`、索引 `(org_id, object_id, sort_order) WHERE active` |
 | `duplicate_rule_matchers` | `org_id`、`duplicate_rule_id`、`matching_rule_id`、`sort`（1〜3） | PK `(org_id, duplicate_rule_id, matching_rule_id)` |
 
-- `sharing = bypass` は `customize_application` の明示の選択で、監査（`data_override`）に残す。種類 `meta`。
+- `sharing = bypass` は `customize_application` の明示的な選択で、監査（`data_override`）に残す。種類 `meta`。
 
 ### 3.6 `record_match_keys`
 
@@ -237,8 +237,8 @@ erDiagram
 | `block_key` | `text` | NOT NULL | — | 正規化した鍵（`normalizeForMatch`） |
 | `record_id` | `uuid` | NOT NULL | — | |
 
-- キー：PK `(org_id, rule_id, item_no, block_key, record_id, shard_no)`（候補の引きは主キーの範囲の読み）。索引 `(org_id, record_id)` — 差分と消去。
-- ごみ箱の間は消す。整合の検査の対象。種類 `copy`。S1 の量：6 億行、約 0.08TB。
+- キー：PK `(org_id, rule_id, item_no, block_key, record_id, shard_no)`（候補の参照は主キーの範囲の読み取り）。索引 `(org_id, record_id)` — 差分と消去。
+- ごみ箱の間は消す。整合性検査の対象。種類 `copy`。S1 の量：6 億行、約 0.08TB。
 
 ### 3.7 `duplicate_record_sets`・`duplicate_record_items`
 
@@ -253,7 +253,7 @@ erDiagram
 
 ### 3.8 `name_variant_chars`
 
-異体字の表（`髙` → `高` など）。システムの行と、組織が足す行。
+異体字の表（`髙` → `高` など）。システムの行と、組織が追加する行。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -261,7 +261,7 @@ erDiagram
 | `from_char` | `text` | NOT NULL | — | 1 文字 |
 | `to_char` | `text` | NOT NULL | — | |
 
-- キー：PK `(org_id, from_char)`。RLS の読みの方針にシステムの行を足す（[data-model.md](../data-model.md) の 3.2 節）。システムの行はマイグレーションだけが書く。種類 `meta`。
+- キー：PK `(org_id, from_char)`。RLS の読み取りの方針にシステムの行を追加する（[data-model.md](../data-model.md) の 3.2 節）。システムの行はマイグレーションだけが書く。種類 `meta`。
 
 ### 3.9 `email_log_addresses`
 
@@ -290,4 +290,4 @@ erDiagram
 | `size` | `bigint` | NOT NULL | — | |
 | `content_type` | `text` | NOT NULL | — | |
 
-- キー：PK `(org_id, email_message_id, attachment_no)`。メールのレコードの消去で S3 と一緒に消す。Sandbox へは写さない。
+- キー：PK `(org_id, email_message_id, attachment_no)`。メールのレコードの消去で S3 と一緒に消す。Sandbox へはコピーしない。

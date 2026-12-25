@@ -4,7 +4,7 @@
 
 - 置き場所はすべて Aurora `core`。Trips の提案の検査が、同じトランザクションでこの表を読む（[ADR-0038](../../decisions/0038-compute-on-fargate-and-data-stores.md)）。
 - **すべての表が `operator_id` を持ち、RLS で事業者ごとに分ける**（[data-model.md](../data-model.md) の 3.3 節）。子の表も親を結合せずに絞れるよう、自分で `operator_id` を持つ。
-- **白タクの経路を作らない**：ドライバー・車両・セッションは、事業者の行を指す複合の外部キー `(id, operator_id)` を持つ。ドライバーのアプリの DB ロールは、この領域の表に `INSERT` の権限を持たない（[data-model.md](../data-model.md) の 5 節）。
+- **白タクの経路を作らない**：ドライバー・車両・セッションは、事業者の行を指す複合の外部キー `(id, operator_id)` を持つ。ドライバーアプリの DB ロールは、この領域の表に `INSERT` の権限を持たない（[data-model.md](../data-model.md) の 5 節）。
 
 ## 1. ER 図
 
@@ -212,7 +212,7 @@ erDiagram
 | `id` | `uuid` | NOT NULL | `uuidv7()` | この表では `id` が RLS の `operator_id` に当たる |
 | `legal_name` | `text` | NOT NULL | — | 法人名 |
 | `corporate_number` | `text` | NOT NULL | — | 法人番号 13 桁 |
-| `taxi_business_permit_no` | `text` | NOT NULL | — | 一般乗用旅客自動車運送事業の許可の番号 |
+| `taxi_business_permit_no` | `text` | NOT NULL | — | 一般乗用旅客自動車運送事業の許可番号 |
 | `invoice_registration_no` | `text` | NULL | — | 適格請求書の登録番号（`T` ＋ 13 桁） |
 | `status` | `text` | NOT NULL | `'applying'` | `applying`・`reviewing`・`active`・`terminated`。停止は `supply_suspensions` |
 | `contract_version` | `text` | NULL | — | 代理受領権の付与を含む契約のバージョン |
@@ -224,7 +224,7 @@ erDiagram
 
 - キー：PK `(id)`。UK `(corporate_number)`。
 - CHECK：`status IN (...)`、`corporate_number ~ '^[0-9]{13}$'`、`invoice_registration_no ~ '^T[0-9]{13}$'`、`status <> 'active' OR contract_signed_at IS NOT NULL`。
-- 更新：`status` を `active` にするのは、審査の 2 人の承認の後（`change_requests` は使わず、supply の審査の画面で `approved_by` を監査ログに残す）。
+- 更新：`status` を `active` にするのは、審査の 2 人の承認後（`change_requests` は使わず、supply の審査画面で `approved_by` を監査ログに残す）。
 - 保持：取引の終了（`terminated`）から帳簿と同じ 10 年（精算の相手のため）。S1 の量：数十行。
 
 ### 2.2 `operator_service_areas`
@@ -239,9 +239,9 @@ erDiagram
 | `effective_from` | `date` | NOT NULL | — | |
 | `effective_to` | `date` | NULL | — | NULL は現在も有効 |
 
-- キー：PK `(operator_id, service_area_id, effective_from)`。区域はバージョンつきなので外部キーを張れない。区域の参照はトリガー `check_area_ref(area_id, kinds)` で確かめる（[data-model.md](../data-model.md) の 3.5 節）。
+- キー：PK `(operator_id, service_area_id, effective_from)`。区域はバージョン付きなので外部キーを張れない。区域の参照はトリガー `check_area_ref(area_id, kinds)` で確認する（[data-model.md](../data-model.md) の 3.5 節）。
 - 排他：`EXCLUDE USING gist (operator_id WITH =, service_area_id WITH =, daterange(effective_from, effective_to) WITH &&)`。
-- 索引：`(service_area_id)` — 区域から事業者を引く（配車の E4 の写しの作成）。
+- 索引：`(service_area_id)` — 区域から事業者を引く（配車の E4 のコピーの作成）。
 - S1 の量：数十行。
 
 ### 2.3 `operator_authorizations`
@@ -256,14 +256,14 @@ erDiagram
 | `service_area_id` | `text` | NOT NULL | — | 認可・許可の区域（交通圏か営業区域） |
 | `authorization_no` | `text` | NOT NULL | — | |
 | `valid_from`・`valid_to` | `date` | NOT NULL | — | ライドシェアの許可は 2 年 |
-| `evidence_doc_id` | `uuid` | NOT NULL | — | → `documents`（写しがなければ承認できない） |
+| `evidence_doc_id` | `uuid` | NOT NULL | — | → `documents`（コピーがなければ承認できない） |
 | `status` | `text` | NOT NULL | `'pending_review'` | `pending_review`・`active`・`expired`・`revoked` |
 | `approved_by_1`・`approved_by_2` | `uuid` | NULL | — | → `staff_users`（2 人） |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(id)`。部分一意：`UNIQUE (operator_id, kind, service_area_id) WHERE status = 'active'`。
 - CHECK：`valid_to > valid_from`、`status <> 'active' OR (approved_by_1 IS NOT NULL AND approved_by_2 IS NOT NULL AND approved_by_1 <> approved_by_2)`。
-- 索引：`(valid_to) WHERE status = 'active'` — 期限の 60・30 日前の通知と、期限切れの日次のジョブ。
+- 索引：`(valid_to) WHERE status = 'active'` — 期限の 60・30 日前の通知と、期限切れの日次ジョブ。
 - 保持：取引の終了から 10 年。S1 の量：数百行。
 
 ### 2.4 `offices`
@@ -277,7 +277,7 @@ erDiagram
 | `name` | `text` | NOT NULL | — | |
 | `address` | `text` | NOT NULL | — | 事業所の住所（個人の住所ではない） |
 | `service_area_id` | `text` | NOT NULL | — | 営業所の営業区域 |
-| `operations_managers` | `jsonb` | NOT NULL | `'[]'` | 運行管理者の氏名と資格の番号（個人の情報。事業者と審査の担当だけ） |
+| `operations_managers` | `jsonb` | NOT NULL | `'[]'` | 運行管理者の氏名と資格の番号（個人情報。事業者と審査の担当だけ） |
 | `taxi_vehicle_count` | `int` | NOT NULL | `0` | 事業用自動車の台数（使用可能車両数の上限の判定） |
 | `status` | `text` | NOT NULL | `'active'` | `active`・`closed` |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -301,14 +301,14 @@ erDiagram
 | `fare_vehicle_class` | `text` | NOT NULL | — | 運賃の車種の区分：`standard`（普通車）・`large`（大型車）・`special_large`（特定大型車）。運賃の規則の鍵（[pricing.md](pricing.md)） |
 | `seats` | `smallint` | NOT NULL | — | 乗客の席の数 |
 | `make_model`・`color` | `text` | NOT NULL | — | |
-| `photo_doc_id` | `uuid` | NULL | — | 乗客に見せる車の写真（→ `documents`） |
+| `photo_doc_id` | `uuid` | NULL | — | 乗客に表示する車の写真（→ `documents`） |
 | `meter_kind` | `text` | NOT NULL | — | `integrated`・`certified_soft`・`none` |
 | `meter_device_id` | `text` | NULL | — | |
 | `status` | `text` | NOT NULL | `'pending_review'` | `pending_review`・`active`・`retired`。停止は `supply_suspensions` |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(id)`。UK `(id, operator_id)`。UK `(plate_no)`。FK `(office_id, operator_id)` → `offices (id, operator_id)`、`(owner_driver_id, operator_id)` → `drivers (id, operator_id)`。
-- CHECK：`service_kind = 'rideshare' OR owner_driver_id IS NULL`、`service_kind <> 'rideshare' OR seats <= 9`（乗車定員 10 人以下＝運転席を除く 9 席以下。車検証の値で審査の担当が確かめる）、`meter_kind = 'none' OR meter_device_id IS NOT NULL`。
+- CHECK：`service_kind = 'rideshare' OR owner_driver_id IS NULL`、`service_kind <> 'rideshare' OR seats <= 9`（乗車定員 10 人以下＝運転席を除く 9 席以下。車検証の値で審査の担当が確認する）、`meter_kind = 'none' OR meter_device_id IS NOT NULL`。
 - 索引：`(operator_id, status)` — 管理画面の一覧。
 - 保持：`retired` から 3 年（書類と同じ。法務の確認待ち（L4））。S1 の量：約 1.5 万行。
 
@@ -322,7 +322,7 @@ erDiagram
 | `operator_id` | `uuid` | NOT NULL | — | |
 | `office_id` | `uuid` | NOT NULL | — | |
 | `operator_driver_code` | `text` | NOT NULL | — | 事業者の中の番号（明細に出す） |
-| `display_name` | `text` | NOT NULL | — | 乗客に見せる名（姓は出さない） |
+| `display_name` | `text` | NOT NULL | — | 乗客に表示する名（姓は出さない） |
 | `photo_doc_id` | `uuid` | NULL | — | 顔写真（→ `documents`）。顔の照合の登録の写真 |
 | `phone_e164_enc` | `bytea` | NOT NULL | — | 電話番号。列の暗号化（`pii`） |
 | `phone_hash` | `bytea` | NOT NULL | — | 電話番号の HMAC（ログイン・番号の中継の照合） |
@@ -331,10 +331,10 @@ erDiagram
 | `offboarded_at` | `timestamptz` | NULL | — | 登録を解除した時刻（保持の起点） |
 | `employment_kind` | `text` | NOT NULL | `'unknown'` | `employee`・`contractor`・`unknown`（L5。この基盤は判断しない） |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
-| `redacted_at` | `timestamptz` | NULL | — | 登録の解除の後の個人の情報の除去 |
+| `redacted_at` | `timestamptz` | NULL | — | 登録の解除後の個人情報の除去 |
 
 - キー：PK `(id)`。UK `(id, operator_id)`。UK `(operator_id, operator_driver_code)`。FK `(office_id, operator_id)` → `offices`。
-- 索引：`(phone_hash)` — ログインと番号の中継の発信の照合（事業者をまたぐので `SECURITY DEFINER` の関数 `resolve_driver_by_phone` だけが引く。持ち主は、専用のロール `driver_resolver`。[data-model.md](../data-model.md) の 3.3 節）。`(operator_id, status)`。
+- 索引：`(phone_hash)` — ログインと番号の中継の発信の照合（事業者をまたぐので `SECURITY DEFINER` の関数 `resolve_driver_by_phone` だけが引く。持ち主は、専用ロール `driver_resolver`。[data-model.md](../data-model.md) の 3.3 節）。`(operator_id, status)`。
 - CHECK：`status IN (...)`、`(status = 'offboarded') = (offboarded_at IS NOT NULL)`、`service_kinds <@ ARRAY['taxi','rideshare']`、`cardinality(service_kinds) >= 1`。
 - 保持：`offboarded` から 3 年で `phone_e164_enc`・`display_name` を除き `redacted_at` を入れる（法務の確認待ち（L4））。乗車の記録からの参照のため行は残す。S1 の量：約 2 万行。
 
@@ -347,7 +347,7 @@ erDiagram
 | `driver_id` | `uuid` | NOT NULL | — | |
 | `license_class` | `text` | NOT NULL | — | `first`・`second` |
 | `operator_id` | `uuid` | NOT NULL | — | |
-| `license_no_hash` | `bytea` | NOT NULL | — | 免許証の番号の HMAC（重複の登録の検知） |
+| `license_no_hash` | `bytea` | NOT NULL | — | 免許証の番号の HMAC（重複登録の検知） |
 | `expires_on` | `date` | NOT NULL | — | |
 | `novice_until` | `date` | NULL | — | 初心運転者期間の終わり |
 | `evidence_doc_id` | `uuid` | NOT NULL | — | → `documents` |
@@ -355,7 +355,7 @@ erDiagram
 | `verified_by` | `uuid` | NULL | — | → `staff_users` |
 
 - キー：PK `(driver_id, license_class)`。FK `(driver_id, operator_id)` → `drivers`。
-- 索引：`(license_no_hash)` — 同じ人の 2 つの事業者への登録の検知（一意にしない。許すかは持ち越し。supply の 13 節）。`(expires_on)` — 期限の通知と日次のジョブ。
+- 索引：`(license_no_hash)` — 同じ人の 2 つの事業者への登録の検知（一意にしない。許すかは持ち越し。supply の 13 節）。`(expires_on)` — 期限の通知と日次ジョブ。
 - S1 の量：約 2 万行。
 
 ### 2.8 `driver_attestations`
@@ -374,18 +374,18 @@ erDiagram
 | `evidence_doc_id` | `uuid` | NULL | — | 運転記録の証明など（任意） |
 | `revoked_at` | `timestamptz` | NULL | — | 事故・免停を事業者が知った時点の取り消し |
 
-- キー：PK `(id)`。部分一意：`UNIQUE (driver_id, kind) WHERE revoked_at IS NULL`（有効な証明は種類ごとに 1 つ。更新は古い行を取り消してから足す）。
+- キー：PK `(id)`。部分一意：`UNIQUE (driver_id, kind) WHERE revoked_at IS NULL`（有効な証明は種類ごとに 1 つ。更新は古い行を取り消してから追加する）。
 - CHECK：`kind NOT IN ('no_accident_2y','no_suspension_2y') OR valid_until <= (attested_at::date + 366)`。
 - S1 の量：約 5 万行。
 
 ### 2.9 `documents`
 
-書類の画像の目録。本体は S3 の `supply-documents/`（`pii` の鍵）。定義元：supply の 3・3.3 節。
+書類の画像の一覧。本体は S3 の `supply-documents/`（`pii` の鍵）。定義元：supply の 3・3.3 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `operator_id` | `uuid` | NULL | — | 事業者の書類。この基盤の資料（公示・通知の写し）は NULL |
+| `operator_id` | `uuid` | NULL | — | 事業者の書類。この基盤の資料（公示・通知のコピー）は NULL |
 | `owner_type` | `text` | NOT NULL | — | `operator`・`office`・`vehicle`・`driver`・`insurance`・`fare_rule`・`platform` |
 | `owner_id` | `uuid` | NULL | — | |
 | `doc_type` | `text` | NOT NULL | — | 下の一覧 |
@@ -399,15 +399,15 @@ erDiagram
 | `reviewer_id` | `uuid` | NULL | — | → `staff_users` |
 | `reviewed_at` | `timestamptz` | NULL | — | |
 | `reject_reason` | `text` | NULL | — | |
-| `retention_until` | `date` | NULL | — | 登録の解除の日から決める（既定 3 年） |
+| `retention_until` | `date` | NULL | — | 登録解除の日から決める（既定 3 年） |
 
 `doc_type`：`driver_license`・`taxi_driver_registration`・`face_photo`・`vehicle_inspection_cert`・`compulsory_insurance`・`voluntary_insurance`・`rideshare_driver_certificate`・`vehicle_marking`・`vehicle_photo`・`taxi_business_permit`・`upfront_fare_authorization`・`dynamic_fare_authorization`・`rideshare_permit`・`allotment_notice`・`event_request`・`public_notice`・`meter_photo`・`other`。
 
 - キー：PK `(id)`。UK `(s3_key)`。
-- 索引：`(status, uploaded_at) WHERE status IN ('uploaded','in_review')` — 審査の待ち行列。`(expires_on) WHERE status = 'accepted'` — 期限の 30・7 日前の通知。`(owner_type, owner_id)`。`(retention_until)` — 削除のジョブ。
+- 索引：`(status, uploaded_at) WHERE status IN ('uploaded','in_review')` — 審査待ち行列。`(expires_on) WHERE status = 'accepted'` — 期限の 30・7 日前の通知。`(owner_type, owner_id)`。`(retention_until)` — 削除ジョブ。
 - CHECK：`status <> 'accepted' OR reviewer_id IS NOT NULL`。`operator_id IS NOT NULL OR owner_type IN ('platform','fare_rule')`。
-- アクセス：閲覧は審査の担当（`supply_reviewer`、`jit_grants` の `document` の範囲）と事業者の管理者だけ。署名つきの URL（5 分）。閲覧ごとに `audit_events`。
-- 保持：画像と行は `retention_until`（登録の解除から 3 年。法務の確認待ち（L4））。S1 の量：約 20 万行。
+- アクセス：閲覧は審査の担当（`supply_reviewer`、`jit_grants` の `document` の範囲）と事業者の管理者だけ。署名付きの URL（5 分）。閲覧ごとに `audit_events`。
+- 保持：画像と行は `retention_until`（登録解除から 3 年。法務の確認待ち（L4））。S1 の量：約 20 万行。
 
 ### 2.10 `insurance_policies`
 
@@ -470,14 +470,14 @@ erDiagram
 
 - キー：PK `(id)`。FK `operator_id` → `operators`。索引：`(subject_type, subject_id) WHERE lifted_at IS NULL` — 出庫の可否の判定。
 - CHECK：`subject_type IN (...)`、`source IN (...)`、`kind IN (...)`、`(lifted_at IS NULL) = (lifted_by IS NULL)`。
-- 更新：`source = 'platform_safety'` の行は、`operator_api` のロールで足すことも解くこともできない（行の方針）。解く操作は、行の `id` を指定する。足す・解くトランザクションは、対象の行を `FOR UPDATE` で取ってから、オンラインのセッションの判定をやり直し、`eligibility_ver` を上げる（supply の 4.3 節）。`login` なら、同じトランザクションで、ドライバーか事業者の利用者のセッションを取り消す（ドライバーは `ended_by_stop` も真にする。security の 4 節。2026-12-25 に足した）。
-- 保持：解いた後は、`fraud_actions` と同じ。S1 の量：少ない（止めた回数）。
+- 更新：`source = 'platform_safety'` の行は、`operator_api` のロールで追加することも解くこともできない（行の方針）。解く操作は、行の `id` を指定する。追加する・解くトランザクションは、対象の行を `FOR UPDATE` で取ってから、オンラインのセッションの判定をやり直し、`eligibility_ver` を上げる（supply の 4.3 節）。`login` なら、同じトランザクションで、ドライバーか事業者の利用者のセッションを取り消す（ドライバーは `ended_by_stop` も真にする。security の 4 節）。
+- 保持：解いた後は `fraud_actions` と同じ。S1 の量：少ない（止めた回数）。
 
 ## 3. テーブル（出庫と運行枠）
 
 ### 3.1 `driver_sessions`
 
-出庫（オンライン）から入庫までのセッション。location-ingestion・dispatch が足した列を含む。定義元：supply の 4.2・4.3 節、[location-ingestion.md](../location-ingestion.md) の 4.3・13 節、[dispatch-and-matching.md](../dispatch-and-matching.md) の 8.3 節。
+出庫（オンライン）から入庫までのセッション。location-ingestion・dispatch が追加した列を含む。定義元：supply の 4.2・4.3 節、[location-ingestion.md](../location-ingestion.md) の 4.3・13 節、[dispatch-and-matching.md](../dispatch-and-matching.md) の 8.3 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -507,7 +507,7 @@ erDiagram
 
 - キー：PK `(id)`。FK `(driver_id, operator_id)` → `drivers`、`(vehicle_id, operator_id)` → `vehicles`、`(office_id, operator_id)` → `offices`。
 - 部分一意：`one_online_session_per_driver ON (driver_id) WHERE status = 'online'`、`one_online_session_per_vehicle ON (vehicle_id) WHERE status = 'online'`（[ADR-0026](../../decisions/0026-supply-registry-and-document-verification.md)）。
-- 索引：`(operator_id, service_area_id) WHERE status = 'online' AND service_kind = 'rideshare'` — 出庫の時の台数の数え方（6.3 節）と PROP-SUP-001 の 1 分ごとの検査。`(started_at)` — 稼働の報告と保持。`(driver_id, started_at DESC)` — 出庫の履歴。
+- 索引：`(operator_id, service_area_id) WHERE status = 'online' AND service_kind = 'rideshare'` — 出庫時の台数の数え方（6.3 節）と PROP-SUP-001 の 1 分ごとの検査。`(started_at)` — 稼働の報告と保持。`(driver_id, started_at DESC)` — 出庫の履歴。
 - CHECK：`(status = 'ended') = (ended_at IS NOT NULL)`、`status <> 'ended' OR end_reason IS NOT NULL`、`eligible = (cardinality(ineligible_reasons) = 0)`。
 - 更新：`eligibility_ver` を増やす更新は、同じトランザクションで outbox の `supply.session_changed` を書く（[stores.md](stores.md) の 7 節）。
 - 保持：乗車の記録と同じ 7 年（日本版ライドシェアの稼働の記録の元。supply の 6.6 節。法務の確認待ち（L4））。S1 の量：1 日 約 2 万行、7 年で 約 5,000 万行。
@@ -531,7 +531,7 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(id)`。UK `(operator_id, external_ref)`（取り込みの冪等）。FK `(driver_id, operator_id)` → `drivers`。
-- 索引：`(driver_id, performed_at DESC)` — 出庫の時の「今日の点呼」（DT-SUP-002 の行 9）。
+- 索引：`(driver_id, performed_at DESC)` — 出庫時の「今日の点呼」（DT-SUP-002 の行 9）。
 - 保持：乗車の記録と同じ 7 年（法務の確認待ち（L4））。S1 の量：1 日 約 4 万行。
 
 ### 3.3 `device_integrity_checks`
@@ -546,7 +546,7 @@ erDiagram
 | `driver_session_id` | `uuid` | NULL | — | 許可されたときのセッション（拒否なら NULL） |
 | `platform` | `text` | NOT NULL | — | `ios`・`android` |
 | `verdict` | `text` | NOT NULL | — | `pass`・`fail`・`error` |
-| `detail_codes` | `text[]` | NOT NULL | `'{}'` | 提供者の判定の理由のコード |
+| `detail_codes` | `text[]` | NOT NULL | `'{}'` | 提供者の判定の理由コード |
 | `checked_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(id)`。索引：`(driver_id, checked_at DESC)`。
@@ -554,7 +554,7 @@ erDiagram
 
 ### 3.4 `rideshare_allotments`
 
-日本版ライドシェアの運行枠（営業所ごと）。承認の後は書き換えない。定義元：supply の 6.1 節、[ADR-0027](../../decisions/0027-rideshare-operating-windows.md)。
+日本版ライドシェアの運行枠（営業所ごと）。承認後は書き換えない。定義元：supply の 6.1 節、[ADR-0027](../../decisions/0027-rideshare-operating-windows.md)。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -566,7 +566,7 @@ erDiagram
 | `notice_ref` | `text` | NOT NULL | — | 通知の番号 |
 | `notice_date` | `date` | NOT NULL | — | |
 | `evidence_doc_id` | `uuid` | NOT NULL | — | → `documents` |
-| `valid_from`・`valid_to` | `date` | NOT NULL | — | 許可の期間の中 |
+| `valid_from`・`valid_to` | `date` | NOT NULL | — | 許可の期間内 |
 | `weekly_slots` | `jsonb` | NOT NULL | — | `[{ "weekday": 5, "from": "16:00", "to": "29:59", "vehicles": 10 }]`。時刻は Asia/Tokyo、24 時より後で日をまたぐ |
 | `status` | `text` | NOT NULL | `'draft'` | `draft`・`approved`・`active`・`expired`・`void` |
 | `approved_by_1`・`approved_by_2` | `uuid` | NULL | — | 審査の担当 2 人 |
@@ -591,7 +591,7 @@ erDiagram
 | `window_from`・`window_to` | `timestamptz` | NOT NULL | — | |
 | `vehicles_rule` | `text` | NOT NULL | — | `max_allotted`（雨天・酷暑）・`fixed`（イベント・災害） |
 | `fixed_vehicles` | `int` | NULL | — | |
-| `evidence` | `jsonb` | NOT NULL | — | 予報の値・確かめた時刻・ページ、要請書の `document_id` |
+| `evidence` | `jsonb` | NOT NULL | — | 予報の値・確認した時刻・ページ、要請書の `document_id` |
 | `activated_by` | `uuid` | NOT NULL | — | 運行管理者（`operator_users`）か審査の担当 |
 | `activated_at` | `timestamptz` | NOT NULL | `now()` | |
 | `approved_by` | `uuid` | NULL | — | `event`・`disaster` の審査の担当 |
@@ -599,7 +599,7 @@ erDiagram
 | `status` | `text` | NOT NULL | — | `pending_approval`・`active`・`ended`・`revoked` |
 
 - キー：PK `(id)`。
-- CHECK：`window_to > window_from`、`(vehicles_rule = 'fixed') = (fixed_vehicles IS NOT NULL)`、`kind IN ('rain','heat') = (vehicles_rule = 'max_allotted')`、`kind NOT IN ('event','disaster') OR status <> 'active' OR approved_by IS NOT NULL`。種類ごとの時間の上限（雨天は最大 4 時間など）は DT-SUP-003 の関数で確かめる（災害の期間は運輸局が決めるので、CHECK で上限を置かない）。
+- CHECK：`window_to > window_from`、`(vehicles_rule = 'fixed') = (fixed_vehicles IS NOT NULL)`、`kind IN ('rain','heat') = (vehicles_rule = 'max_allotted')`、`kind NOT IN ('event','disaster') OR status <> 'active' OR approved_by IS NOT NULL`。種類ごとの時間の上限（雨天は最大 4 時間など）は DT-SUP-003 の関数で確認する（災害の期間は運輸局が決めるので、CHECK で上限を置かない）。
 - 索引：`(operator_id, service_area_id, window_from, window_to) WHERE status = 'active'`。
 - 保持：7 年（許可の条件の記録）。S1 の量：年に数千行。
 
@@ -619,7 +619,7 @@ erDiagram
 
 ### 3.7 `supply_timers`
 
-運行枠の境の時刻のタイマー（`trip_timers` と同じ形）。定義元：supply の 6.4 節。
+運行枠の境界の時刻のタイマー（`trip_timers` と同じ形）。定義元：supply の 6.4 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -632,7 +632,7 @@ erDiagram
 | `fired_at` | `timestamptz` | NULL | — | |
 | `ref_id` | `uuid` | NULL | — | 元の運行枠・拡大 |
 
-- キー：PK `(id)`。UK `(operator_id, service_area_id, kind, due_at)`（同じ境を 2 回入れない）。
+- キー：PK `(id)`。UK `(operator_id, service_area_id, kind, due_at)`（同じ境界を 2 回入れない）。
 - 索引：`supply_timers_due ON (due_at) WHERE status = 'pending'`。処理は `ORDER BY due_at LIMIT 200 FOR UPDATE SKIP LOCKED`。
 - 保持：`fired`・`cancelled` は 7 日で消す。S1 の量：1 日 数千行。
 
@@ -640,6 +640,6 @@ erDiagram
 
 | 表 | 書く | 読む |
 | --- | --- | --- |
-| 登録の表（2 節） | `supply_svc`（事業者の管理画面の API は `operator_api` のロールで RLS の下） | `trips_svc`（提案の検査）、`dispatch` の写しの作成、`ops_api`（理由と監査つき） |
+| 登録表（2 節） | `supply_svc`（事業者の管理画面の API は `operator_api` のロールで RLS の下） | `trips_svc`（提案の検査）、`dispatch` のコピーの作成、`ops_api`（理由と監査付き） |
 | `driver_sessions`・`roll_call_records`・`device_integrity_checks` | `supply_svc` | `trips_svc`、`geo-index` の再構築（reader）、`ops_api` |
 | 運行枠の表 | `supply_svc`（承認は社内の担当、拡大の有効化は運行管理者） | `trips_svc`、`dispatch` |

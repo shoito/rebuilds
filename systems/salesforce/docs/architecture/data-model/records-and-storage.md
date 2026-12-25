@@ -1,6 +1,6 @@
 # Data model: レコードと保存
 
-`records`、ピボットの 4 表、ごみ箱、outbox、射影、整合の検査、問い合わせの統計。振る舞いは [data-storage.md](../data-storage.md) と [query-language-and-api.md](../query-language-and-api.md) の 4 節、決定は [ADR-0002](../../decisions/0002-custom-object-storage.md)・[ADR-0010](../../decisions/0010-record-tables-partitioning-and-pivots.md)・[ADR-0011](../../decisions/0011-recycle-bin-and-purge.md)・[ADR-0012](../../decisions/0012-derived-copies-consistency-and-projections.md)・[ADR-0019](../../decisions/0019-selectivity-statistics-and-planning.md) にある。規約は [data-model.md](../data-model.md) の 3 節、組織が定義したオブジェクトの写し方は同じ文書の 5 節。
+`records`、ピボットの 4 表、ごみ箱、outbox、射影、整合性検査、問い合わせの統計。振る舞いは [data-storage.md](../data-storage.md) と [query-language-and-api.md](../query-language-and-api.md) の 4 節、決定は [ADR-0002](../../decisions/0002-custom-object-storage.md)・[ADR-0010](../../decisions/0010-record-tables-partitioning-and-pivots.md)・[ADR-0011](../../decisions/0011-recycle-bin-and-purge.md)・[ADR-0012](../../decisions/0012-derived-copies-consistency-and-projections.md)・[ADR-0019](../../decisions/0019-selectivity-statistics-and-planning.md) にある。規約は [data-model.md](../data-model.md) の 3 節、組織が定義したオブジェクトのコピー方法は同じ文書の 5 節。
 
 ## 1. ER 図
 
@@ -148,7 +148,7 @@ erDiagram
 ```
 
 - `proj_projection` は、射影ごとに作る実テーブル `proj_<projection_id>` の型を表す。
-- `records` と写しの表の線は、DB の外部キーではない（[data-model.md](../data-model.md) の 3.2 節）。正しさはデータ層と整合の検査で守る。
+- `records` とコピーの表の線は、DB の外部キーではない（[data-model.md](../data-model.md) の 3.2 節）。正しさはデータ層と整合性検査で守る。
 - `recycle_bin_batches` → `records` は `records.delete_batch_id` で結ぶ。
 
 ## 2. 表
@@ -166,24 +166,24 @@ erDiagram
 | `record_type_id` | `uuid` | NULL | — | |
 | `owner_id` | `uuid` | NOT NULL | — | 利用者の ID か、キューのグループの ID |
 | `parent_id` | `uuid` | NULL | — | 1 本目の主従の親、または活動の主の親（`what` があれば `what`、なければ `who`） |
-| `name` | `text` | NULL | — | 名前の項目の写し（表示用） |
+| `name` | `text` | NULL | — | 名前の項目のコピー（表示用） |
 | `data` | `jsonb` | NOT NULL | `'{}'` | `field_no` の 10 進の文字列 → 値。空の項目はキーを書かない。64KB まで |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | — | |
 | `created_by`・`updated_by` | `uuid` | NOT NULL | — | 利用者 |
 | `deleted_at` | `timestamptz` | NULL | — | ごみ箱 |
 | `delete_batch_id` | `uuid` | NULL | — | → `recycle_bin_batches` |
-| `row_version` | `bigint` | NOT NULL | `1` | 保存ごとに 1 上げる。削除と、戻すのも同じ（主従の子も含む）。`If-Match` と、索引の外部のバージョン（`metadata_version` との和）に使う |
+| `row_version` | `bigint` | NOT NULL | `1` | 保存ごとに 1 上げる。削除と、戻すのも同じ（主従の子も含む）。`If-Match` と、索引の外部バージョン（`metadata_version` との和）に使う |
 
 - キー：PK `(org_id, object_id, id, shard_no)`。`PARTITION BY LIST (shard_no)`、`fillfactor = 85`。
 - 索引：
 
 | 索引 | 使う問い合わせ |
 | --- | --- |
-| PK | 1 件の読み、ID の範囲での走査（整合の検査、共有のルールのバージョン、一括の問い合わせ） |
-| `(org_id, id)` | ID だけでの読み（`/api/v1/ui/records/{id}`、最近見たもの）。2026-09-28 に足した |
+| PK | 1 件の読み取り、ID の範囲での走査（整合性検査、共有ルールのバージョン、一括問い合わせ） |
+| `(org_id, id)` | ID だけでの読み（`/api/v1/ui/records/{id}`、最近見たもの）。2026-09-28 に追加した |
 | `(org_id, object_id, owner_id, id) WHERE deleted_at IS NULL` | 所有者での絞り込み、共有の条件（`owner_id IN G_me`）、計画 P2 |
-| `(org_id, object_id, updated_at, id) WHERE deleted_at IS NULL` | 更新の時刻での取り出し（連携の同期）、最近の更新の並び |
-| `(org_id, object_id, created_at, id) WHERE deleted_at IS NULL` | 作成の時刻での絞り込み、`partial` の Sandbox の標本 |
+| `(org_id, object_id, updated_at, id) WHERE deleted_at IS NULL` | 更新時刻での取り出し（連携の同期）、最近の更新の並び |
+| `(org_id, object_id, created_at, id) WHERE deleted_at IS NULL` | 作成時刻での絞り込み、`partial` の Sandbox のサンプル |
 | `(org_id, parent_id) WHERE parent_id IS NOT NULL` | 親に連動する共有、主従の子の列挙、活動のタイムライン |
 | `(org_id, delete_batch_id) WHERE deleted_at IS NOT NULL` | ごみ箱の一覧、戻す、消去 |
 
@@ -194,7 +194,7 @@ erDiagram
 
 ### 2.2 `record_index_values`
 
-索引の指定のある項目（`indexed`）、外部 ID、名前、実体化した数式の型付きの写し。空の値も `is_null` の行で書く。定義元：3.2 節。
+索引の指定のある項目（`indexed`）、外部 ID、名前、実体化した数式の型付きのコピー。空の値も `is_null` の行で書く。定義元：3.2 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -212,13 +212,13 @@ erDiagram
 
 - キー：PK `(org_id, record_id, field_no, ord, shard_no)`。
 - 索引（型ごとの部分索引）：`(org_id, object_id, field_no, v_text, record_id) WHERE v_text IS NOT NULL` — 等価・範囲・前方一致（参照の候補）。`v_num`・`v_ts`・`v_bool` も同じ形。`(org_id, object_id, field_no, record_id) WHERE is_null` — 空の条件。trigram の GIN（「含む」）は E3 の PoC で決める。
-- CHECK：`is_null` なら `v_*` は全て空、でなければちょうど 1 つが空でない。
+- CHECK：`is_null` なら `v_*` はすべて空、でなければちょうど 1 つが空でない。
 - 書き方：保存の前後の `derivePivotRows` の差分だけ。ごみ箱の間は行を消す。種類 `copy`。
 - S1 の量：15 億行、約 0.3TB。
 
 ### 2.3 `record_unique_values`
 
-一意と外部 ID。DB の一意の制約で強制する。
+一意と外部 ID。DB の一意制約で強制する。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -232,7 +232,7 @@ erDiagram
 
 ### 2.4 `record_relationships`
 
-全ての参照・主従・多態の参照。関連リスト、積み上げ集計、削除の連鎖、関係をたどる問い合わせで使う。
+すべての参照・主従・多態の参照。関連リスト、積み上げ集計、削除の連鎖、関係をたどる問い合わせで使う。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -243,7 +243,7 @@ erDiagram
 | `parent_id` | `uuid` | NOT NULL | — | |
 | `parent_object_id` | `uuid` | NOT NULL | — | 多態の参照は参照先のオブジェクト |
 
-- キー：PK `(org_id, child_id, field_no, shard_no)`。索引 `(org_id, parent_id, child_object_id, field_no, child_id)` — 子の列挙（関連リスト、積み上げ集計の集計し直し）。
+- キー：PK `(org_id, child_id, field_no, shard_no)`。索引 `(org_id, parent_id, child_object_id, field_no, child_id)` — 子の列挙（関連リスト、積み上げ集計の再集計）。
 - ごみ箱の間も残す。種類 `copy`。S1 の量：10 億行、約 0.15TB。
 
 ### 2.5 `record_long_texts`
@@ -274,16 +274,16 @@ erDiagram
 
 ### 2.7 `outbox`
 
-保存・メタデータの変更と同じトランザクションで書き、確定の後に Relay（論理シャードごとの唯一の書き手）が配る。定義元：3.5 節。
+保存・メタデータの変更と同じトランザクションで書き、確定後に Relay（論理シャードごとの唯一の書き手）が配る。定義元：3.5 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `shard_no` | `smallint` | NOT NULL | — | |
 | `org_id` | `uuid` | NOT NULL | — | |
-| `id` | `uuid` | NOT NULL | `uuidv7()` | 変更のイベント・組織のイベントの `event_id`、履歴の `source_id` になる |
+| `id` | `uuid` | NOT NULL | `uuidv7()` | 変更イベント・組織のイベントの `event_id`、履歴の `source_id` になる |
 | `kind` | `text` | NOT NULL | — | 下の表 |
-| `tx_id` | `uuid` | NOT NULL | — | 最上位のトランザクション（変更のイベントの `tx_key`） |
-| `tx_seq` | `integer` | NOT NULL | — | トランザクションの中の順 |
+| `tx_id` | `uuid` | NOT NULL | — | 最上位のトランザクション（変更イベントの `tx_key`） |
+| `tx_seq` | `integer` | NOT NULL | — | トランザクション内の順 |
 | `payload` | `jsonb` | NOT NULL | — | 種類ごとの形（[stores.md](stores.md) の 4 節） |
 | `priority` | `text` | NOT NULL | `'normal'` | `normal`・`bulk`（一括の分は低い優先の経路へ） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -297,7 +297,7 @@ erDiagram
 | `search_index` | 保存の手順 11 | Relay → SQS `search-index` → indexer |
 | `delivery` | フローの `call_webhook`、トリガーの外向きの呼び出し | Worker（class `delivery`）→ prod-egress |
 | `email` | `send_email`、1 通ずつのメール、通知 | Worker → SES |
-| `async` | 非同期の経路、after_commit のトリガー、メタデータの後の仕事、`metadata.version_changed` | Worker・Relay |
+| `async` | 非同期の経路、after_commit のトリガー、メタデータの後のジョブ、`metadata.version_changed` | Worker・Relay |
 | `login_event` | ログインとトークンの発行 | Worker → `login_events` |
 
 - キー：PK `(org_id, id, shard_no)`。索引（分割ごと）：`(id) WHERE relayed_at IS NULL` — Relay の読み（`id` の順）。`(relayed_at) WHERE relayed_at IS NOT NULL` — 掃除。
@@ -306,7 +306,7 @@ erDiagram
 
 ### 2.8 `projections`・`proj_<projection_id>`（S2 以降）
 
-大口の組織の、よく使うオブジェクトの読みの写し。定義元：7 節。
+大口の組織の、よく使うオブジェクトのリードレプリカ。定義元：7 節。
 
 | 表 | 列 |
 | --- | --- |
@@ -314,11 +314,11 @@ erDiagram
 | `proj_<projection_id>` | `org_id`、`id`、`owner_id`、`record_type_id`、`updated_at`、`f<field_no>`（選んだ項目を型付きの列で。最大 100 列） |
 
 - キー：`projections` の PK `(org_id, projection_id)`、UK `(org_id, object_id) WHERE state <> 'dropped'`。`proj_*` の PK `(org_id, id)`、索引は Ops が選んだ項目に張る。
-- `proj_*` は `records` と同じトランザクションで書く（種類 `copy`）。DDL は `maint` のロールだけが許可リストの形で行う。1 つの組織で 3、1 つのクラスタで 500 まで。RLS。
+- `proj_*` は `records` と同じトランザクションで書く（種類 `copy`）。DDL は `maint` のロールだけが許可リストの形式で行う。1 つの組織で 3、1 つのクラスタで 500 まで。RLS。
 
 ### 2.9 `consistency_check_progress`
 
-整合の検査の進み（[data-storage.md](../data-storage.md) の 6 節）。
+整合性検査の進捗（[data-storage.md](../data-storage.md) の 6 節）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -328,7 +328,7 @@ erDiagram
 | `cycle_started_at` | `timestamptz` | NOT NULL | — | 一周の始まり（7 日で一周） |
 | `repaired` | `bigint` | NOT NULL | `0` | この一周で直した件数 |
 
-- キー：PK `(org_id, object_id, check_kind)`。仕事は `jobs`（class `maintenance`）。検索の索引の検査は `search_consistency_progress`（[search.md](search.md)）。
+- キー：PK `(org_id, object_id, check_kind)`。仕事は `jobs`（class `maintenance`）。検索用索引の検査は `search_consistency_progress`（[search.md](search.md)）。
 
 ### 2.10 問い合わせの統計
 
@@ -342,5 +342,5 @@ erDiagram
 | `stats_share_counts` | `org_id`、`object_id`、`grantee_group_id`、`rows` | PK `(org_id, object_id, grantee_group_id)` | 毎晩 |
 | `stats_parent_counts` | `org_id`、`child_object_id`、`field_no`（主従の項目）、`parent_id`、`rows` | PK `(org_id, child_object_id, field_no, parent_id)`。索引 `(org_id, child_object_id, field_no, rows DESC)`（親のスキューの検知） | outbox から 1 分ごと。積み上げ集計が同期で集計し直すか（子 5 万まで）を決める。2026-09-28 に定めた表 |
 
-- `mcv`・`histogram` は組織の全体の値を含むので、`explain`（`customize_application` か `view_all_data`）の外に出さない。
+- `mcv`・`histogram` は組織全体の値を含むので、`explain`（`customize_application` か `view_all_data`）の外に出さない。
 - S1 の量：合わせて数千万行（`stats_parent_counts` は子を持つ親の数だけ）。

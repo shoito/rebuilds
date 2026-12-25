@@ -89,7 +89,7 @@ erDiagram
     uuid workspace_id PK "テナント"
     bigint acl_version "権限のバージョン"
     uuid seq_epoch "番号の世代"
-    text workspace_status "状態の写し"
+    text workspace_status "状態のコピー"
   }
   workspace_settings {
     uuid workspace_id PK "テナント"
@@ -119,7 +119,7 @@ erDiagram
   published_sites {
     uuid workspace_id PK "テナント"
     uuid id PK "UUIDv7"
-    uuid page_id FK "公開の根のページ"
+    uuid page_id FK "公開のルートのページ"
     text slug "パス"
     boolean search_indexing "検索エンジンに載せる"
   }
@@ -131,11 +131,11 @@ erDiagram
 
 ## members
 
-- 目的：ワークスペースのメンバー。人（メンバー・ゲスト）と連携（bot）。テナントの中のデータは `member_id` だけを参照する（[ADR-0021](../../decisions/0021-accounts-members-guests-and-teamspaces.md)）。
+- 目的：ワークスペースのメンバー。人（メンバー・ゲスト）と連携（bot）。テナント内のデータは `member_id` だけを参照する（[ADR-0021](../../decisions/0021-accounts-members-guests-and-teamspaces.md)）。
 - 正：[permissions-and-sharing.md](../permissions-and-sharing.md) の 2・10 節
 - acl_version：ロールの変更・無効化で上げる。
 - 保持・削除：無効化は `deactivated_at`。アカウントの削除では `display_name` を「削除されたユーザー」にし、`account_id` を NULL にして `anonymized_at` を入れる（行は残す。作成者などの参照を壊さない）。ワークスペースの削除で消す。
-- 更新の後：outbox に `member.changed` を積み、`global.account_workspaces` を更新する（[global.md](global.md)）。
+- 更新後：outbox に `member.changed` を積み、`global.account_workspaces` を更新する（[global.md](global.md)）。
 - 規模（S1）：約 15 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
@@ -144,13 +144,13 @@ erDiagram
 | `id` | uuid | NO | | UUIDv7 |
 | `account_id` | uuid | YES | | `global.accounts.id`。連携と匿名化した行は NULL |
 | `kind` | text | NO | `'human'` | `human` / `bot` |
-| `role` | text | NO | | `owner` / `membership_admin` / `member` / `guest`。E10 で `restricted_member` を足す |
+| `role` | text | NO | | `owner` / `membership_admin` / `member` / `guest`。E10 で `restricted_member` を追加する |
 | `display_name` | text | NO | | |
 | `avatar_file_id` | uuid | YES | | `files.id` |
 | `private_page_ids` | uuid[] | NO | `'{}'` | プライベートの領域の最上位のページの並び（`blocks.parent_type = member` のページ） |
 | `created_at` | timestamptz | NO | `now()` | |
 | `updated_at` | timestamptz | NO | `now()` | |
-| `deactivated_at` | timestamptz | YES | | 無効化の日時。移し替え（ADR-0033）の 30 日の起点。E10 で、画面と IdP の無効化の印を別の列で足し、この列は、続けて無効になっている間の始まりにする |
+| `deactivated_at` | timestamptz | YES | | 無効化の日時。移し替え（ADR-0033）の 30 日の起点。E10 で、画面と IdP の無効化の印を別の列で追加し、この列は、続けて無効になっている間の始まりにする |
 | `deactivated_by` | uuid | YES | | |
 | `anonymized_at` | timestamptz | YES | | アカウントの削除による匿名化 |
 
@@ -207,11 +207,11 @@ erDiagram
 | `workspace_id` | uuid | NO | | |
 | `id` | uuid | NO | | UUIDv7 |
 | `name` | text | NO | | |
-| `description` | text | YES | | 閉鎖のチームスペースでは、非参加のメンバーにも見せる |
+| `description` | text | YES | | 閉鎖のチームスペースでは、非参加のメンバーにも表示する |
 | `icon` | jsonb | YES | | |
 | `type` | text | NO | | `default` / `open` / `closed` / `private` |
-| `member_access_level` | text | NO | `'can_edit'` | `team:` の暗黙の水準 |
-| `workspace_access_level` | text | YES | `'can_view'` | `ws:` の暗黙の水準（既定・公開のときだけ） |
+| `member_access_level` | text | NO | `'can_edit'` | `team:` の暗黙的な水準 |
+| `workspace_access_level` | text | YES | `'can_view'` | `ws:` の暗黙的な水準（既定・公開のときだけ） |
 | `invite_policy` | text | NO | `'all_members'` | `all_members` / `owners_only` |
 | `sidebar_edit_policy` | text | NO | `'all_members'` | 同上 |
 | `page_ids` | uuid[] | NO | `'{}'` | 最上位のページの並び（`blocks.parent_type = teamspace` のページ） |
@@ -221,7 +221,7 @@ erDiagram
 
 - PK `(workspace_id, id)`。
 - CHECK：`type IN (...)`、水準は `none`〜`full_access` の値、`type IN ('default','open') OR workspace_access_level IS NULL`。
-- 索引 `(workspace_id, type) WHERE archived_at IS NULL`：既定のチームスペース（新しいメンバーの自動の参加）とサイドバーの一覧。
+- 索引 `(workspace_id, type) WHERE archived_at IS NULL`：既定のチームスペース（新しいメンバーの自動参加）とサイドバーの一覧。
 
 `teamspace_members`：
 
@@ -256,7 +256,7 @@ erDiagram
 
 ## invitations
 
-- 目的：まだメンバーでない人への招待（ワークスペースへの招待と、ページの共有によるゲストの招待）。受け入れで `members` の行を作る。無効化したメンバーの行があれば、作らずに断る（2026-12-24 に足した）。2026-09-28 に最小の定義を置いた。
+- 目的：まだメンバーでない人への招待（ワークスペースへの招待と、ページの共有によるゲストの招待）。受け入れで `members` の行を作る。無効化したメンバーの行があれば、作らずに拒否する。2026-09-28 に最小の定義を置いた。
 - 正：[permissions-and-sharing.md](../permissions-and-sharing.md) の 2.2・4.6 節
 - トークン：`{workspace_id}` を埋め込んだ不透明なトークン。受け入れのリンクからシャードへ振り分ける（公開 API のトークンと同じ考え方。`global` に索引を持たない）。
 - 保持・削除：受け入れ・取り消し・期限（7 日）の 30 日後に消す。
@@ -266,7 +266,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `workspace_id` | uuid | NO | | |
 | `id` | uuid | NO | | UUIDv7 |
-| `email` | text | NO | | 小文字。受け入れる時に、ログインしているアカウントの今のアドレスと比べる（同 2.2 節。2026-12-25 に追加） |
+| `email` | text | NO | | 小文字。受け入れる時に、ログインしているアカウントの現在のアドレスと比べる（同 2.2 節） |
 | `kind` | text | NO | | `workspace`（メンバー）/ `page`（ゲスト） |
 | `role` | text | NO | | 受け入れたときのロール |
 | `page_id` | uuid | YES | | `kind = page` のとき |
@@ -304,7 +304,7 @@ erDiagram
 | `invitation_id` | uuid | YES | | 承認で作った招待 |
 | `created_at` | timestamptz | NO | `now()` | |
 
-- PK `(workspace_id, id)`。CHECK `state IN (...)`。索引 `(workspace_id, state, created_at)`：所有者の承認の一覧。
+- PK `(workspace_id, id)`。CHECK `state IN (...)`。索引 `(workspace_id, state, created_at)`：所有者の承認一覧。
 
 ## page_acls
 
@@ -328,7 +328,7 @@ erDiagram
 
 - 目的：ACL の項目（主体と水準）。
 - 正：同上
-- acl_version：追加・削除・水準の変更で上げる。期限切れの項目は判定で無視し、日次で消す（消すときはバージョンを上げない。判定の結果は変わらないため）。
+- acl_version：追加・削除・水準の変更で上げる。期限切れの項目は判定で無視し、日次で消す（消すときはバージョンを上げない。判定結果は変わらないため）。
 - 規模（S1）：約 1,500 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
@@ -368,7 +368,7 @@ erDiagram
 
 ## workspace_acl_versions
 
-- 目的：ワークスペースの権限のバージョン。権限の変更の直列化と、判定のキャッシュ・検索の文書の鍵（[ADR-0019](../../decisions/0019-workspace-acl-version-cache.md)）。番号の世代と、ワークスペースの状態の写しも置く。どれも、要求のたびに writer から読む値である。
+- 目的：ワークスペースの権限のバージョン。権限変更の直列化と、判定のキャッシュ・検索の文書の鍵（[ADR-0019](../../decisions/0019-workspace-acl-version-cache.md)）。番号の世代と、ワークスペースの状態のコピーも置く。どれも、リクエストのたびに writer から読む値である。
 - 正：[permissions-and-sharing.md](../permissions-and-sharing.md) の 5 節
 - 規模：ワークスペースごとに 1 行
 
@@ -377,14 +377,14 @@ erDiagram
 | `workspace_id` | uuid | NO | | |
 | `acl_version` | bigint | NO | `1` | 単調に増える |
 | `seq_epoch` | uuid | NO | `uuidv7()` | 番号の世代。データを失う切り替えのたびに新しい ID にする（[collaboration.md](../collaboration.md) の 8 節）。連番にしないのは、戻した DB で同じ番号になりうるため |
-| `workspace_status` | text | NO | `'active'` | `global.workspaces.status` の写し。`active` でなければ、入口で断る（[permissions-and-sharing.md](../permissions-and-sharing.md) の 4.5 節） |
-| `status_version` | bigint | NO | `1` | 写した状態の番号。これより大きい番号だけを書く |
+| `workspace_status` | text | NO | `'active'` | `global.workspaces.status` のコピー。`active` でなければ、入口で拒否する（[permissions-and-sharing.md](../permissions-and-sharing.md) の 4.5 節） |
+| `status_version` | bigint | NO | `1` | コピーした状態の番号。これより大きい番号だけを書く |
 | `updated_at` | timestamptz | NO | `now()` | |
 
 - PK `(workspace_id)`。
-- 上げるのは共通の関数 `bumpAclVersion(tx)` だけ（lint とレビューで守る）。要求の始めに、メンバーの解決と同じ読み取りで、writer から得る。
+- 上げるのは共通の関数 `bumpAclVersion(tx)` だけ（lint とレビューで守る）。リクエストの始めに、メンバーの解決と同じ読み取りで、writer から得る。
 - `seq_epoch` を変えるのは、[disaster-recovery.md](../../runbooks/disaster-recovery.md) の手順だけ。
-- `workspace_status` を書くのは、状態を写す関数だけ（[global.md](global.md) の「状態の写し」）。
+- `workspace_status` を書くのは、状態をコピーする関数だけ（[global.md](global.md) の「状態のコピー」）。
 
 ## workspace_settings
 
@@ -428,7 +428,7 @@ erDiagram
 
 ## published_sites
 
-- 目的：Web への公開（公開サイト）。公開の範囲は `page_general_access` の `public` で決まり、この表は公開の設定と状態を持つ。
+- 目的：Web への公開（公開サイト）。公開範囲は `page_general_access` の `public` で決まり、この表は公開の設定と状態を持つ。
 - 正：[permissions-and-sharing.md](../permissions-and-sharing.md) の 8 節、[ADR-0020](../../decisions/0020-published-pages-isolation.md)
 - acl_version：公開・取り下げは `page_general_access` の変更と同じトランザクションで上げる。
 - 保持・削除：取り下げは `unpublished_at`。ページの物理削除で消す。
@@ -438,7 +438,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `workspace_id` | uuid | NO | | |
 | `id` | uuid | NO | | UUIDv7 |
-| `page_id` | uuid | NO | | 公開の根のページ |
+| `page_id` | uuid | NO | | 公開のルートのページ |
 | `slug` | text | NO | | サブドメイン（`global.site_subdomains`）の中のパス |
 | `search_indexing` | boolean | NO | `false` | 真のときだけ `noindex` を外す |
 | `allow_duplicate` | boolean | NO | `false` | テンプレートとしての複製 |

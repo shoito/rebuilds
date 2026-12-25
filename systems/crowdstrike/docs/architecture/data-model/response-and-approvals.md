@@ -1,8 +1,8 @@
 # Data model: 対応と承認
 
-対応の求め、承認の依頼と応答、命令、隔離の状態、隔離と取得のファイル、社員への知らせ。振る舞いは [response-and-isolation.md](../response-and-isolation.md) と [admin-console-and-investigation.md](../admin-console-and-investigation.md) の 7・9 節。**ここの行は、署名の根拠にならない。** 上限と望む状態の正本は [signing-boundary.md](signing-boundary.md) にある。
+対応の依頼、承認の依頼と応答、命令、隔離の状態、隔離と取得のファイル、社員への通知。振る舞いは [response-and-isolation.md](../response-and-isolation.md) と [admin-console-and-investigation.md](../admin-console-and-investigation.md) の 7・9 節。**ここの行は、署名の根拠にならない。** 上限とあるべき状態の正本は [signing-boundary.md](signing-boundary.md) にある。
 
-表の保持・分割・量・見える範囲は [../data-model.md](../data-model.md) の 3.1 節にある。
+表の保持・パーティション・量・見える範囲は [../data-model.md](../data-model.md) の 3.1 節にある。
 
 - テナントの表が持つ `tenant_id uuid NOT NULL` は、列の表で省く。
 - 「可」は NULL を許す列。
@@ -99,7 +99,7 @@ erDiagram
 
 ### 2.1 `response_requests`
 
-`correlator` が出す、端末ごとの自動の対応の求め。可否は `command-signer` が DT-RESP-002 で決める。
+`correlator` が出す、端末ごとの自動対応の依頼。可否は `command-signer` が DT-RESP-002 で決める。
 
 主キーは `(tenant_id, response_request_id)`。
 
@@ -114,7 +114,7 @@ erDiagram
 
 ### 2.2 `approval_requests`
 
-承認の依頼。画面に出す中身と、署名の境界が照らす中身が同じになる 1 つの `payload` を持つ。
+承認の依頼。画面に出す中身と、署名の境界が照合する中身が同じになる 1 つの `payload` を持つ。
 
 主キーは `(tenant_id, approval_request_id)`。
 
@@ -133,7 +133,7 @@ erDiagram
 
 ### 2.3 `approvals`
 
-承認した人と、鍵の応答。境界は `assertion` を自分で確かめる。
+承認した人と、鍵の応答。境界は `assertion` を自分で確認する。
 
 主キーは `(tenant_id, approval_request_id, admin_id)`。
 
@@ -160,13 +160,13 @@ erDiagram
 | `basis` | `text` | — | `human_approval`・`auto_table`・`inherited`（入れ直しで隔離を引き継ぐ時） |
 | `approval_request_id`・`response_request_id` | `uuid` | 可 | 根拠。`inherited` はどちらも NULL |
 | `isolation_gen` | `bigint` | 可 | 隔離と解除だけ |
-| `seq_gen`・`seq_no`・`signed_at` | `integer`・`bigint`・`timestamptz` | — | 境界が付けた値の写し |
+| `seq_gen`・`seq_no`・`signed_at` | `integer`・`bigint`・`timestamptz` | — | 境界が付けた値のコピー |
 | `expires_at` | `timestamptz` | — | 署名から 10 分 |
 | `outcome`・`reason_code`・`finished_at` | `text`・`text`・`timestamptz` | 可 | `done`・`refused`・`outcome_unknown`・`expired` と、DT-CMD-003 の理由 |
 
 ### 2.5 `device_isolation`
 
-画面のための、1 台の隔離の状態（DT-RESP-005）。望む状態の正本は、境界の `signer_isolation_desired`。
+画面のための、1 台の隔離状態（DT-RESP-005）。あるべき状態の正本は、境界の `signer_isolation_desired`。
 
 主キーは `(tenant_id, device_id)`。
 
@@ -174,8 +174,8 @@ erDiagram
 | --- | --- | --- | --- |
 | `device_id` | `uuid` | — | 主キー |
 | `state` | `text` | — | `normal`・`waiting_device`・`isolating`・`isolated`・`releasing`・`needs_review` |
-| `isolation_gen`・`reported_gen` | `bigint` | 後だけ可 | 境界の世代の写しと、端末が返した世代 |
-| `approved_until`・`since` | `timestamptz` | 前だけ可 | 承認の終わりと、今の状態になった時刻（7 日ごとの知らせ） |
+| `isolation_gen`・`reported_gen` | `bigint` | 後だけ可 | 境界の世代のコピーと、端末が返した世代 |
+| `approved_until`・`since` | `timestamptz` | 前だけ可 | 承認の終わりと、現在の状態になった時刻（7 日ごとの通知） |
 
 ### 2.6 `quarantined_files`
 
@@ -188,7 +188,7 @@ erDiagram
 | `quarantine_id` | `uuid` | — | 主キー |
 | `device_id`・`detection_id` | `uuid` | 後だけ可 | 端末と、当たった検知 |
 | `sha256`・`size_bytes`・`signature_state` | `bytea`・`bigint`・`text` | — | ハッシュ、大きさ、署名の状態 |
-| `masked_path` | `text` | — | 伏せた後の場所 |
+| `masked_path` | `text` | — | マスクした後の場所 |
 | `expires_at`・`restored_at`・`deleted_at` | `timestamptz` | 後の 2 つは可 | 30 日 |
 
 ### 2.7 `collected_files`
@@ -207,7 +207,7 @@ erDiagram
 
 ### 2.8 `notice_settings`
 
-社員への知らせに入れる連絡先。`tenant_config_releases` で端末に届く。
+社員への通知に入れる連絡先。`tenant_config_releases` で端末に届く。
 
 主キーは `(tenant_id, version)`。
 
@@ -218,7 +218,7 @@ erDiagram
 
 ### 2.9 `employee_notices`
 
-端末に出した知らせ。受付の番号から、担当者が記録を引く。
+端末に出した通知。受付の番号から担当者が記録を引く。
 
 主キーは `(tenant_id, notice_id)`。
 

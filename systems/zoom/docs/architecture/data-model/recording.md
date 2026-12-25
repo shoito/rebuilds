@@ -4,7 +4,7 @@
 
 - すべてテナントの表（会議の組織）。
 - 実体（生の区切り、成果物、文字起こし）は `media-prod` の S3（[stores.md](stores.md) の 3 節）。ここは索引と状態だけ。
-- 録画の状態の正本は、会議の間は Actor（`off`・`starting`・`on`・`paused`・`stopping`・`failed`）。この表の `status` は、会議の後の処理を含む保存の状態で、別の列挙である。
+- 録画状態の正本は、会議の間は Actor（`off`・`starting`・`on`・`paused`・`stopping`・`failed`）。この表の `status` は、会議の後の処理を含む保存の状態で、別の列挙である。
 - Recorder・Transcriber・Composer は Aurora に触れない。Actor（会議の間）と Worker（会議の後。Composer の結果は SQS `recording-events`）が書く（[data-model.md](../data-model.md) の 2.1 節）。
 
 ## 1. ER 図
@@ -145,27 +145,27 @@ erDiagram
 - 外部キー：`(org_id, instance_id)` → `meeting_instances`（I-16 のため、録画がある間は開催の行を消さない）、`(org_id, meeting_id)` → `meetings`、`(org_id, owner_user_id)` → `users`。
 - CHECK：`status IN (...)`、`status = 'trashed'` と `trashed_at IS NOT NULL` は同値、`bytes >= 0`。
 - 索引：
-  - `(org_id, owner_user_id, started_at DESC) WHERE status <> 'trashed'`：自分の録画の一覧（`GET /v1/users/{id}/recordings`、期間は 1 か月まで）。
+  - `(org_id, owner_user_id, started_at DESC) WHERE status <> 'trashed'`：自分の録画一覧（`GET /v1/users/{id}/recordings`、期間は 1 か月まで）。
   - `(org_id, retention_until) WHERE status = 'completed' AND NOT legal_hold`：期限のジョブ（ごみ箱へ）。
   - `(org_id, trashed_at) WHERE status = 'trashed' AND NOT legal_hold`：30 日を過ぎたものの完全な削除。
   - `(org_id) INCLUDE (bytes) WHERE status IN ('processing', 'completed', 'trashed')`：組織の保存の容量（開始の判定の 5 行目）。
 - 書く主体：Actor（作成・`recording` の間。2.10 節の形）、Worker（`processing` 以降、成果物の登録、期限、ごみ箱、削除）、API（主催者・管理者のごみ箱・戻す・保全）。
-- 状態の遷移と outbox：`completed` への更新と同じトランザクションで `recording.completed` を outbox に書く（Webhook と通知）。
+- 状態遷移と outbox：`completed` への更新と同じトランザクションで `recording.completed` を outbox に書く（Webhook と通知）。
 - 削除：ごみ箱（30 日）の後、S3 の `final/`・`transcripts/` の実体（バージョンを含む）と、この行と子の行を消し、`recording_deletions` に記録する。
 - 保持：組織の設定（既定 365 日）＋ごみ箱 30 日（[security.md](../security.md) の 9 節）。L6・L8 で見直す。
 - S1 の規模：開催の 10% として 1 日約 4,000 行、1 年で約 150 万行。
 
 ### recording_segments
 
-録画の区間。開始・再開・欠け（Recorder の障害）ごとに 1 行。
+録画の区間。開始・再開・欠落（Recorder の障害）ごとに 1 行。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `org_id`、`recording_id` | `uuid` | NO | | |
 | `seq` | `integer` | NO | | 1 から |
 | `started_at` | `timestamptz` | NO | | |
-| `ended_at` | `timestamptz` | YES | | 一時停止・停止・欠けの始まりで閉じる |
-| `reason` | `text` | NO | | `start` / `resume` / `gap`（欠けの後の再開） |
+| `ended_at` | `timestamptz` | YES | | 一時停止・停止・欠落の始まりで閉じる |
+| `reason` | `text` | NO | | `start` / `resume` / `gap`（欠落の後の再開） |
 
 - 主キー：`(org_id, recording_id, seq)`。
 - 外部キー：`(org_id, recording_id)` → `recordings`（`ON DELETE CASCADE`）。
@@ -203,7 +203,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `org_id`、`share_id` | `uuid` | NO | | 主キー |
 | `recording_id` | `uuid` | NO | | |
-| `scope` | `text` | NO | | `org`（組織の中）/ `link`（組織の外。組織の設定 `recording.external_share` で許したときだけ）。主催者だけの状態は行を作らない |
+| `scope` | `text` | NO | | `org`（組織内）/ `link`（組織外。組織の設定 `recording.external_share` で許したときだけ）。主催者だけの状態は行を作らない |
 | `token_hash` | `bytea` | YES | | `link` のトークン（128 ビット）の SHA-256 |
 | `passcode_hmac` | `bytea` | YES | | `link` のパスコード（必須）の HMAC |
 | `passcode_pepper_version` | `smallint` | YES | | |
@@ -221,7 +221,7 @@ erDiagram
 
 ### recording_access_events
 
-再生・ダウンロードの記録（誰が、いつ）。主催者と管理者が見る。
+再生・ダウンロードの記録（誰がいつ）。主催者と管理者が見る。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -236,7 +236,7 @@ erDiagram
 | `at` | `timestamptz` | NO | `now()` | |
 
 - 外部キー：`(org_id, recording_id)` → `recordings`（`ON DELETE CASCADE`）。
-- 索引：`(org_id, recording_id, at DESC)`（録画の再生の記録の画面）。
+- 索引：`(org_id, recording_id, at DESC)`（録画の再生記録の画面）。
 - 分割：`RANGE (event_id)`、1 か月。
 - 保持：12 か月（既定案。L8 で確定。[security.md](../security.md) の 9 節）。
 - S1 の規模：年に約 1,000 万行。
@@ -262,21 +262,21 @@ erDiagram
 
 ### capture_consents
 
-録画・文字起こしへの本人の同意（[ADR-0027](../../decisions/0027-capture-consent-and-indicators.md)）。Aurora に書けてから配り、購読に足す（I-5、I-11）。
+録画・文字起こしへの本人の同意（[ADR-0027](../../decisions/0027-capture-consent-and-indicators.md)）。Aurora に書けてから配り、購読に追加する（I-5、I-11）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `org_id`、`instance_id`、`participant_id` | `uuid` | NO | | |
 | `kind` | `text` | NO | | `recording` / `transcription` |
 | `notice_version` | `text` | NO | | 表示した文言（音声の案内を含む）のバージョン |
-| `method` | `text` | NO | | `ui`（同意の画面）/ `dtmf`（電話の 1）/ `start_action`（録画を始めた本人） |
+| `method` | `text` | NO | | `ui`（同意画面）/ `dtmf`（電話の 1）/ `start_action`（録画を始めた本人） |
 | `consented_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(org_id, instance_id, participant_id, kind)`。
 - 外部キー：`(org_id, instance_id)` → `meeting_instances`。参加の行（12 か月で消える）には張らない（録画が残る間は同意も残すため。I-16）。
 - 書く主体：Actor（`consent.give`、録画・字幕の開始。2.10 節の形）。
 - 保持：開催と同じ（12 か月。録画・文字起こしが残る間は残す）。L3 で見直す。
-- S1 の規模：録画・字幕のある開催の参加者の数。年に約 1,000 万行。
+- S1 の規模：録画・字幕のある開催の参加者数。年に約 1,000 万行。
 
 ## 4. 文字起こし
 
@@ -308,7 +308,7 @@ erDiagram
 
 ### asr_vocabularies
 
-組織の固有名詞の語彙。ASR Adapter がエンジンのカスタム語彙に写す。
+組織の固有名詞の語彙。ASR Adapter がエンジンのカスタム語彙に反映する。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |

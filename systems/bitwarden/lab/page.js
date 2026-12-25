@@ -8,7 +8,7 @@ export const page = {
   subject: 'bitwarden', designs, model,
   stages: [
     {
-      id: 'beside', name: '鍵も、サーバーに置く',
+      id: 'beside', name: '鍵もサーバーに置く',
       text: 'パスワードを暗号化して、サーバーに預けます。それを開ける鍵も、同じサーバーに置きます。',
       hint: '1 つ預けた後で、盗まれたら？',
       why: { 'the copy opens at once': '暗号化したパスワードと、それを開ける鍵が、同じ所にありました。丸ごと盗まれると、両方が一緒に出ていきます。' },
@@ -20,44 +20,44 @@ export const page = {
       why: { 'a saved password does not open': 'スマホは、変わったことを知りません。前のマスターパスワードで暗号化した分を、そのまま送りました。PC が暗号化し直したのは、変えた時にサーバーにあった分だけです。' },
     },
     {
-      id: 'kept', name: '鍵を、マスターパスワードで包む',
-      text: '端末で鍵を作り、それで暗号化します。その鍵は、マスターパスワードで暗号化して（包んで）預けます。変えたら、新しい包みを足し、変更を知らない端末のために、前の包みも残します。',
-      hint: '変えたのは、前のものを、だれかに知られたからかもしれません。サーバーには、何が残っているでしょう。',
-      why: { 'the copy opens with an old master password': 'サーバーには、前のマスターパスワードで包んだ鍵も残っていました。どの包みにも、同じ鍵が入っています。だから、前のものでも開きます。' },
+      id: 'kept', name: '鍵をマスターパスワードでラップする',
+      text: '端末で鍵を作り、それで暗号化します。その鍵は、マスターパスワードで暗号化して（ラップして）預けます。変えたら、新しいラップ済みの鍵を足し、変更を知らない端末のために、前のラップ済みの鍵も残します。',
+      hint: '変えたのは、前のものをだれかに知られたからかもしれません。サーバーには、何が残っているでしょう。',
+      why: { 'the copy opens with an old master password': 'サーバーには、前のマスターパスワードでラップした鍵も残っていました。どのラップ済みの鍵にも、同じ鍵が入っています。だから、前のものでも開きます。' },
     },
     {
-      id: 'wiped', name: '前の包みも、ほかの端末の中も消す',
-      text: '変えたら、前の包みをサーバーから消します。ほかの端末はログアウトさせ、中も消します。もう一度ログインすれば、全部サーバーから届くからです。',
+      id: 'wiped', name: '前のラップ済みの鍵も、ほかの端末の中も消す',
+      text: '変えたら、前のラップ済みの鍵をサーバーから消します。ほかの端末はログアウトさせ、中も消します。もう一度ログインすれば、全部サーバーから届くからです。',
       hint: '本当に、全部サーバーから届くでしょうか。',
       why: { 'a saved password is gone': 'スマホには、まだ送っていない分がありました。サーバーはそれを知らずにログアウトさせ、スマホも確かめずに消しました。' },
     },
     {
-      id: 'asked', name: '消さずに、ログインし直してもらう',
-      text: 'ほかの端末の中は、消しません。送る前に、ログインを求めます。新しいマスターパスワードで入れば、残っていた分を送ります。',
+      id: 'asked', name: '消さずにログインし直してもらう',
+      text: 'ほかの端末の中は消しません。送る前に、ログインを求めます。新しいマスターパスワードで入れば、残っていた分を送ります。',
       hint: '今度は、盗まれた後で変えてみてください。',
       why: {},
     },
   ],
   moves: {
-    'the phone saves a password': 'スマホで、パスワードを保存する',
-    'the phone sends what it saved': 'スマホが、保存した分を送る',
-    'the laptop changes the master password': 'PC で、マスターパスワードを変える',
-    'everything on the servers is copied': 'サーバーが、丸ごと盗まれる',
-    'the phone wipes itself': 'スマホが、中を全部消す',
-    'the phone asks for the new master password': 'スマホで、ログインし直す',
+    'the phone saves a password': 'スマホでパスワードを保存する',
+    'the phone sends what it saved': 'スマホが保存した分を送る',
+    'the laptop changes the master password': 'PC でマスターパスワードを変える',
+    'everything on the servers is copied': 'サーバーが丸ごと盗まれる',
+    'the phone wipes itself': 'スマホが中を全部消す',
+    'the phone asks for the new master password': 'スマホでログインし直す',
   },
   wrongs: {
-    'the copy opens at once': '盗んだ人が、あなたのパスワードを、そのまま読めます。',
+    'the copy opens at once': '盗んだ人が、あなたのパスワードをそのまま読めます。',
     'a saved password does not open': 'スマホで保存したパスワードが、いまのマスターパスワードでは開きません。',
-    'the copy opens with an old master password': '変える前のマスターパスワードを知っている人が、盗まれた写しを開けます。',
+    'the copy opens with an old master password': '変える前のマスターパスワードを知っている人が、盗まれたデータを開けます。',
     'a saved password is gone': 'スマホで保存したパスワードが、どこにも残っていません。',
   },
   fine({ saved, master, copy }) {
     if (!saved) return 'マスターパスワードを変えただけで、まだ何も預けていません。';
-    if (!copy) return `保存した ${saved} 件は、あなたが使えます。まだ、何も盗まれていません。`;
-    return `盗まれた写しは、盗まれた時の ${no(copy.master)}でしか開きません。${copy.master < master ? 'ただし、後から変えても、写しには効きません。' : ''}`;
+    if (!copy) return `保存した ${saved} 件は、あなたが使えます。まだ何も盗まれていません。`;
+    return `盗まれたデータは、盗まれた時の ${no(copy.master)}でしか開きません。${copy.master < master ? 'ただし、後から変えても、盗まれたデータには効きません。' : ''}`;
   },
-  promise: 'どの順番でも、盗まれた写しは、盗まれた時のマスターパスワードでしか開きません（バックアップは別です）。スマホで保存したパスワードも、なくなりません。',
+  promise: 'どの順番でも、盗まれたデータは、盗まれた時のマスターパスワードでしか開きません（バックアップは別です）。スマホで保存したパスワードも、なくなりません。',
   cards(s, design) {
     const { moves, wrong, opens } = model(design);
     const { saved, master, phone, vault, copy } = s;
@@ -74,14 +74,14 @@ export const page = {
       return [
         { title: 'あなた', rows: [yours, ['スマホだけにある分', unsent]] },
         { title: 'サーバー', rows: [['預かった分', `${vault.length} 件`], ['開ける鍵', '置いてある']] },
-        { title: '盗まれた写し', rows: [['中身', copy ? `${copy.vault.length} 件` : '—'], ['開ける鍵', copy ? '一緒にある' : '—', copy ? tone(true) : undefined]] },
+        { title: '盗まれたデータ', rows: [['中身', copy ? `${copy.vault.length} 件` : '—'], ['開ける鍵', copy ? '一緒にある' : '—', copy ? tone(true) : undefined]] },
       ];
     }
     return [
       { title: 'あなた', rows: [yours, ['使える分', lost ? `${saved} 件中 ${usable} 件` : `${saved} 件`, saved ? tone(lost) : undefined]] },
       { title: 'スマホ', rows: [['マスターパスワード', no(phone.login)], ['まだ送っていない', unsent]] },
       { title: 'サーバー', rows: [['預かった分', `${vault.length} 件`], ['開けるもの', all(opens(s)) || '—']] },
-      { title: '盗まれた写し', rows: [['中身', copy ? `${copy.vault.length} 件` : '—'], ['開けるもの', copy ? all(opens(copy)) : '—', copy ? tone(!lost) : undefined]] },
+      { title: '盗まれたデータ', rows: [['中身', copy ? `${copy.vault.length} 件` : '—'], ['開けるもの', copy ? all(opens(copy)) : '—', copy ? tone(!lost) : undefined]] },
     ];
   },
 };

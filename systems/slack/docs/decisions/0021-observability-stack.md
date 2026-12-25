@@ -10,13 +10,13 @@ date: 2026-09-26
 SLO（[runbooks/README.md](../runbooks/README.md)）の計測、障害の調査、テナントごとの負荷の把握に、ログ・メトリクス・トレースが必要になる。条件は次のとおり。
 
 - 投稿から配信までが、API → outbox → Relay → Valkey / SQS → Gateway・Workers と、非同期の境界を何度もまたぐ。1 つのトレースで追いたい。
-- `workspace_id` のラベルで上位のテナントを見たい（runbooks の 2 節）。系列の数が増えやすい。
+- `workspace_id` のラベルで上位のテナントを見たい（runbooks の 2 節）。系列数が増えやすい。
 - 本番のデータ（ログを含む）を本番のアカウントの外に出さない（[infrastructure.md](../architecture/infrastructure.md) の 7 節）。
 - 運用するコンポーネントを増やしたくない（小さなチーム）。
 
 ## Options
 
-計装は、どの選択肢でも OpenTelemetry（AWS Distro for OpenTelemetry、ADOT）を使う。ベンダーに依存しない形で計装し、送り先だけを選ぶ。
+計装は、どの選択肢でも OpenTelemetry（AWS Distro for OpenTelemetry、ADOT）を使う。ベンダーに依存しない形で計装し、送信先だけを選ぶ。
 
 1. **CloudWatch に集める**：メトリクスは CloudWatch のカスタムメトリクス、トレースは X-Ray、ログは CloudWatch Logs
 2. **AWS のマネージドなオープンソース**：メトリクスは Amazon Managed Service for Prometheus（AMP）、ダッシュボードは Amazon Managed Grafana、トレースは X-Ray、ログは CloudWatch Logs
@@ -42,24 +42,24 @@ SLO（[runbooks/README.md](../runbooks/README.md)）の計測、障害の調査�
 | ログ | stdout（JSON）→ FireLens → CloudWatch Logs | prod 30 日 |
 | アラート | AMP のルール → Alertmanager → SNS。AWS のリソースは CloudWatch アラーム → SNS | — |
 
-オンコールの通知の道具（SNS の先）は、この ADR では決めない（[runbooks/incident-response.md](../runbooks/incident-response.md)）。
+オンコールの通知ツール（SNS の先）は、この ADR では決めない（[runbooks/incident-response.md](../runbooks/incident-response.md)）。
 
-> 2026-09-28 の注記：オンコールの通知の道具は PagerDuty にした。SNS から PagerDuty の連携へ送る。通知にはアラート名・重大度・環境・runbook の URL だけを載せ、テナントのデータを社外に出さない（[runbooks/incident-response.md](../runbooks/incident-response.md)）。
+> 2026-09-28 の注記：オンコールの通知ツールは PagerDuty にした。SNS から PagerDuty の連携へ送る。通知にはアラート名・重大度・環境・runbook の URL だけを載せ、テナントのデータを社外に出さない（[runbooks/incident-response.md](../runbooks/incident-response.md)）。
 
 ## Consequences
 
 - 良くなること：
-  - 計装が OpenTelemetry なので、送り先を後から変えても、アプリのコードは変わらない。
+  - 計装が OpenTelemetry なので、送信先を後から変えても、アプリのコードは変わらない。
   - PromQL で SLO とバーンレートを素直に書ける。
   - 本番のデータが本番のアカウントにとどまる。
 - 引き受けるコスト：
   - 見る場所が AMP・CloudWatch・X-Ray の 3 つに分かれる。Grafana に集めて緩和するが、アラートの定義も AMP と CloudWatch の 2 か所になる。アラートの定義は Terraform で一緒に管理する（[ADR-0020](0020-infrastructure-as-code-with-terraform.md)）。
   - ADOT Collector のサイドカーが、各タスクの CPU とメモリを少し使う。
-  - 末尾でのサンプリングは、この構成ではできない。必要になったら、中央のコレクターを足す。
+  - 末尾でのサンプリングは、この構成ではできない。必要になったら、中央のコレクターを追加する。
 
 ## Confirmation
 
-- 結合テストで、投稿 1 件のトレースが API、Relay、Gateway、Worker のスパンを持つこと（outbox と SQS を越えて伝播すること）を確かめる。
+- 結合テストで、投稿 1 件のトレースが API、Relay、Gateway、Worker のスパンを持つこと（outbox と SQS を越えて伝播すること）を確認する。
 - ログの lint：禁止された項目（本文、メールアドレス、トークンなど）をロガーに渡すコードがあれば、CI で失敗させる。
-- 系列の数を監視し、上限の 80% でアラートを出す。
+- 系列数を監視し、上限の 80% でアラートを出す。
 - すべてのアラートに runbook の URL があることを、CI でアラートの定義から検査する。

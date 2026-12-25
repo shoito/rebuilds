@@ -1,6 +1,6 @@
 # Data model: イベントと通知
 
-[data-model.md](../data-model.md) の一部。規約は、そちらの 2 節に従う。振る舞いは [realtime.md](../realtime.md)、[read-state-and-notifications.md](../read-state-and-notifications.md)、[ADR-0002](../../decisions/0002-db-as-source-of-truth-with-outbox.md)、[ADR-0014](../../decisions/0014-sqs-worker-queues-and-notification-delivery.md) を正とする。ペイロードの形は [stores.md](stores.md) の 4 節にある。
+[data-model.md](../data-model.md) の一部。規約は、そちらの 2 節に従う。振る舞いは [realtime.md](../realtime.md)、[read-state-and-notifications.md](../read-state-and-notifications.md)、[ADR-0002](../../decisions/0002-db-as-source-of-truth-with-outbox.md)、[ADR-0014](../../decisions/0014-sqs-worker-queues-and-notification-delivery.md) を正とする。ペイロードの形式は [stores.md](stores.md) の 4 節にある。
 
 `seq_epochs` を除き、すべてテナントテーブル。`outbox` と `outbox_dead` は、`relay` ロールに全行を読む別のポリシーを持つ。
 
@@ -113,9 +113,9 @@ transactional outbox（ADR-0002）。API が業務の変更と同じトランザ
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `bigint` | NO | identity | Relay の読む順 |
-| `created_at` | `timestamptz` | NO | `now()` | 分割キー |
+| `created_at` | `timestamptz` | NO | `now()` | パーティションキー |
 | `workspace_id` | `uuid` | NO | | |
-| `event_id` | `uuid` | NO | `uuidv7()` | 封筒の `event_id`。SQS・アプリへの配送でも同じ値 |
+| `event_id` | `uuid` | NO | `uuidv7()` | エンベロープの `event_id`。SQS・アプリへの配送でも同じ値 |
 | `event_type` | `text` | NO | | `message.created` など（[messaging.md](../messaging.md) の「イベント」） |
 | `channel_id` | `uuid` | YES | | チャンネルのストリームのイベント |
 | `member_id` | `uuid` | YES | | メンバーのストリームのイベント（`read.updated` など）の宛先 |
@@ -126,7 +126,7 @@ transactional outbox（ADR-0002）。API が業務の変更と同じトランザ
 | `trace_context` | `text` | YES | | W3C の `traceparent`（[observability.md](../observability.md) の 2.1 節） |
 | `published_at` | `timestamptz` | YES | | Valkey に出した時刻。SQS への送出が済むまで行を残す（[realtime.md](../realtime.md) の 11.3 節） |
 
-- 主キー：`(id, created_at)`（分割キーを含める）。ワークスペースを先頭にしない例外。行はワークスペースで引かず、Relay が `relay_partition` ごとに `id` の順で読むため。
+- 主キー：`(id, created_at)`（パーティションキーを含める）。ワークスペースを先頭にしない例外。行はワークスペースで引かず、Relay が `relay_partition` ごとに `id` の順で読むため。
 - CHECK：`channel_id IS NOT NULL OR member_id IS NOT NULL`。`seq IS NOT NULL` なら `channel_id IS NOT NULL`。
 - 索引：`(relay_partition, id)`（Relay の `ORDER BY id LIMIT 500`）。
 - RLS：`tenant_isolation`（`app` は INSERT だけ許す）と、`relay` 向けの `USING (true)` のポリシー。`relay` は SELECT・DELETE と `published_at` の UPDATE だけ。
@@ -161,22 +161,22 @@ transactional outbox（ADR-0002）。API が業務の変更と同じトランザ
 | --- | --- | --- | --- | --- |
 | `workspace_id`、`channel_id` | `uuid` | NO | | |
 | `seq` | `bigint` | NO | | |
-| `event_id` | `uuid` | NO | | `outbox.event_id` と同じ。分割キー |
+| `event_id` | `uuid` | NO | | `outbox.event_id` と同じ。パーティションキー |
 | `type` | `text` | NO | | |
 | `payload_v` | `smallint` | NO | | |
-| `payload` | `jsonb` | NO | | ID・種類・件数・絵文字だけ。本文・メンション・添付・プレビューは入れず、返すときに今の行から埋める（[realtime.md](../realtime.md) の 6 節）。そのチャンネルを読める人に見せてよい内容に限る |
+| `payload` | `jsonb` | NO | | ID・種類・件数・絵文字だけ。本文・メンション・添付・プレビューは入れず、返すときに現在の行から埋める（[realtime.md](../realtime.md) の 6 節）。そのチャンネルを読める人に表示してよい内容に限る |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, channel_id, seq, event_id)`。`seq` の一意性は採番で守る（[data-model.md](../data-model.md) の 2.8 節、I-2）。
 - 外部キー：`(workspace_id, channel_id)` → `channels`。分割した表から張る。
 - 索引：主キー（`seq > N ORDER BY seq LIMIT 1000` の範囲読み）。
 - 分割：`RANGE (event_id)`、1 か月。30 日を過ぎたパーティションを落とす。古い位置から追いつくクライアントには、API が番号の途切れを見つけて `reset` を返す（[realtime.md](../realtime.md) の 6 節）。
-- 読む側で ADR-0005 の判定を通す。
+- 読み取り側で ADR-0005 の判定を通す。
 - S1 の規模：1 日約 750 万行、常に約 2〜4 億行。
 
 ### seq_epochs
 
-DB の世代。データを失う切り替え（計画外のリージョンの切り替え、復元したクラスタへの切り替え）のたびに 1 行足す。復元したクラスタから行だけを戻したときも足す。`seq` が戻ったことを、クライアントに知らせるために使う（[realtime.md](../realtime.md) の 6 節）。
+DB の世代。データを失う切り替え（計画外のリージョンの切り替え、復元したクラスタへの切り替え）のたびに 1 行足す。復元したクラスタから行だけを戻したときも追加する。`seq` が戻ったことを、クライアントに通知するために使う（[realtime.md](../realtime.md) の 6 節）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -185,7 +185,7 @@ DB の世代。データを失う切り替え（計画外のリージョンの�
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`id`。最も新しい行は `ORDER BY id DESC LIMIT 1` で引く。
-- テナントの外の表。`app` は読むだけにする。行を足すのは、切り替えの手順（[disaster-recovery.md](../../runbooks/disaster-recovery.md)）と、最初のマイグレーションだけ。
+- テナント外の表。`app` は読むだけにする。行を追加するのは、切り替えの手順（[disaster-recovery.md](../../runbooks/disaster-recovery.md)）と、最初のマイグレーションだけ。
 - CHECK：`reason IN ('initial','failover','restore')`。
 - 要約や heads を読むクエリに含めて読む。別に読むと、切り替えの前後で、番号と世代の組み合わせが食い違いうる。
 - 保持：消さない。S1 の規模：数行。
@@ -223,7 +223,7 @@ Web Push の購読（端末）。
 | --- | --- | --- | --- | --- |
 | `workspace_id`、`id` | `uuid` | NO | | |
 | `member_id` | `uuid` | NO | | |
-| `session_id` | `uuid` | NO | | 登録した時のログインのセッション（`sessions.id`）。テナントの外の表なので、外部キーは張らない。送る直前の確かめにだけ使い、画面にも API にも出さない（2026-12-24 に足した） |
+| `session_id` | `uuid` | NO | | 登録した時のログインのセッション（`sessions.id`）。テナント外の表なので、外部キーは張らない。送る直前の確認にだけ使い、画面にも API にも出さない |
 | `endpoint` | `text` | NO | | Push サービスの URL |
 | `p256dh`、`auth` | `text` | NO | | ペイロードの暗号化に使う鍵（ブラウザが作る） |
 | `user_agent` | `text` | YES | | |
@@ -242,7 +242,7 @@ Web Push の購読（端末）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `workspace_id`、`member_id`、`message_id` | `uuid` | NO | | `message_id` が分割キー |
+| `workspace_id`、`member_id`、`message_id` | `uuid` | NO | | `message_id` がパーティションキー |
 | `channel_id` | `uuid` | NO | | |
 | `reason` | `text` | NO | | `dm` / `mention` / `thread` / `keyword` / `broadcast` / `all` |
 | `push_state` | `text` | NO | `'none'` | `none` / `pending` / `sent` / `failed` |
@@ -288,7 +288,7 @@ Web Push の購読（端末）。
 
 - 主キー：`(workspace_id, id)`。
 - 索引：`(workspace_id, member_id, created_at DESC)`（1 人に設定した遅延の間に 1 通までの検査）。
-- 流れ：行を `sending` で作る → SES で送る → 同じトランザクションで `sent` にし、予定の行を消す。再実行で `sending` の行があれば、SES の送信の記録を確かめてから決める。
+- 流れ：行を `sending` で作る → SES で送る → 同じトランザクションで `sent` にし、予定の行を消す。再実行で `sending` の行があれば、SES の送信の記録を確認してから決める。
 - 保持：30 日。
 - S1 の規模：1 日約 20 万行。
 
@@ -301,7 +301,7 @@ Web Push の購読（端末）。
 | `workspace_id`、`id` | `uuid` | NO | | |
 | `member_id` | `uuid` | NO | | 本人だけが一覧・編集・取り消しできる |
 | `text` | `text` | NO | | |
-| `remind_at` | `timestamptz` | NO | | 次に知らせる時刻 |
+| `remind_at` | `timestamptz` | NO | | 次に通知する時刻 |
 | `recurrence` | `jsonb` | YES | | 繰り返しの規則（毎日・毎週など。本人のタイムゾーンで解釈） |
 | `message_id` | `uuid` | YES | | メッセージへのリマインド |
 | `state` | `text` | NO | `'pending'` | `pending` / `fired` / `completed` / `canceled` |

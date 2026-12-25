@@ -1,10 +1,10 @@
 # Data model: 暗号資産の出金
 
-出金と遷移の事象、取引の試み（元・置き換え・作り直し）、承認、宛先の許可の一覧、ETH のレーン。振る舞いは [withdrawals.md](../withdrawals.md)、方針は [ADR-0008](../../decisions/0008-withdrawal-pipeline-and-approvals.md)・[ADR-0042](../../decisions/0042-withdrawal-transition-table.md)・[ADR-0043](../../decisions/0043-one-transaction-per-withdrawal-and-fee-table.md)・[ADR-0044](../../decisions/0044-stuck-transaction-replacement.md)・[ADR-0045](../../decisions/0045-allowlist-registration-recorded-in-boundary.md)。
+出金と遷移のイベント、取引の試み（元・置き換え・作り直し）、承認、宛先の許可リスト、ETH のレーン。振る舞いは [withdrawals.md](../withdrawals.md)、方針は [ADR-0008](../../decisions/0008-withdrawal-pipeline-and-approvals.md)・[ADR-0042](../../decisions/0042-withdrawal-transition-table.md)・[ADR-0043](../../decisions/0043-one-transaction-per-withdrawal-and-fee-table.md)・[ADR-0044](../../decisions/0044-stuck-transaction-replacement.md)・[ADR-0045](../../decisions/0045-allowlist-registration-recorded-in-boundary.md)。
 
-- どの表も core のクラスタにあり、`wallet-orchestrator`（`packages/withdrawals`）が書く。遷移は `transitionWithdrawal()` だけが書き、[withdrawals.md](../withdrawals.md) の 4.1 節の DT-WD（W01〜W26）にない遷移を拒む。
+- どの表も core のクラスタにあり、`wallet-orchestrator`（`packages/withdrawals`）が書く。遷移は `transitionWithdrawal()` だけが書き、[withdrawals.md](../withdrawals.md) の 4.1 節の DT-WD（W01〜W26）にない遷移を拒否する。
 - 拘束は ledger の `holds`（`source_type = withdrawal`。額 ＋ 表の固定の手数料）。完了で `crypto_withdrawal` を書く。
-- 宛先の登録の時刻と利用者のパスキーの公開鍵の正本は、署名の境界の記録（[custody-and-wallets.md](custody-and-wallets.md) の 3 節）。`destinations` はその写しで、待ち時間を判定しない。
+- 宛先の登録時刻と利用者のパスキーの公開鍵の正本は、署名の境界の記録（[custody-and-wallets.md](custody-and-wallets.md) の 3 節）。`destinations` はそのコピーで、待ち時間を判定しない。
 - 手数料の表は [ledger-and-balances.md](ledger-and-balances.md) の `fee_schedules`（`kind = crypto_withdrawal`）。withdrawals の `withdrawal_fee_tables` はここにまとめた（[data-model.md](../data-model.md) の 7 節の N5）。
 
 ## 1. ER 図
@@ -82,9 +82,9 @@ erDiagram
 | `asset` | `text` | NOT NULL | |
 | `amount` | `numeric(38,0)` | NOT NULL | 宛先が受け取る額 |
 | `fee` | `numeric(38,0)` | NOT NULL | 利用者の出金の手数料（表の固定の額） |
-| `fee_schedule_version` | `integer` | NOT NULL | 依頼の時の表（領域の文書の `fee_table_version`） |
+| `fee_schedule_version` | `integer` | NOT NULL | 依頼時の表（領域の文書の `fee_table_version`） |
 | `destination_id` | `uuid` | NOT NULL | |
-| `passkey_assertion_ref` | `text` | NOT NULL | 出金の内容への利用者のパスキーの署名（境界が確かめる） |
+| `passkey_assertion_ref` | `text` | NOT NULL | 出金の内容への利用者のパスキー署名（境界が確認する） |
 | `state` | `text` | NOT NULL | `requested`・`held`・`screening`・`compliance_review`・`policy`・`approving`・`waiting_funds`・`signing`・`broadcast`・`replacing`・`confirming`・`completed`・`rejected` |
 | `reason_code` | `text` | NULL | `insufficient_funds`・`compliance_rejected`・`policy_denied`・`approver_rejected`・`approval_expired`・`user_cancelled`・`account_frozen` と、待ちの理由（`deposit_maturity`・`provider_outage`・`account_restricted`） |
 | `hold_id` | `uuid` | NULL | |
@@ -92,7 +92,7 @@ erDiagram
 | `travel_rule_message_id` | `uuid` | NULL | |
 | `policy_rule_no` | `text` | NULL | DT-POL の最初に当たった行（P02〜P05） |
 | `policy_bundle_id` | `bytea` | NULL | 判定に使った方針のバンドル |
-| `tier` | `text` | NULL | 署名した段（`hot`・`warm`。`waiting_funds` から `cold` の儀式を待つこともある） |
+| `tier` | `text` | NULL | 署名した段（`hot`・`warm`。`waiting_funds` から `cold` のセレモニーを待つこともある） |
 | `lane` | `smallint` | NULL | ETH のホットのレーン |
 | `journal_id` | `uuid` | NULL | 完了の `crypto_withdrawal` |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | |
@@ -116,7 +116,7 @@ erDiagram
 | `from_state`・`to_state` | `text` | — | |
 | `rule_id` | `text` | NOT NULL | DT-WD の行（W01〜W28） |
 | `reason_code` | `text` | NULL | |
-| `actor` | `text` | NOT NULL | 部品の名前か人の ID |
+| `actor` | `text` | NOT NULL | 部品名か人の ID |
 | `at` | `timestamptz` | NOT NULL | |
 
 - キー：PK `(withdrawal_id, seq)`。CHECK：`rule_id ~ '^W[0-9]{2}$'`。
@@ -124,7 +124,7 @@ erDiagram
 
 ### 2.3 `withdrawal_transactions`
 
-出金のチェーンの取引。元（`original`）、置き換え（`replacement`。同じ入力・同じ nonce、宛先と額を変えない）、作り直し（`recreation`。前の取引が確定しえないとチェーンで確かめた後だけ）。定義元：同 8・15 節、[ADR-0044](../../decisions/0044-stuck-transaction-replacement.md)。
+出金のチェーンの取引。元（`original`）、置き換え（`replacement`。同じ入力・同じ nonce、宛先と額を変えない）、作り直し（`recreation`。前の取引が確定しえないとチェーンで確認した後だけ）。定義元：同 8・15 節、[ADR-0044](../../decisions/0044-stuck-transaction-replacement.md)。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -132,19 +132,19 @@ erDiagram
 | `attempt` | `smallint` | NOT NULL | 1 から |
 | `kind` | `text` | NOT NULL | `original`・`replacement`・`recreation` |
 | `txid` | `text` | NOT NULL | |
-| `signed_tx` | `bytea` | NOT NULL | 署名した取引そのもの。流し直しは、このバイト列をそのまま送る |
-| `inputs_or_nonce` | `text` | NOT NULL | BTC は使った出力の一覧の正規の形、ETH は送り元のアドレスと nonce |
+| `signed_tx` | `bytea` | NOT NULL | 署名した取引そのもの。再ブロードキャストは、このバイト列をそのまま送る |
+| `inputs_or_nonce` | `text` | NOT NULL | BTC は使った出力一覧の正規形、ETH は送金元のアドレスと nonce |
 | `fee_paid` | `numeric(38,0)` | NULL | 確定した取引のチェーンの手数料（`network_fee_expense`） |
 | `policy_rule_no` | `text` | NULL | 置き換えと作り直しの行（P06・P07・P14） |
-| `recreation_evidence_ref` | `text` | NULL | 作り直しの条件の確かめの記録 |
+| `recreation_evidence_ref` | `text` | NULL | 作り直しの条件の確認記録 |
 | `broadcast_at` | `timestamptz` | NULL | |
 | `block_hash` | `text` | NULL | |
 | `confirmations` | `integer` | NOT NULL | 既定 0 |
 
 - キー：PK `(withdrawal_id, attempt)`。UK `(txid)`。
 - CHECK：`kind IN (...)`。`(kind = 'recreation') = (recreation_evidence_ref IS NOT NULL)`。置き換えが 5 回を超えたら自動の置き換えを止める（`stuck-withdrawals.md`）。回数は `kind = 'replacement'` の行で数える。
-- 同じ出金で有効な取引は 1 つ（I14）。置き換えの組（同じ入力か同じ nonce）は境界の `nonce-and-utxo-guard` が確かめる。
-- 索引：`(withdrawal_id) WHERE block_hash IS NULL` — 詰まりの判定と流し直し。
+- 同じ出金で有効な取引は 1 つ（I14）。置き換えの組（同じ入力か同じ nonce）は境界の `nonce-and-utxo-guard` が確認する。
+- 索引：`(withdrawal_id) WHERE block_hash IS NULL` — 詰まりの判定と再ブロードキャスト。
 - RLS：なし（サービス。利用者の画面は `withdrawals` から最後の `txid` を出す）。区分：C。保持：出金と同じ。S1 の量：1 日 約 4,000 行（置き換えは少数）。
 
 ### 2.4 `withdrawal_approvals`
@@ -156,19 +156,19 @@ erDiagram
 | `withdrawal_id` | `uuid` | NOT NULL | |
 | `approver_id` | `uuid` | NOT NULL | 境界の `approvers` |
 | `role` | `text` | NOT NULL | 運用・コンプライアンス・財務 |
-| `payload_hash` | `bytea` | NOT NULL | 承認の内容のハッシュ |
+| `payload_hash` | `bytea` | NOT NULL | 承認のコンテンツハッシュ |
 | `signature_ref` | `text` | NOT NULL | 署名の置き場所（中身はログに出さない） |
 | `expires_at` | `timestamptz` | NOT NULL | 30 分 |
 | `decision` | `text` | NOT NULL | `approved`・`rejected` |
 | `decided_at` | `timestamptz` | NOT NULL | |
 
-- キー：PK `(withdrawal_id, approver_id)` — 同じ人の 2 度目を数えない。作成者でないことは境界の `approval-verifier` が確かめる。
-- `waiting_funds` から `policy` へ戻ったら、古い承認を使わない（W16）。判定は承認の行の `decided_at` と方針の判定の時刻で分ける。
+- キー：PK `(withdrawal_id, approver_id)` — 同じ人の 2 度目を数えない。作成者でないことは境界の `approval-verifier` が確認する。
+- `waiting_funds` から `policy` へ戻ったら、古い承認を使わない（W16）。判定は承認の行の `decided_at` と方針の判定時刻で分ける。
 - RLS：なし。区分：A。保持：出金と同じ。S1 の量：1 日 数百行（P04・P05 の出金）。
 
 ### 2.5 `destinations`
 
-宛先の許可の一覧の写し。待ち時間は境界の時刻で数える。定義元：同 5・15 節。
+宛先の許可リストのコピー。待ち時間は境界の時刻で数える。定義元：同 5・15 節。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -185,12 +185,12 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | |
 
 - キー：PK `(destination_id)`。部分 UK `(account_id, asset, address) WHERE revoked_at IS NULL`。
-- CHECK：`(kind = 'vasp') = (counterparty_vasp_id IS NOT NULL)`。本システムの入金のアドレスは登録できない（`deposit_addresses` との照らしは登録の関数で行う）。
-- RLS：本人。区分：C（受取人の情報は金庫の参照だけ）。保持：取り消しの後も取引の記録と同じ。S1 の量：数十万行。
+- CHECK：`(kind = 'vasp') = (counterparty_vasp_id IS NOT NULL)`。本システムの入金アドレスは登録できない（`deposit_addresses` との照合しは登録の関数で行う）。
+- RLS：本人。区分：C（受取人の情報は保管庫の参照だけ）。保持：取り消し後も取引の記録と同じ。S1 の量：数十万行。
 
 ### 2.6 `eth_lanes`
 
-ETH のホットの送り元のレーン。資産ごとに 4 つ。nonce は `wallet-orchestrator` がレーンごとに連番で割り当てる。定義元：同 7・15 節、[ADR-0043](../../decisions/0043-one-transaction-per-withdrawal-and-fee-table.md)。
+ETH のホットの送金元のレーン。資産ごとに 4 つ。nonce は `wallet-orchestrator` がレーンごとに連番で割り当てる。定義元：同 7・15 節、[ADR-0043](../../decisions/0043-one-transaction-per-withdrawal-and-fee-table.md)。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -207,4 +207,4 @@ ETH のホットの送り元のレーン。資産ごとに 4 つ。nonce は `wa
 
 ## 3. 段階ごとの変化
 
-- S2：出金をまとめる取引（ADR-0043 の案 2）を見直すときは、出金と取引の多対多の表を足す。今は 1 つの出金に 1 つの有効な取引。
+- S2：出金をまとめる取引（ADR-0043 の案 2）を見直すときは、出金と取引の多対多の表を追加する。今は 1 つの出金に 1 つの有効な取引。

@@ -7,7 +7,7 @@
 | 置き場所 | 中身 |
 | --- | --- |
 | `ops.tenant_tz_usage` | テナントが使っている TZID |
-| `ops.tz_recompute_runs` | tzdb のバージョンの切り替え（採用と戻し）ごと・ゾーンごとの再計算の進み |
+| `ops.tz_recompute_runs` | tzdb のバージョンの切り替え（採用とロールバック）ごと・ゾーンごとの再計算の進み |
 | 予定の行の `start_tzid`・`end_tzid`・`tzdata_version`、`calendars.timezone`、`users.timezone`、`buildings.timezone`、`booking_pages.timezone`、`working_hours.timezone` | 各表（TZID は IANA の正規の名前） |
 | `packages/tzdata`、`packages/holidays-jp` | 4 節 |
 | AppConfig の `tzdata.active_version` | 全サービスが使うバージョン（[stores.md](stores.md) の 9 節） |
@@ -57,7 +57,7 @@ erDiagram
 
 ## 2. `ops.tenant_tz_usage`
 
-テナントが使ったことのある TZID（[time-zones-and-holidays.md](../time-zones-and-holidays.md) の 7.3 節）。tzdb の更新の影響の見積もりと、再計算の対象のテナントを探すのに使う。
+テナントが使ったことのある TZID（[time-zones-and-holidays.md](../time-zones-and-holidays.md) の 7.3 節）。tzdb の更新の影響の見積もりと、再計算対象のテナントを探すのに使う。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -67,13 +67,13 @@ erDiagram
 
 - キー：PK `(tenant_id, tzid)`。
 - 索引：`(tzid, tenant_id)` — ゾーンからテナントを探す（再計算、差分の報告の見積もり）。
-- 書き込み：`packages/writer` が、新しい TZID（予定、カレンダー、利用者、建物、予約ページ、勤務の時間）を書くトランザクションで `INSERT ... ON CONFLICT DO NOTHING`。消さない（使わなくなった TZID が残っても、再計算の対象が増えるだけで誤りにならない）。
+- 書き込み：`packages/writer` が、新しい TZID（予定、カレンダー、利用者、建物、予約ページ、勤務時間）を書くトランザクションで `INSERT ... ON CONFLICT DO NOTHING`。消さない（使わなくなった TZID が残っても、再計算の対象が増えるだけで誤りにならない）。
 - RLS：なし（`ops`）。読むのは `tz_maintenance`、書くのは `app`（追記だけ）。
 - 保持：テナントの削除で消す。S1 の量：約 40 万行（個人のテナントは 1〜2 ゾーン）。
 
 ## 3. `ops.tz_recompute_runs`
 
-tzdb のバージョンの切り替え（採用と戻し）ごとの、ゾーンごとの再計算（[time-zones-and-holidays.md](../time-zones-and-holidays.md) の 6.3 節、[ADR-0012](../../decisions/0012-tzdb-update-recompute-and-propagation.md)）。行は、切り替えのワークフローが、値を変える前に足す（[ADR-0049](../../decisions/0049-tzdata-rollout-and-schema-change-ordering.md)）。
+tzdb のバージョンの切り替え（採用とロールバック）ごとの、ゾーンごとの再計算（[time-zones-and-holidays.md](../time-zones-and-holidays.md) の 6.3 節、[ADR-0012](../../decisions/0012-tzdb-update-recompute-and-propagation.md)）。行は、切り替えのワークフローが、値を変える前に足す（[ADR-0049](../../decisions/0049-tzdata-rollout-and-schema-change-ordering.md)）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -85,11 +85,11 @@ tzdb のバージョンの切り替え（採用と戻し）ごとの、ゾーン
 | `phase` | `text` | NOT NULL | `'rooms'` | `rooms`（会議室の予約の行と予約の区間を先に）・`events`・`done` |
 | `targets_total` | `bigint` | NOT NULL | `0` | 対象の予定オブジェクトの数（見積もり） |
 | `targets_done` | `bigint` | NOT NULL | `0` | |
-| `room_window_started_at`・`room_window_ended_at` | `timestamptz` | NULL | — | 切り替えの窓（`tz_room_window_seconds` の元） |
+| `room_window_started_at`・`room_window_ended_at` | `timestamptz` | NULL | — | 切り替えのウィンドウ（`tz_room_window_seconds` の元） |
 | `status` | `text` | NOT NULL | `'pending'` | `pending`・`running`・`done`・`failed` |
 | `started_at`・`finished_at` | `timestamptz` | NULL | — | |
 
-- キー：PK `id`。UK `(switch_no, zone)`。バージョンの組は鍵にしない（同じ組で 2 回目に切り替えた時にも行が要る）。
+- キー：PK `id`。UK `(switch_no, zone)`。バージョンの組は鍵にしない（同じ組で 2 回目に切り替えた時にも行が必要）。
 - 索引：`(status, changed_from)` — 施行の近い順に進める。
 - CHECK：`phase IN ('rooms','events','done')`、`status IN (...)`、`targets_done <= targets_total OR status = 'running'`。
 - RLS：なし（`ops`）。読み書きは `tz_maintenance`。テナントごとの書き込みは、`tenants`・`tenant_tz_usage` で探したテナントのコンテキストで `packages/writer` を通す。
@@ -100,7 +100,7 @@ tzdb のバージョンの切り替え（採用と戻し）ごとの、ゾーン
 
 ### 4.1 `packages/tzdata`
 
-IANA の tzdb を zic で遷移の表にしたもの（[time-zones-and-holidays.md](../time-zones-and-holidays.md) の 4 節）。バージョンごとに変わらない。
+IANA の tzdb を zic で遷移表にしたもの（[time-zones-and-holidays.md](../time-zones-and-holidays.md) の 4 節）。バージョンごとに変わらない。
 
 | 部分 | 形 |
 | --- | --- |
@@ -109,7 +109,7 @@ IANA の tzdb を zic で遷移の表にしたもの（[time-zones-and-holidays.
 | 別名 | `links.json`：`backward` のリンク → 正規の名前 |
 | Windows の名前 | `windows-zones.json`：CLDR の `windowsZones`（地域 `001`）と CLDR のバージョン |
 | 遷移の指紋 | `fingerprints.bin`：ゾーン × 年ごとの遷移の要約（VTIMEZONE の照合。[ADR-0013](../../decisions/0013-external-timezone-definitions.md) の段 5） |
-| 署名と出所 | IANA の `.asc` の検証の結果と、元のファイルのハッシュ |
+| 署名と出所 | IANA の `.asc` の検証結果と、元のファイルのハッシュ |
 | 差分の報告 | PR ごとに CI が作る：今日から 10 年の遷移が変わったゾーンと区間、影響する予定オブジェクトの数の見積もり（`tenant_tz_usage` から） |
 
 - Web のクライアントへは、ゾーンごとのファイルを `https://calendar.<brand>.<domain>/tzdata/<version>/<tzid>.bin` で配る（S3。[stores.md](stores.md) の 2 節）。イメージには `active` とその前後のバージョンを入れる（[ADR-0049](../../decisions/0049-tzdata-rollout-and-schema-change-ordering.md)）。
@@ -120,9 +120,9 @@ IANA の tzdb を zic で遷移の表にしたもの（[time-zones-and-holidays.
 
 | 部分 | 形 |
 | --- | --- |
-| 規則の表 | 祝日の名前、種類（固定の日、第 N 月曜、春分・秋分）、適用の期間、根拠（法の条と改正） |
+| 規則表 | 祝日の名前、種類（固定の日、第 N 月曜、春分・秋分）、適用の期間、根拠（法の条と改正） |
 | 春分・秋分の表 | 年 → 日（暦要項。出ていない年は計算の値と印） |
-| 例外の表 | 特別の法律による移動・追加（根拠つき） |
+| 例外の表 | 特別の法律による移動・追加（根拠付き） |
 | 元号の表 | 元号、始まりの日（和暦の表示） |
 
 - 祝日の予定の UID は `jp-holiday-YYYYMMDD@<brand>.<domain>`、`transparency = transparent`。範囲は 1955 年から今年＋2 年。

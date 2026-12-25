@@ -1,9 +1,9 @@
 # Data model: ナレッジと自己解決の計測
 
-[data-model.md](../data-model.md) の一部。ナレッジベース・カテゴリ・記事とバージョン・評価と旗・ポータルの事象・自己解決の日次の集計を定義する。見直しのタスク（`kb_feedback_task`）は `task` のクラス（[records-and-audit.md](records-and-audit.md) の 2.2 節）。振る舞い（バージョンの状態 DT-KB-001、公開の流れ、自己解決の数え方 DT-KB-003）は [knowledge.md](../knowledge.md) を正とする。
+[data-model.md](../data-model.md) の一部。ナレッジベース・カテゴリ・記事とバージョン・評価とフラグ・ポータルのイベント・自己解決の日次集計を定義する。見直しのタスク（`kb_feedback_task`）は `task` のクラス（[records-and-audit.md](records-and-audit.md) の 2.2 節）。振る舞い（バージョンの状態 DT-KB-001、公開の流れ、自己解決の数え方 DT-KB-003）は [knowledge.md](../knowledge.md) を正とする。
 
 - **1 つの記事に、公開中のバージョンは高々 1 つ、編集中のバージョンも高々 1 つ**（部分一意索引。[ADR-0031](../../decisions/0031-knowledge-articles-versions-and-publishing.md)）。
-- **自己解決の事象に利用者の ID と検索の語を入れない**（[ADR-0032](../../decisions/0032-knowledge-feedback-and-deflection.md)）。
+- **自己解決のイベントに利用者の ID と検索語を入れない**（[ADR-0032](../../decisions/0032-knowledge-feedback-and-deflection.md)）。
 
 ## 1. ER 図
 
@@ -99,7 +99,7 @@ erDiagram
 
 ### 2.1 `kb_base`・`kb_category`
 
-定義元：[knowledge.md](../knowledge.md) の 3.1・6 節。既知のエラーのナレッジベースはテナントの作成の時にテナントの行として作る（`publish_policy = approval`、持ち主は `problem_manager` のグループ）。
+定義元：[knowledge.md](../knowledge.md) の 3.1・6 節。既知のエラーのナレッジベースはテナントの作成時にテナントの行として作る（`publish_policy = approval`、持ち主は `problem_manager` のグループ）。
 
 | 表 | 列 |
 | --- | --- |
@@ -136,7 +136,7 @@ erDiagram
 | レコードの共通の列 | | | | |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, number)`。FK `(tenant_id, kb_base_id)` → `kb_base`、`category_id` → `kb_category`、`audience_id` → `audience`、`source_task_id` → `task`、`published_version_id`・`draft_version_id` → `kb_article_version`（遅延制約）。
-- 索引：`(tenant_id, kb_base_id, category_id) WHERE state = 'published'` — ポータルのナレッジの一覧。`(tenant_id, next_review_at) WHERE state = 'published'` — 日次の見直しのジョブ。`(tenant_id, source_task_id) WHERE source_task_id IS NOT NULL` — 問題の変化の知らせ。
+- 索引：`(tenant_id, kb_base_id, category_id) WHERE state = 'published'` — ポータルのナレッジの一覧。`(tenant_id, next_review_at) WHERE state = 'published'` — 日次の見直しのジョブ。`(tenant_id, source_task_id) WHERE source_task_id IS NOT NULL` — 問題の変化の通知。
 - CHECK：`(state = 'published') = (published_version_id IS NOT NULL)`。
 - 保持：テナント（監査の対象）。S1 の量：全体で約 10 万行。
 
@@ -155,7 +155,7 @@ erDiagram
 | `body` | `text` | NOT NULL | — | 制限付きの Markdown。256 KB まで |
 | `keywords` | `text[]` | NOT NULL | `'{}'` | |
 | `language` | `text` | NOT NULL | `'ja'` | `ja`・`en` |
-| `content_hash` | `bytea` | NULL | — | `submit` で固定。承認の依頼の時と公開の時で比べる |
+| `content_hash` | `bytea` | NULL | — | `submit` で固定。承認の依頼時と公開時で比べる |
 | `checked_out_by`・`checked_out_at` | | NULL | — | 編集中の人 |
 | `submitted_at`・`published_at`・`published_by`・`retired_at` | | NULL | — | |
 | `approval_set_id` | `uuid` | NULL | — | 公開・廃止の承認 |
@@ -167,7 +167,7 @@ erDiagram
 - CHECK：`octet_length(body) <= 262144`、`state NOT IN ('review','published') OR content_hash IS NOT NULL`。`review`・`published` の本文・題名は更新のトリガーで変えさせない。
 - 保持：監査と同じ 7 年（記事が残る間は残す）。S1 の量：全体で約 30 万行、1 バージョン 平均 8 KB。
 
-## 3. 評価・旗
+## 3. 評価・フラグ
 
 ### 3.1 `kb_rating`
 
@@ -178,7 +178,7 @@ erDiagram
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `version_id` | `uuid` | NOT NULL | — | |
 | `user_id` | `uuid` | NOT NULL | — | |
-| `article_id` | `uuid` | NOT NULL | — | バージョンから写す（記事の合計の更新のため） |
+| `article_id` | `uuid` | NOT NULL | — | バージョンからコピーする（記事の合計の更新のため） |
 | `helpful` | `boolean` | NULL | — | |
 | `stars` | `smallint` | NULL | — | 1〜5 |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -190,7 +190,7 @@ erDiagram
 
 ### 3.2 `kb_flag`
 
-旗（理由が必須。1 件でタスクにする）。同じ利用者の同じバージョンへの旗は 1 日 1 件まで。定義元：同じ文書の 7.1 節。
+フラグ（理由が必須。1 件でタスクにする）。同じ利用者の同じバージョンへのフラグは 1 日 1 件まで。定義元：同じ文書の 7.1 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -201,7 +201,7 @@ erDiagram
 | `reason` | `text` | NOT NULL | — | `outdated`・`incorrect`・`unclear`・`broken_link`・`other` |
 | `comment` | `text` | NOT NULL | — | 2,000 文字まで |
 | `flagged_on` | `date` | NOT NULL | — | テナントのタイムゾーンの日（1 日 1 件の一意のため） |
-| `task_id` | `uuid` | NULL | — | 作った（または足した）`kb_feedback_task` |
+| `task_id` | `uuid` | NULL | — | 作った（または追加した）`kb_feedback_task` |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, version_id, user_id, flagged_on)`。FK → `kb_article_version`・`user`・`task`。
@@ -212,27 +212,27 @@ erDiagram
 
 ### 4.1 `portal_event`
 
-ポータルの事象（仮名のセッション）。画面から一括で送り、`(session_id, seq)` で重複を捨てる。定義元：同じ文書の 7.3 節。
+ポータルのイベント（仮名のセッション）。画面から一括で送り、`(session_id, seq)` で重複を捨てる。定義元：同じ文書の 7.3 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
-| `day` | `date` | NOT NULL | — | パーティションのキー。セッションの開始の日（UTC）で、同じセッションの事象は同じ日に入る |
+| `day` | `date` | NOT NULL | — | パーティションキー。セッションの開始日（UTC）で、同じセッションのイベントは同じ日に入る |
 | `session_id` | `uuid` | NOT NULL | — | ポータルのセッションごとの乱数。利用者の ID ではない |
 | `seq` | `integer` | NOT NULL | — | |
 | `kind` | `text` | NOT NULL | — | `portal.search`・`kb.suggested`・`kb.viewed`・`kb.resolved`・`form.started`・`form.submitted` |
 | `item_id` | `uuid` | NULL | — | カタログの品目 |
 | `article_id` | `uuid` | NULL | — | |
-| `data` | `jsonb` | NOT NULL | `'{}'` | 事象ごとの小さな値（検索の語の長さと件数、候補の記事の ID の一覧、どこから、作ったレコードの ID）。語そのものは入れない |
+| `data` | `jsonb` | NOT NULL | `'{}'` | イベントごとの小さな値（検索語の長さと件数、候補の記事の ID の一覧、どこから、作ったレコードの ID）。語そのものは入れない |
 | `at` | `timestamptz` | NOT NULL | — | |
 
 - キー：PK `(tenant_id, day, session_id, seq)`。
-- 索引：`(tenant_id, day, kind)` — 日次の判定のジョブ（`form.started` の機会を起点にセッションの事象を集める）。
+- 索引：`(tenant_id, day, kind)` — 日次判定のジョブ（`form.started` の機会を起点にセッションのイベントを集める）。
 - パーティション：`day` の日。保持：90 日（`DROP`）。S1 の量：1 日 約 20 万行。
 
 ### 4.2 `deflection_daily`
 
-品目・記事・日ごとの自己解決の判定の集計（DT-KB-003）。日次のジョブが前日までの機会を判定して書く。定義元：同じ文書の 7.4 節。
+品目・記事・日ごとの自己解決の判定の集計（DT-KB-003）。日次ジョブが前日までの機会を判定して書く。定義元：同じ文書の 7.4 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -243,5 +243,5 @@ erDiagram
 | `opportunities` | `integer` | NOT NULL | — | |
 | `explicit`・`implied`・`submitted`・`abandoned` | `integer` | NOT NULL | `0` | |
 
-- キー：PK `(tenant_id, day, item_id, article_id)`（日次のジョブは同じキーを上書きする。冪等）。
+- キー：PK `(tenant_id, day, item_id, article_id)`（日次ジョブは同じキーを上書きする。冪等）。
 - 保持：テナント（個人を含まない集計）。S1 の量：1 日 数万行。

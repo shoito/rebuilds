@@ -1,6 +1,6 @@
 # Data model: 組織・利用者・認証
 
-組織、機能の組とライセンス、利用者、ログイン（Better Auth の `identity` のスキーマ）、SSO の MFA の確かめ、OAuth、組織の解決。振る舞いは [orgs-users-and-auth.md](../orgs-users-and-auth.md)、決定は [ADR-0043](../../decisions/0043-orgs-editions-licenses-and-users.md)・[ADR-0044](../../decisions/0044-authentication-better-auth-sso-and-mfa.md)・[ADR-0045](../../decisions/0045-system-permissions-and-delegation.md) にある。規約は [data-model.md](../data-model.md) の 3 節。
+組織、機能の組とライセンス、利用者、ログイン（Better Auth の `identity` のスキーマ）、SSO の MFA の確認、OAuth、組織の解決。振る舞いは [orgs-users-and-auth.md](../orgs-users-and-auth.md)、決定は [ADR-0043](../../decisions/0043-orgs-editions-licenses-and-users.md)・[ADR-0044](../../decisions/0044-authentication-better-auth-sso-and-mfa.md)・[ADR-0045](../../decisions/0045-system-permissions-and-delegation.md) にある。規約は [data-model.md](../data-model.md) の 3 節。
 
 ## 1. ER 図
 
@@ -140,12 +140,12 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `org_id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `name` | `text` | NOT NULL | — | 組織の表示の名前 |
+| `name` | `text` | NOT NULL | — | 組織の表示名 |
 | `kind` | `text` | NOT NULL | — | `production`・`sandbox`・`trial`・`developer` |
 | `edition` | `text` | NOT NULL | — | `starter`・`pro`・`enterprise`・`unlimited`・`developer`（4 節） |
 | `status` | `text` | NOT NULL | `'provisioning'` | `provisioning`・`active`・`deleting` |
 | `stops` | `jsonb` | NOT NULL | `'[]'` | 止める理由を 1 件ずつ（`effect` は `read_only`・`suspended`。[data-model.md](../data-model.md) の 3.12 節） |
-| `migrating` | `boolean` | NOT NULL | `false` | 組織の移動の書き込みの止めの間だけ真。移動の後、元のクラスタでは真のまま（503 `ORG_MIGRATING`。[ADR-0056](../../decisions/0056-org-migration-by-row-filtered-logical-replication.md)） |
+| `migrating` | `boolean` | NOT NULL | `false` | 組織の移動の書き込みの停止の間だけ真。移動後、元のクラスタでは真のまま（503 `ORG_MIGRATING`。[ADR-0056](../../decisions/0056-org-migration-by-row-filtered-logical-replication.md)） |
 | `shard_no` | `smallint` | NOT NULL | — | 作成時に決め、変えない（[ADR-0010](../../decisions/0010-record-tables-partitioning-and-pivots.md)） |
 | `region` | `text` | NOT NULL | `'ap-northeast-1'` | |
 | `my_domain` | `text` | NOT NULL | — | `<org>.my.<brand>.<domain>` の `<org>`（3〜40 文字）。Sandbox は `<org>--<sandbox>` |
@@ -156,7 +156,7 @@ erDiagram
 | `copied_at`・`refresh_available_at` | `timestamptz` | NULL | — | Sandbox の複製の時刻、次に再作成できる時刻 |
 | `locale`・`timezone`・`currency` | `text` | NOT NULL | `'ja_JP'`・`'Asia/Tokyo'`・`'JPY'` | |
 | `fiscal_year_start_month` | `smallint` | NOT NULL | `4` | 1〜12 |
-| `metadata_version` | `bigint` | NOT NULL | `1` | 今のメタデータのバージョン（[ADR-0003](../../decisions/0003-metadata-driven-runtime.md)） |
+| `metadata_version` | `bigint` | NOT NULL | `1` | 現在のメタデータのバージョン（[ADR-0003](../../decisions/0003-metadata-driven-runtime.md)） |
 | `trial_ends_at` | `timestamptz` | NULL | — | 試用の終わり |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `deletion_requested_at`・`purge_after` | `timestamptz` | NULL | — | 削除の申し込みと、消去を始める時刻（30 日の猶予） |
@@ -190,13 +190,13 @@ erDiagram
 | `org_id` | `uuid` | NOT NULL | — | |
 | `license` | `text` | NOT NULL | — | `full`・`platform`・`integration` |
 | `purchased` | `integer` | NOT NULL | — | 契約の数 |
-| `used` | `integer` | NOT NULL | `0` | 有効な利用者の数。利用者の有効化・無効化と同じトランザクションで直す |
+| `used` | `integer` | NOT NULL | `0` | 有効な利用者数。利用者の有効化・無効化と同じトランザクションで直す |
 
 - キー：PK `(org_id, license)`。CHECK：`used BETWEEN 0 AND purchased`（超える作成・有効化は `LICENSE_LIMIT_EXCEEDED`）。RLS。
 
 ### 2.4 `org_auth_settings`
 
-組織の認証の設定。定義元：6.3〜6.5 節。
+組織の認証設定。定義元：6.3〜6.5 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -220,11 +220,11 @@ erDiagram
 | `org_id` | `uuid` | NOT NULL | — | |
 | `user_id` | `uuid` | NOT NULL | `uuidv7()` | 利用者の `user` のグループの ID と同じ |
 | `auth_subject_id` | `uuid` | NOT NULL | — | → `identity.auth_users.id` |
-| `username` | `text` | NOT NULL | — | メールの形。全ての組織で一意（`identity.auth_users.username` の一意で守る） |
+| `username` | `text` | NOT NULL | — | メールの形。すべての組織で一意（`identity.auth_users.username` の一意で守る） |
 | `email` | `text` | NOT NULL | — | PII。組織をまたいで同じでもよい |
 | `email_verified_at` | `timestamptz` | NULL | — | |
 | `last_name`・`first_name`・`last_name_kana`・`first_name_kana` | `text` | NULL | — | PII。`last_name` は NOT NULL |
-| `phone` | `text` | NULL | — | PII（2026-09-28 に足した。匿名化の対象） |
+| `phone` | `text` | NULL | — | PII（匿名化の対象） |
 | `profile_id` | `uuid` | NOT NULL | — | → `profiles` |
 | `role_id` | `uuid` | NULL | — | → `roles`。空なら階層の外 |
 | `manager_id` | `uuid` | NULL | — | → `users`。承認の `manager_of_submitter` |
@@ -239,40 +239,40 @@ erDiagram
 | `deactivated_at`・`anonymized_at` | `timestamptz` | NULL | — | 匿名化で氏名・カナ・メール・電話を置き換える |
 
 - キー：PK `(org_id, user_id)`。UK `(org_id, auth_subject_id)`、`(org_id, username)`、`(org_id, federation_id) WHERE federation_id IS NOT NULL`。FK `(org_id, profile_id)` → `profiles`、`(org_id, role_id)` → `roles`、`(org_id, manager_id)` → `users`。
-- 索引：`(org_id, role_id) WHERE status = 'active'` — ロールの利用者（閉包の作成）。`(org_id, manager_id)` — 部下の一覧。`(org_id, lower(email))` — 組織のドメインのメールでのログイン（組織の中で一意の時だけ使う）。
-- CHECK：`status IN (...)`、`license IN (...)`、`NOT is_integration OR license = 'integration'`。`sso_bypass` の数（2 まで）とハードウェアのキーの数はトリガーで確かめる。
+- 索引：`(org_id, role_id) WHERE status = 'active'` — ロールの利用者（閉包の作成）。`(org_id, manager_id)` — 部下の一覧。`(org_id, lower(email))` — 組織のドメインのメールでのログイン（組織内で一意の時だけ使う）。
+- CHECK：`status IN (...)`、`license IN (...)`、`NOT is_integration OR license = 'integration'`。`sso_bypass` の数（2 まで）とハードウェアのキーの数はトリガーで確認する。
 - RLS。保持：消さない。匿名化は法務の L1。
 - S1 の量：約 5 万行（最大の組織 5,000 人）。
 
 ### 2.6 `identity.auth_users`・`auth_accounts`・`auth_sessions`・`passkeys`・`two_factors`・`sso_providers`
 
-Better Auth の表（[ADR-0044](../../decisions/0044-authentication-better-auth-sso-and-mfa.md)）。列の形は Better Auth のバージョンに従い、ここには本システムが頼る列と、足した列（`org_id` と下の太字）だけを書く。全ての行が `org_id` を持つ。RLS の外で、`identity_service` だけが読み書きする。
+Better Auth の表（[ADR-0044](../../decisions/0044-authentication-better-auth-sso-and-mfa.md)）。列の形は Better Auth のバージョンに従い、ここには本システムが頼る列と、追加した列（`org_id` と下の太字）だけを書く。すべての行が `org_id` を持つ。RLS の外で、`identity_service` だけが読み書きする。
 
 | 表 | 主な列 | キーと索引 |
 | --- | --- | --- |
-| `auth_users` | `id`、`org_id`、`username`、`email`、`email_verified`、`name`、`created_at`、`updated_at` | PK `id`。UK `username`（全ての組織で一意）。索引 `(org_id)` |
+| `auth_users` | `id`、`org_id`、`username`、`email`、`email_verified`、`name`、`created_at`、`updated_at` | PK `id`。UK `username`（すべての組織で一意）。索引 `(org_id)` |
 | `auth_accounts` | `id`、`org_id`、`user_id`、`provider_id`（`credential`・SSO の接続）、`account_id`、`password`（scrypt のハッシュ）、`created_at` | PK `id`。UK `(provider_id, account_id)`。索引 `(user_id)` |
 | `auth_sessions` | `id`、`org_id`、`user_id`、`token`（ハッシュ）、`expires_at`（無操作の期限）、**`absolute_expires_at`**（24 時間）、`ip_address`、`user_agent`、`created_at` | PK `id`。UK `token`。索引 `(user_id)`、`(expires_at)`（掃除） |
-| `passkeys` | `id`、`org_id`、`user_id`、`credential_id`、`public_key`、`counter`、`device_type`、`backed_up`、`transports`、`aaguid`、**`is_hardware_key`**（attestation で確かめた持ち運ぶ認証器）、`created_at` | PK `id`。UK `credential_id`。索引 `(user_id)` |
+| `passkeys` | `id`、`org_id`、`user_id`、`credential_id`、`public_key`、`counter`、`device_type`、`backed_up`、`transports`、`aaguid`、**`is_hardware_key`**（attestation で確認した持ち運ぶ認証器）、`created_at` | PK `id`。UK `credential_id`。索引 `(user_id)` |
 | `two_factors` | `id`、`org_id`、`user_id`、`secret`、`backup_codes`（Better Auth の暗号化） | PK `id`。UK `user_id` |
 | `sso_providers` | `id`、`org_id`、`provider_id`、`kind`（`saml`・`oidc`）、`issuer`、`domain`、`oidc_config`、`saml_config`（秘密鍵は組織の `secrets` の DEK） | PK `id`。UK `provider_id`。索引 `(org_id)` |
 
-- 保持：セッションは期限の後に消す。利用者の無効化・凍結で全てのセッションを消す。組織の消去で組織の行を消す。
+- 保持：セッションは期限の後に消す。利用者の無効化・凍結ですべてのセッションを消す。組織の消去で組織の行を消す。
 - S1 の量：`auth_users` 約 5 万、`auth_sessions` 約 10 万。
 
 ### 2.7 `sso_mfa_policies`
 
-SSO の接続ごとの MFA の確かめの設定（2026-09-28 に定めた表。Better Auth の表に独自の列を足さないため分けた）。定義元：6.4 節。
+SSO の接続ごとの MFA の確認の設定（2026-09-28 に定めた表。Better Auth の表に独自の列を追加しないため分けた）。定義元：6.4 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `org_id` | `uuid` | NOT NULL | — | |
 | `sso_provider_id` | `uuid` | NOT NULL | — | → `identity.sso_providers.id` |
-| `check_enabled` | `boolean` | NOT NULL | `true` | 無効でも特権を持つ利用者には当てる（DT-AUTH-001 の行 8） |
+| `check_enabled` | `boolean` | NOT NULL | `true` | 無効でも特権を持つ利用者には適用する（DT-AUTH-001 の行 8） |
 | `disabled_reason` | `text` | NULL | — | 無効にした時の理由（必須） |
 | `mfa_values` | `text[]` | NOT NULL | 既定の一覧 | OIDC の `amr`、SAML の `AuthnContextClassRef` で MFA とみなす値 |
 | `phishing_resistant_values` | `text[]` | NOT NULL | `'{hwk}'`（OIDC）・空（SAML） | フィッシングに強いとみなす値 |
-| `updated_by`・`updated_at` | `uuid`・`timestamptz` | NOT NULL | — | 監査（`auth`）と管理者への知らせ |
+| `updated_by`・`updated_at` | `uuid`・`timestamptz` | NOT NULL | — | 監査（`auth`）と管理者への通知 |
 
 - キー：PK `(org_id, sso_provider_id)`。CHECK：`check_enabled OR disabled_reason IS NOT NULL`。RLS（SSO の戻りは組織のホスト名で組織が決まってから読む）。
 
@@ -293,7 +293,7 @@ SSO の接続ごとの MFA の確かめの設定（2026-09-28 に定めた表。
 | `status` | `text` | NOT NULL | `'active'` | `active`・`revoked` |
 | `created_by`・`created_at`・`revoked_at` | | | | |
 
-- キー：PK `(org_id, client_id)`。FK `(org_id, run_as_user_id)` → `users`。RLS。Sandbox へ写さない。
+- キー：PK `(org_id, client_id)`。FK `(org_id, run_as_user_id)` → `users`。RLS。Sandbox へコピーしない。
 
 ### 2.9 `oauth_tokens`
 
@@ -309,13 +309,13 @@ SSO の接続ごとの MFA の確かめの設定（2026-09-28 に定めた表。
 | `scopes` | `text[]` | NOT NULL | — | |
 | `family_id` | `uuid` | NULL | — | 回転するリフレッシュトークンの系列。再利用を見つけたら系列ごと失効 |
 | `expires_at` | `timestamptz` | NOT NULL | — | アクセス 2 時間。リフレッシュは 90 日の無操作 |
-| `used_at` | `timestamptz` | NULL | — | リフレッシュトークンを最初に使い、次のトークンに入れ替えた時刻。再送を受け付ける 60 秒はここから数える（2026-12-25 に追加） |
-| `response_enc` | `bytea` | NULL | — | リフレッシュトークンの行だけ。このトークンと、同時に発行したアクセストークンを、1 つ前のリフレッシュトークンから導出した鍵で暗号化した値。鍵は保存しない。このトークンが使われたら消す（6.6 節。2026-12-25 に追加） |
+| `used_at` | `timestamptz` | NULL | — | リフレッシュトークンを最初に使い、次のトークンに入れ替えた時刻。再送を受け付ける 60 秒はここから数える |
+| `response_enc` | `bytea` | NULL | — | リフレッシュトークンの行だけ。このトークンと、同時に発行したアクセストークンを、1 つ前のリフレッシュトークンから導出した鍵で暗号化した値。鍵は保存しない。このトークンが使われたら消す（6.6 節） |
 | `last_used_at`・`revoked_at`・`created_at` | `timestamptz` | | | |
 
 - キー：PK `(org_id, token_hash)`。部分 UK `(org_id, family_id) WHERE kind = 'refresh' AND used_at IS NULL AND revoked_at IS NULL` — 系列で使えるリフレッシュトークンは 1 つ。FK `(org_id, client_id)` → `oauth_clients`、`(org_id, user_id)` → `users`。
 - CHECK：`used_at IS NULL OR response_enc IS NULL`。
-- 索引：`(org_id, user_id) WHERE revoked_at IS NULL` — 利用者の無効化での失効。`(org_id, family_id)`。`(org_id, expires_at)` — 掃除（`maintenance` の仕事）。
+- 索引：`(org_id, user_id) WHERE revoked_at IS NULL` — 利用者の無効化での失効。`(org_id, family_id)`。`(org_id, expires_at)` — 掃除（`maintenance` のジョブ）。
 - RLS。保持：期限か失効の 7 日後に消す。S1 の量：約 20 万行。
 
 ### 2.10 `token_routes`（`control`）
@@ -328,7 +328,7 @@ SSO の接続ごとの MFA の確かめの設定（2026-09-28 に定めた表。
 | `org_id` | `uuid` | NOT NULL | — | |
 | `expires_at` | `timestamptz` | NOT NULL | — | 掃除のため |
 
-- キー：PK `(token_hash_prefix, org_id)`（先頭が衝突しても候補の組織で本体を確かめる）。RLS の外。書くのは `identity_service`。
+- キー：PK `(token_hash_prefix, org_id)`（先頭が衝突しても候補の組織で本体を確認する）。RLS の外。書くのは `identity_service`。
 
 ### 2.11 `org_purge_log`（`control`）
 

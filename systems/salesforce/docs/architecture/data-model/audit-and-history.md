@@ -1,6 +1,6 @@
 # Data model: 監査と履歴
 
-設定の変更の監査（ハッシュの鎖）、ログインの履歴、項目の変更の履歴（`history` のクラスタ）。商談の履歴は [sales-objects.md](sales-objects.md)。振る舞いは [audit-and-field-history.md](../audit-and-field-history.md)、決定は [ADR-0046](../../decisions/0046-setup-audit-trail-and-login-history.md)・[ADR-0047](../../decisions/0047-field-history-tracking-and-retention.md) にある。規約は [data-model.md](../data-model.md) の 3 節。監査の外部の保管と錨は S3（[stores.md](stores.md) の 2 節）。
+設定変更の監査（ハッシュチェーン）、ログイン履歴、項目の変更履歴（`history` のクラスタ）。商談の履歴は [sales-objects.md](sales-objects.md)。振る舞いは [audit-and-field-history.md](../audit-and-field-history.md)、決定は [ADR-0046](../../decisions/0046-setup-audit-trail-and-login-history.md)・[ADR-0047](../../decisions/0047-field-history-tracking-and-retention.md) にある。規約は [data-model.md](../data-model.md) の 3 節。監査の外部の保管と錨は S3（[stores.md](stores.md) の 2 節）。
 
 ## 1. ER 図
 
@@ -87,19 +87,19 @@ erDiagram
     }
 ```
 
-- `field_history` は `history` のクラスタにある。`outbox` からの線は Relay の写し。
-- 監査の鎖：`hash = SHA-256(prev_hash ‖ 正規化した行)`。
+- `field_history` は `history` のクラスタにある。`outbox` からの線は Relay のコピー。
+- 監査ログのハッシュチェーン：`hash = SHA-256(prev_hash ‖ 正規化した行)`。
 
 ## 2. 監査
 
 ### 2.1 `audit_events`
 
-設定の変更と、通常の規則を越える操作の監査。追記だけ。変更と同じトランザクションで書く（保存の経路からのものは `audit_pending` を経る）。
+設定変更と、通常の規則を越える操作の監査。追記だけ。変更と同じトランザクションで書く（保存の経路からのものは `audit_pending` を経る）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `org_id` | `uuid` | NOT NULL | — | |
-| `seq` | `bigint` | NOT NULL | — | 組織の中の連番（1 から、欠番なし） |
+| `seq` | `bigint` | NOT NULL | — | 組織内の連番（1 から、欠番なし） |
 | `event_id` | `uuid` | NOT NULL | — | |
 | `at` | `timestamptz` | NOT NULL | — | |
 | `category` | `text` | NOT NULL | — | `metadata`・`permission`・`user`・`sharing`・`auth`・`integration`・`deploy`・`data_bulk`・`data_override`・`org`・`support` |
@@ -111,13 +111,13 @@ erDiagram
 | `ip` | `inet` | NULL | — | PII |
 | `target_kind`・`target_id`・`target_label` | `text`・`uuid`・`text` | NULL | — | |
 | `summary` | `text` | NOT NULL | — | 人が読む 1 行 |
-| `details` | `jsonb` | NOT NULL | `'{}'` | 種類ごとの Zod の許可リストで作る。秘密・レコードの値を入れない。メタデータは `details.version` で `md_versions` を指す |
+| `details` | `jsonb` | NOT NULL | `'{}'` | 種類ごとの Zod の許可リストで作る。シークレット・レコードの値を入れない。メタデータは `details.version` で `md_versions` を指す |
 | `prev_hash`・`hash` | `bytea` | NOT NULL | — | |
 
-- キー：PK `(org_id, seq, at)`。`PARTITION BY RANGE (at)`、月ごと。UK `(org_id, event_id, at)`。索引 `(org_id, at DESC)`、`(org_id, category, at DESC)`、`(org_id, actor_user_id, at DESC)` — Setup の画面と書き出しの絞り。
+- キー：PK `(org_id, seq, at)`。`PARTITION BY RANGE (at)`、月ごと。UK `(org_id, event_id, at)`。索引 `(org_id, at DESC)`、`(org_id, category, at DESC)`、`(org_id, actor_user_id, at DESC)` — Setup の画面と書き出しの絞り込み。
 - 権限：アプリのロールは `INSERT`・`SELECT` だけ。`DROP` は `maint` だけ。読みは `view_audit_trail`。
 - `seq` は `audit_heads` の行を `FOR UPDATE` で読んで採番する。
-- 保持：180 日（Aurora）。外部の保管（S3、Object Lock）は 1 年。Sandbox へは写さない。S1 の量：1.8 億行（180 日）。
+- 保持：180 日（Aurora）。外部の保管（S3、Object Lock）は 1 年。Sandbox へはコピーしない。S1 の量：1.8 億行（180 日）。
 
 ### 2.2 `audit_heads`
 
@@ -125,9 +125,9 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `org_id` | `uuid` | NOT NULL | — | |
 | `last_seq` | `bigint` | NOT NULL | `0` | |
-| `last_hash` | `bytea` | NOT NULL | — | 最初は組織ごとの固定の種 |
+| `last_hash` | `bytea` | NOT NULL | — | 最初は組織ごとの固定のシード |
 
-- キー：PK `(org_id)`。毎日 0 時（JST）に全ての組織の先頭を錨として S3 に書く。
+- キー：PK `(org_id)`。毎日 0 時（JST）にすべての組織の先頭を錨として S3 に書く。
 
 ### 2.3 `audit_pending`
 
@@ -156,11 +156,11 @@ erDiagram
 
 - キー：PK `(org_id, id)`。CHECK：`from_at < to_at`。
 
-## 3. ログインの履歴
+## 3. ログイン履歴
 
 ### 3.1 `login_events`
 
-画面のログインの全ての試みと、OAuth のトークンの発行。outbox（`login_event`）から Worker がまとめて書く。
+画面のログインのすべての試行と、OAuth のトークンの発行。outbox（`login_event`）から Worker がまとめて書く。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -183,21 +183,21 @@ erDiagram
 | `count` | `integer` | NOT NULL | `1` | 急増の時に 1 秒ごとにまとめた数 |
 
 - キー：PK `(org_id, at, id)`。`PARTITION BY RANGE (at)`、月ごと。索引 `(org_id, user_id, at DESC)` — 本人と管理者の画面。
-- 保持：180 日。Sandbox へは写さない。S1 の量：2,700 万行。
+- 保持：180 日。Sandbox へはコピーしない。S1 の量：2,700 万行。
 
-## 4. 項目の変更の履歴
+## 4. 項目の変更履歴
 
 ### 4.1 `field_history`（`history` のクラスタ）
 
-保存の手順 9 で同じトランザクションの outbox（`field_history`）に書き、Relay が写す。1 つのトランザクションの中の途中の値は残さず、最上位の最後の値と比べて 1 行にまとめる。
+保存の手順 9 で同じトランザクションの outbox（`field_history`）に書き、Relay がコピーする。1 つのトランザクション内の途中の値は残さず、最上位の最後の値と比べて 1 行にまとめる。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `org_id` | `uuid` | NOT NULL | — | |
 | `object_id` | `uuid` | NOT NULL | — | |
 | `record_id` | `uuid` | NOT NULL | — | |
-| `changed_at` | `timestamptz` | NOT NULL | — | 確定の時刻（outbox の本文から。写し直しても同じ値） |
-| `source_id` | `uuid` | NOT NULL | — | outbox の行の ID（2026-09-28 に足した。二重の写しを捨てる） |
+| `changed_at` | `timestamptz` | NOT NULL | — | 確定の時刻（outbox の本文から。コピーし直しても同じ値） |
+| `source_id` | `uuid` | NOT NULL | — | outbox の行の ID（二重のコピーを捨てる） |
 | `seq` | `integer` | NOT NULL | — | outbox の行の中の順 |
 | `field_no` | `smallint` | NULL | — | 作成・削除・戻すの行は空 |
 | `event` | `text` | NOT NULL | `'changed'` | `changed`・`created`・`deleted`・`restored` |
@@ -209,6 +209,6 @@ erDiagram
 
 - キー：PK `(org_id, record_id, changed_at, source_id, seq)`。`PARTITION BY RANGE (changed_at)`、月ごと（`shard_no` では分けない）。索引 `(org_id, object_id, changed_at)` — 履歴のレポート。
 - Relay は `INSERT ... ON CONFLICT DO NOTHING` で書く。
-- RLS。読みは主のクラスタでレコードの共有と FLS を判定してから `(org_id, record_id)` で引く。
-- 保持：18 か月（19 か月目の最初の日に分割を `DROP`）。レコードの消去・項目の値の消去で行を消す。組織の移動で写す。Sandbox へは写さない。
-- S1 の量：18 か月で 350 億行・約 3.5TB（1 行 100B）。1 つの月の分割が 500GB を超えたら論理シャードで分ける。
+- RLS。読みはプライマリクラスタでレコードの共有と FLS を判定してから `(org_id, record_id)` で引く。
+- 保持：18 か月（19 か月目の最初の日にパーティションを `DROP`）。レコードの消去・項目の値の消去で行を消す。組織の移動でコピーする。Sandbox へはコピーしない。
+- S1 の量：18 か月で 350 億行・約 3.5TB（1 行 100B）。1 つの月単位のパーティションが 500GB を超えたら論理シャードで分ける。

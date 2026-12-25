@@ -1,6 +1,6 @@
 # Data model: 検索とトレンド
 
-検索の索引は OpenSearch の写しで、正本は `posts`・`users`・`post_hashtags`（索引の形は [stores.md](stores.md) の 6 節）。トレンドの数は Valkey の写し（[stores.md](stores.md) の 1.2 節）。この文書は Aurora に置く 4 つの表を書く：索引の作業の進み、トレンドの結果の記録、基準の写し、T&S の除外。振る舞いは [search-and-trends.md](../search-and-trends.md)、決定は [ADR-0025](../../decisions/0025-search-engine-and-japanese-analysis.md)（エンジンと解析）、[ADR-0026](../../decisions/0026-search-index-layout-and-visibility.md)（索引の形と見える範囲）、[ADR-0027](../../decisions/0027-trends-burst-detection.md)（急上昇の検出）にある。規約は [data-model.md](../data-model.md) の 3 節。
+検索用索引は OpenSearch のキャッシュで、正本は `posts`・`users`・`post_hashtags`（索引の構造は [stores.md](stores.md) の 6 節）。トレンドの数は Valkey のキャッシュ（[stores.md](stores.md) の 1.2 節）。この文書は Aurora に置く 4 つの表を書く：索引の作業の進捗、トレンドの結果の記録、基準のコピー、T&S の除外。振る舞いは [search-and-trends.md](../search-and-trends.md)、決定は [ADR-0025](../../decisions/0025-search-engine-and-japanese-analysis.md)（エンジンと解析）、[ADR-0026](../../decisions/0026-search-index-layout-and-visibility.md)（索引の構造と見える範囲）、[ADR-0027](../../decisions/0027-trends-burst-detection.md)（急上昇の検出）にある。規約は [data-model.md](../data-model.md) の 3 節。
 
 ## 1. ER 図
 
@@ -53,7 +53,7 @@ erDiagram
 
 ### 2.1 `search_reindex_jobs`
 
-作者の状態の更新（`update_by_query`）と、索引の作り直し・埋め直しの進み（[search-and-trends.md](../search-and-trends.md) の 7.3・7.5 節）。運用の表。
+作者の状態更新（`update_by_query`）と、索引の作り直し・埋め直しの進捗（[search-and-trends.md](../search-and-trends.md) の 7.3・7.5 節）。運用の表。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -92,7 +92,7 @@ erDiagram
 
 ### 2.3 `trend_baselines`
 
-基準（指数移動平均）の毎時の写し。Valkey の `tb:{region}` を失ったときの戻し（[search-and-trends.md](../search-and-trends.md) の 9.7 節）。
+基準（指数移動平均）の毎時のキャッシュ。Valkey の `tb:{region}` を失ったときの復元（[search-and-trends.md](../search-and-trends.md) の 9.7 節）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -103,7 +103,7 @@ erDiagram
 
 - キー：PK `(region, term)`。
 - 索引：`(updated_at)` — 7 日更新のない語を消す。
-- 書き込み：毎時、`INSERT ... ON CONFLICT DO UPDATE` で写す。
+- 書き込み：毎時、`INSERT ... ON CONFLICT DO UPDATE` でコピーする。
 - S1 の量：数百万行。
 
 ### 2.4 `trend_overrides`

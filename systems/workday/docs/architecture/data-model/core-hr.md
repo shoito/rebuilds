@@ -1,13 +1,13 @@
 # Data model: Core HR
 
-人・雇用・職務の割り当て、個人の情報、報酬、退職、組織（監督組織・会社・コストセンター・事業所）、階層の閉包、ポジション、職務、等級、組織のロール。振る舞いは [core-hr.md](../core-hr.md)、決定は [ADR-0010](../../decisions/0010-person-employment-job-assignment-model.md)〜[ADR-0012](../../decisions/0012-worker-lifecycle-events-and-legal-checks.md)。facet の 3 つの表の共通の列は [temporal.md](temporal.md) の 2 節、規約は [data-model.md](../data-model.md) の 3 節。
+人・雇用・職務の割り当て、個人情報、報酬、退職、組織（監督組織・会社・コストセンター・事業所）、階層の閉包、ポジション、職務、等級、組織のロール。振る舞いは [core-hr.md](../core-hr.md)、決定は [ADR-0010](../../decisions/0010-person-employment-job-assignment-model.md)〜[ADR-0012](../../decisions/0012-worker-lifecycle-events-and-legal-checks.md)。facet の 3 つの表の共通の列は [temporal.md](temporal.md) の 2 節、規約は [data-model.md](../data-model.md) の 3 節。
 
-- facet の節は **値の列** だけを書く。現在の表とバージョンの表に型のある列として写すもの（外部キー・検索）には「写す」と書く。それ以外はバージョンの `state` と差分の `delta` の中だけにある。
-- 保存（主体のデータの種類）：人・雇用・職務の表と facet は「労働者名簿」（退職の日から、既定 5 年）。退職者のどの規則にも当たらない facet（緊急連絡先など）も、最長の規則が終わるまで（[audit-and-retention.md](../audit-and-retention.md) の 5.2 節）。組織・ポジション・職務・等級はテナントの契約の間。
+- facet の節は **値の列** だけを書く。現在の表とバージョンの表に型のある列としてコピーするもの（外部キー・検索）には「コピーする」と書く。それ以外はバージョンの `state` と差分の `delta` の中だけにある。
+- 保存（主体のデータの種類）：人・雇用・職務の表と facet は「労働者名簿」（退職日から既定 5 年）。退職者のどの規則にも当たらない facet（緊急連絡先など）も、最長の規則が終わるまで（[audit-and-retention.md](../audit-and-retention.md) の 5.2 節）。組織・ポジション・職務・等級はテナントの契約の間。
 
 ## 1. ER 図
 
-### 1.1 人と個人の情報
+### 1.1 人と個人情報
 
 ```mermaid
 erDiagram
@@ -301,7 +301,7 @@ erDiagram
 
 - キー：PK `(tenant_id, id)`。FK `(tenant_id, created_by_case_id)` → `bp_cases`。
 - 運用：RLS。保存は労働者名簿（最後の雇用の退職から）。行の削除は `retention_purger` が、facet と雇用を消した後に行う。
-- S1 の量：約 120 万行（在籍 100 万人と、保存の期間の中の退職者）。
+- S1 の量：約 120 万行（在籍 100 万人と、保存期間内の退職者）。
 
 ### 2.2 `employments`
 
@@ -320,8 +320,8 @@ erDiagram
 
 - キー：PK `(tenant_id, id)`。FK `(tenant_id, worker_id)` → `workers`、`(tenant_id, company_id)` → `organizations`、`(tenant_id, created_by_case_id)` → `bp_cases`。
 - 排他：`EXCLUDE USING gist (tenant_id WITH =, employee_number WITH =, worker_id WITH <>)` — 1 つの社員番号は 1 人だけを指す（再雇用の同じ番号は許す）。
-- 索引：`(tenant_id, worker_id)` — 人の雇用の一覧。`(tenant_id, employee_number)` — 社員番号での検索、一括の取り込みの主体の解決、SSO の属性での結び。
-- CHECK：`kind IN ('employee','contingent')`。会社の種類はトリガーで確かめる。
+- 索引：`(tenant_id, worker_id)` — 人の雇用の一覧。`(tenant_id, employee_number)` — 社員番号での検索、一括取り込みの主体の解決、SSO の属性での紐付け。
+- CHECK：`kind IN ('employee','contingent')`。会社の種類はトリガーで確認する。
 - 同じ人・同じ会社の雇用の期間の重なりは、`employment_status` の期間で判定する（行ロックとアプリの検査。[data-model.md](../data-model.md) の 5 節）。
 - 運用：RLS。保存は労働者名簿。
 - S1 の量：約 130 万行。
@@ -398,14 +398,14 @@ erDiagram
 
 - キー：PK `(tenant_id, id)`。
 - 索引：`(tenant_id, kind)`。
-- CHECK：`kind IN (...)`。監督組織の木の根は 1 つ（`org_parent` の検査）。
+- CHECK：`kind IN (...)`。監督組織のツリーのルートは 1 つ（`org_parent` の検査）。
 - 上限：1 テナント 20,000（全種類。アプリ）。
 - 運用：RLS。保存はテナントの契約の間。
 - S1 の量：最大のテナントで 3,000。全体で 30 万行ほど。
 
 ### 2.7 `org_closure`
 
-監督組織（とコストセンター）の階層の、日付の範囲つきの閉包。派生の表。定義元：[core-hr.md](../core-hr.md) の 4.2 節、[ADR-0011](../../decisions/0011-effective-dated-org-hierarchy-closure.md)。
+監督組織（とコストセンター）の階層の、日付の範囲付きの閉包。派生の表。定義元：[core-hr.md](../core-hr.md) の 4.2 節、[ADR-0011](../../decisions/0011-effective-dated-org-hierarchy-closure.md)。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -416,7 +416,7 @@ erDiagram
 | `valid` | `daterange` | NOT NULL | — | |
 
 - キー：PK `(tenant_id, ancestor_id, descendant_id, valid WITHOUT OVERLAPS)`。
-- 索引：GiST `(tenant_id, descendant_id, valid)` — 権限の `scopeFilter`（対象の組織が根の下位か）とルーティング（上へたどる）。主キーの GiST は「根の下の全部」を引く。
+- 索引：GiST `(tenant_id, descendant_id, valid)` — 権限の `scopeFilter`（対象の組織がルートの下位か）とルーティング（上へたどる）。主キーの GiST は「ルートの下のすべて」を引く。
 - CHECK：`depth BETWEEN 0 AND 15`、`NOT isempty(valid)`。
 - 更新：`org_parent` の差分と同じトランザクションで、動いた部分木の影響の日から後を作り直す（`temporal_owner` の関数）。夜間に辺から作り直して突き合わせる（`rebuild_org_closure(tenant)`）。
 - 運用：RLS。保存は `organizations` と同じ。
@@ -465,7 +465,7 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, org_id, role)`。FK `(tenant_id, org_id)` → `organizations`。
-- 運用：RLS。保存はテナントの契約の間。権限の変更として監査する（`role_assignment_change`）。
+- 運用：RLS。保存はテナントの契約の間。権限変更として監査する（`role_assignment_change`）。
 
 ### 2.11 `leave_of_absence_types`
 
@@ -480,16 +480,16 @@ erDiagram
 | `pay_treatment` | `text` | NOT NULL | `'unpaid'` | `unpaid`・`partial`・`paid`（意味の判定は給与と社労士の確認） |
 | `si_exemption_candidate` | `boolean` | NOT NULL | `false` | 社会保険料の免除の候補を示すか |
 | `dismissal_protected` | `boolean` | NOT NULL | `false` | 解雇の制限の対象か（DT-HR-002 の #2） |
-| `counts_as_attendance` | `boolean` | NOT NULL | `false` | 年休の出勤率で出勤とみなすか。39 条 10 項の 4 種は `true` で外せない（トリガー） |
+| `counts_as_attendance` | `boolean` | NOT NULL | `false` | 年休の出勤率で出勤とみなすか。39 条 10 項の 4 種類は `true` で外せない（トリガー） |
 | `is_system` | `boolean` | NOT NULL | `false` | |
 | `active` | `boolean` | NOT NULL | `true` | 使わなくなった種類は `false`（行は消さない） |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, code)`。
-- 運用：RLS。変更は設定の画面（ドメインの `modify`）で、監査に残す。種類そのものが機微（`worker.employment.leave_type`）なのは、facet の中の割り当てで、この表ではない。
+- 運用：RLS。変更は設定画面（ドメインの `modify`）で、監査に残す。種類そのものが機微（`worker.employment.leave_type`）なのは、facet の中の割り当てで、この表ではない。
 
 ### 2.12 `termination_reasons`
 
-退職の理由の区分。テナントの設定。定義元：[core-hr.md](../core-hr.md) の 5.4 節。
+退職理由の区分。テナントの設定。定義元：[core-hr.md](../core-hr.md) の 5.4 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -509,18 +509,18 @@ erDiagram
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
-| `family_name`・`given_name` | `text` | NOT NULL | 漢字の氏名。P2。写す |
-| `family_name_kana`・`given_name_kana` | `text` | NOT NULL | カナ。P2。写す（検索） |
+| `family_name`・`given_name` | `text` | NOT NULL | 漢字の氏名。P2。コピーする |
+| `family_name_kana`・`given_name_kana` | `text` | NOT NULL | カナ。P2。コピーする（検索） |
 | `family_name_roman`・`given_name_roman` | `text` | NULL | P2 |
 | `former_family_name` | `text` | NULL | 旧姓。P2 |
 | `use_former_name` | `boolean` | NOT NULL | 旧姓の併記の希望 |
-| `display_name` | `text` | NOT NULL | 表示の名前（`worker.public`）。P1。写す |
-| `birth_date` | `date` | NOT NULL | P2。写す（年齢の判定）。訂正だけで変える |
+| `display_name` | `text` | NOT NULL | 表示名（`worker.public`）。P1。コピーする |
+| `birth_date` | `date` | NOT NULL | P2。コピーする（年齢の判定）。訂正だけで変える |
 | `sex` | `text` | NOT NULL | `female`・`male`・`unspecified`（賃金台帳・届出の区分）。P2 |
 | `nationality` | `text` | NULL | ISO 3166-1。P2 |
 | `disability_class` | `text` | NOT NULL | `none`・`general`・`special`（本人の障害者控除の区分だけ。病名は持たない。L10）。P2 |
 
-- 索引（現在の表）：GIN `pg_trgm` `(family_name_kana || given_name_kana)`、`(family_name || given_name)` — 人の検索と入社の重複の確認（DM-13）。`(tenant_id, birth_date)` — 重複の候補。
+- 索引（現在の表）：GIN `pg_trgm` `(family_name_kana || given_name_kana)`、`(family_name || given_name)` — 人の検索と入社の重複確認（DM-13）。`(tenant_id, birth_date)` — 重複の候補。
 - マイナンバーは持たない（`mn_links`。[vault.md](vault.md)）。
 
 ### 3.2 `worker_address`（主体：`worker_address_subjects`、gapped）
@@ -542,7 +542,7 @@ erDiagram
 | `personal_phone` | `text` | NULL | P2（`worker.contact`） |
 | `personal_email` | `text` | NULL | P2。通知の宛先に使わない（通知はログインのメール） |
 | `work_phone` | `text` | NULL | P1（`worker.public`） |
-| `work_email` | `text` | NULL | P1（`worker.public`）。写す（SSO の属性での結び） |
+| `work_email` | `text` | NULL | P1（`worker.public`）。コピーする（SSO の属性での紐付け） |
 
 ### 3.4 `worker_dependents`（主体：`dependents`、gapped）
 
@@ -554,11 +554,11 @@ erDiagram
 | `sex` | `text` | NULL | P2 |
 | `cohabiting` | `boolean` | NOT NULL | 同居。P2 |
 | `disability_class` | `text` | NOT NULL | `none`・`general`・`special`・`special_cohabiting`。P2 |
-| `tax_dependent_class` | `text` | NOT NULL | `none`・`spouse_withholding`・`general`・`specified`・`elderly`・`elderly_cohabiting`・`specified_relative`（令和 8 年分の特定親族を含む。判定の関数は DT-JP-002）。P2 |
+| `tax_dependent_class` | `text` | NOT NULL | `none`・`spouse_withholding`・`general`・`specified`・`elderly`・`elderly_cohabiting`・`specified_relative`（令和 8 年分の特定親族を含む。判定関数は DT-JP-002）。P2 |
 | `si_dependent` | `boolean` | NOT NULL | 健康保険の被扶養者。P2 |
 | `income_estimate` | `bigint` | NULL | 所得の見積額（円）。税の扶養の判定の入力。P2 |
 
-- `tax_dependent_class` の数え上げは `worker_tax_profile` の計算の入力（[payroll-jp.md](payroll-jp.md)）。この facet は申告の内容を持つだけ。
+- `tax_dependent_class` のカウントは `worker_tax_profile` の計算の入力（[payroll-jp.md](payroll-jp.md)）。この facet は申告の内容を持つだけ。
 
 ### 3.5 `worker_emergency_contacts`（主体：`emergency_contacts`、gapped）
 
@@ -574,9 +574,9 @@ erDiagram
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
-| `status` | `text` | NOT NULL | `active`・`on_leave`。写す |
-| `leave_of_absence_type_id` | `uuid` | NULL | `status = 'on_leave'` のとき必須。→ `leave_of_absence_types`。P2（`worker.employment.leave_type`）。写す |
-| `employment_class` | `text` | NOT NULL | `regular`・`contract`・`part_time`・`shokutaku`。写す |
+| `status` | `text` | NOT NULL | `active`・`on_leave`。コピーする |
+| `leave_of_absence_type_id` | `uuid` | NULL | `status = 'on_leave'` のとき必須。→ `leave_of_absence_types`。P2（`worker.employment.leave_type`）。コピーする |
+| `employment_class` | `text` | NOT NULL | `regular`・`contract`・`part_time`・`shokutaku`。コピーする |
 | `time_class` | `text` | NOT NULL | `full_time`・`part_time` |
 | `scheduled_minutes_per_day` | `int` | NOT NULL | 1 日の所定労働時間（分） |
 | `scheduled_minutes_per_week` | `int` | NOT NULL | 週の所定労働時間（分）。年休の比例付与の判定（DT-ABS-002） |
@@ -593,10 +593,10 @@ erDiagram
 | --- | --- | --- | --- |
 | `contract_start`・`contract_end` | `date` | NULL | 有期の契約の期間（含む）。`contingent` は `contract_end` 必須 |
 | `renewal_count` | `smallint` | NOT NULL | 更新の回数 |
-| `workplace_initial`・`workplace_change_scope` | `text` | NULL | 就業の場所と、その変更の範囲（令和 6 年 4 月からの明示の事項） |
+| `workplace_initial`・`workplace_change_scope` | `text` | NULL | 就業の場所と、その変更の範囲（令和 6 年 4 月からの明示的な事項） |
 | `duties_initial`・`duties_change_scope` | `text` | NULL | 業務と、その変更の範囲 |
 | `notice_delivered_on` | `date` | NULL | 労働条件の通知の交付の日 |
-| `notice_attachment_id` | `uuid` | NULL | → `attachments`（写し） |
+| `notice_attachment_id` | `uuid` | NULL | → `attachments`（コピー） |
 | `supplier_company_name` | `text` | NULL | 外部の人の提供元の会社 |
 | `contract_number` | `text` | NULL | 外部の人の契約の番号 |
 
@@ -604,7 +604,7 @@ erDiagram
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
-| `job_assignment_id` | `uuid` | NOT NULL | その日の主たる職務。写す。`PERIOD` の外部キー → `worker_job` |
+| `job_assignment_id` | `uuid` | NOT NULL | その日の主たる職務。コピーする。`PERIOD` の外部キー → `worker_job` |
 
 - 雇用ごとに毎日ちょうど 1 つ（PROP-HR-002）。給与の既定の組織・事業所・コストセンターはここから取る。
 
@@ -615,12 +615,12 @@ erDiagram
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `employment_id` | `uuid` | NOT NULL | coverage の親。現在の表の列 |
-| `position_id` | `uuid` | NOT NULL | 写す。`PERIOD` → `position_detail` |
-| `job_profile_id` | `uuid` | NOT NULL | 写す。`PERIOD` → `job_profile` |
-| `org_id` | `uuid` | NOT NULL | 監督組織。写す。`PERIOD` → `organization` |
-| `cost_center_id` | `uuid` | NULL | 写す。`PERIOD` → `organization` |
-| `location_id` | `uuid` | NOT NULL | 事業所。写す。`PERIOD` → `organization` |
-| `grade_id` | `uuid` | NULL | 写す。`PERIOD` → `grade_detail` |
+| `position_id` | `uuid` | NOT NULL | コピーする。`PERIOD` → `position_detail` |
+| `job_profile_id` | `uuid` | NOT NULL | コピーする。`PERIOD` → `job_profile` |
+| `org_id` | `uuid` | NOT NULL | 監督組織。コピーする。`PERIOD` → `organization` |
+| `cost_center_id` | `uuid` | NULL | コピーする。`PERIOD` → `organization` |
+| `location_id` | `uuid` | NOT NULL | 事業所。コピーする。`PERIOD` → `organization` |
+| `grade_id` | `uuid` | NULL | コピーする。`PERIOD` → `grade_detail` |
 | `job_level` | `text` | NULL | 職位（表示） |
 
 - 現在の表の索引：GiST `(tenant_id, org_id, valid)` — 組織の全員の一覧、権限の対象の組織。GiST `(tenant_id, position_id, valid)` — ポジションに 1 人（PROP-HR-004 の検査）。GiST `(tenant_id, location_id, valid)` — 事業所ごとの 36 協定・賃金台帳。
@@ -633,7 +633,7 @@ erDiagram
 | `pay_basis` | `text` | NOT NULL | `monthly`・`daily`・`hourly` |
 | `base_amount` | `bigint` | NOT NULL | 基本給（円。月額・日額・時間額）。P2 |
 | `allowances` | `jsonb` | NOT NULL | `[{"code": "family", "amount": 10000}]`。50 件まで。コードは `pay_items` の項目。P2 |
-| `grade_id` | `uuid` | NULL | 写す。`PERIOD` → `grade_detail` |
+| `grade_id` | `uuid` | NULL | コピーする。`PERIOD` → `grade_detail` |
 | `grade_step` | `smallint` | NULL | 号俸 |
 
 - CHECK：`base_amount >= 0`。兼務の手当は `allowances` の 1 つ（[core-hr.md](../core-hr.md) の 3.2 節）。
@@ -645,7 +645,7 @@ erDiagram
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `accounts` | `jsonb` | NOT NULL | 1〜3 件：`seq`、`bank_code`（4 桁）、`bank_name`、`branch_code`（3 桁）、`branch_name`、`account_type`（`1` 普通・`2` 当座・`4` 貯蓄）、`account_number_ct`（暗号文の base64）、`account_hmac`（base64）、`holder_kana`（全銀協の文字の検査済み）、`allocation`（`{"kind": "fixed", "amount": 50000}`・`{"kind": "percent", "rate": "0.3"}`・`{"kind": "remainder"}`）、`priority`。P2 |
-| `account_hmacs` | `bytea[]` | NOT NULL | 口座ごとの `account_hmac`。写す（重複の検知） |
+| `account_hmacs` | `bytea[]` | NOT NULL | 口座ごとの `account_hmac`。コピーする（重複の検知） |
 
 - 現在の表の索引：GIN `(account_hmacs)` — 新しい口座が別の従業員の口座と同じかの警告（THR-022）。
 - CHECK（Zod と現在の表のトリガー）：口座 1〜3、`remainder` はちょうど 1 つ、`percent` の合計 ≦ 1。
@@ -657,9 +657,9 @@ erDiagram
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
-| `kind` | `text` | NOT NULL | 主体の `kind` の写し（排他制約のため）。写す |
-| `code` | `text` | NOT NULL | 写す |
-| `name` | `text` | NOT NULL | 写す |
+| `kind` | `text` | NOT NULL | 主体の `kind` のコピー（排他制約のため）。コピーする |
+| `code` | `text` | NOT NULL | コピーする |
+| `name` | `text` | NOT NULL | コピーする |
 | `name_en` | `text` | NULL | |
 | `status` | `text` | NOT NULL | `active`・`inactive`（廃止は `end`。`inactive` は凍結） |
 | `staffing_model` | `text` | NULL | 監督組織だけ：`position`・`job`（[ADR-0010](../../decisions/0010-person-employment-job-assignment-model.md)） |
@@ -676,7 +676,7 @@ erDiagram
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
-| `parent_id` | `uuid` | NOT NULL | 写す。`PERIOD` → `organization` |
+| `parent_id` | `uuid` | NOT NULL | コピーする。`PERIOD` → `organization` |
 
 - 監督組織とコストセンターだけが持つ。会社と事業所は階層を持たない（アプリの検査）。
 - 循環（`ORG_CYCLE`）と深さ 15 は、閉包を引いて判定する。変更と `org_closure` の作り直しを同じトランザクションで行う。
@@ -685,11 +685,11 @@ erDiagram
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
-| `org_id` | `uuid` | NOT NULL | 所属の監督組織。写す。`PERIOD` → `organization`（coverage） |
-| `job_profile_id` | `uuid` | NOT NULL | 写す。`PERIOD` → `job_profile` |
-| `location_id` | `uuid` | NULL | 写す |
-| `cost_center_id` | `uuid` | NULL | 写す |
-| `status` | `text` | NOT NULL | `open`・`filled`・`frozen`・`closed`。写す |
+| `org_id` | `uuid` | NOT NULL | 所属の監督組織。コピーする。`PERIOD` → `organization`（coverage） |
+| `job_profile_id` | `uuid` | NOT NULL | コピーする。`PERIOD` → `job_profile` |
+| `location_id` | `uuid` | NULL | コピーする |
+| `cost_center_id` | `uuid` | NULL | コピーする |
+| `status` | `text` | NOT NULL | `open`・`filled`・`frozen`・`closed`。コピーする |
 | `title` | `text` | NULL | |
 
 - 現在の表の索引：GiST `(tenant_id, org_id, status, valid)` — 組織図の空きのポジションの数、入社・異動の候補。
@@ -698,7 +698,7 @@ erDiagram
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
-| `code` | `text` | NOT NULL | 写す |
+| `code` | `text` | NOT NULL | コピーする |
 | `name` | `text` | NOT NULL | |
 | `grade_min_id`・`grade_max_id` | `uuid` | NULL | 職務の等級の範囲 |
 | `managerial_candidate` | `boolean` | NOT NULL | 管理監督者に当たりうるかの印（判断は企業。L6） |
@@ -710,7 +710,7 @@ erDiagram
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
-| `code` | `text` | NOT NULL | 写す |
+| `code` | `text` | NOT NULL | コピーする |
 | `name` | `text` | NOT NULL | |
 | `rank` | `smallint` | NOT NULL | 並び（昇格・降格の判定） |
 | `steps` | `jsonb` | NOT NULL | 号俸の表 `[{"step": 1, "base_amount": 250000}]`。P0（表で、個人の額ではない） |
@@ -721,9 +721,9 @@ erDiagram
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
-| `position_ids` | `uuid[]` | NOT NULL | 割り当てたポジション（`manager` は 1 つ）。写す |
+| `position_ids` | `uuid[]` | NOT NULL | 割り当てたポジション（`manager` は 1 つ）。コピーする |
 | `include_subordinates` | `boolean` | NOT NULL | 権限の範囲に下位の組織を含むか |
 
 - 現在の表の索引：GIN `(position_ids)` — ポジションから持つロールを引く（権限の表の作り直し、ルーティング）。
 - CHECK：`role = 'manager'` なら要素 1 つ（主体の `role` を見るトリガー）。
-- 変更は権限の変更として、職務分掌の検査点 2 を通る（[security-model.md](../security-model.md) の 5.3 節）。
+- 変更は権限変更として、職務分掌の検査点 2 を通る（[security-model.md](../security-model.md) の 5.3 節）。

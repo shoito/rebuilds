@@ -1,10 +1,10 @@
 # Data model: 権限
 
-権限の方針のバージョン、セキュリティグループと所属、所属のバージョン、利用者ごとの権限の表、職務分掌の違反、代理のログイン、サポートの参照の許可。振る舞いは [security-model.md](../security-model.md) と [security.md](../security.md) の 7 節、決定は [ADR-0017](../../decisions/0017-authorization-evaluator.md)〜[ADR-0020](../../decisions/0020-sensitive-read-audit-and-access-explanations.md)、[ADR-0053](../../decisions/0053-operator-access-and-vault-break-glass.md)。規約は [data-model.md](../data-model.md) の 3 節。
+権限の方針のバージョン、セキュリティグループと所属、所属のバージョン、利用者ごとの権限の表、職務分掌の違反、代理ログイン、サポートの参照の許可。振る舞いは [security-model.md](../security-model.md) と [security.md](../security.md) の 7 節、決定は [ADR-0017](../../decisions/0017-authorization-evaluator.md)〜[ADR-0020](../../decisions/0020-sensitive-read-audit-and-access-explanations.md)、[ADR-0053](../../decisions/0053-operator-access-and-vault-break-glass.md)。規約は [data-model.md](../data-model.md) の 3 節。
 
 - ドメインと操作の一覧はシステムの定数（コード）で、表に持たない（[security-model.md](../security-model.md) の 3.1・3.2 節）。
 - 職務分掌の規則は、システムの規則（S1〜S8）がコードの定数、テナントの規則が `security_policy_versions.body.sod_rules`。表 `sod_rules` は持たない（[data-model.md](../data-model.md) の 6 節）。
-- 閲覧・拒否・代理の要求の記録は `audit_events`（[tenancy-and-audit.md](tenancy-and-audit.md)）。
+- 閲覧・拒否・代理のリクエストの記録は `audit_events`（[tenancy-and-audit.md](tenancy-and-audit.md)）。
 
 ## 1. ER 図
 
@@ -107,8 +107,8 @@ erDiagram
 | `status` | `text` | NOT NULL | `'draft'` | `draft`・`pending_activation`・`active`・`superseded`・`rejected` |
 | `body` | `jsonb` | NOT NULL | — | `grants`：`[{group_id, domain \| process_type, ops[]}]`、`sod_rules`：テナントの規則 `[{code, a, b, scope, strength}]`、`special`：`payroll.retro_override` などの特別の権限 |
 | `body_sha256` | `bytea` | NOT NULL | — | |
-| `based_on_version` | `int` | NULL | — | 戻しは前のバージョンの中身を写した新しいバージョン |
-| `diff_summary` | `jsonb` | NULL | — | 有効化の前に作る、前のバージョンとの差（権限を得る・失う人数。人の ID は持たない） |
+| `based_on_version` | `int` | NULL | — | ロールバックは前のバージョンの中身をコピーした新しいバージョン |
+| `diff_summary` | `jsonb` | NULL | — | 有効化前に作る、前のバージョンとの差（権限を得る・失う人数。人の ID は持たない） |
 | `created_by` | `uuid` | NOT NULL | — | 編集者（`security.config`） |
 | `activated_by` | `uuid` | NULL | — | 承認者（`security.activation`） |
 | `activated_at` | `timestamptz` | NULL | — | |
@@ -134,7 +134,7 @@ erDiagram
 | `kind` | `text` | NOT NULL | — | `user`・`role`・`job`・`org_membership`・`self`・`intersection` |
 | `code` | `text` | NOT NULL | — | `payroll_admins` など |
 | `name` | `text` | NOT NULL | — | |
-| `definition` | `jsonb` | NOT NULL | — | 種類ごと：`role` はロールの名前、`job` は職務・等級の条件、`org_membership` は根の組織と下位、`intersection` は構成のグループ（2〜4）、`user` は範囲（`all`・`orgs`） |
+| `definition` | `jsonb` | NOT NULL | — | 種類ごと：`role` はロールの名前、`job` は職務・等級の条件、`org_membership` はルートの組織と下位、`intersection` は構成のグループ（2〜4）、`user` は範囲（`all`・`orgs`） |
 | `is_system` | `boolean` | NOT NULL | `false` | `self` など |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | — | |
 | `retired_at` | `timestamptz` | NULL | — | 方針から外したグループ |
@@ -147,7 +147,7 @@ erDiagram
 
 ### 2.3 `security_group_members`
 
-`user` のグループの明示の所属（期間つきの行）。`role`・`job`・`org_membership` の所属は組織・職務の facet から判定のときに決まり、ここに持たない。定義元：[security-model.md](../security-model.md) の 4.4・7.2 節。
+`user` のグループの明示的な所属（期間付きの行）。`role`・`job`・`org_membership` の所属は組織・職務の facet から判定のときに決まり、ここに持たない。定義元：[security-model.md](../security-model.md) の 4.4・7.2 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -157,7 +157,7 @@ erDiagram
 | `worker_id` | `uuid` | NULL | — | 人。連携の利用者は `integration_user_id` |
 | `integration_user_id` | `uuid` | NULL | — | → `integration_users` |
 | `scope_kind` | `text` | NOT NULL | — | `all`・`orgs` |
-| `scope_roots` | `uuid[]` | NOT NULL | `'{}'` | 範囲の根の組織 |
+| `scope_roots` | `uuid[]` | NOT NULL | `'{}'` | 範囲のルートの組織 |
 | `include_sub` | `boolean` | NOT NULL | `true` | |
 | `valid` | `daterange` | NOT NULL | — | 所属の期間 |
 | `source_case_id` | `uuid` | NOT NULL | — | `security_group_membership_change` の案件 |
@@ -235,14 +235,14 @@ erDiagram
 
 ### 2.7 `proxy_sessions`
 
-代理のログイン。定義元：[security-model.md](../security-model.md) の 9 節。
+代理ログイン。定義元：[security-model.md](../security-model.md) の 9 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `actor_worker_id` | `uuid` | NOT NULL | — | 代理でログインした管理者 |
-| `target_worker_id` | `uuid` | NOT NULL | — | 見え方を確かめる相手 |
+| `target_worker_id` | `uuid` | NOT NULL | — | 見え方を確認する相手 |
 | `mode` | `text` | NOT NULL | — | `read_only`（本番）・`read_write`（sandbox） |
 | `reason` | `text` | NOT NULL | — | |
 | `started_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -251,8 +251,8 @@ erDiagram
 | `auth_session_id` | `uuid` | NOT NULL | — | → `auth_sessions`（テナントの外。DB の FK なし） |
 
 - キー：PK `(tenant_id, id)`。
-- CHECK：`actor_worker_id <> target_worker_id`、`mode IN (...)`。本番のテナントでは `mode = 'read_only'` と 30 分以内をトリガーで確かめる（`tenants.environment` を読む）。
-- 運用：RLS。代理の間の全要求は `audit_events` に `on_behalf_of` つきで残る。保存は監査ログ。
+- CHECK：`actor_worker_id <> target_worker_id`、`mode IN (...)`。本番のテナントでは `mode = 'read_only'` と 30 分以内をトリガーで確認する（`tenants.environment` を読む）。
+- 運用：RLS。代理の間の全要求は `audit_events` に `on_behalf_of` 付きで残る。保存は監査ログ。
 
 ### 2.8 `support_access_grants`
 
@@ -270,4 +270,4 @@ erDiagram
 
 - キー：PK `(tenant_id, id)`。
 - CHECK：`NOT (domains && ARRAY['worker.sensitive','my_number'])`、`expires_at > starts_at`。
-- 運用：RLS。運用者の参照は `platform_audit_events` に許可の ID つきで残る。保存は監査ログ。
+- 運用：RLS。運用者の参照は `platform_audit_events` に許可の ID 付きで残る。保存は監査ログ。

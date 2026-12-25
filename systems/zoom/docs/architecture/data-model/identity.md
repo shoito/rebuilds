@@ -155,10 +155,10 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `org_id` | `uuid` | NO | | 主キー |
-| `name` | `text` | NO | | 表示の名前。1〜100 文字 |
+| `name` | `text` | NO | | 表示名。1〜100 文字 |
 | `owner_user_id` | `uuid` | YES | | `owner` のユーザー。作成の同じトランザクションで設定する（作成の途中だけ NULL） |
 | `sso_mode` | `text` | NO | `'off'` | `off` / `optional` / `required` |
-| `domain_capture` | `text` | NO | `'off'` | `off` / `invite_only` / `auto`（確かめたドメインの新しい登録者を入れるか） |
+| `domain_capture` | `text` | NO | `'off'` | `off` / `invite_only` / `auto`（確認したドメインの新しい登録者を入れるか） |
 | `timezone` | `text` | NO | `'Asia/Tokyo'` | IANA の名前。利用の集計の日付に使う（[data-model.md](../data-model.md) の 11.2 節の 12） |
 | `contracted` | `boolean` | NO | `false` | 契約のある組織か。偽なら同時の会議 1 つ・1 会議 100 人・1 回 60 分（[security.md](../security.md) の 8.1 節） |
 | `status` | `text` | NO | `'active'` | `active` / `deleting`（削除の猶予中）。運営の停止は書かない（[safety.md](safety.md) の `operator_stops`） |
@@ -169,14 +169,14 @@ erDiagram
 - 主キー：`(org_id)`。
 - 外部キー：`(org_id, owner_user_id)` → `app.users`（`DEFERRABLE INITIALLY DEFERRED`。作成の順のため）。`global` から `app` への外部キーはこれだけの例外で、同じ組織の行を指す。
 - CHECK：`status = 'deleting'` と `deleted_at IS NOT NULL AND purge_after IS NOT NULL` は同値。
-- 索引：主キー、`(purge_after) WHERE status = 'deleting'`（削除のジョブ）。
-- 書く主体：API（`owner` の操作、管理の画面）。
+- 索引：主キー、`(purge_after) WHERE status = 'deleting'`（削除ジョブ）。
+- 書く主体：API（`owner` の操作、管理画面）。
 - 削除：論理削除。`purge_after` を過ぎたら、テナントの全表と S3 を消し、この行を消す。消したことは `platform_audit_events`。
 - S1 の規模：約 2 万行。
 
 ### org_domains
 
-組織が DNS の TXT で確かめたドメイン。SSO の振り分けと `domain_capture` に使う。
+組織が DNS の TXT で確認したドメイン。SSO の振り分けと `domain_capture` に使う。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -191,7 +191,7 @@ erDiagram
 - 主キー：`(domain_id)`。
 - 一意：`UNIQUE (domain) WHERE verified_at IS NOT NULL`（I-21）、`UNIQUE (org_id, domain)`。
 - 外部キー：`org_id` → `organizations`。
-- 索引：一意の索引（ログインの画面でメールのドメインから組織と IdP を引く）。
+- 索引：一意索引（ログイン画面でメールのドメインから組織と IdP を引く）。
 - 削除：その場で物理削除（`admin` が外す）。
 - S1 の規模：約 1 万行。
 
@@ -209,8 +209,8 @@ Better Auth の `user`。ログインの主体。`app.users` と同じ ID で 1 
 | `org_id` | `uuid` | NO | | 属する組織（1 つだけ）。組織を移るときに更新する |
 | `email` | `text` | YES | | 正規化した小文字。削除で NULL |
 | `email_verified` | `boolean` | NO | `false` | |
-| `name` | `text` | YES | | Better Auth が求める表示の名前。組織の中の表示は `users.display_name` |
-| `disabled_at` | `timestamptz` | YES | | `users.status` が `suspended`・`deleted` になったら同じトランザクションで設定する。ログインを拒否する。運営の停止はここへ写さず、`operator_stops` を見る |
+| `name` | `text` | YES | | Better Auth が求める表示名。組織内の表示は `users.display_name` |
+| `disabled_at` | `timestamptz` | YES | | `users.status` が `suspended`・`deleted` になったら同じトランザクションで設定する。ログインを拒否する。運営の停止はここへコピーせず、`operator_stops` を見る |
 | `deleted_at` | `timestamptz` | YES | | |
 | `created_at`、`updated_at` | `timestamptz` | NO | `now()` | |
 
@@ -238,7 +238,7 @@ Better Auth の `account`。外部の IdP（Google、Microsoft、組織の SSO�
 
 - 主キー：`(id)`。一意：`UNIQUE (provider_id, account_id)`。
 - 索引：`(user_id)`。
-- 既存のユーザーを SSO の身元に結び付けるのは、組織がメールのドメインを確かめている場合だけ（[accounts-and-admin.md](../accounts-and-admin.md) の 4.2 節）。
+- 既存のユーザーを SSO の身元に結び付けるのは、組織がメールのドメインを確認している場合だけ（[accounts-and-admin.md](../accounts-and-admin.md) の 4.2 節）。
 - 削除：ユーザーの削除で物理削除。`admin` が削除した人の `sso:` の行だけは、トークンを消して残す。次のログインで、同じ人だと分かるようにするためである（[accounts-and-admin.md](../accounts-and-admin.md) の 3.4 節）。
 - S1 の規模：約 60 万行。
 
@@ -259,7 +259,7 @@ Better Auth の `session`。アイドル 14 日、絶対 90 日。
 | `created_at`、`updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(id)`。一意：`UNIQUE (token_hash)`。
-- 索引：`(user_id)`（ユーザーのセッションの一覧と取り消し）、`(expires_at)`（期限切れの削除）。
+- 索引：`(user_id)`（ユーザーのセッション一覧と取り消し）、`(expires_at)`（期限切れの削除）。
 - 削除：期限切れを毎日物理削除。
 - S1 の規模：約 100 万行。
 
@@ -303,7 +303,7 @@ Better Auth の `verification`。メールの OTP（6 桁、10 分、5 回まで
 
 ### sso_providers
 
-`@better-auth/sso` の表。組織の IdP の接続の技術的な設定。組織の側の設定は `sso_connections`。
+`@better-auth/sso` の表。組織の IdP の接続の技術的な設定。組織側の設定は `sso_connections`。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -311,26 +311,26 @@ Better Auth の `verification`。メールの OTP（6 桁、10 分、5 回まで
 | `provider_id` | `text` | NO | | Better Auth の中の名前 |
 | `org_id` | `uuid` | NO | | 持ち主の組織（プラグインの `organizationId` に当たる） |
 | `issuer` | `text` | NO | | |
-| `domain` | `text` | NO | | 振り分けに使うドメイン。`org_domains` の確かめたドメインに限る（サービス関数で検査） |
-| `oidc_config` | `jsonb` | YES | | OIDC のエンドポイント、クライアントの ID。クライアントの秘密は Secrets Manager の参照だけ |
+| `domain` | `text` | NO | | 振り分けに使うドメイン。`org_domains` の確認したドメインに限る（サービス関数で検査） |
+| `oidc_config` | `jsonb` | YES | | OIDC のエンドポイント、クライアントの ID。クライアントシークレットは Secrets Manager の参照だけ |
 | `saml_config` | `jsonb` | YES | | IdP のメタデータ、証明書（公開） |
 | `created_at`、`updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(id)`。一意：`UNIQUE (provider_id)`。索引：`(org_id)`、`(domain)`。
 - CHECK：`oidc_config` と `saml_config` のどちらか 1 つだけが NULL でない。
-- 書く主体：`identity` のモジュール。`admin` の権限を `authorize` で確かめてから Better Auth の API を呼ぶ（ライブラリの権限の判定に頼らない）。
+- 書く主体：`identity` のモジュール。`admin` の権限を `authorize` で確認してから Better Auth の API を呼ぶ（ライブラリの権限判定に頼らない）。
 - S1 の規模：約 1,000 行。
 
 ## 4. ユーザーと招待
 
 ### users
 
-組織の中のユーザー。1 人は 1 つの組織だけに属する。ゲストはこの表に行を持たない。
+組織内のユーザー。1 人は 1 つの組織だけに属する。ゲストはこの表に行を持たない。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `org_id`、`user_id` | `uuid` | NO | | 主キー。`user_id` は `auth_users.id` と同じ |
-| `email` | `text` | YES | | `auth_users.email` の写し（管理の画面の一覧と検索）。同じトランザクションで更新する。削除で NULL |
+| `email` | `text` | YES | | `auth_users.email` のコピー（管理画面の一覧と検索）。同じトランザクションで更新する。削除で NULL |
 | `display_name` | `text` | NO | | 64 文字まで。削除で「削除されたユーザー」 |
 | `role` | `text` | NO | `'member'` | `owner` / `admin` / `member` |
 | `group_id` | `uuid` | YES | | S1 は 0 か 1 つのグループ |
@@ -344,15 +344,15 @@ Better Auth の `verification`。メールの OTP（6 桁、10 分、5 回まで
 - 一意：`UNIQUE (org_id, email) WHERE status <> 'deleted'`、`UNIQUE (org_id) WHERE role = 'owner' AND status <> 'deleted'`（I-20）。
 - 外部キー：`(org_id, group_id)` → `groups`。`user_id` → `global.auth_users.id`。
 - CHECK：`role IN (...)`、`status IN (...)`、`status = 'deleted'` と `deleted_at IS NOT NULL` は同値、`removed_email_hmac` があるのは `deleted` だけ。
-- 索引：主キー、`(org_id, lower(display_name))`（管理の画面の検索）、`(org_id, group_id)`（グループの設定の解決と一覧）、`(org_id, removed_email_hmac)`（NULL を除く。削除した人の引き当て）。
-- 書く主体：`identity` のモジュール（作成・移動）、API（管理の操作）。変更は `admin_audit_events`。
+- 索引：主キー、`(org_id, lower(display_name))`（管理画面の検索）、`(org_id, group_id)`（グループの設定の解決と一覧）、`(org_id, removed_email_hmac)`（NULL を除く。削除した人の引き当て）。
+- 書く主体：`identity` のモジュール（作成・移動）、API（管理操作）。変更は `admin_audit_events`。
 - 削除：論理削除。行を残して、`email` を NULL、`display_name` を置き換える。会議と録画は、指定した別のユーザーに移すか消す（[accounts-and-admin.md](../accounts-and-admin.md) の 8 節）。
 - 組織を移る（招待を受けて別の組織へ）：元の行を `deleted` にし、新しい組織に同じ `user_id` で行を作る。`auth_users.org_id` を更新する。元の組織の会議と録画は、元の組織の `owner` に移す。
 - S1 の規模：約 50 万行。
 
 ### groups
 
-組織の中のグループ。設定の階層の 1 段。
+組織内のグループ。設定の階層の 1 段。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -389,7 +389,7 @@ Better Auth の `verification`。メールの OTP（6 桁、10 分、5 回まで
 
 ### sso_connections
 
-組織の SSO の接続の、組織の側の設定。
+組織の SSO の接続の、組織側の設定。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -399,14 +399,14 @@ Better Auth の `verification`。メールの OTP（6 桁、10 分、5 回まで
 | `jit` | `boolean` | NO | `true` | IdP でログインした人が組織にいなければ `member` で作る |
 | `attribute_map` | `jsonb` | NO | `'{}'` | IdP の属性（`groups` など）→ 組織のグループ |
 | `bypass_user_ids` | `uuid[]` | NO | `'{}'` | `required` でも別の手段で入れる `admin`（2 人まで。`owner` は常に例外） |
-| `cert_expires_at` | `timestamptz` | YES | | SAML の証明書の期限。30・7・1 日前に知らせる |
+| `cert_expires_at` | `timestamptz` | YES | | SAML の証明書の期限。30・7・1 日前に通知する |
 | `status` | `text` | NO | `'active'` | `active` / `disabled` |
 | `created_at`、`updated_at` | `timestamptz` | NO | `now()` | |
 
 - 一意：`UNIQUE (sso_provider_id)`。
 - 外部キー：`sso_provider_id` → `global.sso_providers`。
 - CHECK：`cardinality(bypass_user_ids) <= 2`、`protocol IN (...)`。
-- 索引：`(cert_expires_at) WHERE protocol = 'saml' AND status = 'active'`（期限の通知のジョブ）。
+- 索引：`(cert_expires_at) WHERE protocol = 'saml' AND status = 'active'`（期限の通知ジョブ）。
 - S1 の規模：約 1,000 行。
 
 ## 5. 設定の階層
@@ -425,7 +425,7 @@ Better Auth の `verification`。メールの OTP（6 桁、10 分、5 回まで
 | `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(org_id, key)`。外部キー：`(org_id, updated_by)` → `users`。
-- 書く主体：API（`admin`）。変更は前と後の値を `admin_audit_events` に書く。保存の前に、解決の結果が「待合室もパスコードもない」にならないことを確かめる（I-3）。
+- 書く主体：API（`admin`）。変更は前と後の値を `admin_audit_events` に書く。保存前に、解決の結果が「待合室もパスコードもない」にならないことを確認する（I-3）。
 - S1 の規模：約 40 万行（1 組織 20 項目）。
 
 ### group_settings
@@ -454,4 +454,4 @@ Better Auth の `verification`。メールの OTP（6 桁、10 分、5 回まで
 - 書く主体：本人（鍵のない項目だけ）、`admin`。
 - S1 の規模：約 250 万行。
 
-- 解決：`resolveSettings(org, group, user, meeting)`（純粋な関数）が 3 表と `meetings.settings` を読む。開催の開始で `security: true` の項目を解決し直し、`meeting_instances.effective_settings` に写す（[meeting-runtime.md](meeting-runtime.md)）。
+- 解決：`resolveSettings(org, group, user, meeting)`（純粋な関数）が 3 表と `meetings.settings` を読む。開催の開始で `security: true` の項目を解決し直し、`meeting_instances.effective_settings` にコピーする（[meeting-runtime.md](meeting-runtime.md)）。

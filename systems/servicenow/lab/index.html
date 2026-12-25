@@ -13,11 +13,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>金曜の夕方に来た障害の期限を、どう数えるのか | rebuilds</title>
-<meta name="description" content="次に起こることを選んで、記録が本当のことと食い違う順番を見つけてください。夜と週末を飛ばし、返事を待つ間は止めて期限を数える設計を、自分の手で壊して確かめるページです。">
+<meta name="description" content="次に起こることを選んで、記録が実際と食い違う順番を見つけてください。夜と週末を飛ばし、返事を待つ間は止めて期限を数える設計を、自分の手で壊して確かめるページです。">
 <meta property="og:site_name" content="rebuilds">
 <meta property="og:type" content="article">
 <meta property="og:title" content="金曜の夕方に来た障害の期限を、どう数えるのか">
-<meta property="og:description" content="次に起こることを選んで、記録が本当のことと食い違う順番を見つけてください。夜と週末を飛ばし、返事を待つ間は止めて期限を数える設計を、自分の手で壊して確かめるページです。">
+<meta property="og:description" content="次に起こることを選んで、記録が実際と食い違う順番を見つけてください。夜と週末を飛ばし、返事を待つ間は止めて期限を数える設計を、自分の手で壊して確かめるページです。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/servicenow/lab/">
 <meta property="og:image" content="https://shoito.github.io/rebuilds/systems/servicenow/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -46,29 +46,29 @@
 <header class="top"><a href="../../../index.html">rebuilds</a><span aria-hidden="true">/</span><span>ServiceNow</span></header>
 <main>
   <h1>金曜の夕方に来た障害の期限を、どう数えるのか</h1>
-  <p class="lead">金曜の 17 時に、社員から障害の連絡が来ました。窓口が開いている時間で、2 時間以内に直す約束です。<strong>次に起こることを選んで、記録が本当のことと食い違う順番を見つけてください。</strong></p>
+  <p class="lead">金曜の 17 時に、社員から障害の連絡が来ました。窓口が開いている時間だけを数えて、2 時間以内に直す約束です。<strong>次に起こることを選んで、記録が実際と食い違う順番を見つけてください。</strong></p>
 
   <section id="play" aria-labelledby="name">
-    <noscript><p>動かすには JavaScript が要ります。答えだけなら、<a href="../docs/primer/index.html#calendar">ServiceNow の設計の資料</a>で読めます。</p></noscript>
+    <noscript><p>動かすには JavaScript が必要です。答えだけなら、<a href="../docs/primer/index.html#calendar">ServiceNow の設計の資料</a>で読めます。</p></noscript>
   </section>
 
   <section>
-    <h2>起こりうる順番を、全部試す</h2>
-    <p>上では、あなたが順番を選びました。実際には、どの順番で起こるか分かりません。そこで同じ規則のまま、起こりうる順番をすべて試しました。</p>
+    <h2>起こりうる順番を全部試す</h2>
+    <p>上では自分で順番を選びましたが、実際にはどの順番で起こるか分かりません。そこで、同じ規則のまま、起こりうる順番をすべて試しました。</p>
     <div id="orders"></div>
     <div class="found">
-      <p><strong>工夫 3 は、この題材の設計の文書に、2026 年 12 月 23 日まで書いてあった手順です。</strong>夜と休みを飛ばすことも、返事を待つ間は止めることも、前のタイマーを消すことも、決めてありました。抜けていたのは、期限を過ぎてから、タイマーが鳴るまでの間です。その間に担当者が直すと、記録は「達成」になり、過ぎたことはどこにも残りません。</p>
-      <p>タイマーが遅れることは、文書にも書いてありました。遅れて鳴っても、「違反」は期限の時刻で書くので、記録は正しい、という説明です。鳴る前にタイマーが消えることを、見落としていました。穴はほかにもありました。直した件は、7 日後に自動で完了にする決まりです。けれど、その間に社員が「ありがとう」と書くだけで、いつまでも完了にならず、約束を守れた割合にも数えられない手順でした。どちらも、12 月 24 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/sla-and-calendars.md">期限とカレンダーの設計</a>の 6.4 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/itsm-processes.md">障害や変更の進め方の設計</a>の 4.3 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/design-log.md">見直しの記録</a>）。</p>
+      <p><strong>工夫 3 は、この題材の設計文書に、2026 年 12 月 23 日まで書いてあった手順です。</strong>夜と休みを飛ばすことも、返事を待つ間は止めることも、前のタイマーを消すことも、決めてありました。抜けていたのは、期限を過ぎてから、タイマーが鳴るまでの間です。その間に担当者が直すと、記録は「達成」になり、過ぎたことはどこにも残りません。</p>
+      <p>タイマーが遅れることは、文書にも書いてありました。遅れて鳴っても、「違反」は期限時刻で書くので記録は正しい、という説明です。しかし、鳴る前にタイマーが消える場合を見落としていました。ほかにも問題が見つかりました。直した件は、7 日後に自動で完了にする決まりです。ところが、その間に社員が「ありがとう」と書くだけで、いつまでも完了にならず、約束を守れた割合にも数えられないようになっていました。どちらも、12 月 24 日に直しました（<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/sla-and-calendars.md">期限とカレンダーの設計</a>の 6.4 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/itsm-processes.md">障害や変更の進め方の設計</a>の 4.3 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/architecture/design-log.md">見直しの記録</a>）。</p>
     </div>
   </section>
 
   <section>
     <h2>自分の設計で確かめる 3 つのこと</h2>
-    <p>社内の窓口に限りません。支払いの期日、無料で試せる期間、予約の取り置きのように、期限が来たら何かをする所なら、どこでも同じです。</p>
+    <p>社内の窓口に限らず、支払いの期日、無料で試せる期間、予約の取り置きのように、期限が来たら何かをする仕組みには、同じことが言えます。</p>
     <ul class="plain">
-      <li><strong>どの時間を数えて、どの時間を数えないか。</strong>夜、休みの日、相手の返事を待つ時間の扱いは、約束ごとに違います。時計の時刻に足すだけだと、全部を数えてしまいます。</li>
-      <li><strong>期限が動いたら、前に掛けたタイマーはどうなるか。</strong>タイマーも、予約した処理も、掛けた時のことしか知りません。期限を動かす時に消すか、鳴った時に古いと分かるようにします。</li>
-      <li><strong>「期限を過ぎた」と「過ぎたと気づいた」を、同じに扱っていないか。</strong>タイマーも、毎晩の集計も、必ず後から気づきます。気づく前に記録を変えることがあるなら、変える所でも、今の時刻と期限を比べます。</li>
+      <li><strong>どの時間を数えて、どの時間を数えないか。</strong>夜、休みの日、相手の返事を待つ時間の扱いは、約束によって違います。時計の時刻に足すだけだと、全部を数えてしまいます。</li>
+      <li><strong>期限が動いたら、前に掛けたタイマーはどうなるか。</strong>タイマーも、予約した処理も、掛けた時の期限のまま動きます。期限を動かす時に消すか、鳴った時に古いと分かるようにします。</li>
+      <li><strong>「期限を過ぎた」と「過ぎたと気づいた」を、同じこととして扱っていないか。</strong>タイマーも毎晩の集計も、必ず後から気づきます。気づく前に記録を変えることがあるなら、変える所でも、今の時刻と期限を比べます。</li>
     </ul>
   </section>
 
@@ -76,27 +76,27 @@
     <h2>このプログラムで分からないこと</h2>
     <ul class="plain">
       <li><strong>タイマーが、どのくらい遅れるか。</strong>ここでは、何時間でも遅れます。文書の目標は、100 回のうち 99 回は、期限から 60 秒以内に鳴ることです。まだ測っていません。その短い間に、担当者が直したり質問したりすることが、どのくらいあるかも分かりません。</li>
-      <li><strong>見てから書くまでの、わずかな間。</strong>工夫 4 では、時計を見ることと書くことが、一度に起こります。別の小さなモデルで 2 つを分けて試すと、期限の前に直したのに「違反」になる順番がありました。文書では、その件をほかの人やタイマーが変えられないようにしてから、時計を見ます。</li>
-      <li><strong>祝日と、途中で変わるカレンダー。</strong>ここで休みなのは、土日だけです。文書では、登録し忘れた祝日を足したり、窓口の時間を変えたりすると、まだ完了していない件の期限を数え直すのが基本です。数え直したら間に合っていた時も、「違反」は消さずに、争いがあるという印を付けます。先に完了した件は、期限を数え直しません。祝日を直した時だけ、間に合っていたものに、同じ印を付けます。</li>
-      <li><strong>期限の前の知らせ。</strong>文書では、約束の時間の半分と、4 分の 3 を使った時に、前もって知らせます。ここには入れていません。</li>
-      <li><strong>メールで届く返事。</strong>ここでは、社員が答えると、すぐに期限が動きます。実際には、メールが遅れることも、同じメールが 2 通届くこともあります。文書では、同じメールは 1 通だけを使い、質問より後に届いたものを、返事とみなします。そのため、質問の前に書かれたメールでも、後から届けば、期限が動き出します。</li>
-      <li><strong>ここに書いていない動き。</strong>カレンダーの変更、期限の前の知らせ、メールの順番は、別の小さなモデルで試し、見つけた穴を文書で直しました。1 つの件に「最初の返事まで」「直すまで」と約束がいくつもあること、国ごとの時刻、夏時間は、どのモデルにも入れていません。あとの 2 つは、作る時に、自動で作った多くの例で確かめる計画です。途中で優先度を変えた時は、最初に受け付けた時刻から数え直します。メールの取り込みが遅れた時間は、窓口の側の時間に数えます。どちらも、12 月 24 日に決めました。</li>
+      <li><strong>見てから書くまでの、わずかな間。</strong>工夫 4 では、時計を見ることと書くことが同時に起こります。別の小さなモデルで 2 つを分けて試すと、期限の前に直したのに「違反」になる順番がありました。文書では、その件をほかの人やタイマーが変えられないようにしてから、時計を見ます。</li>
+      <li><strong>祝日と、途中で変わるカレンダー。</strong>ここで休みなのは、土日だけです。文書では、登録し忘れた祝日を足したり、窓口の時間を変えたりすると、まだ完了していない件の期限を数え直すのが基本です。数え直したら間に合っていた時も、「違反」は消さずに、「争いのある違反」という目印を付けます。先に完了した件は、期限を数え直しません。祝日を直した時だけ、間に合っていたものに、同じ目印を付けます。</li>
+      <li><strong>期限の前の通知。</strong>文書では、約束の時間の半分と 4 分の 3 を使った時に、前もって通知します。ここには入れていません。</li>
+      <li><strong>メールで届く返事。</strong>ここでは、社員が答えるとすぐに期限が動きます。実際には、メールが遅れることも、同じメールが 2 通届くこともあります。文書では、同じメールは 1 通だけを使い、質問より後に届いたものを返事とみなします。そのため、質問の前に書かれたメールでも、後から届けば、期限が動き出します。</li>
+      <li><strong>ここに書いていない動き。</strong>カレンダーの変更、期限の前の通知、メールの順番は、別の小さなモデルで試し、見つけた問題を文書で直しました。1 つの件に「最初の返事まで」「直すまで」と約束がいくつもあること、国ごとの時刻、夏時間は、どのモデルにも入れていません。あとの 2 つは、実装する時に、自動で作った多くの例で確かめる計画です。途中で優先度を変えた時は、最初に受け付けた時刻から数え直します。メールの取り込みが遅れた時間は、窓口側の時間に数えます。どちらも、12 月 24 日に決めました。</li>
     </ul>
   </section>
 
   <section>
     <h2>この先へ</h2>
     <ul class="plain">
-      <li>似た問い：<a href="../../datadog/lab/index.html">監視のサービス自身が止まったら、誰が気づくのか</a>（Datadog）。こちらは、鳴るはずの知らせが鳴らないことに、だれがどう気づくかの話です。</li>
+      <li>似た問い：<a href="../../datadog/lab/index.html">監視のサービス自身が止まったら、誰が気づくのか</a>（Datadog）。こちらは、鳴るはずのアラートが鳴らないことに、だれがどう気づくかの話です。</li>
       <!-- generated:next -->
       <li>次の問い：<a href="../../workday/lab/index.html">1 円もずれない給与をどう計算するのか</a>（Workday）</li>
-      <li>ほかの題材の、同じ壊れ方：<a href="../../../docs/breaking/index.html#k6">古い知らせが、後から着く</a>、<a href="../../../docs/breaking/index.html#k7">分からないことを、「ない」と読む</a></li>
+      <li>同じ壊れ方を、ほかの題材で見る：<a href="../../../docs/breaking/index.html#k6">古い通知が後から届く</a>、<a href="../../../docs/breaking/index.html#k7">「分からない」を「ない」とみなす</a></li>
       <!-- /generated:next -->
       <li><a href="../docs/primer/index.html">ServiceNow の設計の資料</a>（約 25 分）。障害・問題・変更の違い、機器の台帳に重複を作らない仕組み、見せる範囲の決め方、承認の流れまで広げて読めます。</li>
       <li><a href="model.js">このページの規則</a>（約 80 行のプログラム）。</li>
-      <li>設計の文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0021-sla-definitions-and-timers.md">期限の数え方と、タイマーの決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0019-business-calendar-and-pure-time-functions.md">窓口が開いている時間だけを数える決定</a>。文書では、何時間以内に直すという約束を SLA（Service Level Agreement）、その約束を 1 件ごとに数える記録を計時の行、タイマーが鳴ることを発火、返事を待つ間に期限を止めることを一時停止と呼んでいます。</li>
+      <li>設計文書：<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0021-sla-definitions-and-timers.md">期限の数え方と、タイマーの決定</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/servicenow/docs/decisions/0019-business-calendar-and-pure-time-functions.md">窓口が開いている時間だけを数える決定</a>。文書では、何時間以内に直すという約束を SLA（Service Level Agreement）、その約束を 1 件ごとに数える記録を計時の行、タイマーが鳴ることを発火、返事を待つ間に期限を止めることを一時停止と呼んでいます。</li>
     </ul>
-    <p class="small">設計と、このページは、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、ServiceNow の運営会社とは関係がなく、実際の ServiceNow の作りとも異なります。</p>
+    <p class="small">設計もこのページも、AI エージェントが書いています。誤りを見つけたら <a href="https://github.com/shoito/rebuilds/issues">GitHub の Issue</a> で知らせてください。非公式の思考実験で、ServiceNow の運営会社とは関係がなく、実際の ServiceNow の作りとも異なります。</p>
   </section>
 </main>
 <script type="module">

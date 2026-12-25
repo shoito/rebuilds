@@ -2,7 +2,7 @@
 
 打刻、訂正、客観的な記録と乖離、勤務の規則とシフト、日の結果、36 協定と警告、締めの期間と集計、打刻機。振る舞いは [time-and-attendance.md](../time-and-attendance.md) と [integrations-and-bulk.md](../integrations-and-bulk.md) の 8 節、決定は [ADR-0021](../../decisions/0021-clock-events-corrections-and-objective-records.md)〜[ADR-0023](../../decisions/0023-overtime-agreement-monitoring-and-monthly-close.md)、[ADR-0044](../../decisions/0044-sso-api-clients-and-clock-terminals.md)。規約は [data-model.md](../data-model.md) の 3 節。
 
-- 保存：打刻・訂正・日の結果・集計・36 協定の記録は「賃金その他労働関係に関する重要な書類」（完結の日から、既定 5 年。[audit-and-retention.md](../audit-and-retention.md) の 5.2 節）。
+- 保存：打刻・訂正・日の結果・集計・36 協定の記録は「賃金その他労働関係に関する重要な書類」（完結の日から既定 5 年。[audit-and-retention.md](../audit-and-retention.md) の 5.2 節）。
 - 時間は分の `int`。区分の分は `jsonb`（[data-model.md](../data-model.md) の 3.6 節）。
 
 ## 1. ER 図
@@ -155,14 +155,14 @@ erDiagram
 
 ### 2.1 `time_clock_events`
 
-打刻の生の事象。追記のみ。定義元：[time-and-attendance.md](../time-and-attendance.md) の 3.1・3.2 節。
+打刻の生のイベント。追記のみ。定義元：[time-and-attendance.md](../time-and-attendance.md) の 3.1・3.2 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | サーバーの ID |
 | `employment_id` | `uuid` | NOT NULL | — | |
-| `client_event_id` | `uuid` | NOT NULL | — | 端末の UUIDv7、打刻機は `UUIDv5(terminal_id, terminal_seq)`。冪等のキー |
+| `client_event_id` | `uuid` | NOT NULL | — | 端末の UUIDv7、打刻機は `UUIDv5(terminal_id, terminal_seq)`。冪等キー |
 | `kind` | `text` | NOT NULL | — | `clock_in`・`clock_out`・`break_start`・`break_end` |
 | `occurred_at` | `timestamptz` | NOT NULL | — | 端末（打刻機）の時刻。秒まで。P2 |
 | `received_at` | `timestamptz` | NOT NULL | `now()` | サーバーの時刻 |
@@ -184,7 +184,7 @@ erDiagram
 
 ### 2.2 `time_clock_corrections`
 
-打刻の訂正（足す・外す）。打刻を消さない。定義元：[time-and-attendance.md](../time-and-attendance.md) の 3.4 節。
+打刻の訂正（追加する・外す）。打刻を消さない。定義元：[time-and-attendance.md](../time-and-attendance.md) の 3.4 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -205,7 +205,7 @@ erDiagram
 - キー：PK `(tenant_id, id)`。FK `(tenant_id, case_id)` → `bp_cases`。
 - 索引：`(tenant_id, employment_id, work_date)`。
 - CHECK：`(action = 'void') = (target_event_id IS NOT NULL)`、`(action = 'add') = (kind IS NOT NULL AND occurred_at IS NOT NULL)`。
-- 更新：追記のみ。訂正の取消は案件の取消で `void` の逆（`add` を無効にする行）を足す。
+- 更新：追記のみ。訂正の取消は案件の取消で `void` の逆（`add` を無効にする行）を追加する。
 - 運用：RLS。保存は既定 5 年。
 - S1 の量：年 数千万行（打刻の数 %）。
 
@@ -246,7 +246,7 @@ erDiagram
 | `resolved_by`・`resolved_at` | `uuid`・`timestamptz` | NULL | — | |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, employment_id, work_date, kind)`。
-- 索引：`(tenant_id, state, work_date) WHERE state = 'open'` — 締めの前の未解消の一覧。
+- 索引：`(tenant_id, state, work_date) WHERE state = 'open'` — 締め前の未解消の一覧。
 - 運用：RLS。保存は既定 5 年。
 
 ### 2.5 `work_rules`
@@ -265,7 +265,7 @@ erDiagram
 | `scheduled_minutes_per_day` | `int` | NULL | — | |
 | `week_start` | `smallint` | NOT NULL | `0` | 週の起算の曜日（0 = 日曜） |
 | `legal_holiday_rule` | `jsonb` | NOT NULL | — | `fixed_weekday`・`last_rest_day_in_week`・`four_in_four_weeks`（起算日） |
-| `rest_days` | `jsonb` | NOT NULL | — | 所定の休日（曜日、テナントの暦の休日） |
+| `rest_days` | `jsonb` | NOT NULL | — | 所定の休日（曜日、テナントのカレンダーの休日） |
 | `variable_period` | `jsonb` | NULL | — | 変形の期間と起算日（1 か月以内） |
 | `flex` | `jsonb` | NULL | — | 清算期間（1 か月）、コアタイム、総労働時間、32 条の 3 第 3 項の印 |
 | `ot_60h_basis` | `text` | NOT NULL | `'payroll_period'` | 60 時間の月の数え方（`payroll_period`・`calendar_month`。L18） |
@@ -281,8 +281,8 @@ erDiagram
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
-| `work_rule_code` | `text` | NOT NULL | → `work_rules.code`。写す |
-| `flags` | `text[]` | NOT NULL | `managerial`・`discretionary`・`annual_variable`・`overtime_exempt_rnd`。付け外しは業務プロセスで理由つき。写す |
+| `work_rule_code` | `text` | NOT NULL | → `work_rules.code`。コピーする |
+| `flags` | `text[]` | NOT NULL | `managerial`・`discretionary`・`annual_variable`・`overtime_exempt_rnd`。付け外しは業務プロセスで理由付き。コピーする |
 | `clock_required` | `boolean` | NOT NULL | 打刻を使うか（自己申告の運用のときは客観的な記録の連携を必須にする） |
 
 - 職務の「管理監督者に当たりうるか」（`job_profile.managerial_candidate`）と `managerial` の印が食い違えば警告（アプリ）。
@@ -307,7 +307,7 @@ erDiagram
 
 ### 2.8 `shift_assignments`
 
-日ごとのシフトの割り当て（公開の後の変更はバージョンを足す）。
+日ごとのシフトの割り当て（公開後の変更はバージョンを追加する）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -320,7 +320,7 @@ erDiagram
 | `is_rest_day` | `boolean` | NOT NULL | `false` | |
 | `is_legal_holiday` | `boolean` | NOT NULL | `false` | |
 | `published_at` | `timestamptz` | NULL | — | 月の単位で公開 |
-| `change_reason` | `text` | NULL | — | 公開の後の変更の理由（変形の期間の途中の変更は警告） |
+| `change_reason` | `text` | NULL | — | 公開後の変更理由（変形の期間の途中の変更は警告） |
 | `superseded_at` | `timestamptz` | NULL | — | 次のバージョンで置き換えた時刻 |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, employment_id, work_date, version)`。
@@ -330,7 +330,7 @@ erDiagram
 
 ### 2.9 `work_day_results`
 
-日の計算の結果（バージョンの追記）。定義元：[time-and-attendance.md](../time-and-attendance.md) の 5.8 節。
+日の計算結果（バージョンの追記）。定義元：[time-and-attendance.md](../time-and-attendance.md) の 5.8 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -357,7 +357,7 @@ erDiagram
 
 ### 2.10 `overtime_agreements`
 
-36 協定（事業所ごとの期間つきの行。届出の単位で 1 行）。facet ではない（[data-model.md](../data-model.md) の 6 節の DM-11）。定義元：[time-and-attendance.md](../time-and-attendance.md) の 6.1 節。
+36 協定（事業所ごとの期間付きの行。届出の単位で 1 行）。facet ではない（[data-model.md](../data-model.md) の 6 節の DM-11）。定義元：[time-and-attendance.md](../time-and-attendance.md) の 6.1 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -402,7 +402,7 @@ erDiagram
 | `notified` | `jsonb` | NOT NULL | `'{}'` | 送った先（本人、上長、人事）と時刻 |
 | `acknowledged_by`・`acknowledged_at` | `uuid`・`timestamptz` | NULL | — | |
 
-- キー：PK `(tenant_id, id)`。UK `(tenant_id, employment_id, metric, month, level)` — 同じ値・同じ段は月に 1 回。
+- キー：PK `(tenant_id, id)`。UK `(tenant_id, employment_id, metric, month, level)` — 同じ値・同じ段階は月に 1 回。
 - 索引：`(tenant_id, month, level)` — 人事の一覧。
 - 運用：RLS。保存は 36 協定の記録（既定 5 年）。
 
@@ -432,7 +432,7 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
-| `id` | `uuid` | NOT NULL | `uuidv7()` | 給与の入力の文書の `time.summary_id` |
+| `id` | `uuid` | NOT NULL | `uuidv7()` | 給与の入力文書の `time.summary_id` |
 | `period_id` | `uuid` | NOT NULL | — | |
 | `employment_id` | `uuid` | NOT NULL | — | |
 | `version` | `int` | NOT NULL | — | |
@@ -470,7 +470,7 @@ erDiagram
 
 ### 2.15 `terminal_badges`・`unmatched_clock_events`
 
-カードと雇用の結び（期間つきの行）と、結べなかった打刻。
+カードと雇用の結び（期間付きの行）と、結べなかった打刻。
 
 | 表 | 列（`tenant_id`・`id` に加えて） | キー・制約 |
 | --- | --- | --- |

@@ -20,7 +20,7 @@ const README_SECTIONS = {
   ctx: /^### .*コンテキスト/m,
   container: /^### .*コンテナ/m,
   flows: /^### .*主要な(流れ|フロー)|^## .*主要フロー/m,
-  original: /^### .*本家の形/m,
+  original: /^### .*本家の仕様/m,
   cost: /^### .*費用/m,
   areas: /^## .*領域の文書/m,
 };
@@ -80,7 +80,7 @@ console.log(table(
   ['題材', ...Object.keys(README_SECTIONS), 'design-log'],
   rows.map((r) => [r.name, ...Object.values(r.sections).map(mark), mark(r.designLog)]),
 ));
-console.log('\n## 観点の言及（言及のあるファイルの数。0 は漏れの候補で、grep で中身を確かめる）\n');
+console.log('\n## 観点の言及（言及のあるファイル数。0 は漏れの候補で、grep で中身を確かめる）\n');
 console.log(table(['題材', ...Object.keys(CONCERNS)], rows.map((r) => [r.name, ...Object.values(r.concerns)])));
 
 // Primers: sections with no visual aid are hard for junior readers.

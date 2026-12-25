@@ -1,15 +1,15 @@
 # Data model: 返品と返金
 
-[data-model.md](../data-model.md) の一部。規約はそちらの 3 節に従う。振る舞いは [returns-and-refunds.md](../returns-and-refunds.md)（3〜8 節）を正とする。決定は [ADR-0043](../../decisions/0043-refund-calculation-from-unit-allocations.md)（単位の按分からの返金の額、税の 2 つの方式）、[ADR-0044](../../decisions/0044-returns-state-and-restock.md)（返品の状態と在庫への戻し、返金の状態）。返金の税率ごとの値（`refund_tax_lines`）は [pricing-taxes-and-invoices.md](pricing-taxes-and-invoices.md) の 2.9 節。
+[data-model.md](../data-model.md) の一部。規約はそちらの 3 節に従う。振る舞いは [returns-and-refunds.md](../returns-and-refunds.md)（3〜8 節）を正とする。決定は [ADR-0043](../../decisions/0043-refund-calculation-from-unit-allocations.md)（単位の按分からの返金額、税の 2 つの方式）、[ADR-0044](../../decisions/0044-returns-state-and-restock.md)（返品の状態と在庫への戻し入れ、返金の状態）。返金の税率ごとの値（`refund_tax_lines`）は [pricing-taxes-and-invoices.md](pricing-taxes-and-invoices.md) の 2.9 節。
 
 | 表 | 置き場所 | 書く |
 | --- | --- | --- |
-| `returns`、`return_lines` | ポッド `public` | `admin-api`、`storefront-renderer`（買い手の依頼。署名つきの URL） |
+| `returns`、`return_lines` | ポッド `public` | `admin-api`、`storefront-renderer`（買い手の依頼。署名付きの URL） |
 | `return_policies` | ポッド `public` | `admin-api` |
 | `refunds`、`refund_lines`、`refund_events` | ポッド `public` | `admin-api`（`orders_refund`）、`checkout`（`refund_required`）、`workers`（`refund-worker`、`async-payment-expirer`） |
 
-- 返金の和は確定の額を超えない（`orders` の行を `FOR UPDATE` で取ってから確かめる。[ADR-0043](../../decisions/0043-refund-calculation-from-unit-allocations.md)）。
-- 冪等キーは `<refund_id>:refund`。`unknown` の間は同じキーで照会だけを行い、別のキーで送り直さない。
+- 返金の和は確定の額を超えない（`orders` の行を `FOR UPDATE` で取ってから確認する。[ADR-0043](../../decisions/0043-refund-calculation-from-unit-allocations.md)）。
+- 冪等キーは `<refund_id>:refund`。`unknown` の間は同じキーで照会だけを行い、別のキーで再送しない。
 
 ## 1. ER 図
 
@@ -99,8 +99,8 @@ erDiagram
     }
 ```
 
-- `refunds` は `order_id` か `checkout_id`（`refund_required` の注文のないチェックアウト）のどちらかを持つ。どちらも任意の参照で、`checkout_id` は論理の参照（チェックアウトは保持で消える）。`return_id` も任意。
-- `return_policies` → `returns` は「ショップの規則」の論理の関係（`returns` は作成の時の受付の期限を写す）。
+- `refunds` は `order_id` か `checkout_id`（`refund_required` の注文のないチェックアウト）のどちらかを持つ。どちらも任意の参照で、`checkout_id` は論理参照（チェックアウトは保持で消える）。`return_id` も任意。
+- `return_policies` → `returns` は「ショップの規則」の論理の関係（`returns` は作成時の受付の期限をコピーする）。
 
 ## 2. 表
 
@@ -118,7 +118,7 @@ erDiagram
 | `return_carrier`・`return_tracking_number` | `text` | NULL | — | 返送の追跡 |
 | `requested_by_type` | `text` | NOT NULL | — | `buyer`・`staff`・`app` |
 | `requested_by_id` | `text` | NULL | — | |
-| `window_ends_at` | `timestamptz` | NOT NULL | — | 受付の期限（作成の時の規則で計算） |
+| `window_ends_at` | `timestamptz` | NOT NULL | — | 受付の期限（作成時の規則で計算） |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 | `closed_at` | `timestamptz` | NULL | — | |
 
@@ -139,7 +139,7 @@ erDiagram
 
 - キー：PK `(shop_id, return_id, line_id)`。FK → `returns`（`ON DELETE CASCADE`）、`(shop_id, order_id, line_id)` → `order_lines`。
 - CHECK：`quantity >= 1`、`unit_nos IS NULL OR cardinality(unit_nos) = quantity`、`disposition IS NULL OR disposition IN (…)`。
-- トリガー：`Σ返品の数（取り消し・拒否を除く）≤ fulfilled_qty − returned_qty`（注文の行を `FOR UPDATE` で取って確かめる）。検品で `disposition` を決めると、同じトランザクションで在庫の拠点の行・枠 0・移動の行（`return_restock`・`return_damaged`）と、注文の行の `returned_qty` を書く。
+- トリガー：`Σ返品の数（取り消し・拒否を除く）≤ fulfilled_qty − returned_qty`（注文の行を `FOR UPDATE` で取って確認する）。検品で `disposition` を決めると、同じトランザクションで在庫の拠点の行・枠 0・移動の行（`return_restock`・`return_damaged`）と、注文の行の `returned_qty` を書く。
 
 ### 2.3 `return_policies`
 
@@ -162,23 +162,23 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `shop_id`・`refund_id` | `uuid` | NOT NULL | `refund_id` は `uuidv7()` | 冪等キー `<refund_id>:refund` の元 |
-| `origin` | `text` | NOT NULL | — | `return`・`cancellation`・`checkout`（注文のない決済）・`late_payment`（取り消しの後の入金） |
+| `origin` | `text` | NOT NULL | — | `return`・`cancellation`・`checkout`（注文のない決済）・`late_payment`（取り消し後の入金） |
 | `order_id` | `uuid` | NULL | — | |
 | `checkout_id` | `uuid` | NULL | — | `origin = 'checkout'` |
 | `return_id` | `uuid` | NULL | — | |
 | `payment_attempt_id` | `uuid` | NOT NULL | — | 返す決済 |
 | `operation` | `text` | NOT NULL | — | DT-RET-001 の動作：`void`・`reduce_capture`・`refund`・`manual` |
-| `amount` | `bigint` | NOT NULL | — | 返金の額 `R` |
+| `amount` | `bigint` | NOT NULL | — | 返金額 `R` |
 | `currency` | `text` | NOT NULL | — | |
 | `units_amount` | `bigint` | NOT NULL | `0` | 返す単位の `paid_amount` の和 |
-| `shipping_refund_amount` | `bigint` | NOT NULL | `0` | 0〜元の送料（割引の後）− 既存の送料の返金 |
-| `return_fee_amount` | `bigint` | NOT NULL | `0` | 返品の手数料（税の区分は L4） |
+| `shipping_refund_amount` | `bigint` | NOT NULL | `0` | 0〜元の送料（割引後）− 既存の送料の返金 |
+| `return_fee_amount` | `bigint` | NOT NULL | `0` | 返品の手数料（税区分は L4） |
 | `manual_amount_reason` | `text` | NULL | — | 事業者が額を手で入れたときの理由 |
 | `state` | `text` | NOT NULL | `'requested'` | |
 | `provider` | `text` | NULL | — | |
 | `provider_ref` | `text` | NULL | — | |
 | `failure_reason` | `text` | NULL | — | |
-| `manual_settlement` | `jsonb` | NULL | — | `failed` の後に事業者が手で返した記録（方法、日付、額。口座の番号を持たない） |
+| `manual_settlement` | `jsonb` | NULL | — | `failed` の後に事業者が手で返した記録（方法、日付、額。口座番号を持たない） |
 | `requires_bank_account` | `boolean` | NOT NULL | `false` | `refund_requires_bank_account` の手段 |
 | `created_by_type` | `text` | NOT NULL | — | `staff`・`app`・`system` |
 | `created_by_id` | `text` | NULL | — | |
@@ -192,13 +192,13 @@ erDiagram
   - `origin <> 'checkout' OR checkout_id IS NOT NULL`
   - `amount >= 0`、`amount = units_amount + shipping_refund_amount - return_fee_amount OR manual_amount_reason IS NOT NULL`
   - `state IN (…)`、`operation IN (…)`、`state <> 'succeeded' OR succeeded_at IS NOT NULL`
-- 上限：`Σ(succeeded・requested・sent・unknown の amount) ≤ 確定の額 − 取り消しで解放した分`。確定を頼んだ後、結果が分かるまでは、頼んだ額を確定の額とする。注文の行を `FOR UPDATE` で取ってから、作成の関数が確かめる（行をまたぐので CHECK にできない）。1 注文 50 まで。
+- 上限：`Σ(succeeded・requested・sent・unknown の amount) ≤ 確定の額 − 取り消しで解放した分`。確定を依頼した後、結果が分かるまでは、依頼した額を確定の額とする。注文の行を `FOR UPDATE` で取ってから、作成の関数が確認する（行をまたぐので CHECK にできない）。1 注文 50 まで。
 - 作成のトランザクションで outbox に `refund.requested` を書く。成功で注文の `refunded_amount` と `financial_status` を同じトランザクションで直す（DT-RET-001 の行 2・6 を除く）。
 - 保持：注文と同じ。S1 の量：約 5 万行/月。
 
 ### 2.5 `refund_lines`
 
-返す単位。単位ごとの `paid_amount` は注文の行の配列から写す。
+返す単位。単位ごとの `paid_amount` は注文の行の配列からコピーする。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -210,12 +210,12 @@ erDiagram
 | `rate_bp` | `integer` | NOT NULL | — | |
 
 - キー：PK `(shop_id, refund_id, line_id, unit_no)`。FK → `refunds`（`ON DELETE CASCADE`）、`(shop_id, order_id, line_id)` → `order_lines`。
-- 一意：同じ単位を 2 回返さない。UK `(shop_id, order_id, line_id, unit_no)` は `failed` の返金の単位を再び返せないので置かず、作成の関数が `failed` 以外の返金の単位と重ならないことを確かめる（照合の M でも数える）。
+- 一意：同じ単位を 2 回返さない。UK `(shop_id, order_id, line_id, unit_no)` は `failed` の返金の単位を再び返せないので置かず、作成の関数が `failed` 以外の返金単位と重ならないことを確認する（照合の M でも数える）。
 - CHECK：`unit_no >= 1`、`paid_amount >= 0`。S1 の量：約 10 万行/月。
 
 ### 2.6 `refund_events`
 
-返金の状態の遷移（追記だけ）。
+返金の状態遷移（追記だけ）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |

@@ -1,8 +1,8 @@
 # Data model: DB の外（Valkey・同期の形・S3・OpenSearch・DynamoDB・SQS・IndexedDB）
 
-[data-model.md](../data-model.md) の一部。DB の表の外に置くデータの形をまとめる。どれも正本は Aurora で、失っても Aurora から作り直せる。例外は 2 つ：端末の `_outbox`・`_rejected`・`_blobs`・`_drafts`（未送信の入力。端末だけの正本）と、DynamoDB の `narrowing_journal`（DR のときだけ Aurora の代わりの正本になる）。
+[data-model.md](../data-model.md) の一部。DB の表の外に置くデータの形式をまとめる。どれも正本は Aurora で、失っても Aurora から作り直せる。例外は 2 つ：端末の `_outbox`・`_rejected`・`_blobs`・`_drafts`（未送信の入力。端末だけの正本）と、DynamoDB の `narrowing_journal`（DR のときだけ Aurora の代わりの正本になる）。
 
-- 鍵・チャンネルの名前は、必ずワークスペースで区切るか、ハッシュだけを入れる（I-18）。本家の名前を入れない（[リポジトリ共通の ADR-0006](../../../../../docs/decisions/0006-brand-neutral-identifiers.md)）。
+- 鍵・チャンネル名は、必ずワークスペースで区切るか、ハッシュだけを入れる（I-18）。本家の名前を入れない（[リポジトリ共通の ADR-0006](../../../../../docs/decisions/0006-brand-neutral-identifiers.md)）。
 - 名前のうち、領域の文書で決めていなかったものは、この文書で決めた（表の「決めた場所」が「この文書」のもの）。
 
 ## 1. Valkey（ElastiCache）
@@ -13,26 +13,26 @@
 | --- | --- | --- | --- | --- | --- |
 | `sync:<workspace_id>` | pub/sub（S2 から sharded） | — | Relay が出す絞る前の範囲 `{from, to, c, actions[]}`（2.2 節）。1 MiB まで | Relay → Gateway | [sync-engine.md](../sync-engine.md) の 7.3 節 |
 | `sync:ticket:<sha256(ticket)>` | 文字列（JSON） | 60 秒 | `{account_id, user_id, workspace_id, session_id, client_id}`。`GETDEL` で 1 回だけ | Sync API → Gateway | 同 9.3 節（鍵の名前はこの文書） |
-| `auth:sess:<sha256(token)>` | 文字列（JSON） | 5 分 | セッションの有効、`session_id`、`account_id`、`amr` | 認証のサービス → 他のサービス | [accounts-and-auth.md](../accounts-and-auth.md) の 6.2 節（名前はこの文書） |
-| `auth:revoked` | pub/sub | — | `session_id` | 認証のサービス → Gateway | 同 6.4 節 |
+| `auth:sess:<sha256(token)>` | 文字列（JSON） | 5 分 | セッションの有効、`session_id`、`account_id`、`amr` | 認証サービス → 他のサービス | [accounts-and-auth.md](../accounts-and-auth.md) の 6.2 節（名前はこの文書） |
+| `auth:revoked` | pub/sub | — | `session_id` | 認証サービス → Gateway | 同 6.4 節 |
 | `auth:member_removed` | pub/sub | — | `{workspace_id, user_id}` | Writer → Gateway | 同 6.4 節 |
-| `auth:desktop:<sha256(code)>` | 文字列 | 60 秒 | Electron の交換のコード → `{challenge, session}` | 認証のサービス | 同 6.5 節（名前はこの文書） |
-| `auth:rl:otp_email:<sha256(email)>`・`auth:rl:otp_ip:<ip>`・`auth:rl:login_ip:<ip>` | 数 | 1 時間・1 分 | 流量の数え | 認証のサービス | 同 5.5 節（名前はこの文書） |
+| `auth:desktop:<sha256(code)>` | 文字列 | 60 秒 | Electron の交換のコード → `{challenge, session}` | 認証サービス | 同 6.5 節（名前はこの文書） |
+| `auth:rl:otp_email:<sha256(email)>`・`auth:rl:otp_ip:<ip>`・`auth:rl:login_ip:<ip>` | 数 | 1 時間・1 分 | 流量のカウント | 認証サービス | 同 5.5 節（名前はこの文書） |
 | `ws:<workspace_id>:wr:<origin>` | トークンバケット | — | Writer の書き込みの枠（`api`・`notifier`・`worker`・`import`） | Writer | [capacity.md](../capacity.md) の 2.2 節 |
-| `ws:<workspace_id>:lockwait` | 数 | 30 秒 | 直近 10 秒のロックの待ちの p99（1 秒ごと） | Writer | 同上 |
+| `ws:<workspace_id>:lockwait` | 数 | 30 秒 | 直近 10 秒のロック待ちの p99（1 秒ごと） | Writer | 同上 |
 | `relay:lease:<partition>` | 文字列 | 10 秒（更新） | Relay の区画の担当のタスク | Relay | [infrastructure.md](../infrastructure.md) の 3.2 節 |
-| `api:rl:req:<principal>`・`api:rl:cx:<principal>`・`api:rl:ws:<workspace_id>` | トークンバケット | — | 公開 API の要求の数と複雑さ。`principal` はキーの持ち主の `User` か `(app, User)` | Public API | [api-and-webhooks.md](../api-and-webhooks.md) の 4.2 節（名前はこの文書） |
-| `api:cred:<sha256(token)>` | 文字列（JSON） | 5 分 | トークン → `Principal` の写し | Public API | 同 6.1 節（名前はこの文書） |
+| `api:rl:req:<principal>`・`api:rl:cx:<principal>`・`api:rl:ws:<workspace_id>` | トークンバケット | — | 公開 API のリクエスト数と複雑さ。`principal` はキーの持ち主の `User` か `(app, User)` | Public API | [api-and-webhooks.md](../api-and-webhooks.md) の 4.2 節（名前はこの文書） |
+| `api:cred:<sha256(token)>` | 文字列（JSON） | 5 分 | トークン → `Principal` のコピー | Public API | 同 6.1 節（名前はこの文書） |
 | `oauth:code:<sha256(code)>` | 文字列（JSON） | 60 秒 | `{workspace_id, app_id, user_id, scopes, redirect_uri, code_challenge}`。`GETDEL` | Public API | 同 6.3 節（置き場所はこの文書） |
 | `int:state:<sha256(state)>` | 文字列（JSON） | 10 分 | 連携のインストールの `state` → `{workspace_id, user_id, session_id}` | Public API | [integrations.md](../integrations.md) の 4.1・5.1 節（置き場所はこの文書） |
-| `dir:changed` | pub/sub（S2 から） | — | `workspace_id`（振り分けの写しの捨て） | 移動のジョブ → 全サービス | [infrastructure.md](../infrastructure.md) の 10.1 節 |
+| `dir:changed` | pub/sub（S2 から） | — | `workspace_id`（振り分けのコピーの捨て） | 移動のジョブ → 全サービス | [infrastructure.md](../infrastructure.md) の 10.1 節 |
 
 - チケット・トークン・コードは、平文を鍵にも値にも入れない。
-- セッションの写し・トークンの写しは、作る間は「作りかけ」の印（5 秒）を置く。取り消しの時に消し（`DEL`）、消し損ねた分は Relay がやり直す（[accounts-and-auth.md](../accounts-and-auth.md) の 6.2・6.4 節）。それでも残った物は 5 分で切れる。
+- セッションのキャッシュ・トークンのキャッシュは、作る間は「作りかけ」の印（5 秒）を置く。取り消し時に消し（`DEL`）、消し損ねた分は Relay がやり直す（[accounts-and-auth.md](../accounts-and-auth.md) の 6.2・6.4 節）。それでも残った物は 5 分で切れる。
 
 ## 2. 同期の形
 
-形の正本は [sync-engine.md](../sync-engine.md) の 4.2・7.2・9 節と [bootstrap-and-partial-sync.md](../bootstrap-and-partial-sync.md) の 4.2・6.1 節。ここでは、DB の列との対応をまとめる。
+定義の正本は [sync-engine.md](../sync-engine.md) の 4.2・7.2・9 節と [bootstrap-and-partial-sync.md](../bootstrap-and-partial-sync.md) の 4.2・6.1 節。ここでは、DB の列との対応をまとめる。
 
 ### 2.1 トランザクション（クライアント → Writer）
 
@@ -75,10 +75,10 @@
 - `groups_before` はクライアントに送らない（Gateway の `evict` の判定だけに使う）。
 - 取り戻し（`GET /sync/deltas`）の NDJSON の行も同じ鍵。
 
-### 2.3 行の形（ブートストラップ・読み込み・手元）
+### 2.3 行の形式（ブートストラップ・読み込み・手元）
 
 - 行の JSON は、モデルのフィールド（snake_case）と共通の列のうち `id`・`created_at`・`updated_at`・`archived_at` を持つ。`_u`（`updated_sync_id`）と `_g`（`sync_groups`）を付ける。`field_sync_ids` と `workspace_id` は送らない（`api: internal`）。
-- 本文のモデル（`IssueDescription`・`ProjectDescription`）の読み込みは、行に `state`（base64、`doc_states.state` と後の `append` を合わせたもの）を足す。`IssueDescriptionVersion` の読み込みは `state`（`bytes` の列）を足す。差分とブートストラップには載せない。
+- 本文のモデル（`IssueDescription`・`ProjectDescription`）の読み込みは、行に `state`（base64、`doc_states.state` と後の `append` を合わせたもの）を追加する。`IssueDescriptionVersion` の読み込みは `state`（`bytes` の列）を追加する。差分とブートストラップには載せない。
 
 ### 2.4 ack
 
@@ -92,21 +92,21 @@
 
 ## 3. S3
 
-バケットの名前は `<brand>-<用途>-<env>`。すべて非公開、SSE-KMS（[security.md](../security.md) の 5.2 節）。
+バケット名は `<brand>-<用途>-<env>`。すべて非公開、SSE-KMS（[security.md](../security.md) の 5.2 節）。
 
 | バケット・接頭辞 | 中身 | 保持 | 複製 | 決めた場所 |
 | --- | --- | --- | --- | --- |
 | `<brand>-attachments`：`ws/<workspace_id>/att/<attachment_id>/<乱数>` | 添付の中身。上げの時にタグ `state=pending`、`ready` でタグを外す | 行がある間。`pending` のタグは 7 日で消す。消した行の中身は `attachment_purges` で 30 日後 | 大阪へ | [editor-and-descriptions.md](../editor-and-descriptions.md) の 8 節 |
-| `<brand>-staging`：`ws/<workspace_id>/imports/<job_id>/records/<kind>-<n>.ndjson.gz`、`…/plan.json`、`…/files/<source_id>` | インポートの段置き（正規化した記録、計画、取り出した添付） | 30 日 | しない | [import-export.md](../import-export.md) の 3 節 |
+| `<brand>-staging`：`ws/<workspace_id>/imports/<job_id>/records/<kind>-<n>.ndjson.gz`、`…/plan.json`、`…/files/<source_id>` | インポートの中間保存（正規化した記録、計画、取り出した添付） | 30 日 | しない | [import-export.md](../import-export.md) の 3 節 |
 | `<brand>-exports`：`ws/<workspace_id>/exports/<job_id>/<name>.csv`・`<name>.zip` | 書き出し。KMS は `<brand>-exports` | 24 時間 | しない | 同 7 節 |
 | `<brand>-search-snapshots` | OpenSearch のスナップショット | 7 日分 | 大阪へ | [infrastructure.md](../infrastructure.md) の 3.3 節 |
 | `<brand>-rum`：`rum/dt=<yyyy-mm-dd>/…parquet`、`delivery-audit/dt=<yyyy-mm-dd>/…` | RUM の集計、配信の監査の抜き取り | 13 か月、90 日 | しない | [observability.md](../observability.md) の 3.2・4.4 節 |
 | `<brand>-web`：`web/<build_hash>/…`、`desktop/<version>/…` | Web の資産、Electron の配布物 | 90 日（今と 1 つ前のバージョンは残す） | 大阪へ | [delivery.md](../delivery.md) の 5・6 節 |
-| log-archive のアカウント：`audit/<workspace_id>/<yyyy>/<mm>/<dd>/<hh>.ndjson.gz`、`platform-audit/<yyyy>/<mm>/<dd>/<hh>.ndjson.gz` | 監査ログの写し（行ごとに連鎖のハッシュ）。Object Lock | 3 年、5 年 | log-archive の設定 | [security.md](../security.md) の 6 節 |
+| log-archive のアカウント：`audit/<workspace_id>/<yyyy>/<mm>/<dd>/<hh>.ndjson.gz`、`platform-audit/<yyyy>/<mm>/<dd>/<hh>.ndjson.gz` | 監査ログの複製（行ごとに連鎖のハッシュ）。Object Lock | 3 年、5 年 | log-archive の設定 | [security.md](../security.md) の 6 節 |
 
-- **ブートストラップの写しは S3 に置かない。** ブートストラップは Aurora の reader から毎回ストリームで作り、ワークスペースと写しの組でキャッシュしない（[ADR-0003](../../decisions/0003-bootstrap-and-partial-sync.md)、[ADR-0011](../../decisions/0011-bootstrap-stream-and-chunked-snapshots.md)）。グループの写しのキャッシュは S1 では行わない（[bootstrap-and-partial-sync.md](../bootstrap-and-partial-sync.md) の 7.8 節の持ち越し）。
-- ワークスペースの削除のジョブは `ws/<workspace_id>/` の接頭辞を、添付・段置き・書き出しのバケットで消す（[security.md](../security.md) の 9.1 節）。
-- 配りの URL（CloudFront の署名付き、5 分）は `https://<brand>usercontent.<domain>/ws/<workspace_id>/att/…` の形。URL をログに書かない。
+- **ブートストラップのコピーは S3 に置かない。** ブートストラップは Aurora の reader から毎回ストリームで作り、ワークスペースとコピーの組でキャッシュしない（[ADR-0003](../../decisions/0003-bootstrap-and-partial-sync.md)、[ADR-0011](../../decisions/0011-bootstrap-stream-and-chunked-snapshots.md)）。グループのコピーのキャッシュは S1 では行わない（[bootstrap-and-partial-sync.md](../bootstrap-and-partial-sync.md) の 7.8 節の持ち越し）。
+- ワークスペースの削除ジョブは `ws/<workspace_id>/` の接頭辞を、添付・中間保存・書き出しのバケットで消す（[security.md](../security.md) の 9.1 節）。
+- 配信の URL（CloudFront の署名付き、5 分）は `https://<brand>usercontent.<domain>/ws/<workspace_id>/att/…` の形。URL をログに書かない。
 
 ## 4. OpenSearch
 
@@ -145,10 +145,10 @@
 | `groups` | 行の `sync_groups` |
 | `identifier` | `teams.key` ＋ `issues.number`、`issue_aliases` の古い識別子（大文字） |
 | `state_type` | `workflow_states.category` |
-| `archived`・`trashed`・`deleted` | `archived_at`・`trashed_at`、行がない（墓標の文書） |
+| `archived`・`trashed`・`deleted` | `archived_at`・`trashed_at`、行がない（トゥームストーンの文書） |
 | `title` | `issues.title`・`projects.name` を `normalizeForSearch` にかけたもの |
 | `body` | `doc_states.text_plain`（イシュー・プロジェクト）、コメントの本文の文字、添付のファイル名。先頭 256 KiB |
-| `v`（外部のバージョン） | 読んだ行の `updated_sync_id`・`doc_states.compacted_through`・別名の `updated_sync_id` の最大 |
+| `v`（外部バージョン） | 読んだ行の `updated_sync_id`・`doc_states.compacted_through`・別名の `updated_sync_id` の最大 |
 
 - 担当・ラベルは入れない（[search.md](../search.md) の 4.2 節）。
 - 問い合わせは `buildSearchRequest` だけで作り、`workspace_id` と `groups` の `filter` を必ず付ける（I-17）。
@@ -192,7 +192,7 @@ erDiagram
 | `expires_at` | N | TTL（UNIX 秒、35 日後） |
 
 - 書き方：条件付きの `PutItem`（`attribute_not_exists(sk)`）だけ。`UpdateItem`・`DeleteItem` を書き手のロールに許さない。
-- 読み方：昇格のワークフローが `pk` ごとに `sk` の範囲（失った範囲の開始の時刻から後）を `Query` する。
+- 読み方：昇格のワークフローが `pk` ごとに `sk` の範囲（失った範囲の開始時刻から後）を `Query` する。
 - 大きさ：1 項目 1 KB 以下、1 秒に数件。
 
 ## 6. SQS のメッセージ
@@ -205,18 +205,18 @@ erDiagram
 | `search-index`・`search-bulk` | 標準 | `{workspace_id, model, id, min_sync_id}` | Relay・doc-compactor・インポート → 索引の Worker | [search.md](../search.md) の 9.1 節 |
 | `doc-compact` | FIFO（グループ = 本文の ID） | `{workspace_id, model, id, sync_id}` | Relay → doc-compactor | [editor-and-descriptions.md](../editor-and-descriptions.md) の 4.2 節 |
 | `webhook-fanout` | 標準 | `{workspace_id, from, to}` | Relay → 振り分けの Worker | [api-and-webhooks.md](../api-and-webhooks.md) の 5.3 節 |
-| `webhook-send` | 標準（遅延つき） | `{workspace_id, delivery_id, created_on}` | 振り分けの Worker → 送り係 | 同 5.6 節 |
+| `webhook-send` | 標準（遅延付き） | `{workspace_id, delivery_id, created_on}` | 振り分けの Worker → 送信ワーカー | 同 5.6 節 |
 | `integrations` | FIFO（グループ = `gh:<installation>:<repo_id>:<number>` など） | `{workspace_id, event_id, received_on}` | 受け口 → 連携の Worker | [integrations.md](../integrations.md) の 3 節 |
-| `integrations-out` | 標準 | `{workspace_id, from, to}`（チャンネルへの通知・展開の対象の範囲） | Relay → 連携の Worker | 同 5.3 節 |
+| `integrations-out` | 標準 | `{workspace_id, from, to}`（チャンネルへの通知・展開対象の範囲） | Relay → 連携の Worker | 同 5.3 節 |
 | `import` | 標準 | `{workspace_id, job_id, step, cursor}` | Public API・import-worker → import-worker・import-commit | [import-export.md](../import-export.md) の 3 節 |
 | `audit-reports` | 標準 | 端末の報告（[observability.md](../observability.md) の 4.1 節の形） | Gateway → audit-worker | [observability.md](../observability.md) の 4.2 節 |
 
 - キューの名前は、領域の文書にないもの（`notify`・`doc-compact`・`import`・`audit-reports`）をこの文書で決めた。
-- 少なくとも 1 回の配送なので、受け手は冪等にする（通知は `notification_keys`、Writer への書き込みは `client_tx_id`、索引は外部のバージョン、Webhook は `webhook_deliveries` の一意）。
+- 少なくとも 1 回の配送なので、受け手は冪等にする（通知は `notification_keys`、Writer への書き込みは `client_tx_id`、索引は外部バージョン、Webhook は `webhook_deliveries` の一意）。
 
 ## 7. Webhook の本文
 
-形の正本は [api-and-webhooks.md](../api-and-webhooks.md) の 5.5 節。
+定義の正本は [api-and-webhooks.md](../api-and-webhooks.md) の 5.5 節。
 
 ```json
 { "action": "create|update|remove", "type": "Issue", "webhookId": "…", "deliveryId": "…",
@@ -234,12 +234,12 @@ erDiagram
 | `type` | `sync_actions.model` |
 | `deliveryId` | `webhook_deliveries.id` |
 | `syncId`・`createdAt` | `sync_actions.sync_id`・`committed_at` |
-| `data` | `sync_actions.data` を公開 API の型（camelCase、`api: public` のフィールドだけ）に写したもの。本文は入れない |
+| `data` | `sync_actions.data` を公開 API の型（camelCase、`api: public` のフィールドだけ）に変換したもの。本文は入れない |
 | `updatedFrom` | 同じ `model_id` の 1 つ前の `sync_actions.data` の、`changed` のフィールドの値（保持の外なら省く） |
 
 - ヘッダー：`<Brand>-Delivery`、`<Brand>-Event`、`<Brand>-Signature: t=<ms>,v1=<hex>`（入れ替えの間は `v1` が 2 つ）。
 
-## 8. 端末（IndexedDB・localStorage・メモリー）
+## 8. 端末（IndexedDB・localStorage・メモリ）
 
 構成の正本は [client-store-and-offline.md](../client-store-and-offline.md) の 3・5 節（[ADR-0014](../../decisions/0014-indexeddb-layout-durability-and-migrations.md)）。
 
@@ -334,21 +334,21 @@ erDiagram
 | store | キー | 索引 | 中身 | 消える時 |
 | --- | --- | --- | --- | --- |
 | `<brand>_registry.databases` | `name` | — | DB の一覧、件数、`persisted` | 最後の DB を消した時 |
-| モデルごと | `id` | スキーマの `index`、`_g`（multiEntry） | 確定した行（2.3 節）。未確定の値を書かない | 脱退、やり直し（`epoch` は別名の DB で差し替え）、退かし（遅延のモデル） |
-| `_meta` | `k` | — | `last_sync_id`、`sync_epoch`、`groups`、`groups_hash`、`schema_version`、`schema_hash`、`bootstrap`（チャンクの境と `done`）、`reset`、`migration`、`client_id`、`flags` | DB と一緒 |
+| モデルごと | `id` | スキーマの `index`、`_g`（multiEntry） | 確定した行（2.3 節）。未確定の値を書かない | 脱退、やり直し（`epoch` は別名の DB で差し替え）、追い出し（遅延のモデル） |
+| `_meta` | `k` | — | `last_sync_id`、`sync_epoch`、`groups`、`groups_hash`、`schema_version`、`schema_hash`、`bootstrap`（チャンクの境界と `done`）、`reset`、`migration`、`client_id`、`flags` | DB と一緒 |
 | `_outbox` | `seq` | `id`（一意）、`state` | トランザクションと状態（`queued`・`sent`・`acked`・`done`）。`done` は 15 分 | 確定の 15 分後。移行でも消さない |
 | `_rejected` | `id` | `seen` | 拒否されたトランザクション、理由、拒否された本文の平文 | 本人が見て消す |
-| `_partial_indexes` | `key` | `groups`（multiEntry） | 被覆の鍵、`as_of`、`groups` | 脱退、退かし、やり直し |
-| `_tombstones` | `[m, id]` | `at` | 削除・`evict` の墓標 `{m, id, s, at}` | 15 分 |
-| `_blobs` | `id` | `tx_id` | オフラインの添付（`Blob`）、上げの状態 | 確定の後 |
-| `_doc_state` | `[m, id]` | `opened_at` | 本文の確定した Yjs の状態、`as_of` | 退かし（未確定の `append` のある文書を除く） |
-| `_doc_updates` | `[m, id, s]` | — | 被覆のない本文に届いた `append` | 1 文書 256 KiB を超えた時、読み込みの後 |
-| `_drafts` | `key` | `updated_at` | 端末だけの一時の下書き | 送った時、ログアウト、除外 |
+| `_partial_indexes` | `key` | `groups`（multiEntry） | カバレッジキー、`as_of`、`groups` | 脱退、追い出し、やり直し |
+| `_tombstones` | `[m, id]` | `at` | 削除・`evict` のトゥームストーン `{m, id, s, at}` | 15 分 |
+| `_blobs` | `id` | `tx_id` | オフラインの添付（`Blob`）、上げの状態 | 確定後 |
+| `_doc_state` | `[m, id]` | `opened_at` | 本文の確定した Yjs の状態、`as_of` | 追い出し（未確定の `append` のある文書を除く） |
+| `_doc_updates` | `[m, id, s]` | — | カバレッジのない本文に届いた `append` | 1 文書 256 KiB を超えた時、読み込みの後 |
+| `_drafts` | `key` | `updated_at` | 端末だけの一時下書き | 送った時、ログアウト、除外 |
 
-- 退かさない：`_outbox`・`_rejected`・`_meta`・未送信の `_blobs`・`_drafts`・`instant` のモデル・`partial` の被覆のある行。
+- 追い出さない：`_outbox`・`_rejected`・`_meta`・未送信の `_blobs`・`_drafts`・`instant` のモデル・`partial` のカバレッジのある行。
 - 移行：`schema_version` を上げるリリースは、1 つ前のバージョンからの移行と、1 つ前のバージョンの `_outbox` を読める `upcast` を付ける。`_outbox` を消さない（[ADR-0005](../../decisions/0005-client-persistence-and-offline.md)）。
 
-### 8.3 メモリーと localStorage
+### 8.3 メモリと localStorage
 
 | 置き場所 | 中身 | 正本 |
 | --- | --- | --- |
@@ -363,6 +363,6 @@ erDiagram
 | --- | --- | --- | --- |
 | AppConfig | `release.*` | 未完成の振る舞いのフラグ | [delivery.md](../delivery.md) の 3 節 |
 | AppConfig | `ops.*` | `ops.writes_enabled`、`ops.dr_replay_mode`、`ops.ws_deflate`、`ops.epoch_reset_spread_min` など | 同上、[infrastructure.md](../infrastructure.md) の 6.3 節 |
-| AppConfig | `min_build`、互換の一覧（`schema_hash` の今と 1 つ前） | 握手の判定 | [delivery.md](../delivery.md) の 6 節、[data-model-and-schema.md](../data-model-and-schema.md) の 6.1 節 |
-| CloudFront KeyValueStore | Web・Electron のバージョンごとの割合 | 段階の配布 | [delivery.md](../delivery.md) の 5・6 節 |
-| 端末の `_meta.flags` | クライアントのフラグの写し | オフラインでも同じ値 | [client-store-and-offline.md](../client-store-and-offline.md) の 3.2 節 |
+| AppConfig | `min_build`、互換性の一覧（`schema_hash` の今と 1 つ前） | ハンドシェイクの判定 | [delivery.md](../delivery.md) の 6 節、[data-model-and-schema.md](../data-model-and-schema.md) の 6.1 節 |
+| CloudFront KeyValueStore | Web・Electron のバージョンごとの割合 | 段階的な配布 | [delivery.md](../delivery.md) の 5・6 節 |
+| 端末の `_meta.flags` | クライアントのフラグのコピー | オフラインでも同じ値 | [client-store-and-offline.md](../client-store-and-offline.md) の 3.2 節 |

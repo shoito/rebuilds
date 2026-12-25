@@ -7,7 +7,7 @@
   <updated>2026-12-24T00:00:00+09:00</updated>
   <author><name>rebuilds</name></author>
   <entry>
-    <title>30 の題材で見つけた穴を、「壊れる順番の型」18 個にまとめました</title>
+    <title>30 の題材で見つけた設計の問題を、「壊れる順番の型」18 個にまとめました</title>
     <link href="https://shoito.github.io/rebuilds/docs/breaking/"/>
     <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-62</id>
     <updated>2026-12-24T00:00:00+09:00</updated>
@@ -49,7 +49,7 @@
     <updated>2026-12-24T00:00:00+09:00</updated>
   </entry>
   <entry>
-    <title>動かせるページを公開：VS Code「他人の拡張を何十個も動かして、なぜ打鍵が遅れないのか」</title>
+    <title>動かせるページを公開：VS Code「拡張機能を何十個入れても、なぜ文字の入力が遅れないのか」</title>
     <link href="https://shoito.github.io/rebuilds/systems/vscode/lab/"/>
     <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-55</id>
     <updated>2026-12-24T00:00:00+09:00</updated>
@@ -61,7 +61,7 @@
     <updated>2026-12-24T00:00:00+09:00</updated>
   </entry>
   <entry>
-    <title>動かせるページを公開：CrowdStrike「守る道具の更新で、全社の PC を止めないためには」</title>
+    <title>動かせるページを公開：CrowdStrike「セキュリティソフトの更新で、全社の PC を止めないためには」</title>
     <link href="https://shoito.github.io/rebuilds/systems/crowdstrike/lab/"/>
     <id>https://shoito.github.io/rebuilds/feed.xml#2026-12-24-site-53</id>
     <updated>2026-12-24T00:00:00+09:00</updated>

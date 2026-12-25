@@ -3,32 +3,32 @@ status: proposed
 date: 2026-11-15
 ---
 
-# ADR-0029: 拘束に種類を足し、出金だけの制限を拘束と別の行で持つ
+# ADR-0029: 拘束に種類を追加し、出金だけの制限を拘束と別の行で持つ
 
 ## Context
 
 残高を止める理由は、注文と出金のほかにもある。
 
 - BTC は 3 承認で記帳するが、6 承認までは出金に使えない。注文と販売所には使える（[ADR-0009](0009-deposits-confirmations-and-own-nodes.md)）。拘束にすると注文にも使えなくなる。
-- 記帳の後の巻き戻りでは、その額を拘束し、足りなければ仮勘定に置く（ADR-0009、[runbooks/chain-reorg.md](../runbooks/chain-reorg.md)）。
+- 記帳後の巻き戻りでは、その額を拘束し、足りなければ仮勘定に置く（ADR-0009、[runbooks/chain-reorg.md](../runbooks/chain-reorg.md)）。
 - 差押え・相続では、手続きの間、特定の額を動かせなくする必要がある。返し方は法務の L14 の確認待ちである。
 - 拘束の和は、必要額の和と照合する（NFR-004）。理由の違う拘束が混ざると、照合の式が崩れる。
 
 ## Options
 
 1. **拘束の行に `source_type`（`order`・`withdrawal`・`fiat_withdrawal`・`reorg`・`legal`）を持たせ、出金だけの制限は拘束と別の `withdrawal_restrictions` で持つ**
-2. 出金の制限も拘束にし、注文は「制限つきの拘束」を使えるようにする
-3. 口座の種類（`user_restricted:<asset>`）を足し、仕訳で移す
+2. 出金の制限も拘束にし、注文は「制限付きの拘束」を使えるようにする
+3. 口座の種類（`user_restricted:<asset>`）を追加し、仕訳で移す
 
 ## Decision
 
 1 を採用する。
 
-- 拘束の行は `source_type` ごとに、作る部品と戻す部品を決める（[ledger-and-balances.md](../architecture/ledger-and-balances.md) の 6.1 節）。NFR-004 の照合は `order`・`withdrawal`・`fiat_withdrawal` の拘束を、それぞれの必要額と比べる。`reorg`・`legal` は案件の記録と比べる。
-- 出金に使える額 ＝ `available` − 解けていない制限の和（0 未満なら 0）。出金と日本円の出金の拘束の条件つきの更新に、この式を入れる。制限は台帳の口座にしない。資産の持ち主が変わらないためである。
+- 拘束の行は `source_type` ごとに、作る部品と戻す部品を決める（[ledger-and-balances.md](../architecture/ledger-and-balances.md) の 6.1 節）。NFR-004 の照合は `order`・`withdrawal`・`fiat_withdrawal` の拘束をそれぞれの必要額と比べる。`reorg`・`legal` は案件の記録と比べる。
+- 出金に使える額 ＝ `available` − 解けていない制限の和（0 未満なら 0）。出金と日本円の出金の拘束の条件付きの更新に、この式を入れる。制限は台帳の口座にしない。資産の持ち主が変わらないためである。
 
-> 2026-11-15 の注記（統合）：入金の成熟の前（BTC の 6 承認の前）の制限は、[ADR-0039](0039-deposit-state-machine-and-withdrawal-lock.md) に合わせて、口座の全部の出金（暗号資産と日本円）を止める。`withdrawal_restrictions` に範囲の列（`scope` ＝ `account`・`asset`、`asset` は `scope = account` のとき空）を足し、理由 `deposit_maturity` の行は `scope = account` で 1 行書く。`scope = account` の解けていない行がある口座の出金は、額の式によらず `held` の前で待つ。額の式は `scope = asset` の行（将来の理由）にだけ使う。下の「引き受けるコスト」の 2 つ目の経路（売った日本円、日本円で買った ETH での持ち出し）は、これで閉じる。
-- `legal` の拘束は、運用の画面からコンプライアンスの担当が作り、作成者と別の人の承認を要する。解除も 2 人の承認にする。返し方（暗号資産か日本円か、換算の時点）は法務の L14 の結論で決め、それまでは運用の手順で扱う。
+> 2026-11-15 の注記（統合）：入金の成熟の前（BTC の 6 承認前）の制限は、[ADR-0039](0039-deposit-state-machine-and-withdrawal-lock.md) に合わせて、口座のすべての出金（暗号資産と日本円）を止める。`withdrawal_restrictions` に範囲の列（`scope` ＝ `account`・`asset`、`asset` は `scope = account` のとき空）を追加し、理由 `deposit_maturity` の行は `scope = account` で 1 行書く。`scope = account` の解けていない行がある口座の出金は、額の式によらず `held` の前で待つ。額の式は `scope = asset` の行（将来の理由）にだけ使う。下の「引き受けるコスト」の 2 つ目の経路（売った日本円、日本円で買った ETH での持ち出し）は、これで閉じる。
+- `legal` の拘束は、運用画面からコンプライアンスの担当が作り、作成者と別の人の承認を要する。解除も 2 人の承認にする。返し方（暗号資産か日本円か、換算の時点）は法務の L14 の結論で決め、それまでは運用の手順で扱う。
 - 長く使われない口座の残高は、MVP では動かさない（法務の L14）。
 
 ### 他の案を選ばなかった理由
@@ -40,14 +40,14 @@ date: 2026-11-15
 
 - 良くなること：
   - 注文の拘束の照合が、他の理由の拘束に乱されない。
-  - 6 承認の前の入金を、注文と販売所に使わせながら、外への持ち出しを止められる。
+  - 6 承認前の入金を、注文と販売所に使わせながら、外への持ち出しを止められる。
   - 法務の結論の前でも、差押え・相続の手続きで額を止められる。
 - 引き受けるコスト：
   - 出金の拘束の条件に、制限の和の集計が入る（口座・資産の索引で引く）。
-  - 6 承認の前の BTC を売って得た日本円を、日本円の出金で持ち出す経路は、この制限だけでは止まらない。日本円の出金にも、同じ口座の解けていない制限の円換算の額を引く式を入れるかを、fiat-and-banking の領域で決める（[fiat-and-banking.md](../architecture/fiat-and-banking.md) の 6 節）。
+  - 6 承認前の BTC を売って得た日本円を、日本円の出金で持ち出す経路は、この制限だけでは止まらない。日本円の出金にも、同じ口座の解けていない制限の円換算の額を引く式を入れるかを、fiat-and-banking の領域で決める（[fiat-and-banking.md](../architecture/fiat-and-banking.md) の 6 節）。
 
 ## Confirmation
 
-- 性質（PROP-LED-004）：任意の入金・承認の数・注文・出金の列で、6 承認の前の入金の額を含む出金の拘束 0。
-- 性質：`user_hold` ＝ `active` の拘束の行の残りの和。`legal` の拘束の解除は 2 人の承認の記録を持つ。
-- 表駆動のテスト：`source_type` ごとの作る・使う・戻すの決定表。
+- 性質（PROP-LED-004）：任意の入金・承認数・注文・出金の列で、6 承認前の入金額を含む出金の拘束 0。
+- 性質：`user_hold` ＝ `active` の拘束の行の残りの和。`legal` の拘束の解除は 2 人の承認記録を持つ。
+- 表駆動テスト：`source_type` ごとの作る・使う・戻すの決定表。

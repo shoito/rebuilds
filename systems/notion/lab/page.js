@@ -12,7 +12,7 @@ export const page = {
   subject: 'notion', designs, model,
   stages: [
     {
-      id: 'whole', name: '行ごとに、まるごと保存する',
+      id: 'whole', name: '行ごとにまるごと保存する',
       text: '行を変えるたびに、その行をまるごと送ります。サーバーには、後に届いた方が残ります。',
       hint: '届く前に、2 人とも打たせてください。',
       why: either((mine, other) => `${other} は、${mine} の文字が見えないうちに打ちました。だから、後に届いた ${other} の行には、${mine} の文字が入っていません。サーバーは、その行でまるごと置き換えました。`),
@@ -24,11 +24,11 @@ export const page = {
       why: {
         'words are there twice': '2 人とも、同じ文字を上の行に打ち直しました。打ち直した文字は、新しく打った文字と見分けがつきません。だから、サーバーは両方を残しました。',
         'a line is gone': '1 人が、3 行目の文字を 2 行目に打ち直しました。もう 1 人は、それを知らずに、空の 2 行目を 1 行目につなげました。2 行目が消えたので、打ち直した文字も消えました。',
-        ...either((mine, other) => `行をつなげた ${other} には、2 行目は空に見えていました。だから、何も打ち直さずに、2 行目を消しました。${mine} がそこに打った文字も、残りませんでした。`),
+        ...either((mine, other) => `行をつなげた ${other} には、2 行目は空に見えていました。だから、何も打ち直さずに 2 行目を消しました。${mine} がそこに打った文字も、残りませんでした。`),
       },
     },
     {
-      id: 'moved', name: '打ち直さずに、文字をそのまま移す',
+      id: 'moved', name: '打ち直さずに文字をそのまま移す',
       text: '行頭の Backspace は、元の文字をそのまま上の行へ移します。もう移っていれば、何もしません。',
       hint: 'つなげる先の行も、同じころに消えるかもしれません。',
       why: {
@@ -38,7 +38,7 @@ export const page = {
     },
     {
       id: 'above', name: '見ていた行がなければ、つなげない',
-      text: 'つなげる先の行が、今もすぐ上にあるかを確かめます。なければ、つなげずに、押した人に知らせます。',
+      text: 'つなげる先の行が、今もすぐ上にあるかを確かめます。なければつなげずに、押した人に知らせます。',
       hint: '空の行に打つと、「どの文字の次か」を書けません。',
       why: noPlace,
     },
@@ -50,14 +50,14 @@ export const page = {
     },
   ],
   moves: {
-    'A writes in line 2': 'A が、2 行目に「パン」と打つ',
-    'B writes in line 2': 'B が、2 行目に「米」と打つ',
-    'A joins line 2 to line 1': 'A が、2 行目の行頭で Backspace',
-    'B joins line 2 to line 1': 'B が、2 行目の行頭で Backspace',
-    'A joins line 3 to line 2': 'A が、3 行目の行頭で Backspace',
-    'B joins line 3 to line 2': 'B が、3 行目の行頭で Backspace',
-    'the change of A arrives': 'A の変更が、サーバーに届く',
-    'the change of B arrives': 'B の変更が、サーバーに届く',
+    'A writes in line 2': 'A が 2 行目に「パン」と打つ',
+    'B writes in line 2': 'B が 2 行目に「米」と打つ',
+    'A joins line 2 to line 1': 'A が 2 行目の行頭で Backspace',
+    'B joins line 2 to line 1': 'B が 2 行目の行頭で Backspace',
+    'A joins line 3 to line 2': 'A が 3 行目の行頭で Backspace',
+    'B joins line 3 to line 2': 'B が 3 行目の行頭で Backspace',
+    'the change of A arrives': 'A の変更がサーバーに届く',
+    'the change of B arrives': 'B の変更がサーバーに届く',
   },
   wrongs: {
     'what A wrote is gone': 'A が打った「パン」が、だれの画面にもありません。',
@@ -70,9 +70,9 @@ export const page = {
     if (who) return `${who} の Backspace は取り消して、${who} に知らせました。文字はすべて残っています。`;
     if (wrote.length > 1) return '2 人が打った文字は、どちらも残りました。';
     if (!wrote.length) return '行がつながり、文字は 1 つずつ残りました。';
-    return did.A && did.B ? '打った文字も、前からあった文字も、すべて残りました。' : '打った文字が、2 人の画面に出ました。';
+    return did.A && did.B ? '打った文字も前からあった文字も、すべて残りました。' : '打った文字が、2 人の画面に出ました。';
   },
-  promise: 'どの順番でも、2 人が打った文字と、前からあった文字が、1 つずつ残ります。',
+  promise: 'どの順番でも、2 人が打った文字と前からあった文字が、1 つずつ残ります。',
   cards(s, design) {
     const { moves, wrong } = model(design);
     const over = (s.did.A || s.did.B) && moves(s).every((m) => m.failure || m.outside);

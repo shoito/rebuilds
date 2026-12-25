@@ -1,8 +1,8 @@
 # Data model: 画面・ポータル・翻訳・検索・レポート
 
-[data-model.md](../data-model.md) の一部。フォームとリストの配置・画面の規則・利用者のリストの設定、ポータル・ページ・テーマ、テナントの文言の翻訳、検索の同義語と突き合わせ、レポート・ダッシュボード・定期の配信・実行の記録・エクスポート・日次の事実の表を定義する。振る舞いは [portal-and-ui.md](../portal-and-ui.md)、[search.md](../search.md)、[reports.md](../reports.md) を正とする。OpenSearch の索引の形は [stores.md](stores.md) の 3 節。
+[data-model.md](../data-model.md) の一部。フォームとリストの配置・画面ルール・利用者のリストの設定、ポータル・ページ・テーマ、テナントの文言の翻訳、検索の同義語と突き合わせ、レポート・ダッシュボード・定期配信・実行の記録・エクスポート・日次ファクトテーブルを定義する。振る舞いは [portal-and-ui.md](../portal-and-ui.md)、[search.md](../search.md)、[reports.md](../reports.md) を正とする。OpenSearch の索引の構造は [stores.md](stores.md) の 3 節。
 
-- 配置と画面の規則の既定（`form_layout`・`list_layout`・`view_rule`・`ui_rule`）と、組み込みのレポートとダッシュボードは、コードのバージョンだけに持つ。テナントは自分の行で上書き・複製する（[data-model.md](../data-model.md) の 3.1 節）。
+- 配置と画面ルールの既定（`form_layout`・`list_layout`・`view_rule`・`ui_rule`）と、組み込みのレポートとダッシュボードは、コードのバージョンだけに持つ。テナントは自分の行で上書き・複製する（[data-model.md](../data-model.md) の 3.1 節）。
 - **レポートの定義を共有しても、データは共有しない。** 開いた人・受け手の主体で計算する（[ADR-0046](../../decisions/0046-acl-aware-aggregation-and-per-recipient-delivery.md)）。
 
 ## 1. ER 図
@@ -165,11 +165,11 @@ erDiagram
 
 ### 2.1 `form_layout`・`list_layout`
 
-テナントの配置（組み込みの既定の上書きと、足した `view`）。定義元：[portal-and-ui.md](../portal-and-ui.md) の 4.2 節、[ADR-0040](../../decisions/0040-metadata-driven-forms-and-lists.md)。
+テナントの配置（組み込みの既定の上書きと、追加した `view`）。定義元：[portal-and-ui.md](../portal-and-ui.md) の 4.2 節、[ADR-0040](../../decisions/0040-metadata-driven-forms-and-lists.md)。
 
 | 表 | 列 |
 | --- | --- |
-| `form_layout` | `tenant_id`、`id`、`table_id`、`view`（`default`・`portal`・テナントの名前）、`sections`（`jsonb`：見出しのラベルのキー、列の数、フィールドの ID の並び）、`related_lists`（`jsonb`）、メタデータの共通の列 |
+| `form_layout` | `tenant_id`、`id`、`table_id`、`view`（`default`・`portal`・テナント名）、`sections`（`jsonb`：見出しのラベルのキー、列の数、フィールドの ID の並び）、`related_lists`（`jsonb`）、メタデータの共通の列 |
 | `list_layout` | `tenant_id`、`id`、`table_id`、`view`、`columns`（`jsonb`：フィールドの ID、参照のたどりは 1 段まで）、`default_sort`（`jsonb`）、`default_filter`（`jsonb`）、メタデータの共通の列 |
 
 - キー：どちらも PK `(tenant_id, id)`、UK `(tenant_id, table_id, view) WHERE deleted_at IS NULL`。
@@ -177,7 +177,7 @@ erDiagram
 
 ### 2.2 `view_rule`・`ui_rule`
 
-どの主体にどの `view` を使うか（上から最初に一致）と、フォームの画面の規則（隠したフィールドの値は保存で捨てない）。定義元：同じ文書の 4.2・4.3 節。
+どの主体にどの `view` を使うか（上から最初に一致）と、フォームの画面ルール（隠したフィールドの値は保存で捨てない）。定義元：同じ文書の 4.2・4.3 節。
 
 | 表 | 列 |
 | --- | --- |
@@ -205,7 +205,7 @@ erDiagram
 
 ### 2.4 `portal`・`portal_page`
 
-ポータル（既定 1 つ ＋ 子会社ごとに 5 まで）とページ（決まった部品の配置）。既定のポータルはテナントの作成の時にテナントの行として作る。定義元：同じ文書の 6.2 節、[ADR-0041](../../decisions/0041-employee-portal-themes-widgets-and-push.md)。
+ポータル（既定 1 つ ＋ 子会社ごとに 5 まで）とページ（決まった部品の配置）。既定のポータルはテナントの作成時にテナントの行として作る。定義元：同じ文書の 6.2 節、[ADR-0041](../../decisions/0041-employee-portal-themes-widgets-and-push.md)。
 
 | 表 | 列 |
 | --- | --- |
@@ -218,14 +218,14 @@ erDiagram
 
 ### 2.5 `portal_theme`
 
-テーマのトークン。色の組は保存の時にコントラストの比（本文 4.5:1）を検査する。
+テーマのトークン。色の組は保存時にコントラストの比（本文 4.5:1）を検査する。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `name` | `text` | NOT NULL | — | |
-| `tokens` | `jsonb` | NOT NULL | — | 主・副・文字・背景の色、角の丸み、文字の大きさの段 |
+| `tokens` | `jsonb` | NOT NULL | — | 主・副・文字・背景の色、角の丸み、文字の大きさの段階 |
 | `logo_attachment_id` | `uuid` | NULL | — | → `attachment`（`image/png`・`jpeg`・`webp` だけ。SVG を受けない） |
 | メタデータの共通の列 | | | | |
 
@@ -247,7 +247,7 @@ erDiagram
 
 - キー：PK `(tenant_id, stable_key, attribute, locale)`。
 - CHECK：`locale IN ('ja','en')`。
-- パッケージで移送できる。訳がなければ作成の時の言語の文言を出す。
+- パッケージで移送できる。訳がなければ作成時の言語の文言を出す。
 - 保持：メタデータ。S1 の量：1 テナント 数千〜数万行。
 
 ## 3. 検索
@@ -281,7 +281,7 @@ erDiagram
 | `state` | `text` | NOT NULL | `'running'` | `running`・`completed`・`failed` |
 
 - キー：PK `(tenant_id, id)`。索引 `(tenant_id, index_kind, started_at DESC)`。
-- 保持：90 日（日次の削除のジョブ）。S1 の量：1 日 約 1,500 行。
+- 保持：90 日（日次の削除ジョブ）。S1 の量：1 日 約 1,500 行。
 
 ## 4. レポート
 
@@ -329,12 +329,12 @@ erDiagram
 
 ### 4.3 `report_schedule`・`report_run`
 
-定期の配信（受け手ごとに受け手の主体で計算。受け手はテナントの有効な利用者だけ）と実行の記録。定義元：同じ文書の 10 節。
+定期配信（受け手ごとに受け手の主体で計算。受け手はテナントの有効な利用者だけ）と実行の記録。定義元：同じ文書の 10 節。
 
 | 表 | 列 |
 | --- | --- |
 | `report_schedule` | `tenant_id`、`id`、`report_id`・`dashboard_id`（どちらか 1 つ）、`owner_id`、`schedule`（`jsonb`：毎日・毎週・毎月、曜日・日・時刻、テナントのタイムゾーン）、`business_days_only`（`boolean`）、`calendar_id`（NULL）、`recipients`（`jsonb`：利用者・グループ。展開の後 500 人まで）、`format`（`email_table_csv`）、`jitter_seconds`（`integer`。0〜600、ハッシュで決まる値）、`next_run_at`、`active`、`version`、`created_at`、`updated_at` |
-| `report_run` | `tenant_id`、`id`、`started_at`（パーティションのキー、日）、`schedule_id`、`report_id`、`dashboard_id`、`state`（`running`・`completed`・`partial`・`failed`）、`recipient_count`、`distinct_predicates`（同じ述語の受け手をまとめた計算の回数）、`truncated`（`boolean`）、`finished_at`、`error` |
+| `report_run` | `tenant_id`、`id`、`started_at`（パーティションキー、日）、`schedule_id`、`report_id`、`dashboard_id`、`state`（`running`・`completed`・`partial`・`failed`）、`recipient_count`、`distinct_predicates`（同じ述語の受け手をまとめた計算の回数）、`truncated`（`boolean`）、`finished_at`、`error` |
 
 - キー：`report_schedule` PK `(tenant_id, id)`、索引 `(next_run_at) WHERE active`（Engine の日次・時刻のジョブ。テナントのコンテキストで取り直す）。`report_run` PK `(tenant_id, id, started_at)`、索引 `(tenant_id, schedule_id, started_at DESC)`。
 - CHECK：`num_nonnulls(report_id, dashboard_id) = 1`、`jitter_seconds BETWEEN 0 AND 600`。
@@ -359,18 +359,18 @@ erDiagram
 | `created_at`・`finished_at` | | | | |
 | `error` | `jsonb` | NULL | — | |
 
-- キー：PK `(tenant_id, id)`。索引 `(tenant_id, requested_by, created_at DESC)`、`(tenant_id, state) WHERE state IN ('queued','running')`（テナントの同時の実行 2 の数え方）。
+- キー：PK `(tenant_id, id)`。索引 `(tenant_id, requested_by, created_at DESC)`、`(tenant_id, state) WHERE state IN ('queued','running')`（テナントの同時実行 2 の数え方）。
 - 保持：30 日（ファイルは 24 時間の S3 のライフサイクル）。S1 の量：1 日 数千行。
 
 ### 4.5 `task_daily_fact`
 
-日次の事実の表（テナントのタイムゾーンの 0 時の時点の active な `task` の行の写し）。集計の結果ではなく行の値を写し、問い合わせの時に今の `task` の行の述語で絞る。定義元：同じ文書の 6 節、[ADR-0045](../../decisions/0045-report-execution-on-reader-and-daily-facts.md)。
+日次ファクトテーブル（テナントのタイムゾーンの 0 時の時点の active な `task` の行のコピー）。集計結果ではなく行の値をコピーし、問い合わせの時に現在の `task` の行の述語で絞る。定義元：同じ文書の 6 節、[ADR-0045](../../decisions/0045-report-execution-on-reader-and-daily-facts.md)。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
-| `day` | `date` | NOT NULL | — | テナントのタイムゾーンの日。パーティションのキー（月） |
-| `task_id` | `uuid` | NOT NULL | — | 今の `task` と結合する（削除した `task` は結合で落ちる） |
+| `day` | `date` | NOT NULL | — | テナントのタイムゾーンの日。パーティションキー（月） |
+| `task_id` | `uuid` | NOT NULL | — | 現在の `task` と結合する（削除した `task` は結合で落ちる） |
 | `class_id` | `uuid` | NOT NULL | — | |
 | `state` | `text` | NOT NULL | — | |
 | `active` | `boolean` | NOT NULL | — | |
@@ -379,6 +379,6 @@ erDiagram
 | `age_days` | `integer` | NOT NULL | — | |
 | `sla_breached_any` | `boolean` | NOT NULL | — | |
 
-- キー：PK `(tenant_id, day, task_id)`。外部キーを張らない（写しで、`task` の削除で落ちてよい）。
+- キー：PK `(tenant_id, day, task_id)`。外部キーを張らない（コピーで、`task` の削除で落ちてよい）。
 - 索引：`(tenant_id, day, assignment_group_id)` — グループごとの滞留の推移。
 - パーティション：`day` の月。保持：13 か月（`DROP`）。S1 の量：1 日 約 50 万行、13 か月で約 2 億行。

@@ -3,11 +3,11 @@ status: accepted
 date: 2026-09-28
 ---
 
-# ADR-0041: 公開の GraphQL は型を生成し、入口と mutation を手で書く。読み出しは同期グループの重なりで SQL で絞り、mutation は 1 つずつ Writer のトランザクションにする。複雑さは実行の前に数え、主体ごとの 1 時間の枠を超えたら 429 を返す
+# ADR-0041: 公開の GraphQL は型を生成し、入口と mutation を手で書く。読み出しは同期グループの重なりで SQL で絞り、mutation は 1 つずつ Writer のトランザクションにする。複雑さは実行前に数え、主体ごとの 1 時間の枠を超えたら 429 を返す
 
 ## Context
 
-intent は、GraphQL の公開 API（API キーと OAuth 2.0）を MVP に含める。本家は GraphQL で、複雑さ（属性 0.1 点、オブジェクト 1 点、接続は `first` 倍）と、主体ごとの 1 時間の要求の数・点の枠を持ち、超えると 400 と `RATELIMITED` を返す（[Rate limiting](https://linear.app/developers/rate-limiting)、2026-09-28 に確認）。
+intent は、GraphQL の公開 API（API キーと OAuth 2.0）を MVP に含める。本家は GraphQL で、複雑さ（属性 0.1 ポイント、オブジェクト 1 ポイント、接続は `first` 倍）と、主体ごとの 1 時間のリクエスト数・点の枠を持ち、超えると 400 と `RATELIMITED` を返す（[Rate limiting](https://linear.app/developers/rate-limiting)、2026-09-28 に確認）。
 
 本システムの制約：
 
@@ -20,8 +20,8 @@ intent は、GraphQL の公開 API（API キーと OAuth 2.0）を MVP に含め
 スキーマ：
 
 1. **型は生成、入口と mutation は手で書く**
-2. 全部を生成（モデルごとに CRUD の mutation）
-3. 全部を手で書く
+2. すべてを生成（モデルごとに CRUD の mutation）
+3. すべてを手で書く
 
 読み出しの権限：
 
@@ -38,15 +38,15 @@ intent は、GraphQL の公開 API（API キーと OAuth 2.0）を MVP に含め
 1・a・x を採用する。詳細は [api-and-webhooks.md](../architecture/api-and-webhooks.md) の 3・4 節。
 
 - 実行は `graphql-js` を Hono の上で使い、GraphQL のサーバーの枠組みは使わない。
-- ページングは Relay の接続（既定 50、最大 250）。cursor は主体とフィルターに結ぶ。`includeArchived` は既定で偽。フィルターは `packages/filter` の木を入力の型に写し、サーバーの問い合わせと同じ SQL の生成を使う。
+- ページングは Relay の接続（既定 50、最大 250）。cursor は主体とフィルターに結ぶ。`includeArchived` は既定で偽。フィルターは `packages/filter` のツリーを入力の型に変換し、サーバーの問い合わせと同じ SQL の生成を使う。
 - 読み出しは reader で RLS と同期グループの重なりで絞る。見てよくない行は `null`。応答の `extensions.lastSyncId` に読んだバージョンを入れる。
-- mutation は 1 つずつ Writer のトランザクション（`origin = api`）。`Idempotency-Key` を `client_tx_id` にする。本文は Markdown を受け、今の状態との差を CRDT の `append` にする。並べ替えは `beforeId`・`afterId`。結果は writer から読んで返す。
-- 複雑さは本家と同じ数え方で、1 回 10,000 点、深さ 12、別名 50 まで。枠は API キー（持ち主の利用者ごと）2,500 要求・300 万点、OAuth（アプリ×利用者）5,000 要求・200 万点、ワークスペースの合計 5 万要求・3,000 万点（1 時間）。書き込みは Writer の `api` の枠も受ける。
-- バージョンを持たず、足すだけにし、壊す変更は `@deprecated` と利用の数えと 6 か月の告知で行う。
+- mutation は 1 つずつ Writer のトランザクション（`origin = api`）。`Idempotency-Key` を `client_tx_id` にする。本文は Markdown を受け、現在の状態との差を CRDT の `append` にする。並べ替えは `beforeId`・`afterId`。結果は writer から読んで返す。
+- 複雑さは本家と同じ数え方で、1 回 10,000 ポイント、深さ 12、別名 50 まで。枠は API キー（持ち主の利用者ごと）2,500 リクエスト・300 万点、OAuth（アプリ×利用者）5,000 リクエスト・200 万点、ワークスペースの合計 5 万要求・3,000 万点（1 時間）。書き込みは Writer の `api` の枠も受ける。
+- バージョンを持たず、追加するだけにし、壊す変更は `@deprecated` と利用の数えと 6 か月の告知で行う。
 - 2 を採らない理由：モデルの内部のフィールド（並びの鍵、同期の列）や、操作の意図（並べ替え、Triage の受け入れ）が API に漏れ、公開の形がモデルの変更に縛られる。
 - 3 を採らない理由：モデルとフィールドの数（約 50 のモデル）だけ型を手で保つと、定義とのずれが起きる。
 - b を採らない理由：接続のページングと件数が権限の後の数と合わなくなり、読んでから捨てる行が多い。同期と違う実装になり、NFR-008 の試験が 2 つに分かれる。
-- y を採らない理由：HTTP の意味（RFC 6585）と合わず、汎用の再試行の部品が効かない。
+- y を採らない理由：HTTP の意味（RFC 6585）と合わず、汎用再試行の部品が効かない。
 
 ## Consequences
 
@@ -61,6 +61,6 @@ intent は、GraphQL の公開 API（API キーと OAuth 2.0）を MVP に含め
 
 ## Confirmation
 
-- 性質ベーステスト：PROP-API-001（同期と同じ読み）、PROP-API-002（mutation の冪等）、PROP-API-003（複雑さの上界）。
+- プロパティベーステスト：PROP-API-001（同期と同じ読み）、PROP-API-002（mutation の冪等）、PROP-API-003（複雑さの上界）。
 - lint：リゾルバーから SQL を直接書かない。`packages/policy` の外に権限の条件を書かない。
 - CI：SDL の差分で、壊す変更を失敗させる。

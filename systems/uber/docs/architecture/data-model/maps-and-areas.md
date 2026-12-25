@@ -1,9 +1,9 @@
 # Data model: 区域と地図
 
-規則の区域の多角形とその格子の写し、乗降の地点、地図の閉鎖の上書き、地図の誤りの候補、乗客が保存した場所。振る舞いの正本は [maps-and-geodata.md](../maps-and-geodata.md)、決定は [ADR-0002](../../decisions/0002-hex-grid-geospatial-model.md)・[ADR-0033](../../decisions/0033-osm-import-and-service-area-polygons.md)・[ADR-0034](../../decisions/0034-geocoding-provider-and-pickup-points.md)。規約は [data-model.md](../data-model.md) の 3 節。格子のセルの ID の形は [data-model.md](../data-model.md) の 3.2 節。
+規則の区域の多角形とそのグリッドのコピー、乗降地点、地図の閉鎖の上書き、地図の誤りの候補、乗客が保存した場所。振る舞いの正本は [maps-and-geodata.md](../maps-and-geodata.md)、決定は [ADR-0002](../../decisions/0002-hex-grid-geospatial-model.md)・[ADR-0033](../../decisions/0033-osm-import-and-service-area-polygons.md)・[ADR-0034](../../decisions/0034-geocoding-provider-and-pickup-points.md)。規約は [data-model.md](../data-model.md) の 3 節。グリッドのセルの ID の形は [data-model.md](../data-model.md) の 3.2 節。
 
 - 置き場所は Aurora `core`（PostGIS）。
-- **区域は `service_areas` だけが持つ。** 他の領域は多角形の写しを持たず、`*area_id` の列で指す。判定は `Contains`（`street` の写しで絞り、境目は多角形で確かめる）だけで行う（maps の 9.3 節）。
+- **区域は `service_areas` だけが持つ。** 他の領域は多角形のコピーを持たず、`*area_id` の列で指す。判定は `Contains`（`street` のコピーで絞り、境目は多角形で確認する）だけで行う（maps の 9.3 節）。
 - OSM の抽出・タイル・ETA の表は S3 に置く（[stores.md](stores.md) の 2 節）。
 
 ## 1. ER 図
@@ -80,7 +80,7 @@ erDiagram
     }
 ```
 
-- 区域はバージョンつきなので、`operator_service_areas`・`fare_rule_sets` などから `service_areas` へ外部キーを張れない（図の関係は論理の参照）。参照は `check_area_ref` のトリガーで確かめる（[data-model.md](../data-model.md) の 3.5 節）。
+- 区域はバージョン付きなので、`operator_service_areas`・`fare_rule_sets` などから `service_areas` へ外部キーを張れない（図の関係は論理参照）。参照は `check_area_ref` のトリガーで確認する（[data-model.md](../data-model.md) の 3.5 節）。
 
 ## 2. テーブル
 
@@ -107,14 +107,14 @@ erDiagram
 
 - キー：PK `(area_id, version)`。
 - 排他：`EXCLUDE USING gist (area_id WITH =, daterange(effective_from, effective_to) WITH &&)`（PROP-MAP-002）。
-- 索引：`USING gist (geom)` — PostGIS での突き合わせ（バージョンの作成の検査）。`(kind, effective_from)`。
+- 索引：`USING gist (geom)` — PostGIS での突き合わせ（バージョン作成の検査）。`(kind, effective_from)`。
 - CHECK：`area_id LIKE kind || ':%'`、`cardinality(approved_by) >= 2`、`ST_IsValid(geom)`、`effective_to IS NULL OR effective_to > effective_from`。
 - 更新：作ったバージョンは書き換えない（`effective_to` を入れるだけ）。変更は新しいバージョンで行う。
 - 保持：消さない（乗車の `pickup_area_ids` がバージョンを指すため）。S1 の量：数百行。
 
 ### 2.2 `service_area_cells`
 
-区域の `street` のセルの写し（速い判定用）。定義元：maps の 9.2・9.3 節。
+区域の `street` のセルのコピー（速い判定用）。定義元：maps の 9.2・9.3 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -125,13 +125,13 @@ erDiagram
 
 - キー：PK `(area_id, version, street_cell)`。FK `(area_id, version)` → `service_areas`（`ON DELETE RESTRICT`）。
 - CHECK：`(street_cell >> 60) = 3`、`coverage IN ('inside','boundary')`。
-- 作り方：`geogrid.Cover(polygon, Street, Overlapping)` と `Full` で作り、同じ写しを PostGIS（`ST_Intersects`・`ST_CoveredBy`）で作り直して一致を確かめ、無作為の 10 万点で多角形の判定と一致してから `service_areas` のバージョンを有効にする（maps の 9.3・10 節）。
-- 読み方：配車と API のプロセスは、有効なバージョンの写しと単純化した多角形をメモリに持つ。PostGIS を毎回引かない。
+- 作り方：`geogrid.Cover(polygon, Street, Overlapping)` と `Full` で作り、同じコピーを PostGIS（`ST_Intersects`・`ST_CoveredBy`）で作り直して一致を確認し、無作為の 10 万点で多角形の判定と一致してから `service_areas` のバージョンを有効にする（maps の 9.3・10 節）。
+- 読み方：配車と API のプロセスは、有効なバージョンのコピーと単純化した多角形をメモリに持つ。PostGIS を毎回引かない。
 - S1 の量：東京の交通圏で 約 1 万セル × 区域の種類 × バージョン。数十万行。
 
 ### 2.3 `pickup_points`
 
-乗降の地点（施設の地点。個人の位置ではない）。定義元：maps の 8.1 節。
+乗降地点（施設の地点。個人の位置ではない）。定義元：maps の 8.1 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -203,7 +203,7 @@ erDiagram
 
 ### 2.6 `rider_saved_places`
 
-乗客が保存した場所（自宅・職場など）。乗客が確かめたピンと名前だけ。定義元：[rider-and-driver-apps.md](../rider-and-driver-apps.md) の 3.1・14 節、maps の 7.3 節。
+乗客が保存した場所（自宅・職場など）。乗客が確認したピンと名前だけ。定義元：[rider-and-driver-apps.md](../rider-and-driver-apps.md) の 3.1・14 節、maps の 7.3 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |

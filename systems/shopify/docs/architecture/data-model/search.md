@@ -1,15 +1,15 @@
 # Data model: 検索とおすすめ
 
-[data-model.md](../data-model.md) の一部。規約はそちらの 3 節に従う。振る舞いは [search-and-recommendations.md](../search-and-recommendations.md)（4〜7 節）を正とする。決定は [ADR-0052](../../decisions/0052-search-index-per-pod-and-japanese-analysis.md)（ポッドごとの索引、日本語の解析）、[ADR-0053](../../decisions/0053-search-ranking-and-recommendations.md)（順位とおすすめ）。OpenSearch の索引の欄と文書の形は [stores.md](stores.md) の 7 節。
+[data-model.md](../data-model.md) の一部。規約はそちらの 3 節に従う。振る舞いは [search-and-recommendations.md](../search-and-recommendations.md)（4〜7 節）を正とする。決定は [ADR-0052](../../decisions/0052-search-index-per-pod-and-japanese-analysis.md)（ポッドごとの索引、日本語の解析）、[ADR-0053](../../decisions/0053-search-ranking-and-recommendations.md)（順位とおすすめ）。OpenSearch の索引の欄と文書の構造は [stores.md](stores.md) の 7 節。
 
 | 表 | 置き場所 | 書く |
 | --- | --- | --- |
 | `search_synonyms` | ポッド `public` | `admin-api` |
-| `search_query_stats`、`search_suggestions`、`product_recommendations` | ポッド `public` | `storefront-api`（数え上げ）、`workers`（日次） |
-| `reindex_jobs` | 全体 `ops` | `search-indexer` の作り直しの作業（ポッドの workers が結果を P3 で出す） |
+| `search_query_stats`、`search_suggestions`、`product_recommendations` | ポッド `public` | `storefront-api`（カウント）、`workers`（日次） |
+| `reindex_jobs` | 全体 `ops` | `search-indexer` の作り直しジョブ（ポッドの workers が結果を P3 で出す） |
 
 - 検索の問い合わせは `packages/search` の `searchProducts(ctx, query)` だけが作る。`shop_id` の絞り込みと `routing` は `ctx` からだけ入れる。
-- `search_query_stats.query_norm` は買い手が入れた文字なので、個人のデータが混じりうる。90 日で消し、候補は 7 日で 5 回以上の語だけにする（他の買い手に個人の検索の文字を出さない）。
+- `search_query_stats.query_norm` は買い手が入れた文字なので、個人データが混じりうる。90 日で消し、候補は 7 日で 5 回以上の語だけにする（他の買い手に個人の検索の文字を出さない）。
 
 ## 1. ER 図
 
@@ -68,7 +68,7 @@ erDiagram
 ```
 
 - `products` から `product_recommendations` への 2 本の線は、`product_id`（元）と `recommended_product_id`（先）。どちらも外部キーを張り、`ON DELETE CASCADE`。
-- `search_query_stats` → `search_suggestions` は日次の計算の論理の関係。`reindex_jobs.shop_id` は全体の表のショップの ID（ポッドのデータを持たない）。
+- `search_query_stats` → `search_suggestions` は日次計算の論理の関係。`reindex_jobs.shop_id` は全体の表のショップの ID（ポッドのデータを持たない）。
 
 ## 2. 表
 
@@ -77,10 +77,10 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `shop_id`・`synonym_id` | `uuid` | NOT NULL | `synonym_id` は `uuidv7()` | |
-| `terms` | `text[]` | NOT NULL | — | 正規化（NFKC、小文字）した語の集まり（例：`tシャツ`、`ティーシャツ`、`tee`） |
+| `terms` | `text[]` | NOT NULL | — | 正規化（NFKC、小文字）した語の集合（例：`tシャツ`、`ティーシャツ`、`tee`） |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(shop_id, synonym_id)`。索引：`USING gin (terms)`（`shop_id` は btree_gin で先頭）— 入力の語の引き。CHECK：`cardinality(terms) BETWEEN 2 AND 20`。1 ショップ 500 組（トリガー）。
+- キー：PK `(shop_id, synonym_id)`。索引：`USING gin (terms)`（`shop_id` は btree_gin で先頭）— 入力の語の参照。CHECK：`cardinality(terms) BETWEEN 2 AND 20`。1 ショップ 500 組（トリガー）。
 - 問い合わせの時に展開する（索引を作り直さない）。S1 の量：約 50 万行。
 
 ### 2.2 `search_query_stats`
@@ -88,13 +88,13 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `shop_id` | `uuid` | NOT NULL | — | |
-| `day` | `date` | NOT NULL | — | 日本時間の日。分割の鍵 |
+| `day` | `date` | NOT NULL | — | 日本時間の日。パーティションキー |
 | `query_norm` | `text` | NOT NULL | — | NFKC・小文字・空白の正規化。200 文字まで |
 | `count` | `integer` | NOT NULL | `0` | |
 | `zero_results` | `integer` | NOT NULL | `0` | |
 
-- キー：PK `(shop_id, day, query_norm)`。数え上げは要求ごとでなく、`storefront-api` のタスクのメモリーで 1 分まとめて `INSERT … ON CONFLICT DO UPDATE`。
-- 分割：`day` の月。保持：90 日（分割を `DROP`）。S1 の量：約 5,000 万行（90 日）。
+- キー：PK `(shop_id, day, query_norm)`。カウントはリクエストごとでなく、`storefront-api` のタスクのメモリで 1 分まとめて `INSERT … ON CONFLICT DO UPDATE`。
+- 分割：`day` の月。保持：90 日（パーティションを `DROP`）。S1 の量：約 5,000 万行（90 日）。
 
 ### 2.3 `search_suggestions`
 
@@ -124,8 +124,8 @@ erDiagram
 | `computed_on` | `date` | NOT NULL | — | |
 
 - キー：PK `(shop_id, product_id, kind, rank)`。UK `(shop_id, product_id, kind, recommended_product_id)`。FK → `products`（両方、`ON DELETE CASCADE`）。
-- CHECK：`rank BETWEEN 1 AND 20`、`product_id <> recommended_product_id`。`count(A∧B) >= 3` は計算の側で守る。
-- 手の選択の元は `products.complementary_product_ids`。S1 の量：約 5,000 万行（商品 500 万 × 平均 10）。
+- CHECK：`rank BETWEEN 1 AND 20`、`product_id <> recommended_product_id`。`count(A∧B) >= 3` は計算側で守る。
+- 手の選択元は `products.complementary_product_ids`。S1 の量：約 5,000 万行（商品 500 万 × 平均 10）。
 
 ### 2.5 `reindex_jobs`（全体 `ops`）
 
@@ -141,5 +141,5 @@ erDiagram
 | `count_index` | `integer` | NULL | — | |
 | `started_at`・`finished_at` | `timestamptz` | NULL | — | |
 
-- キー：PK `(pod_id, index_version, shop_id)`。FK `pod_id` → `pods`。索引：`(pod_id, index_version, state)` — 別名を移す判定（全部が `done` かつ件数が一致）。
-- 保持：別名を移した 30 日の後に消す。S1 の量：作り直し 1 回で 1.25 万行/ポッド。
+- キー：PK `(pod_id, index_version, shop_id)`。FK `pod_id` → `pods`。索引：`(pod_id, index_version, state)` — 別名を移す判定（すべてが `done` かつ件数が一致）。
+- 保持：別名を移した 30 日後に消す。S1 の量：作り直し 1 回で 1.25 万行/ポッド。

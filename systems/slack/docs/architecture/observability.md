@@ -1,6 +1,6 @@
 # Observability: Slack
 
-ログ、メトリクス、トレース、SLO の計測、合成監視、実ユーザー監視。道具の選定は [ADR-0021](../decisions/0021-observability-stack.md) にある。SLI と SLO の定義そのものは Ops の [runbooks/README.md](../runbooks/README.md) が正本で、ここにはそれを計測する仕組みを書く。
+ログ、メトリクス、トレース、SLO の計測、合成監視、実ユーザー監視。ツールの選定は [ADR-0021](../decisions/0021-observability-stack.md) にある。SLI と SLO の定義そのものは Ops の [runbooks/README.md](../runbooks/README.md) が正本で、ここにはそれを計測する仕組みを書く。
 
 ## 1. 全体の流れ
 
@@ -23,7 +23,7 @@
 
 ## 2. 計装
 
-- すべてのサービスで OpenTelemetry の Node.js SDK を使う。HTTP（Hono）、`pg`、Valkey のクライアント、AWS SDK（SQS）は自動計装を使い、ドメインの処理（投稿、`seq` の採番、ファンアウト）には手でスパンを足す。
+- すべてのサービスで OpenTelemetry の Node.js SDK を使う。HTTP（Hono）、`pg`、Valkey のクライアント、AWS SDK（SQS）は自動計装を使い、ドメインの処理（投稿、`seq` の採番、ファンアウト）には手でスパンを追加する。
 - 計装のコードは `packages/telemetry` の 1 か所に置き、各サービスはそれを呼ぶだけにする。属性名はここで定数として定義する。
 - 共通の属性：`service.name`、`service.version`（イメージの digest）、`deployment.environment`、`cloud.availability_zone`、`workspace.id`（3 節の規則で扱う）。
 
@@ -36,8 +36,8 @@
 | クライアント → API（HTTP） | `traceparent` ヘッダー。クライアントが付けなければ API が始める |
 | API → Relay（outbox の行） | outbox の行に `trace_context` 列（`traceparent` の文字列）を持たせ、同じトランザクションで書く。列は [data-model/realtime-and-notifications.md](data-model/realtime-and-notifications.md) に反映済み |
 | Relay → Workers（SQS） | メッセージ属性 `traceparent` |
-| Relay → Gateway（Valkey Pub/Sub） | イベントの封筒（envelope）に `trace_context` を含める |
-| Gateway → クライアント（WebSocket） | イベントの封筒に `trace_id` だけを含める。親のスパン ID は渡さない。クライアントが報告する遅延（6 節）を、サーバーのトレースと結び付けるため |
+| Relay → Gateway（Valkey Pub/Sub） | イベントのエンベロープ（envelope）に `trace_context` を含める |
+| Gateway → クライアント（WebSocket） | イベントのエンベロープに `trace_id` だけを含める。親のスパン ID は渡さない。クライアントが報告する遅延（6 節）を、サーバーのトレースと結び付けるため |
 
 - Relay は複数の outbox の行をまとめて処理するので、Relay のスパンは各行のトレースに **スパンリンク** でつなぐ。
 - Gateway は、配信先のクライアントごとにスパンを作らない。イベント 1 件・Gateway のタスク 1 台につき 1 スパンを作り、配信した接続数を属性に持たせる。
@@ -66,13 +66,13 @@
 
 ### 3.2 テナントのラベルとカーディナリティ
 
-`workspace_id` をそのままラベルにすると、系列の数がワークスペース数に比例して増える。次の規則で抑える。
+`workspace_id` をそのままラベルにすると、系列数がワークスペース数に比例して増える。次の規則で抑える。
 
 - **上位 N 件＋「その他」。** 各タスクは直近 5 分の負荷（リクエスト数、DB 時間）で上位 N 件（初期値 50）のワークスペースを保ち、それ以外は `workspace="other"` にまとめる。N は `packages/telemetry` の設定で変えられる。
 - **テナントのラベルを付けるのは、決めた指標だけ。** リクエスト数、エラー数、DB 時間、投稿数、接続数。処理時間のヒストグラムには付けない（バケット数 × テナント数になるため）。
 - `plan`（料金プラン）のような値の少ない属性は、常にラベルにしてよい。
 - `member_id`、`channel_id`、`message_id` は、メトリクスのラベルにしない。ログとトレースにだけ持たせる。
-- 系列の数を監視し、環境ごとの上限（初期値 100 万系列）の 80% でアラートを出す。
+- 系列数を監視し、環境ごとの上限（初期値 100 万系列）の 80% でアラートを出す。
 - 特定のテナントを詳しく見るときは、ログとトレース（`workspace.id` を常に全件持つ）で調べる。
 
 runbooks の「1 テナントが DB 時間の 30% を超え続けたら」のアラートは、この上位 N 件のメトリクスで判定する。
@@ -104,7 +104,7 @@ runbooks の「1 テナントが DB 時間の 30% を超え続けたら」のア
 runbooks の SLI ごとに、Grafana に次を並べたダッシュボードを持つ。
 
 - 現在の SLI の値と SLO
-- 30 日間（月次。runbooks の SLO の窓）のエラーバジェットの残り
+- 30 日間（月次。runbooks の SLO のウィンドウ）のエラーバジェットの残り
 - バーンレート（1 時間、6 時間、3 日）
 - 上位テナントごとの内訳（3.2 の規則）
 
@@ -118,9 +118,9 @@ runbooks の SLI ごとに、Grafana に次を並べたダッシュボードを�
 
 ### 5.2 マルチウィンドウのバーンレート・アラート
 
-SLO の違反を早く、かつ誤報を少なく知るため、長い窓と短い窓の両方が条件を満たしたときに通知する。
+SLO の違反を早く、かつ誤報を少なく知るため、長いウィンドウと短いウィンドウの両方が条件を満たしたときに通知する。
 
-| 重さ | 長い窓 | 短い窓 | バーンレート | 意味 | 通知先 |
+| 重さ | 長いウィンドウ | 短いウィンドウ | バーンレート | 意味 | 通知先 |
 | --- | --- | --- | --- | --- | --- |
 | 呼び出し（page） | 1 時間 | 5 分 | 14.4 | 1 時間で月のバジェットの 2% を消費 | オンコール |
 | 呼び出し（page） | 6 時間 | 30 分 | 6 | 6 時間で 5% を消費 | オンコール |

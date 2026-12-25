@@ -13,11 +13,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>よく使うサービスの設計を、壊して確かめる | rebuilds</title>
-<meta name="description" content="Slack や Stripe を作り直すなら、どう設計するか。30 の問いから選んで、設計を自分の手で壊して確かめるか、図解の資料で読めます。">
+<meta name="description" content="Slack や Stripe を作り直すなら、どう設計するか。30 の問いから選び、設計を自分の手で壊して確かめることも、図解の資料で読むこともできます。">
 <meta property="og:site_name" content="rebuilds">
 <meta property="og:type" content="website">
 <meta property="og:title" content="よく使うサービスの設計を、壊して確かめる | rebuilds">
-<meta property="og:description" content="Slack や Stripe を作り直すなら、どう設計するか。30 の問いから選んで、設計を自分の手で壊して確かめるか、図解の資料で読めます。">
+<meta property="og:description" content="Slack や Stripe を作り直すなら、どう設計するか。30 の問いから選び、設計を自分の手で壊して確かめることも、図解の資料で読むこともできます。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/">
 <meta property="og:image" content="https://shoito.github.io/rebuilds/docs/primer/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -92,12 +92,12 @@ footer a { margin-right: 14px; white-space: nowrap; }
 <header class="top">rebuilds</header>
 <main>
   <h1>よく使うサービスの設計を、壊して確かめる</h1>
-  <p class="lead">Slack や Stripe を作り直すなら、どう設計するか。文章は AI がもっともらしく書けます。正しいかどうかは、壊してみないと分かりません。</p>
+  <p class="lead">Slack や Stripe を作り直すなら、どう設計するか。もっともらしい設計書なら、AI にも書けます。でも、それが正しいかどうかは、壊してみないと分かりません。</p>
 
   <!-- The picture is the first stage of systems/slack/lab/, with the tunnel at 51.5. -->
   <section class="hero">
     <h2>なぜ電車で切れてもメッセージが抜けないのか</h2>
-    <p>待ち合わせの変更が 3&nbsp;通届きます。トンネルを動かして、失敗させてください。</p>
+    <p>待ち合わせの変更が 3&nbsp;通届きます。トンネルを動かして、待ち合わせを失敗させてください。</p>
     <svg viewBox="0 2 340 192" role="img" aria-label="サーバーの記録には 3 通あるのに、電車の中の画面には 2 通しかない図。3 通目は、トンネルの中にいる間に送られて、届かなかった。">
       <path d="M14 40V182M33.5 40V182M53 40V182M72.5 40V182M92 40V182M111.5 40V182M131 40V182M150.5 40V182M170 40V182M189.5 40V182M209 40V182M228.5 40V182M248 40V182M267.5 40V182M287 40V182M306.5 40V182M326 40V182" stroke="var(--grid)"/>
       <line x1="14" y1="40" x2="326" y2="40" stroke="var(--ink)" stroke-width="2"/>
@@ -121,26 +121,26 @@ footer a { margin-right: 14px; white-space: nowrap; }
       <path class="tunnel" d="M214.9 182V148Q214.9 138 224.9 138H243.9Q253.9 138 253.9 148V182H241.4L234.4 191L227.4 182Z" fill="var(--tunnel)"/>
       <path d="M226.4 154l-6 6l6 6M242.4 154l6 6l-6 6" stroke="#fff" stroke-width="2.5" fill="none"/>
     </svg>
-    <p class="verdict">失敗。1 時間早く来ます。</p>
+    <p class="verdict">失敗。相手が 1 時間早く来てしまいます。</p>
     <a class="go" href="systems/slack/lab/index.html">動かしてみる（5 分）</a>
   </section>
 
   <section id="subjects">
     <!-- generated:questions -->
     <h2>30 の問い</h2>
-    <p class="small">どの問いも、起こる順番を自分で選んで壊せます。図解で読むなら、「資料」からどうぞ。</p>
+    <p class="small">どの問いも、起こる順番を自分で選びながら、設計を壊してみることができます。図解で読むときは「資料」をどうぞ。</p>
     <div class="cols">
       <div>
         <h3>途中で切れる、止まる</h3>
         <ul class="q">
           <li data-subject="slack"><a class="t" href="systems/slack/lab/index.html">なぜ電車で切れてもメッセージが抜けないのか</a><p><strong>Slack</strong><span>チャット</span><a class="min" href="systems/slack/docs/primer/index.html">資料 約 20 分</a></p></li>
           <li data-subject="stripe"><a class="t" href="systems/stripe/lab/index.html">なぜタイムアウトした決済を失敗と言わないのか</a><p><strong>Stripe</strong><span>決済</span><a class="min" href="systems/stripe/docs/primer/index.html">資料 約 20 分</a></p></li>
-          <li data-subject="unix-like"><a class="t" href="systems/unix-like/lab/index.html">電源が突然切れても、ファイルはなぜ壊れないのか</a><p><strong>UNIX 系 OS</strong><span>OS（カーネル）</span><a class="min" href="systems/unix-like/docs/primer/index.html">資料 約 25 分</a></p></li>
+          <li data-subject="unix-like"><a class="t" href="systems/unix-like/lab/index.html">電源が突然切れても、ファイルはなぜ壊れないのか</a><p><strong>UNIX 系 OS</strong><span>OS（カーネル）</span><a class="min" href="systems/unix-like/docs/primer/index.html">資料 約 30 分</a></p></li>
           <li data-subject="github"><a class="t" href="systems/github/lab/index.html">なぜ成功と返した push は消えないのか</a><p><strong>GitHub</strong><span>Git ホスティング</span><a class="min" href="systems/github/docs/primer/index.html">資料 約 20 分</a></p></li>
           <li data-subject="coinbase"><a class="t" href="systems/coinbase/lab/index.html">取り消せない送金を、どう一度だけ送るのか</a><p><strong>Coinbase</strong><span>暗号資産の取引所</span><a class="min" href="systems/coinbase/docs/primer/index.html">資料 約 25 分</a></p></li>
           <li data-subject="datadog"><a class="t" href="systems/datadog/lab/index.html">監視のサービス自身が止まったら、誰が気づくのか</a><p><strong>Datadog</strong><span>監視・オブザーバビリティ</span><a class="min" href="systems/datadog/docs/primer/index.html">資料 約 30 分</a></p></li>
           <li data-subject="netskope"><a class="t" href="systems/netskope/lab/index.html">社員の通信を全部調べる仕組みが落ちたら、通すか止めるか</a><p><strong>Netskope</strong><span>セキュリティ</span><a class="min" href="systems/netskope/docs/primer/index.html">資料 約 25 分</a></p></li>
-          <li data-subject="crowdstrike"><a class="t" href="systems/crowdstrike/lab/index.html">守る道具の更新で、全社の PC を止めないためには</a><p><strong>CrowdStrike</strong><span>セキュリティ</span><a class="min" href="systems/crowdstrike/docs/primer/index.html">資料 約 20 分</a></p></li>
+          <li data-subject="crowdstrike"><a class="t" href="systems/crowdstrike/lab/index.html">セキュリティソフトの更新で、全社の PC を止めないためには</a><p><strong>CrowdStrike</strong><span>セキュリティ</span><a class="min" href="systems/crowdstrike/docs/primer/index.html">資料 約 20 分</a></p></li>
         </ul>
       </div>
       <div>
@@ -156,12 +156,12 @@ footer a { margin-right: 14px; white-space: nowrap; }
         </ul>
       </div>
       <div>
-        <h3>悪い人がいる</h3>
+        <h3>悪意のある人がいる</h3>
         <ul class="q">
           <li data-subject="bitwarden"><a class="t" href="systems/bitwarden/lab/index.html">サーバーが丸ごと盗まれたら、パスワードはどこまで守れるか</a><p><strong>Bitwarden</strong><span>パスワードの保管</span><a class="min" href="systems/bitwarden/docs/primer/index.html">資料 約 25 分</a></p></li>
           <li data-subject="auth0"><a class="t" href="systems/auth0/lab/index.html">盗まれたトークンに、どうやって気づくのか</a><p><strong>Auth0</strong><span>認証基盤</span><a class="min" href="systems/auth0/docs/primer/index.html">資料 約 25 分</a></p></li>
           <li data-subject="app-store"><a class="t" href="systems/app-store/lab/index.html">審査を通ったアプリが後から悪さをしたら、何億台からどう止めるか</a><p><strong>App Store</strong><span>アプリの配布と審査</span><a class="min" href="systems/app-store/docs/primer/index.html">資料 約 25 分</a></p></li>
-          <li data-subject="browser-run"><a class="t" href="systems/browser-run/lab/index.html">AI に渡したブラウザが悪いページに乗っ取られたら、何を守れるか</a><p><strong>Browser Run</strong><span>AI に貸すブラウザ</span><a class="min" href="systems/browser-run/docs/primer/index.html">資料 約 30 分</a></p></li>
+          <li data-subject="browser-run"><a class="t" href="systems/browser-run/lab/index.html">AI に渡したブラウザが悪いページに乗っ取られたら、何を守れるか</a><p><strong>Browser Run</strong><span>AI 向けのブラウザ</span><a class="min" href="systems/browser-run/docs/primer/index.html">資料 約 30 分</a></p></li>
           <li data-subject="gmail"><a class="t" href="systems/gmail/lab/index.html">迷惑メールを、なぜその場で突き返さないのか</a><p><strong>Gmail</strong><span>メール</span><a class="min" href="systems/gmail/docs/primer/index.html">資料 約 30 分</a></p></li>
         </ul>
       </div>
@@ -172,7 +172,7 @@ footer a { margin-right: 14px; white-space: nowrap; }
           <li data-subject="uber"><a class="t" href="systems/uber/lab/index.html">近い車から順に呼ぶと、なぜ全体の待ちが延びるのか</a><p><strong>Uber</strong><span>配車</span><a class="min" href="systems/uber/docs/primer/index.html">資料 約 20 分</a></p></li>
           <li data-subject="zoom"><a class="t" href="systems/zoom/lab/index.html">一人の回線が悪くても、なぜ全員の映像は乱れないのか</a><p><strong>Zoom</strong><span>ビデオ会議</span><a class="min" href="systems/zoom/docs/primer/index.html">資料 約 25 分</a></p></li>
           <li data-subject="youtube"><a class="t" href="systems/youtube/lab/index.html">視聴回数は、なぜあとから減ることがあるのか</a><p><strong>YouTube</strong><span>動画配信</span><a class="min" href="systems/youtube/docs/primer/index.html">資料 約 25 分</a></p></li>
-          <li data-subject="vscode"><a class="t" href="systems/vscode/lab/index.html">他人の拡張を何十個も動かして、なぜ打鍵が遅れないのか</a><p><strong>VS Code</strong><span>開発者の道具</span><a class="min" href="systems/vscode/docs/primer/index.html">資料 約 25 分</a></p></li>
+          <li data-subject="vscode"><a class="t" href="systems/vscode/lab/index.html">拡張機能を何十個入れても、なぜ文字の入力が遅れないのか</a><p><strong>VS Code</strong><span>コードエディタ</span><a class="min" href="systems/vscode/docs/primer/index.html">資料 約 25 分</a></p></li>
         </ul>
       </div>
       <div>
@@ -204,7 +204,7 @@ footer a { margin-right: 14px; white-space: nowrap; }
       <h2>最近の更新<a href="feed.xml">フィード</a></h2>
       <!-- generated:updates -->
       <ul class="updates">
-        <li><time>2026-12-24</time> <a href="docs/breaking/index.html">30 の題材で見つけた穴を、「壊れる順番の型」18 個にまとめました</a></li>
+        <li><time>2026-12-24</time> <a href="docs/breaking/index.html">30 の題材で見つけた設計の問題を、「壊れる順番の型」18 個にまとめました</a></li>
         <li><time>2026-12-24</time> <a href="systems/zoom/lab/index.html">動かせるページを公開：Zoom「一人の回線が悪くても、なぜ全員の映像は乱れないのか」</a></li>
         <li><time>2026-12-24</time> <a href="systems/browser-run/lab/index.html">動かせるページを公開：Browser Run「AI に渡したブラウザが悪いページに乗っ取られたら、何を守れるか」</a></li>
         <li><time>2026-12-24</time> <a href="systems/youtube/lab/index.html">動かせるページを公開：YouTube「視聴回数は、なぜあとから減ることがあるのか」</a></li>
@@ -215,7 +215,7 @@ footer a { margin-right: 14px; white-space: nowrap; }
 
   <footer>
     <p><a href="https://github.com/shoito/rebuilds">設計の全文（GitHub）</a><a href="https://github.com/shoito/rebuilds/blob/main/docs/process.md">作り方と進め方</a><a href="https://github.com/shoito/rebuilds/issues">誤りを知らせる</a></p>
-    <p>AI が書いた非公式の思考実験です。公開されている情報をもとに「作り直すなら」を考えたもので、本家の実際の作りとは異なります。各サービスの名前は題材を示すためにだけ使っており、各サービスの運営会社とは関係ありません。</p>
+    <p>AI が書いた非公式の思考実験です。公開されている情報をもとに「作り直すなら」を考えたもので、本家の実際の作りとは異なります。各サービス名は題材を示すためだけに使っており、各サービスの運営会社とは関係ありません。</p>
   </footer>
 </main>
 <script>

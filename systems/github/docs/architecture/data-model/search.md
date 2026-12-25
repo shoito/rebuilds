@@ -3,7 +3,7 @@
 [data-model.md](../data-model.md) の一部。振る舞いは [search.md](../search.md)、決定は [ADR-0014](../../decisions/0014-code-search-engine.md)・[ADR-0015](../../decisions/0015-search-permission-filtering.md)。
 
 - コードの索引（Zoekt）と Issue・PR・リポジトリの索引（OpenSearch）は正本ではない。Aurora には、コードの索引の割り当てと進み具合、権限の属性の変更の除外の表だけを置く。
-- 索引の文書の形（OpenSearch のマッピング、Zoekt のシャードの属性）は [non-relational.md](non-relational.md) の 4 節にある。
+- 索引の文書の構造（OpenSearch のマッピング、Zoekt のシャードの属性）は [non-relational.md](non-relational.md) の 4 節にある。
 
 ## ER 図
 
@@ -76,9 +76,9 @@ Zoekt の索引のノード。出典：[search.md](../search.md) の 3.2 節。
 
 ### `code_index_shards`
 
-リポジトリの Zoekt のシャード（S3 が置き場）。大きなリポジトリは複数のシャードになる。出典：同 3.2・3.7 節。
+リポジトリの Zoekt のシャード（S3 が保存先）。大きなリポジトリは複数のシャードになる。出典：同 3.2・3.7 節。
 
-- 区分：S（検索の結果は router が権限の条件を付けてから返す）／分割：なし／保持：新しいシャードに置き換えたら S3 と一緒に消す。リポジトリの削除で消す／S1：120 万行
+- 区分：S（検索結果は router が権限の条件を付けてから返す）／分割：なし／保持：新しいシャードに置き換えたら S3 と一緒に消す。リポジトリの削除で消す／S1：120 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -96,7 +96,7 @@ Zoekt の索引のノード。出典：[search.md](../search.md) の 3.2 節。
 
 リポジトリのシャードを置いたノード。異なる AZ の 2 つ。出典：同 3.2 節。
 
-- 区分：S／分割：なし／保持：置き直しで消す／S1：200 万行
+- 区分：S／分割：なし／保持：再配置で消す／S1：200 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -107,8 +107,8 @@ Zoekt の索引のノード。出典：[search.md](../search.md) の 3.2 節。
 | `updated_at` | timestamptz | NO | now() | |
 
 - PK：`(repo_id, search_node_id)`。FK：`search_node_id` → `code_index_nodes.id`。
-- 索引：`(search_node_id)` — ノードの故障での置き直し。
-- 「両方のノードで検索できる」の判定は、`code_index_lag` では `commit_sha` を、除外の片付けでは `repo_version` を使う。公開の種類だけの変更では、`commit_sha` は変わらない。
+- 索引：`(search_node_id)` — ノードの故障での再配置。
+- 「両方のノードで検索できる」の判定は、`code_index_lag` では `commit_sha` を、除外の片付けでは `repo_version` を使う。公開範囲だけの変更では、`commit_sha` は変わらない。
 
 ### `code_index_state`
 
@@ -122,7 +122,7 @@ Zoekt の索引のノード。出典：[search.md](../search.md) の 3.2 節。
 | `indexed_commit` | bytea | YES | | 作り終えたコミット |
 | `target_commit` | bytea | YES | | 作るべきコミット（デフォルトブランチの ref） |
 | `indexed_repo_version` | bigint | YES | | 作り終えたシャードの番号 |
-| `target_repo_version` | bigint | YES | | 作るべき番号（`repositories.search_version`）。公開の種類・持ち主の変更で進む |
+| `target_repo_version` | bigint | YES | | 作るべき番号（`repositories.search_version`）。公開範囲・持ち主の変更で進む |
 | `target_updated_at` | timestamptz | YES | | 60 秒のまとめの起点 |
 | `status` | text | NO | `'idle'` | `idle`・`pending`・`building`・`failed`・`skipped`（空、デフォルトブランチなし、fork の規則） |
 | `partial` | boolean | NO | false | 2 GiB で打ち切った |

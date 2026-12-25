@@ -1,10 +1,10 @@
 # Data model: 悪用、窓口、法務
 
-処置、サイトの申し出、全体の禁止の一覧、照会と保全、`legal.*` の記録。振る舞いは [abuse-and-legal.md](../abuse-and-legal.md)、方針は [ADR-0089](../../decisions/0089-metadata-signals-and-human-stop.md)・[ADR-0090](../../decisions/0090-site-desk-and-global-denylist.md)・[ADR-0091](../../decisions/0091-legal-value-catalog-and-unset-side.md)。照会の形は [Netskope の ADR-0067](../../../../netskope/docs/decisions/0067-legal-request-and-preservation.md) を引き継ぐ。
+措置、サイトの申し出、全体の禁止リスト、照会と保全、`legal.*` の記録。振る舞いは [abuse-and-legal.md](../abuse-and-legal.md)、方針は [ADR-0089](../../decisions/0089-metadata-signals-and-human-stop.md)・[ADR-0090](../../decisions/0090-site-desk-and-global-denylist.md)・[ADR-0091](../../decisions/0091-legal-value-catalog-and-unset-side.md)。照会の形は [Netskope の ADR-0067](../../../../netskope/docs/decisions/0067-legal-request-and-preservation.md) を引き継ぐ。
 
-- ほとんどの表は RLS の外にある。専用の役割だけが読む。作り手のエージェントに読ませない。
-- 書く者の「処置の口」「窓口の口」「法務の口」は、`api` の運用者の口の中で、役割を分けたものである。
-- 画面・記録・ページの中身を、処置の証拠として写さない。
+- ほとんどの表は RLS の外にある。専用のロールだけが読む。作り手のエージェントに読ませない。
+- 書き込み元の「措置の口」「窓口の口」「法務の口」は、`api` の運用者向けのエンドポイントの中で、役割を分けたものである。
+- 画面・記録・ページの中身を措置の証拠としてコピーしない。
 
 ## 1. ER 図
 
@@ -81,9 +81,9 @@ erDiagram
 
 ### 2.1 `tenant_restrictions`
 
-テナントへの処置（R1〜R5）。
+テナントへの措置（R1〜R5）。
 
-- 書く者：処置の口。R1 だけは信号の集計の仕事。見える範囲：運用。区分 A。
+- 書き込み元：措置のエンドポイント。R1 だけは信号の集計ジョブ。見える範囲：運用。区分 A。
 - 保持：終わりから 1 年。S1 の量：年に数百行（仮定）。
 
 | 列 | 型 | NULL | 説明 |
@@ -103,14 +103,14 @@ erDiagram
 | `lifted_by` | `text` | NULL | |
 
 - `CHECK (level NOT IN ('R3','R4') OR status <> 'active' OR cardinality(approved_by) >= 2)`。
-- 効いているかは、読むときに `expires_at` で判定する。期限の仕事が止まっても、過ぎた処置は効かない。
-- テナントには、範囲・理由のコード・期限・異議の出し方だけの写しを出す。
+- 効いているかは、読むときに `expires_at` で判定する。期限のジョブが止まっても、過ぎた措置は効かない。
+- テナントには、範囲・理由コード・期限・異議の出し方だけのコピーを出す。
 
 ### 2.2 `restriction_appeals`
 
 異議。決めた 2 人と別の人が、2 営業日以内に見る。
 
-- 書く者：処置の口。見える範囲：運用。区分 A。
+- 書き込み元：措置のエンドポイント。見える範囲：運用。区分 A。
 - 保持：`tenant_restrictions` と同じ。S1 の量：年に数十行。
 
 | 列 | 型 | NULL | 説明 |
@@ -119,22 +119,22 @@ erDiagram
 | `restriction_id` | `uuid` | NOT NULL | → `tenant_restrictions` |
 | `received_at` | `timestamptz` | NOT NULL | |
 | `statement` | `text` | NULL | テナントが書いた文。信頼しない |
-| `reviewer` | `text` | NULL | 処置の `approved_by` に入っていない人 |
+| `reviewer` | `text` | NULL | 措置の `approved_by` に入っていない人 |
 | `decision` | `text` | NULL | `upheld`・`lifted` |
 | `decided_at` | `timestamptz` | NULL | |
 
 ### 2.3 `tenant_destination_hourly`
 
-信号の元の数。中身と URL の道は持たない。
+信号の元の数。中身と URL のパスは持たない。
 
-- 書く者：信号の集計の仕事。見える範囲：運用。区分 M。
+- 書き込み元：信号の集計ジョブ。見える範囲：運用。区分 M。
 - 保持：30 日。日で分ける（扱いは L6）。S1 の量：1 日 約 120 万行（1 テナント 100 ホストと仮定）。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | 主キー |
 | `host` | `text` | NOT NULL | 主キー |
-| `hour` | `timestamptz` | NOT NULL | 主キー。分割の鍵 |
+| `hour` | `timestamptz` | NOT NULL | 主キー。パーティションキー |
 | `connections`・`sessions` | `integer` | NOT NULL | |
 | `short_sessions` | `integer` | NOT NULL | 30 秒より短い |
 | `denied` | `integer` | NOT NULL | |
@@ -145,7 +145,7 @@ erDiagram
 
 サイトの持ち主からの申し出。
 
-- 書く者：窓口の口。見える範囲：運用。区分 P。
+- 書き込み元：窓口のエンドポイント。見える範囲：運用。区分 P。
 - 保持：終わりから 1 年。`contact_ciphertext` は、答えてから 90 日、遅くとも受け付けから 1 年（案）で消す（[ADR-0083](../../decisions/0083-row-retention-where-undecided.md)。L5 の確認待ち）。S1 の量：年に数百行（仮定）。
 
 | 列 | 型 | NULL | 説明 |
@@ -163,9 +163,9 @@ erDiagram
 
 ### 2.5 `global_denylist`
 
-全体の禁止の一覧。全部の入り口か、クロールだけ。
+全体の禁止リスト。すべての入り口か、クロールだけ。
 
-- 書く者：窓口の口（入れるのは 1 人、外すのは 2 人）。見える範囲：運用。区分 C。
+- 書き込み元：窓口のエンドポイント（入れるのは 1 人、外すのは 2 人）。見える範囲：運用。区分 C。
 - 保持：外してから 1 年。S1 の量：数百行。
 
 | 列 | 型 | NULL | 説明 |
@@ -178,9 +178,9 @@ erDiagram
 | `list_seq` | `bigint` | NOT NULL | 配る一覧の番号。変えるたびに増える |
 | `added_by` | `text` | NOT NULL | |
 | `added_at` | `timestamptz` | NOT NULL | |
-| `expires_at` | `timestamptz` | NULL | 所有を確かめていなければ NOT NULL（72 時間、延長 1 回） |
+| `expires_at` | `timestamptz` | NULL | 所有を確認していなければ NOT NULL（72 時間、延長 1 回） |
 | `extended_count` | `smallint` | NOT NULL | 1 まで |
-| `review_at` | `timestamptz` | NULL | 確かめた行は 1 年後 |
+| `review_at` | `timestamptz` | NULL | 確認した行は 1 年後 |
 | `removed_by` | `text[]` | NULL | 2 人 |
 | `removed_at` | `timestamptz` | NULL | |
 
@@ -190,7 +190,7 @@ erDiagram
 
 捜査機関などの照会の案件。書類そのものは法務の場所にある。
 
-- 書く者：法務の口。見える範囲：運用。区分 A。
+- 書き込み元：法務用エンドポイント。見える範囲：運用。区分 A。
 - 保持：法務の結論まで消さない（L9）。S1 の量：年に数件。
 
 | 列 | 型 | NULL | 説明 |
@@ -207,34 +207,34 @@ erDiagram
 
 ### 2.7 `legal_holds`
 
-保全。仮の印も同じ表に置き、消去の仕事が 1 か所だけを見ればよいようにする。
+保全。仮フラグも同じ表に置き、消去ジョブが 1 か所だけを見ればよいようにする。
 
-- 書く者：法務の口。仮の印は Ops とセキュリティの 2 人。見える範囲：運用。区分 A。
+- 書き込み元：法務用エンドポイント。仮フラグは Ops とセキュリティの 2 人。見える範囲：運用。区分 A。
 - 保持：法務の結論まで消さない。S1 の量：年に数十件。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `hold_id` | `uuid` | NOT NULL | 主キー |
-| `case_id` | `uuid` | NULL | → `legal_cases`。仮の印では NULL |
+| `case_id` | `uuid` | NULL | → `legal_cases`。仮フラグでは NULL |
 | `tenant_id` | `uuid` | NOT NULL | |
 | `provisional` | `boolean` | NOT NULL | 真なら 7 日で切れる |
 | `data_kinds` | `text[]` | NOT NULL | `operation_recording`・`screen_recording`・`file`・`crawl_result`・`audit`・`usage` |
-| `session_ids` | `uuid[]` | NULL | NULL はテナントの全部 |
+| `session_ids` | `uuid[]` | NULL | NULL はテナントのすべて |
 | `range_from`・`range_to` | `timestamptz` | NOT NULL | |
-| `expires_at` | `timestamptz` | NULL | 仮の印は `CHECK (expires_at <= created_at + interval '7 days')` |
+| `expires_at` | `timestamptz` | NULL | 仮フラグは `CHECK (expires_at <= created_at + interval '7 days')` |
 | `approved_by` | `text[]` | NOT NULL | 2 人 |
 | `created_at` | `timestamptz` | NOT NULL | |
 | `released_at` | `timestamptz` | NULL | |
 
 - `CHECK (provisional OR case_id IS NOT NULL)`。
-- かける側は、当たる `recordings`・`files`・`crawl_results` の行に鍵をかけてから書く。秘密の値は対象にしない。
+- かける側は、当たる `recordings`・`files`・`crawl_results` の行に鍵をかけてから書く。シークレットの値は対象にしない。
 - 索引：`(tenant_id) WHERE released_at IS NULL`。
 
 ### 2.8 `legal_hold_items`
 
-保全した物の一覧。区画や期限で消える前に、別の場所へ写した証。
+保全した物の一覧。区画や期限で消える前に、別の場所へコピーした証。
 
-- 書く者：保全の仕事。見える範囲：運用。区分 A。
+- 書き込み元：保全のジョブ。見える範囲：運用。区分 A。
 - 保持：`legal_holds` と同じ。S1 の量：案件しだい。
 
 | 列 | 型 | NULL | 説明 |
@@ -244,18 +244,18 @@ erDiagram
 | `source_id` | `text` | NOT NULL | 主キー。記録・ファイルの ID、または区画と行の範囲 |
 | `outcome` | `text` | NOT NULL | `copied`・`too_late`（もう `erasing` だった） |
 | `object_key` | `text` | NULL | 保全のバケット。`copied` で NOT NULL |
-| `wrapped_key` | `bytea` | NULL | 保全の鍵で包み直したもの |
-| `replica_verified_at` | `timestamptz` | NULL | 大阪の写しを確かめた時。NULL の間は、元を消さない |
+| `wrapped_key` | `bytea` | NULL | 保全の鍵でラップし直したもの |
+| `replica_verified_at` | `timestamptz` | NULL | 大阪の複製を確認した時。NULL の間は、元を消さない |
 | `sha256` | `bytea` | NULL | |
 | `created_at` | `timestamptz` | NOT NULL | |
 
-- 監査ログ・使用量・クロールの表は、区画を外す前に、当たる行をここへ写す。大阪の写しを確かめるまで、区画を外さない。
+- 監査ログ・使用量・クロールの表は、区画を外す前に、当たる行をここへコピーする。大阪の複製を確認するまで、区画を外さない。
 
 ### 2.9 `legal_exports`
 
 取り出しと引き渡し。`legal.disclosure_export_enabled` が入るまで、本番では閉じる。
 
-- 書く者：法務の口（2 人）。見える範囲：運用。区分 A。
+- 書き込み元：法務用エンドポイント（2 人）。見える範囲：運用。区分 A。
 - 保持：ファイルは引き渡しから 30 日。行は消さない。S1 の量：年に数件。
 
 | 列 | 型 | NULL | 説明 |
@@ -273,7 +273,7 @@ erDiagram
 
 AppConfig に出した `legal.*` の一覧。
 
-- 書く者：法務の口。見える範囲：運用。区分 C。
+- 書き込み元：法務用エンドポイント。見える範囲：運用。区分 C。
 - 保持：消さない。S1 の量：年に数十行。
 
 | 列 | 型 | NULL | 説明 |
@@ -287,7 +287,7 @@ AppConfig に出した `legal.*` の一覧。
 
 鍵ごとの変更。追記だけ。
 
-- 書く者：法務の口。見える範囲：運用。区分 A。
+- 書き込み元：法務用エンドポイント。見える範囲：運用。区分 A。
 - 保持：消さない。S1 の量：年に数十行。
 
 | 列 | 型 | NULL | 説明 |

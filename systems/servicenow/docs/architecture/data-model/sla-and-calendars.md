@@ -1,8 +1,8 @@
 # Data model: カレンダー・祝日・SLA
 
-[data-model.md](../data-model.md) の一部。業務カレンダーとバージョン、祝日の集合とバージョン（国民の祝日は NULL の行）、SLA の定義とバージョン、計時の行と事象を定義する。振る舞い（業務時間の区間、計時の関数、保存の時の評価 DT-SLA-001、警告と違反、計算し直し）は [sla-and-calendars.md](../sla-and-calendars.md) を正とする。
+[data-model.md](../data-model.md) の一部。業務カレンダーとバージョン、祝日の集合とバージョン（国民の祝日は NULL の行）、SLA の定義とバージョン、計時の行とイベントを定義する。振る舞い（業務時間の区間、計時の関数、保存時の評価 DT-SLA-001、警告と違反、再計算）は [sla-and-calendars.md](../sla-and-calendars.md) を正とする。
 
-- 計時の行は、定義のバージョン・カレンダーのバージョン・タイムゾーンを開始の時に固定する（[ADR-0021](../../decisions/0021-sla-definitions-and-timers.md)）。カレンダー・祝日の新しいバージョンは、計算し直しのジョブで明示的に反映する。
+- 計時の行は、定義のバージョン・カレンダーのバージョン・タイムゾーンを開始時に固定する（[ADR-0021](../../decisions/0021-sla-definitions-and-timers.md)）。カレンダー・祝日の新しいバージョンは、再計算のジョブで明示的に反映する。
 - `holiday_set`・`holiday_set_version`・`holiday` は NULL の行（国民の祝日）を持つ。主キーは `id`（`holiday` は `(set_version_id, date)`）。
 - **祝日の日付をコードに埋め込まない。** 内閣府の CSV の原本を S3 に置き、バージョンの `source_sha256` で対応させる（[stores.md](stores.md) の 2 節）。
 
@@ -102,7 +102,7 @@ erDiagram
 
 ### 2.1 `calendar`
 
-業務カレンダー。既定のカレンダー（平日 9:00〜18:00、Asia/Tokyo、国民の祝日 `latest`、会社の休日 12/29〜1/3）はテナントの作成の時にテナントの行として作る。変更の予定表の時間帯（`change_window`）も区間の定義にこの表を使う。定義元：[sla-and-calendars.md](../sla-and-calendars.md) の 3.1 節。
+業務カレンダー。既定のカレンダー（平日 9:00〜18:00、Asia/Tokyo、国民の祝日 `latest`、会社の休日 12/29〜1/3）はテナントの作成時にテナントの行として作る。変更の予定表の時間帯（`change_window`）も区間の定義にこの表を使う。定義元：[sla-and-calendars.md](../sla-and-calendars.md) の 3.1 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -129,11 +129,11 @@ erDiagram
 | `definition` | `jsonb` | NOT NULL | — | `Calendar { time_zone, weekly, holiday_sets, company_holidays, exceptions }` |
 | `resolved_holiday_versions` | `jsonb` | NOT NULL | — | `[{set_id, set_version_id}]`（`latest` を解いたもの） |
 | `content_hash` | `bytea` | NOT NULL | — | |
-| `published_at`・`published_by` | | | | 祝日の新しいバージョンによる自動の作成は `published_by` が NULL |
+| `published_at`・`published_by` | | | | 祝日の新しいバージョンによる自動作成は `published_by` が NULL |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, calendar_id, version_no)`。FK `(tenant_id, calendar_id)` → `calendar`。
 - 索引：`USING gin (resolved_holiday_versions jsonb_path_ops)` — 祝日の新しいバージョンの公開で、`latest` を参照するカレンダーを探す。
-- CHECK：`definition` の形は Zod で検証する（保存の時の検証は同じ文書の 4.4 節）。
+- CHECK：`definition` の形は Zod で検証する（保存時の検証は同じ文書の 4.4 節）。
 - `UPDATE` を与えない。保持：バージョンを消さない（固定のバージョンを指す計時の行があるため）。S1 の量：1 テナント 年 数十行。
 
 ## 3. 祝日
@@ -170,7 +170,7 @@ erDiagram
 | `fetched_at` | `timestamptz` | NULL | — | |
 | `validation` | `jsonb` | NOT NULL | `'{}'` | DT-HOL-001 の結果（`rule_mismatch`、`past_changed` など） |
 | `diff_summary` | `jsonb` | NULL | — | 前のバージョンとの差分 |
-| `approved_by` | `uuid[]` | NOT NULL | `'{}'` | 承認した人（国民の祝日は運用者、`past_changed` は 2 人目が要る） |
+| `approved_by` | `uuid[]` | NOT NULL | `'{}'` | 承認した人（国民の祝日は運用者、`past_changed` は 2 人目が必要） |
 | `published_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(id)`。UK `(set_id, version_no)`。UK `(set_id) WHERE status = 'draft'`（草案は 1 つ）。FK `set_id` → `holiday_set(id)`。
@@ -185,27 +185,27 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `set_version_id` | `uuid` | NOT NULL | — | |
-| `date` | `date` | NOT NULL | — | 暦の日（タイムゾーンなし） |
+| `date` | `date` | NOT NULL | — | 暦日（タイムゾーンなし） |
 | `tenant_id` | `uuid` | NULL | — | バージョンと同じ |
 | `name` | `text` | NOT NULL | — | |
 | `kind` | `text` | NOT NULL | — | `national`・`substitute`・`citizens`・`tenant`（計時は使わない。表示とテストの生成のため） |
 
 - キー：PK `(set_version_id, date)`。FK `set_version_id` → `holiday_set_version(id)`。
-- バージョンの公開の後は変えない（`draft` の間だけ書ける）。
+- バージョンの公開後は変えない（`draft` の間だけ書ける）。
 - 保持：バージョンに従う。S1 の量：国民の祝日は 1 バージョン 約 1,050 日（1955 年から）。
 
 ## 4. SLA の定義
 
 ### 4.1 `sla_def`
 
-SLA・OLA・UC の定義の同一性。組み込みの定義（インシデントの応答・解決、担当のグループの OLA）はテナントの作成の時にテナントの行として作る。定義元：同じ文書の 6.1 節、[itsm-processes.md](../itsm-processes.md) の 4.4 節。
+SLA・OLA・UC の定義の同一性。組み込みの定義（インシデントの応答・解決、担当のグループの OLA）はテナントの作成時にテナントの行として作る。定義元：同じ文書の 6.1 節、[itsm-processes.md](../itsm-processes.md) の 4.4 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `name` | `text` | NOT NULL | — | |
-| `table_id` | `uuid` | NOT NULL | — | 対象のクラス（有効なバージョンから写す。子のクラスにも効く） |
+| `table_id` | `uuid` | NOT NULL | — | 対象のクラス（有効なバージョンからコピーする。子のクラスにも効く） |
 | `active_version_id` | `uuid` | NULL | — | → `sla_def_version` |
 | `active` | `boolean` | NOT NULL | `true` | 無効にしたら動いている行を `cancelled`（`definition_deactivated`。管理者が選べば続ける） |
 | メタデータの共通の列 | | | | |
@@ -232,7 +232,7 @@ SLA・OLA・UC の定義の同一性。組み込みの定義（インシデン�
 | `calendar_id` | `uuid` | NULL | — | `definition`、または `task_field` の空のときの既定 |
 | `schedule_field_id` | `uuid` | NULL | — | `task_field` のとき |
 | `tz_source` | `text` | NOT NULL | `'definition'` | `requester`・`definition`・`ci_location`・`task_location`・`requester_location` |
-| `start_condition`・`pause_condition`・`stop_condition`・`reset_condition`・`cancel_condition`・`resume_condition` | `jsonb` | NULL | — | 式の木（保存の後の値で評価） |
+| `start_condition`・`pause_condition`・`stop_condition`・`reset_condition`・`cancel_condition`・`resume_condition` | `jsonb` | NULL | — | 式のツリー（保存後の値で評価） |
 | `cancel_when` | `text` | NOT NULL | `'start_not_met'` | `start_not_met`・`cancel_condition`・`never` |
 | `resume_when` | `text` | NOT NULL | `'pause_not_met'` | `pause_not_met`・`resume_condition` |
 | `retroactive_start_field_id` | `uuid` | NULL | — | 日時のフィールド。`kind = 'sla'` では、作る時に `opened_at` を入れる |
@@ -243,7 +243,7 @@ SLA・OLA・UC の定義の同一性。組み込みの定義（インシデン�
 | `published_at`・`published_by` | | | | |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, sla_def_id, version_no)`。FK `(tenant_id, sla_def_id)` → `sla_def`、`(tenant_id, calendar_id)` → `calendar`。
-- CHECK：`duration > 0`、`warn_at <@ ARRAY[1..99]`（1〜99 の値だけ）、`(cancel_when = 'cancel_condition') = (cancel_condition IS NOT NULL)`、`(resume_when = 'resume_condition') = (resume_condition IS NOT NULL)`、`schedule_source <> 'definition' OR calendar_id IS NOT NULL`。一時停止の条件が監査から外したフィールドを使い `retroactive_pause` のときは、保存の時に 422。
+- CHECK：`duration > 0`、`warn_at <@ ARRAY[1..99]`（1〜99 の値だけ）、`(cancel_when = 'cancel_condition') = (cancel_condition IS NOT NULL)`、`(resume_when = 'resume_condition') = (resume_condition IS NOT NULL)`、`schedule_source <> 'definition' OR calendar_id IS NOT NULL`。一時停止の条件が監査から外したフィールドを使い `retroactive_pause` のときは、保存時に 422。
 - `UPDATE` を与えない。保持：バージョンを消さない（計時の行が指すため）。S1 の量：1 テナント 年 数百行。
 
 ## 5. 計時
@@ -257,29 +257,29 @@ SLA・OLA・UC の定義の同一性。組み込みの定義（インシデン�
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `task_id` | `uuid` | NOT NULL | — | |
-| `sla_def_id` | `uuid` | NOT NULL | — | バージョンの定義の写し（部分一意索引のため） |
-| `sla_def_version_id` | `uuid` | NOT NULL | — | 開始の時に固定 |
+| `sla_def_id` | `uuid` | NOT NULL | — | バージョンの定義のコピー（部分一意索引のため） |
+| `sla_def_version_id` | `uuid` | NOT NULL | — | 開始時に固定 |
 | `stage` | `text` | NOT NULL | — | `in_progress`・`paused`・`completed`・`cancelled` |
 | `version` | `bigint` | NOT NULL | `1` | タイマーの `target_version` と比べる。警告・違反の発火では上げない |
-| `calendar_version_id` | `uuid` | NULL | — | NULL は 24 時間 365 日。開始の時に固定（計算し直しで替わる） |
-| `time_zone` | `text` | NOT NULL | — | 開始の時に解いて固定 |
+| `calendar_version_id` | `uuid` | NULL | — | NULL は 24 時間 365 日。開始時に固定（計算し直しで替わる） |
+| `time_zone` | `text` | NOT NULL | — | 開始時に解いて固定 |
 | `start_at` | `timestamptz` | NOT NULL | — | 秒に切り捨て |
-| `duration` | `bigint` | NOT NULL | — | バージョンの値の写し（秒） |
+| `duration` | `bigint` | NOT NULL | — | バージョンの値のコピー（秒） |
 | `pause_since` | `timestamptz` | NULL | — | `paused` のとき |
 | `paused_business`・`paused_wall` | `bigint` | NOT NULL | `0` | 一時停止の累計（秒） |
 | `planned_end` | `timestamptz` | NULL | — | 期限。`paused` のときは NULL。`paused` から `completed` にするときは、計算し直して入れる |
 | `stop_at` | `timestamptz` | NULL | — | |
 | `breached` | `boolean` | NOT NULL | `false` | 段階とは別の印。取り消さない |
-| `breached_at` | `timestamptz` | NULL | — | 期限の時刻（発火の時刻ではない） |
+| `breached_at` | `timestamptz` | NULL | — | 期限時刻（発火の時刻ではない） |
 | `breach_disputed_at` | `timestamptz` | NULL | — | 計算し直しで違反の行の新しい期限がまだ来ていないと分かった時刻 |
-| `disputed_end` | `timestamptz` | NULL | — | 止まった行だけ。変わった休日を当てた期限（同じ文書の 8 節） |
+| `disputed_end` | `timestamptz` | NULL | — | 止まった行だけ。変わった休日を適用した期限（同じ文書の 8 節） |
 | `warned_pct` | `smallint` | NOT NULL | `0` | 送った警告の最大の割合 |
 | `calendar_coverage_exceeded` | `boolean` | NOT NULL | `false` | 期限が祝日の収録の範囲を越える |
 | `cancel_reason` | `text` | NULL | — | `start_not_met`・`cancel_condition`・`reset`・`definition_deactivated`・`task_deleted` |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, task_id, sla_def_id) WHERE stage IN ('in_progress','paused')`。FK `(tenant_id, task_id)` → `task`（`ON DELETE` は Record Service が先に `cancelled`（`task_deleted`）にしてから消す）、`(tenant_id, sla_def_version_id)` → `sla_def_version`、`(tenant_id, calendar_version_id)` → `calendar_version`。
-- 索引：`(tenant_id, task_id)` — タスクの画面の計時の一覧。`(tenant_id, calendar_version_id) WHERE stage IN ('in_progress','paused')` — 計算し直しのジョブ（500 件ずつ）。`(tenant_id, start_at) WHERE breached AND stage IN ('completed','cancelled')` — 休日を直した時に、その日にかかる止まった行を探す。`(tenant_id, planned_end) WHERE stage = 'in_progress' AND NOT breached` — 期限を過ぎた未発火の違反の監視（毎分）。`(tenant_id, sla_def_id, start_at)` — 達成率のレポート（`source = sla`）。
+- 索引：`(tenant_id, task_id)` — タスクの画面の計時の一覧。`(tenant_id, calendar_version_id) WHERE stage IN ('in_progress','paused')` — 再計算のジョブ（500 件ずつ）。`(tenant_id, start_at) WHERE breached AND stage IN ('completed','cancelled')` — 休日を直した時に、その日にかかる止まった行を探す。`(tenant_id, planned_end) WHERE stage = 'in_progress' AND NOT breached` — 期限を過ぎた未発火の違反の監視（毎分）。`(tenant_id, sla_def_id, start_at)` — 達成率のレポート（`source = sla`）。
 - CHECK：`stage IN (...)`、`(stage = 'paused') = (pause_since IS NOT NULL)`、`stage <> 'paused' OR planned_end IS NULL`、`breached = (breached_at IS NOT NULL)`、`breach_disputed_at IS NULL OR breached`、`disputed_end IS NULL OR (breach_disputed_at IS NOT NULL AND stage IN ('completed','cancelled'))`、`warned_pct BETWEEN 0 AND 100`。
 - 保持：タスクに従う。S1 の量：動いている約 200 万行、年 約 1.5 億行。
 
@@ -291,13 +291,13 @@ SLA・OLA・UC の定義の同一性。組み込みの定義（インシデン�
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `at` | `timestamptz` | NOT NULL | `now()` | パーティションのキー（月） |
+| `at` | `timestamptz` | NOT NULL | `now()` | パーティションキー（月） |
 | `clock_id` | `uuid` | NOT NULL | — | |
 | `task_id` | `uuid` | NOT NULL | — | |
 | `kind` | `text` | NOT NULL | — | `started`・`start_and_stop_same_save`・`paused`・`resumed`・`completed`・`cancelled`・`reset`・`warning`・`breached`・`recalculated`・`calendar_kept`・`breach_disputed`・`retro_pause_truncated`・`calendar_error` |
 | `before`・`after` | `jsonb` | NULL | — | 変わった列の前後（`planned_end`、`calendar_version_id` など）。`paused`・`resumed` は、一時停止の始まりと終わりの時刻を必ず持つ。`started` は、さかのぼりの一時停止の区間を持つ（同じ文書の 8 節の計算し直しで読む） |
 | `cause_kind` | `text` | NOT NULL | — | `save`・`timer`・`recalculation`・`definition_change` |
-| `cause_id` | `uuid` | NULL | — | 保存の `record_change.id`、タイマー、計算し直しのジョブ |
+| `cause_id` | `uuid` | NULL | — | 保存の `record_change.id`、タイマー、再計算のジョブ |
 
 - キー：PK `(tenant_id, id, at)`。
 - 索引：`(tenant_id, clock_id, at)` — 計時の画面の履歴、監査の再現。`(tenant_id, at) WHERE kind = 'breach_disputed'` — レポートの別の集計。

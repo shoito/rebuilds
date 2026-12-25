@@ -2,40 +2,40 @@
 import { designs, home, model } from './model.js';
 
 // The same story in both designs that copy to everybody.
-const stopped = { 'a post is missing': '1,000 万人に写す作業が、途中で止まりました。どこまで写したかを、だれも知りません。あなたのホームからは、A が投稿しなかったように見えます。' };
+const stopped = { 'a post is missing': '1,000 万人分のコピーが、途中で止まりました。どこまでコピーしたかは、どこにも残っていません。あなたのホームからは、A が投稿しなかったように見えます。' };
 
 export const page = {
   subject: 'x', designs, model,
   stages: [
     {
-      id: 'copy', name: '全員のホームに写す',
-      text: '投稿を、フォロワー全員のホームに写しておきます。開くたびにデータベースから集めると遅いからです。',
+      id: 'copy', name: '全員のホームにコピーする',
+      text: '投稿を、フォロワー全員のホームにコピーしておきます。開くたびにデータベースから集めると遅いからです。',
       hint: '投稿を消したら、どうなるでしょう。',
       why: {
-        'a deleted post is shown': 'A が消したのは、元の投稿です。写す作業も、写した先のホームも、消されたことを知りません。',
+        'a deleted post is shown': 'A が消したのは、元の投稿です。コピーする作業にも、コピー先のホームにも、消されたことは伝わりません。',
         ...stopped,
       },
     },
     {
       id: 'check', name: '開いた時に確かめる',
-      text: '写した先を全部回って消すのは大変です。開いた時に、消された投稿かどうかを確かめて、外します。',
-      hint: '1,000 万人に写す作業は、最後まで終わるでしょうか。',
+      text: 'コピー先を全部回って消すのは大変です。開いた時に、消された投稿かどうかを確かめて外します。',
+      hint: '1,000 万人分のコピーは、最後まで終わるでしょうか。',
       why: stopped,
     },
     {
-      id: 'mixed', name: 'フォロワーが多い間は写さない',
-      text: '1 つの投稿を 1,000 万回写すのは、時間がかかります。フォロワーが多い間は写さず、開いた時に、A の投稿の一覧から混ぜます。人数は、人気が出れば増え、冷めれば減ります。',
-      hint: '投稿した後で、フォロワーの数が変わったら？',
+      id: 'mixed', name: 'フォロワーが多い間はコピーしない',
+      text: '1 つの投稿を 1,000 万回コピーするのは、時間がかかります。フォロワーが多い間はコピーせず、開いた時に、A の投稿の一覧から混ぜます。人数は、人気が出れば増え、冷めれば減ります。',
+      hint: '投稿した後で、フォロワー数が変わったら？',
       why: {
-        'a post is shown twice': '投稿した時はフォロワーが少なかったので、ホームに写しました。開く時には多いので、同じ投稿を混ぜました。写す側も混ぜる側も、その時の人数しか見ていません。',
-        'a post is missing': 'フォロワーが多い時の投稿なので、ホームには写していません。その後でフォロワーが減ったり、一覧が途中から始まったりすると、混ざりもしません。',
+        'a post is shown twice': '投稿した時はフォロワーが少なかったので、ホームにコピーしました。開く時には多いので、同じ投稿を混ぜました。コピーする側も混ぜる側も、その時の人数しか見ていません。',
+        'a post is missing': 'フォロワーが多い時の投稿なので、ホームにはコピーしていません。その後でフォロワーが減ったり、一覧が途中から始まったりすると、一覧から混ぜることもありません。',
       },
     },
     {
-      id: 'both', name: '写しと一覧を合わせる',
-      text: '写さなかった投稿があれば、フォロワーが減った後も、一覧を混ぜます。写しと一覧の両方にある投稿は、1 回だけ出します。',
+      id: 'both', name: 'コピーと一覧を合わせる',
+      text: 'コピーしなかった投稿があれば、フォロワーが減った後も、一覧を混ぜます。コピーと一覧の両方にある投稿は、1 回だけ出します。',
       hint: '一覧を失った後に、また投稿したら？',
-      why: { 'a post is missing': '一覧は、2 つ目の投稿の 1 件だけで、また始まりました。ホームには、全部そろった一覧に見えます。1 つ目が足りないことは、どこにも書いてありません。' },
+      why: { 'a post is missing': '一覧は、2 つ目の投稿の 1 件だけから、また作られ始めました。ホームからは、全部そろった一覧に見えます。1 つ目が足りないことは、どこにも書いてありません。' },
     },
     {
       id: 'since', name: 'どこからそろっているかを書く',
@@ -46,11 +46,11 @@ export const page = {
   ],
   moves: {
     'A posts': 'A が投稿する',
-    'A deletes the first post': 'A が、1 つ目の投稿を消す',
-    'A gets ten million followers': 'A のフォロワーが、1,000 万人になる',
-    'most followers leave A': 'A のフォロワーが、大きく減る',
-    'the post is copied to V': '投稿が、あなたのホームに写る',
-    'the copying stops before V': 'あなたに写す前に、作業が止まる',
+    'A deletes the first post': 'A が 1 つ目の投稿を消す',
+    'A gets ten million followers': 'A のフォロワーが 1,000 万人になる',
+    'most followers leave A': 'A のフォロワーが大きく減る',
+    'the post is copied to V': '投稿があなたのホームにコピーされる',
+    'the copying stops before V': 'あなたのホームにコピーする前に作業が止まる',
     'the list of A is lost': 'サーバーが壊れて、A の一覧を失う',
   },
   wrongs: {
@@ -78,7 +78,7 @@ export const page = {
     const mixed = !(design.both ? s.skipped : s.many) ? 'なし' : s.list && (s.whole || !design.since) ? '一覧' : 'データベース';
     return [
       { title: 'A', rows: [['投稿', posts], ['フォロワー', s.many ? '1,000 万人' : '少ない']] },
-      { title: 'ホームの写し', rows: each((p) => [s.copies.includes(p) ? '写した' : coming(p) ? '写す途中' : design.mixed ? '写さない' : '止まった']) },
+      { title: 'ホームのコピー', rows: each((p) => [s.copies.includes(p) ? 'コピーした' : coming(p) ? 'コピーの途中' : design.mixed ? 'コピーしない' : '止まった']) },
       ...(design.mixed ? [{ title: 'A の一覧', rows: [
         ...each((p) => [s.list?.includes(p) ? 'ある' : '失われた']),
         ...(design.since ? [['全部あるのは', s.list?.length ? `${s.list[0]} つ目から` : '—']] : []),

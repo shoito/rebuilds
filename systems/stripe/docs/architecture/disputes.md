@@ -22,7 +22,7 @@
 
 - ID の接頭辞は本家の文書の例（`du_`）に合わせる。
 - テーブル：`disputes`（`account_id`、`charge_id`、`payment_intent_id`、`amount`、`currency`、`reason`、`status`、`network_reason_code`、`evidence`（JSONB）、`evidence_due_by`、`submission_count`、`is_charge_refundable`、`connector_case_id`、`created_at`、`closed_at`）、`dispute_files`、`early_fraud_warnings`、`files`（File。`purpose`、S3 のキー、大きさ、種類）。テストと本番はクラスタで分かれるので `livemode` の列は持たない（[data-model.md](data-model.md) の 3.4 節）。列の正本は [data-model/disputes.md](data-model/disputes.md)。
-- 本家の `reason` の値を使う：`fraudulent`、`duplicate`、`product_not_received`、`product_unacceptable`、`subscription_canceled`、`credit_not_processed`、`unrecognized`、`general` など。カードブランドの理由コード（例：Visa 10.4）は `network_reason_code` に持ち、写し先の表はコネクタごとに持つ。
+- 本家の `reason` の値を使う：`fraudulent`、`duplicate`、`product_not_received`、`product_unacceptable`、`subscription_canceled`、`credit_not_processed`、`unrecognized`、`general` など。カードブランドの理由コード（例：Visa 10.4）は `network_reason_code` に持ち、対応表はコネクタごとに持つ。
 
 ## 3. 状態
 
@@ -55,7 +55,7 @@ stateDiagram-v2
     [*] --> prev : 正式なチャージバックに至らなかった（MVP では作らない）
 ```
 
-| 今の状態 | きっかけ | 次の状態 | お金 |
+| 現在の状態 | きっかけ | 次の状態 | お金 |
 | --- | --- | --- | --- |
 | （なし） | 照会の通知 | `warning_needs_response` | 動かさない |
 | `warning_needs_response` | 証拠の提出 | `warning_under_review` | 動かさない |
@@ -64,14 +64,14 @@ stateDiagram-v2
 | `warning_*` | 同じ支払いのチャージバックの通知 | 照会は `warning_closed`、新しい Dispute を `needs_response` で作る | 引き落とし |
 | （なし） | チャージバックの通知 | `needs_response` | 引き落とし |
 | `needs_response` | 証拠の提出 | `under_review` | 動かさない |
-| `needs_response` | 加盟店が受け入れ（`POST /v1/disputes/{id}/close`） | `lost` | 動かさない（既に引き落とし済み） |
+| `needs_response` | 加盟店が受け入れ（`POST /v1/disputes/{id}/close`） | `lost` | 動かさない（すでに引き落とし済み） |
 | `needs_response` | 提出の期限を過ぎた | `lost` | 動かさない |
-| `under_review` | 加盟店に有利な決定 | `won` | 戻し |
+| `under_review` | 加盟店に有利な決定 | `won` | 戻し入れ |
 | `under_review` | 顧客に有利な決定 | `lost` | 動かさない |
-| `lost` | カード発行会社が後から額を戻した（late win） | `won` | 戻し |
-| 照会の前の段階 | カードブランドの仕組みで正式なチャージバックに至らなかった | `prevented` | 動かさない |
+| `lost` | カード発行会社が後から額を戻した（late win） | `won` | 戻し入れ |
+| 照会前の段階 | カードブランドの仕組みで正式なチャージバックに至らなかった | `prevented` | 動かさない |
 
-- 照会を 120 日で閉じるのは本家の扱い（照会はカードブランドから明示の「勝ち」の知らせがないため）。
+- 照会を 120 日で閉じるのは本家の扱い（照会はカードブランドから明示的な「勝ち」の通知がないため）。
 - `prevented` を出す仕組み（カードブランドの事前解決の仕組みとの連携）は MVP では作らない。値だけを定義しておく。
 - 一度 `won`・`lost` になった Dispute は、late win を除いて変わらない。本家にも仲裁の段階はない（アクワイアラから仲裁・再審の通知が来たら、運用が手作業で扱う）。
 
@@ -79,20 +79,20 @@ stateDiagram-v2
 
 - コネクタは、Dispute に関わる通知を Webhook・日次のファイル・管理画面のどれかで出す。どの手段で来るかはコネクタごとに違う（最初のコネクタの仕様で決める。未検証）。
 - どの手段でも、受信箱（`connector_inbox`）に生のまま記録し、`(connector, 通知の ID)` で重複を除いてから反映する（[ADR-0014](../decisions/0014-connector-inbox.md)）。
-- 通知の Charge の特定は、アクワイアラの取引 ID（オーソリの応答で保存したもの）か、参照番号で行う。見つからない通知は保留にし、SEV3 として運用が確かめる。
+- 通知の Charge の特定は、アクワイアラの取引 ID（オーソリの応答で保存したもの）か、参照番号で行う。見つからない通知は保留にし、SEV3 として運用が確認する。
 - 同じ Dispute の通知が順序を違えて届く（決定の通知がチャージバックの通知より先など）ことがある。状態の表にない遷移は保留にし、前の通知が来てから反映する。一定時間（`dispute.out_of_order_hold`、既定 24 時間）来なければ運用に回す。
-- ファイルでしか届かないコネクタでは、チャージバックの受け取りが最大 1 営業日遅れる。そのぶん、加盟店の回答の期間が短くなる（6 節）。
+- ファイルでしか届かないコネクタでは、チャージバックの受け取りが最大 1 営業日遅れる。そのぶん、加盟店の回答期間が短くなる（6 節）。
 
 ## 5. お金の動き
 
 ### 5.1 引き落としと手数料
 
-- チャージバックを受けたら、Dispute の額（`amount`）と Dispute の手数料を、加盟店の残高から引く。本家も通知の時点で両方を引く。
+- チャージバックを受けたら、Dispute の額（`amount`）と Dispute の手数料を加盟店の残高から引く。本家も通知の時点で両方を引く。
 - Dispute の額は、元の支払いの額と違うことがある（一部の Dispute、複数の支払いをまとめた Dispute など）。額は通知の値を使う。MVP は JPY だけなので、両替による差は起きない。
 - 手数料の額は料金表で決める（[ledger.md](ledger.md) の 7 節）。既定は本家の日本と同じ 1 件 1,500 円（[Stripe 料金](https://stripe.com/jp/pricing)、2026-09-26 に確認）。
 - 本家は、証拠の提出で「反論の手数料」を別に取るが、日本の加盟店には適用しない。本システムも取らない。
 - 勝っても手数料は戻さない（本家と同じ。メキシコの加盟店だけ例外）。
-- 引き落としは残高を確かめない。加盟店の残高がマイナスになってもよい（返金と違う。[payments.md](payments.md) の 10.2 節）。回収は [ledger.md](ledger.md) の 4.5 節。
+- 引き落としは残高を確認しない。加盟店の残高がマイナスになってもよい（返金と違う。[payments.md](payments.md) の 10.2 節）。回収は [ledger.md](ledger.md) の 4.5 節。
 
 ### 5.2 仕訳
 
@@ -102,7 +102,7 @@ stateDiagram-v2
 | --- | --- | --- | --- |
 | Dispute の引き落とし | チャージバックの通知（`needs_response` の作成） | 加盟店の残高（Dispute の額） | コネクタへの未収金（アクワイアラが精算で差し引く額） |
 | Dispute の手数料 | 同じトランザクション | 加盟店の残高（手数料） | 手数料収益 |
-| Dispute の戻し | `won`（late win を含む） | コネクタへの未収金（戻る額） | 加盟店の残高（Dispute の額） |
+| Dispute の戻し入れ | `won`（late win を含む） | コネクタへの未収金（戻る額） | 加盟店の残高（Dispute の額） |
 | （なし） | 照会、証拠の提出、`lost` | — | — |
 
 - アクワイアラ側の実際の差し引き（精算での相殺）は、精算ファイルとの照合で突き合わせる（[payouts-and-reconciliation.md](payouts-and-reconciliation.md)）。アクワイアラが加盟店への Dispute の手数料とは別に、本システムに手数料を課す場合、その費用は本システムの費用の口座に計上する。
@@ -115,16 +115,16 @@ stateDiagram-v2
 - 照会（`warning_*`）の段階は返金できる。全額返金で照会は閉じる（本家は、照会には証拠の提出か全額返金で手数料なしに解決できるとしている）。一部返金ではチャージバックに進みうる。
 - 返金が `pending` のまま Dispute が来たら、コネクタへ送ったかどうかで分ける。
   - **まだ送っていない**（内部の状態が `awaiting_balance`・`queued`）：返金を `failed`（`charge_for_pending_refund_disputed`）にし、仕訳を書いていれば加盟店の残高に戻してから、Dispute の引き落としを書く。二重の払い戻しを防ぐ。
-  - **送った後**（`sent`・`unknown`）：`failed` にしない。受理されていれば、顧客は返金を受け取っているのに、記録では返していないことになるためである。照会で確定させ（[payments.md](payments.md) の 7.5 節）、受理されていたら、返金したことを証拠に添える（6.3 節）。届いていないと分かったら、送り直さずに、上と同じく `failed` にして残高に戻す。
-- 返金を送る直前にも、進行中の Dispute がないことを確かめる（[payments.md](payments.md) の 10.3 節）。
+  - **送った後**（`sent`・`unknown`）：`failed` にしない。受理されていれば、顧客は返金を受け取っているのに、記録では返していないことになるためである。照会で確定させ（[payments.md](payments.md) の 7.5 節）、受理されていたら、返金したことを証拠に添える（6.3 節）。届いていないと分かったら、再送せずに、上と同じく `failed` にして残高に戻す。
+- 返金を送る直前にも、進行中の Dispute がないことを確認する（[payments.md](payments.md) の 10.3 節）。
 
 ## 6. 証拠の提出と期限
 
 ### 6.1 期限
 
-- アクワイアラが示す回答の期限から、アクワイアラに届けるまでの時間（`dispute.submission_buffer`、既定 2 営業日）を引いた時刻を、加盟店への期限 `evidence_details.due_by` にする。
-- カードブランドの回答の期間はおおむね 7〜21 日、カード発行会社の審査は 60〜75 日かかり、全体で 2〜3 か月かかる（本家の説明）。
-- 期限の 3 日前・1 日前に、ダッシュボードとメールで知らせる（[dashboard.md](dashboard.md)）。
+- アクワイアラが示す回答期限から、アクワイアラに届けるまでの時間（`dispute.submission_buffer`、既定 2 営業日）を引いた時刻を、加盟店への期限 `evidence_details.due_by` にする。
+- カードブランドの回答期間はおおむね 7〜21 日、カード発行会社の審査は 60〜75 日かかり、全体で 2〜3 か月かかる（本家の説明）。
+- 期限の 3 日前・1 日前に、ダッシュボードとメールで通知する（[dashboard.md](dashboard.md)）。
 - 期限を過ぎたら `evidence_details.past_due = true` にし、証拠の提出を受け付けない。アクワイアラに回答しないことを伝え（コネクタが「受け入れ」を要求する場合）、`lost` にする（本家も期限切れで自動的に負けとする）。
 
 ### 6.2 提出
@@ -132,14 +132,14 @@ stateDiagram-v2
 - `POST /v1/disputes/{id}`（`evidence` と `submit`）。`submit = false` なら下書きとして保存し、`true` で提出する。提出は 1 回だけで、`submission_count` が 1 になったら以後の更新は 400。
 - 添付ファイルは `POST /v1/files`（`purpose = dispute_evidence`）で上げる。PDF・JPEG・PNG。1 種類の証拠に 1 ファイル。合計 4.5 MB 以内、Mastercard は合計 19 ページ以内（本家の制限。[不審請求の申し立てへの対応](https://docs.stripe.com/disputes/responding)）。音声・動画・外部のリンクは受け付けない。
 - ファイルのウイルス検査と保管は、Slack の files.md と同じ方式（GuardDuty Malware Protection for S3）にする。詳細は [security.md](security.md)。
-- 提出のとき、Connector Gateway（またはアクワイアラの Dispute の API）の形式に変換して送る。変換の結果（PDF にまとめるなど）を保存し、何を送ったかを後から見せられるようにする。
+- 提出のとき、Connector Gateway（またはアクワイアラの Dispute の API）の形式に変換して送る。変換の結果（PDF にまとめるなど）を保存し、何を送ったかを後から表示できるようにする。
 - 送信が失敗・結果不明なら、同じ提出の ID で再送する（[ADR-0004](../decisions/0004-idempotency.md)）。加盟店から見た状態は、送信の成否に関わらず `under_review` にし、送れないまま期限が近づいたら SEV2 とする。
 
 ### 6.3 自動で添える証拠
 
-- 3D セキュアの結果（認証の結果、ECI、認証の流れ）。不正利用の Dispute で、ライアビリティシフトの判断に使われる（[payments.md](payments.md) の 6 節）。ただし勝ちを保証しない。
-- 支払いの情報（金額、日時、`billing_details`、配送先、AVS・CVC の検査の結果、顧客の IP）。
-- 受理された返金（金額、日時、返金の参照番号）。Dispute と行き違いに返金した分を、二重に払わないためである（5.3 節）。
+- 3D セキュアの結果（認証結果、ECI、認証の流れ）。不正利用の Dispute で、ライアビリティシフトの判断に使われる（[payments.md](payments.md) の 6 節）。ただし勝ちを保証しない。
+- 支払いの情報（金額、日時、`billing_details`、配送先、AVS・CVC の検査結果、顧客の IP）。
+- 受理された返金（金額、日時、返金の参照番号）。Dispute と行き違いに返金した分を、二重に支払わないためである（5.3 節）。
 - Visa Compelling Evidence 3.0 の自動判定（同じカードの過去の取引による反証）は S2 で検討する。
 
 ### 6.4 受け入れ
@@ -148,8 +148,8 @@ stateDiagram-v2
 
 ## 7. 早期の不正警告（EFW）
 
-- カード発行会社が不正の疑いを報告したもの（Visa の TC40、Mastercard の SAFE など）。コネクタが能力 `early_fraud_warnings` を持てば取り込む。
-- 本家の形に合わせる（[Early Fraud Warning object](https://docs.stripe.com/api/radar/early_fraud_warnings/object)）：`fraud_type`（`made_with_stolen_card` など）、`actionable`（まだ Dispute がなく、全額返金されていない）。Event は `radar.early_fraud_warning.created`。
+- カード発行会社が不正の疑いを報告したもの（Visa の TC40、Mastercard の SAFE など）。コネクタが対応機能 `early_fraud_warnings` を持てば取り込む。
+- 本家の仕様に合わせる（[Early Fraud Warning object](https://docs.stripe.com/api/radar/early_fraud_warnings/object)）：`fraud_type`（`made_with_stolen_card` など）、`actionable`（まだ Dispute がなく、全額返金されていない）。Event は `radar.early_fraud_warning.created`。
 - EFW は回答を求めない。加盟店は先に返金して Dispute を避けるか、様子を見るかを選ぶ。本家は、返金するかの目安を手数料との比較で示している。
 - 加盟店の設定で「EFW を受けたら自動で全額返金する」を選べるようにする（[fraud.md](fraud.md) のルール）。既定は無効。
 - お金は動かさない。
@@ -164,7 +164,7 @@ stateDiagram-v2
 
 ## 9. テスト環境
 
-- 模擬のアクワイアラが、本家のテスト用のカード番号で Dispute・照会・EFW を起こす（[payment-methods.md](payment-methods.md) の 4 節）。
+- 模擬のアクワイアラが、本家のテスト用カード番号で Dispute・照会・EFW を起こす（[payment-methods.md](payment-methods.md) の 4 節）。
 - 本家と同じく、証拠の `uncategorized_text` に `winning_evidence` を入れると `won`、`losing_evidence` で `lost`（照会ならチャージバックに進まずに閉じる）、`escalate_inquiry_evidence` で照会をチャージバックに進める（[テスト](https://docs.stripe.com/testing)、2026-09-26 に確認）。
 - テスト環境では、期限や審査を数分に縮める。
 
@@ -175,7 +175,7 @@ stateDiagram-v2
 
 ## 11. 未検証の事項
 
-| 事項 | 確かめ方 |
+| 事項 | 確認方法 |
 | --- | --- |
-| 最初のコネクタが Dispute・照会・EFW をどの手段（Webhook・ファイル）で出すか、回答の期限をどう示すか | 最初のコネクタの仕様書 |
+| 最初のコネクタが Dispute・照会・EFW をどの手段（Webhook・ファイル）で出すか、回答期限をどう示すか | 最初のコネクタの仕様書 |
 | アクワイアラへの証拠の送付にかかる時間（`submission_buffer` の妥当性） | 最初のコネクタとの試験 |

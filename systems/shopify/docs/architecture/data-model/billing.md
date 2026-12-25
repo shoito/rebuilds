@@ -8,9 +8,9 @@
 | `plan_limits_replica` | ポッド `sys`（P5） | `workers` |
 | `app_subscriptions`、`app_usage_records`、`app_one_time_purchases` | ポッド `public` | `admin-api`（作成・承認）、`workers`（期間の更新、日次の利用量の P3） |
 
-- 全体の表はショップの ID と額と数だけを持つ（ショップの商品・顧客のデータでない）。
+- 全体の表はショップの ID と額と数だけを持つ（ショップの商品・顧客データでない）。
 - 金額は JPY の整数。本システムの請求の税の扱いとインボイスの形、アプリの代金の受け取りと開発者への支払いの法的な位置づけは法務の確認待ち（L4・L5）。支払いの実行は L5 まで手で行い、表は台帳の締めまで。
-- `merchant_invoice_charges` はこの工程で足した（冪等キー `<invoice_id>:charge:<attempt>` の請求の試みの置き場所。D-19）。
+- `merchant_invoice_charges` はこの工程で追加した（冪等キー `<invoice_id>:charge:<attempt>` の請求の試行の置き場所。D-19）。
 
 ## 1. ER 図
 
@@ -109,9 +109,9 @@ erDiagram
     }
 ```
 
-- `merchant_invoices` → `billing_usage` は任意の参照：締めの前の利用量は請求に属さない（`invoice_id` が NULL）。締めで 1 つの請求に結ぶ。
+- `merchant_invoices` → `billing_usage` は任意の参照：締め前の利用量は請求に属さない（`invoice_id` が NULL）。締めで 1 つの請求に結ぶ。
 - `merchant_subscriptions.shop_id`・`merchant_invoices.shop_id` は全体の `directory.shops` を指す（同じ全体の DB。外部キーを張る）。
-- ポッドの `app_subscriptions` などから全体の `billing_usage` へは P3（SNS の利用量の事象）で、外部キーの関係はない。
+- ポッドの `app_subscriptions` などから全体の `billing_usage` へは P3（SNS の利用量のイベント）で、外部キーの関係はない。
 
 ## 2. 表
 
@@ -126,16 +126,16 @@ erDiagram
 | `staff_limit` | `integer` | NOT NULL | — | 5・15・1,000 |
 | `admin_api_restore`・`admin_api_capacity` | `integer` | NOT NULL | — | 100・1,000、200・2,000、1,000・10,000 |
 | `admin_api_shop_total_restore` | `integer` | NOT NULL | — | 回復の 5 倍 |
-| `storefront_rate`・`storefront_burst` | `integer` | NOT NULL | — | 元への要求のトークンバケット |
+| `storefront_rate`・`storefront_burst` | `integer` | NOT NULL | — | 元へのリクエストのトークンバケット |
 | `checkout_concurrency` | `integer` | NOT NULL | — | 50・50・100 |
 | `checkout_create_rate`・`checkout_create_burst` | `integer` | NOT NULL | — | |
 | `db_concurrency` | `integer` | NOT NULL | — | 8・12・24 |
 | `job_concurrency` | `integer` | NOT NULL | — | 4・8・16 |
 | `products_limit` | `integer` | NOT NULL | — | |
 | `features` | `text[]` | NOT NULL | `'{}'` | `sso`、`organizations`、`reports` |
-| `version` | `bigint` | NOT NULL | — | P5 の写しの番号 |
+| `version` | `bigint` | NOT NULL | — | P5 のコピーの番号 |
 
-- キー：PK `plan`。写しは `plan`・`limits jsonb`（上の列の値）・`version`・`replicated_at`。隔離のポッドの値はプランでなくポッドの設定（AppConfig）で上書きする。S1 の量：3 行。
+- キー：PK `plan`。コピーは `plan`・`limits jsonb`（上の列の値）・`version`・`replicated_at`。隔離ポッドの値はプランでなくポッドの設定（AppConfig）で上書きする。S1 の量：3 行。
 
 ### 2.2 `merchant_subscriptions`（全体 `billing`）
 
@@ -145,7 +145,7 @@ erDiagram
 | `shop_id` | `uuid` | NOT NULL | — | |
 | `plan` | `text` | NOT NULL | — | |
 | `state` | `text` | NOT NULL | `'trialing'` | `trialing`・`active`・`past_due`・`cancelled` |
-| `provider` | `text` | NULL | — | 本システムの請求の決済の提供者 |
+| `provider` | `text` | NULL | — | 本システムの請求の決済プロバイダー |
 | `provider_customer_ref` | `text` | NULL | — | 提供者の顧客の参照（カード番号を持たない） |
 | `payment_method_ref` | `text` | NULL | — | 預けた支払いの手段の参照 |
 | `pending_plan` | `text` | NULL | — | 下げる変更（次の締めから） |
@@ -153,11 +153,11 @@ erDiagram
 | `started_at`・`cancelled_at` | `timestamptz` | — | — | |
 
 - キー：PK `subscription_id`。UK `(shop_id) WHERE state <> 'cancelled'`。FK → `plan_limits`、`directory.shops`。
-- 変更は同じトランザクションで `directory.shops.plan` の写しを更新する。ポッドの `shop_settings.plan` へは `shop/lifecycle` と同じ事象で写す。S1 の量：約 10 万行。
+- 変更は同じトランザクションで `directory.shops.plan` のコピーを更新する。ポッドの `shop_settings.plan` へは `shop/lifecycle` と同じイベントでコピーする。S1 の量：約 10 万行。
 
 ### 2.3 `billing_usage`（全体 `billing`）
 
-ポッドの日次の利用量（アプリの課金、従量）。P3 の事象を冪等キーで重複を除いて入れる。
+ポッドの日次の利用量（アプリの課金、従量）。P3 のイベントを冪等キーで重複を除いて入れる。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -172,22 +172,22 @@ erDiagram
 | `amount` | `bigint` | NOT NULL | — | |
 | `currency` | `text` | NOT NULL | `'JPY'` | |
 | `source_pod_id` | `text` | NOT NULL | — | |
-| `invoice_id` | `uuid` | NULL | — | 締めで結ぶ。締めの後に届いた事象は翌月 |
+| `invoice_id` | `uuid` | NULL | — | 締めで結ぶ。締め後に届いたイベントは翌月 |
 | `received_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `usage_id`。UK `idempotency_key`。索引：`(shop_id, day)` — 締め（領域の文書の `(shop_id, period)`）。`(invoice_id)`。
-- CHECK：`amount >= 0`。保持：法令の保存の期間（L4）。S1 の量：約 300 万行/年。
+- CHECK：`amount >= 0`。保持：法令の保存期間（L4）。S1 の量：約 300 万行/年。
 
 ### 2.4 `merchant_invoices`・`merchant_invoice_lines`（全体 `billing`）
 
-毎月 1 日 03:00 の締め。行は不変で、直しは訂正の行を足す。
+毎月 1 日 03:00 の締め。行は不変で、修正は訂正の行を追加する。
 
 | `merchant_invoices` の列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `invoice_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `shop_id` | `uuid` | NOT NULL | — | |
 | `period` | `date` | NOT NULL | — | 月の初日 |
-| `number` | `text` | NOT NULL | — | 本システムの請求の番号 |
+| `number` | `text` | NOT NULL | — | 本システムの請求番号 |
 | `state` | `text` | NOT NULL | `'open'` | `open`・`paid`・`past_due`・`uncollectible` |
 | `subtotal_amount`・`tax_amount`・`total_amount` | `bigint` | NOT NULL | — | 税の扱いは L4 |
 | `currency` | `text` | NOT NULL | `'JPY'` | |
@@ -206,8 +206,8 @@ erDiagram
 | `corrects_line_no` | `integer` | NULL | — | |
 
 - キー：`merchant_invoices` PK `invoice_id`、UK `(shop_id, period)`、UK `number`。`merchant_invoice_lines` PK `(invoice_id, line_no)`、FK → `merchant_invoices`。
-- CHECK：`total_amount = subtotal_amount + tax_amount`、`kind <> 'correction' OR corrects_line_no IS NOT NULL`。行の UPDATE・DELETE を拒む。
-- 保持：法令の保存の期間（ショップの削除の後も残す。L4）。S1 の量：請求 約 5 万行/月、行 約 20 万行/月。
+- CHECK：`total_amount = subtotal_amount + tax_amount`、`kind <> 'correction' OR corrects_line_no IS NOT NULL`。行の UPDATE・DELETE を拒否する。
+- 保持：法令の保存期間（ショップの削除後も残す。L4）。S1 の量：請求 約 5 万行/月、行 約 20 万行/月。
 
 ### 2.5 `merchant_invoice_charges`（全体 `billing`）
 
@@ -254,7 +254,7 @@ erDiagram
 | `price_amount` | `bigint` | NOT NULL | — | 30 日ごと |
 | `currency` | `text` | NOT NULL | `'JPY'` | |
 | `trial_days` | `integer` | NOT NULL | `0` | |
-| `usage_cap_amount` | `bigint` | NULL | — | 従量の期間の上限の額 |
+| `usage_cap_amount` | `bigint` | NULL | — | 従量の期間上限の額 |
 | `state` | `text` | NOT NULL | `'pending'` | |
 | `confirmation_expires_at` | `timestamptz` | NOT NULL | — | 作成から 48 時間 |
 | `approved_by` | `uuid` | NULL | — | `apps_billing` のスタッフ |
@@ -277,7 +277,7 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(shop_id, usage_record_id)`。UK `(shop_id, subscription_id, idempotency_key)`。FK → `app_subscriptions`。
-- 上限：期間の和が `usage_cap_amount` を超える記録は拒む（購読の行を `FOR UPDATE` で取って確かめる）。CHECK：`amount > 0`。保持：2 年。S1 の量：約 500 万行/年。
+- 上限：期間の和が `usage_cap_amount` を超える記録は拒否する（購読の行を `FOR UPDATE` で取って確認する）。CHECK：`amount > 0`。保持：2 年。S1 の量：約 500 万行/年。
 
 ### 2.9 `app_one_time_purchases`（ポッド）
 

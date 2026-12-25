@@ -116,7 +116,7 @@ erDiagram
 
 | 制約 | 実装 |
 | --- | --- |
-| 仕訳ごと・通貨ごとの釣り合い、2 行以上、0 の行がない、明細の通貨 ＝ 口座の通貨、明細の `account_id` ＝ 仕訳の `account_id`、明細の `created_at` ＝ 仕訳の `created_at` | `ledger_postings` の `AFTER INSERT` の制約トリガー `ledger_check_entry_balanced()`（`DEFERRABLE INITIALLY DEFERRED`）。コミット時に、そのトランザクションで書いた仕訳ごとに検査し、満たさなければ例外でコミットを失敗させる |
+| 仕訳ごと・通貨ごとの貸借の一致、2 行以上、0 の行がない、明細の通貨 ＝ 口座の通貨、明細の `account_id` ＝ 仕訳の `account_id`、明細の `created_at` ＝ 仕訳の `created_at` | `ledger_postings` の `AFTER INSERT` の制約トリガー `ledger_check_entry_balanced()`（`DEFERRABLE INITIALLY DEFERRED`）。コミット時に、そのトランザクションで書いた仕訳ごとに検査し、満たさなければ例外でコミットを失敗させる |
 | 追記のみ | `app`・`recon` から `journal_entries`・`ledger_postings`・`ledger_entry_keys` の `UPDATE`・`DELETE` を外す。`BEFORE UPDATE OR DELETE` のトリガーで例外（`migrator` のパーティションの付け外しは `DETACH` で行い、行を消さない） |
 | 仕訳の冪等 | `ledger_entry_keys` の主キー。仕訳を書く関数 `ledger_post(entry, postings[])` が、先にキーを `INSERT ... ON CONFLICT DO NOTHING` し、衝突したら既存の `entry_id` を返す |
 | 集計の更新 | `ledger_post` が、`slotted` の口座の明細ごとに `ledger_balance_slots` の 1 行（スロットは `hash(entry_id) mod slot_count`）を加算する。同じトランザクション |
@@ -124,7 +124,7 @@ erDiagram
 
 - 仕訳は `ledger_post` だけで書く。アプリから `journal_entries` に直接 `INSERT` しない（lint）。
 - 明細の `created_at` は、仕訳の `created_at` と同じ値にする（ID の時刻ではない。[data-model.md](../data-model.md) の 3.1 節の例外）。仕訳と明細が同じ月のパーティションに入り、検査が 1 つのパーティションで済む。
-- `ledger_postings` から `journal_entries` への外部キーは張らない（両方がパーティションの表で、書き込みが多い）。存在と一致は上の制約トリガーで確かめる。`ledger_account_id` → `ledger_accounts(id)` の外部キーは張る。
+- `ledger_postings` から `journal_entries` への外部キーは張らない（両方がパーティション表で、書き込みが多い）。存在と一致は上の制約トリガーで確認する。`ledger_account_id` → `ledger_accounts(id)` の外部キーは張る。
 
 ## 3. テーブル
 
@@ -146,7 +146,7 @@ erDiagram
 - キー：PK `(id)`。UK `(account_id, kind, sub_key, currency) NULLS NOT DISTINCT`。
 - CHECK：`kind IN (...)`。`(kind LIKE 'merchant_%') = (account_id IS NOT NULL)`。`(aggregate_mode = 'slotted') = (account_id IS NOT NULL)`。`slot_count BETWEEN 1 AND 64`。
 - 更新：`slot_count` の増加だけ（Ops。新しいスロットの行を 0 で足す）。
-- テナント・RLS：加盟店の口座はテナントの方針。プラットフォームの口座（`account_id IS NULL`）は読み取りだけの方針（[data-model.md](../data-model.md) の 3.3 節）。
+- テナント・RLS：加盟店の口座はテナントの方針。プラットフォームの口座（`account_id IS NULL`）は読み取り専用方針（[data-model.md](../data-model.md) の 3.3 節）。
 - S2：プラットフォームの口座はシャードごとに持つ（各シャードのクラスタに行がある）。
 - 保持：10 年。S1 の量：約 3 万行（加盟店 1 万 × 3 種類 ＋ プラットフォーム）。
 
@@ -156,7 +156,7 @@ erDiagram
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `created_at` | `timestamptz` | NOT NULL | — | ID の時刻。パーティションの鍵 |
+| `created_at` | `timestamptz` | NOT NULL | — | ID の時刻。パーティションキー |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `account_id` | `uuid` | NOT NULL | — | 業務上の持ち主の加盟店 |
 | `entry_type` | `text` | NOT NULL | — | 仕訳の種類（[stores.md](stores.md) の 5 節） |
@@ -206,11 +206,11 @@ erDiagram
 | `account_id` | `uuid` | NOT NULL | — | |
 | `idempotency_key` | `text` | NOT NULL | — | 例：`capture:{charge_id}` |
 | `entry_id` | `uuid` | NOT NULL | — | |
-| `entry_created_at` | `timestamptz` | NOT NULL | — | 仕訳を引くためのパーティションの鍵 |
+| `entry_created_at` | `timestamptz` | NOT NULL | — | 仕訳を引くためのパーティションキー |
 
 - キー：PK `(account_id, idempotency_key)`。
 - 保持：13 か月。それより古いキーは月次のバッチで消す。13 か月を過ぎた操作の再実行は、元の記録（照合の `recon_matches` など）の一意で止める。
-- S1 の量：1 日 約 1,000 万行、13 か月で 約 40 億行（**要確認**：E10 の負荷試験で大きさと索引の効率を確かめる。S2 のシャードで分かれる）。
+- S1 の量：1 日 約 1,000 万行、13 か月で 約 40 億行（**要確認**：E10 の負荷試験で大きさと索引の効率を確認する。S2 のシャードで分かれる）。
 
 ### 3.5 `ledger_balance_slots`
 
@@ -221,7 +221,7 @@ erDiagram
 | `ledger_account_id` | `uuid` | NOT NULL | — | |
 | `slot` | `smallint` | NOT NULL | — | `0 .. slot_count-1` |
 | `account_id` | `uuid` | NOT NULL | — | RLS 用 |
-| `balance` | `bigint` | NOT NULL | `0` | 借方が正の合計。加盟店に見せるときは符号を反転 |
+| `balance` | `bigint` | NOT NULL | `0` | 借方が正の合計。加盟店に表示するときは符号を反転 |
 | `last_posting_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(ledger_account_id, slot)`。FK `ledger_account_id` → `ledger_accounts(id)`。
@@ -244,13 +244,13 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | — | |
 
 - キー：PK `(ledger_account_id, as_of_date)`。
-- 書き込み：日次のジョブ（`recon`、reader で計算して writer に書く）だけ。追記のみ。
+- 書き込み：日次ジョブ（`recon`、reader で計算して writer に書く）だけ。追記のみ。
 - 検査：通貨ごとに、全口座の `balance` の合計が 0（シャードごと、全体）。
 - 保持：10 年。S1 の量：1 日 約 3 万行。
 
 ### 3.7 `balance_transactions`
 
-加盟店に見せる残高の取引。仕訳の射影で、仕訳と同じトランザクションで作る。定義元：[ledger.md](../ledger.md) の 6 節、[ADR-0015](../../decisions/0015-chart-of-accounts-and-balance-transactions.md)。
+加盟店に表示する残高の取引。仕訳の射影で、仕訳と同じトランザクションで作る。定義元：[ledger.md](../ledger.md) の 6 節、[ADR-0015](../../decisions/0015-chart-of-accounts-and-balance-transactions.md)。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -303,7 +303,7 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | — | |
 
 - キー：PK `(account_id, id)`。FK `(account_id, reserve_id)` → `account_reserves`。
-- 索引：`(release_on) WHERE released_entry_id IS NULL` — 解放の日次のジョブ（`sweeper`）。`(account_id, source_balance_transaction_id)` — 返金・Dispute のときに先に解放するリザーブを探す。
+- 索引：`(release_on) WHERE released_entry_id IS NULL` — 解放の日次ジョブ（`sweeper`）。`(account_id, source_balance_transaction_id)` — 返金・Dispute のときに先に解放するリザーブを探す。
 - CHECK：`amount > 0`。`released_entry_id` は 1 回だけ設定する（トリガー）。
 - 解放のジョブの冪等キーは `reserve_release:{reserve_hold_id}`。S1 の量：ローリングのリザーブを持つ加盟店の数に比例（数十万行）。
 
@@ -338,7 +338,7 @@ Balance API の `source_types` の小さな集計（加盟店 × 通貨 × 残�
 | `created_at` | `timestamptz` | NOT NULL | — | |
 
 - キー：PK `(account_id, currency, summary_on, reporting_category)`。
-- 書き込み：日次のジョブ（翌日 12:00 までに揃える）。同じ日を作り直すときは置き換える（集計なので追記のみにしない）。
+- 書き込み：日次ジョブ（翌日 12:00 までに揃える）。同じ日を作り直すときは置き換える（集計なので追記のみにしない）。
 - 保持：7 年。S1 の量：1 日 約 5 万行。
 
 ### 3.11 `fee_schedules`

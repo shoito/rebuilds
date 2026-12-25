@@ -1,10 +1,10 @@
 # Data model: 振込とポイント
 
-振込先の口座、金融機関の一覧、銀行の営業日、振込の申請、まとめ、振込の止め、ポイントのロット、キャンペーン、付与、残高の引き当て。振る舞いは [payouts-and-points.md](../payouts-and-points.md)、方針は [ADR-0038](../../decisions/0038-payout-batching-execution-and-failure-handling.md)・[ADR-0039](../../decisions/0039-points-as-separate-lot-accounts.md)・[ADR-0040](../../decisions/0040-balance-spend-order-and-reservation.md)・[ADR-0067](../../decisions/0067-account-takeover-step-up-and-payout-holds.md)。規約は [data-model.md](../data-model.md) の 3 節。
+振込先の口座、金融機関の一覧、銀行の営業日、振込申請、まとめ、振込の停止、ポイントのロット、キャンペーン、付与、残高の引き当て。振る舞いは [payouts-and-points.md](../payouts-and-points.md)、方針は [ADR-0038](../../decisions/0038-payout-batching-execution-and-failure-handling.md)・[ADR-0039](../../decisions/0039-points-as-separate-lot-accounts.md)・[ADR-0040](../../decisions/0040-balance-spend-order-and-reservation.md)・[ADR-0067](../../decisions/0067-account-takeover-step-up-and-payout-holds.md)。規約は [data-model.md](../data-model.md) の 3 節。
 
 - どの表も ledger のクラスタにあり、`payouts` のサービス（口座・振込・ポイント）と `ledger`（引き当て）が書く。
 - お金の動きは仕訳（[ledger-and-proceeds.md](ledger-and-proceeds.md) の型 2・6・7・16〜18・21〜24）。ここの表は約束・状態・参照を持つ。
-- 口座の番号と名義は封筒の暗号化の列（`vault = 'bank'`、`kms-vault-bank`）。復号は `payouts` の役割だけ（[ADR-0069](../../decisions/0069-key-layout-and-vault-envelope-encryption.md)）。
+- 口座番号と名義はエンベロープ暗号化の列（`vault = 'bank'`、`kms-vault-bank`）。復号は `payouts` のロールだけ（[ADR-0069](../../decisions/0069-key-layout-and-vault-envelope-encryption.md)）。
 
 ## 1. ER 図
 
@@ -131,7 +131,7 @@ erDiagram
 | `replaced_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(id)`。部分 UK `(owner_id) WHERE status = 'active'` — 1 人 1 口座（MVP）。
-- 索引：`(owner_id, id)`。`(bank_account_hmac)` — 同じ口座の数え（T&S の兆し）。`(registered_at) WHERE status = 'pending'` — 1 時間たったものを消す。
+- 索引：`(owner_id, id)`。`(bank_account_hmac)` — 同じ口座のカウント（T&S の兆し）。`(registered_at) WHERE status = 'pending'` — 1 時間たったものを消す。
 - CHECK：`bank_code ~ '^[0-9]{4}$'`。`branch_code ~ '^[0-9]{3}$'`。`(status = 'unusable') = (unusable_reason IS NOT NULL)`。
 - RLS：本人（読みは下 4 桁と金融機関だけを返す API を通す）。全桁は `vault.reveal_bank`（2 人目の承認）だけ。
 - 区分：V。保持：口座の削除・退会まで。退会で鍵（`vault_keys`）を破棄。S1 の量：300 万行。
@@ -166,7 +166,7 @@ erDiagram
 
 ### 2.4 `payouts`
 
-振込の申請（本人だけ）。定義元：同 5・6 節。
+振込申請（本人だけ）。定義元：同 5・6 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -181,11 +181,11 @@ erDiagram
 | `status` | `text` | NOT NULL | `'requested'` | `requested`・`cancelled`・`batched`・`submitted`・`unknown`・`accepted`・`settled`・`failed`・`returned` |
 | `payout_ref` | `char(20)` | NOT NULL | — | `PO` ＋ 日付 6 桁 ＋ 連番 12 桁（EDI 情報） |
 | `batch_id` | `uuid` | NULL | — | |
-| `failure_code` | `text` | NULL | — | 銀行の不能の理由のコード。錠のために取り消したときは `account_locked` |
+| `failure_code` | `text` | NULL | — | 銀行の不能の理由コード。ロックのために取り消したときは `account_locked` |
 | `returned_amount` | `bigint` | NULL | — | 組戻し・資金返却の額 |
 | `request_journal_id` | `uuid` | NOT NULL | — | `payout_request` |
 | `final_journal_id` | `uuid` | NULL | — | `payout_settled`・`payout_failed`・`payout_returned` |
-| `requested_at` | `timestamptz` | NOT NULL | — | `identity` がセッションを確かめた時刻（書いた時刻ではない）。自動の振込は `now()`。錠を解いた時刻と比べる（同 4.2 節） |
+| `requested_at` | `timestamptz` | NOT NULL | — | `identity` がセッションを確認した時刻（書いた時刻ではない）。自動振込は `now()`。ロックを解いた時刻と比べる（同 4.2 節） |
 | `batched_at` | `timestamptz` | NULL | — | |
 | `settled_at` | `timestamptz` | NULL | — | |
 | `failed_at` | `timestamptz` | NULL | — | |
@@ -193,9 +193,9 @@ erDiagram
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(id)`。UK `(payout_ref)`。部分 UK `(owner_id) WHERE status IN ('requested','batched','submitted','unknown','accepted')` — 1 人の同時の申請は 1 件。
-- 索引：`(status, requested_at) WHERE status = 'requested'` — `payout-batcher`（営業日の 08:30〜14:30、30 分ごと）。`(batch_id)`。`(owner_id, requested_at DESC)` — 本人の履歴。`(requested_at) WHERE status = 'requested'` — 7 日を超えて止まった申請の知らせ。
+- 索引：`(status, requested_at) WHERE status = 'requested'` — `payout-batcher`（営業日の 08:30〜14:30、30 分ごと）。`(batch_id)`。`(owner_id, requested_at DESC)` — 本人の履歴。`(requested_at) WHERE status = 'requested'` — 7 日を超えて止まった申請の通知。
 - CHECK：`requested_amount >= 201`。`transfer_amount = requested_amount - fee`。`transfer_amount >= 1`。`status IN (...)`。`status <> 'returned' OR returned_amount IS NOT NULL`。
-- 状態：条件つきの更新（`WHERE status = $from`）で進め、終わった状態から動かさない。
+- 状態：条件付き更新（`WHERE status = $from`）で進め、終わった状態から動かさない。
 - RLS：本人（読みだけ。申請は API）。区分：F。保持：10 年。S1 の量：1 日 3 万行（見込み）。
 
 ### 2.5 `payout_batches`
@@ -207,7 +207,7 @@ erDiagram
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `source_account` | `text` | NOT NULL | — | 払出口座のコード（`bank_operating` の `sub_key`） |
 | `method` | `text` | NOT NULL | — | `api`・`zengin_file` |
-| `bank_request_ref` | `char(20)` | NOT NULL | — | 依頼の番号。依頼の前に保存し、再送も同じ |
+| `bank_request_ref` | `char(20)` | NOT NULL | — | 依頼番号。依頼前に保存し、再送も同じ |
 | `item_count` | `integer` | NOT NULL | — | 1,000 まで |
 | `total_amount` | `bigint` | NOT NULL | — | 振り込む額の合計 |
 | `status` | `text` | NOT NULL | `'created'` | `created`・`submitted`・`unknown`・`accepted`・`completed`・`rejected` |
@@ -220,13 +220,13 @@ erDiagram
 | `submitted_at` | `timestamptz` | NULL | — | |
 | `last_inquiry_at` | `timestamptz` | NULL | — | 30 分ごとの結果の照会 |
 
-- キー：PK `(id)`。UK `(bank_request_ref)`。索引：`(status, created_at) WHERE status IN ('created','submitted','unknown','accepted')` — 30 分ごとの照会。依頼の前に止まった `created` も拾う。
+- キー：PK `(id)`。UK `(bank_request_ref)`。索引：`(status, created_at) WHERE status IN ('created','submitted','unknown','accepted')` — 30 分ごとの照会。依頼前に止まった `created` も拾う。
 - CHECK：`item_count BETWEEN 1 AND 1000`。`method <> 'zengin_file' OR approved_by IS NOT NULL`。`(method = 'zengin_file') = (file_s3_key IS NOT NULL)`（ファイルを書いた後）。
-- RLS：なし（`payouts` の役割、財務）。区分：F。保持：10 年。S1 の量：1 日 30 行。
+- RLS：なし（`payouts` のロール、財務）。区分：F。保持：10 年。S1 の量：1 日 30 行。
 
 ### 2.6 `payout_blocks`
 
-T&S・運用の判断による振込の止め（ADR-0067 の決まった待ちとは別）。定義元：同 10 節。
+T&S・運用の判断による振込の停止（ADR-0067 の決まった待ちとは別）。定義元：同 10 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -235,14 +235,14 @@ T&S・運用の判断による振込の止め（ADR-0067 の決まった待ち�
 | `reason_code` | `text` | NOT NULL | — | |
 | `issued_by_kind` | `text` | NOT NULL | — | `rule`・`operator` |
 | `issued_by` | `uuid` | NULL | — | |
-| `moderation_action_id` | `uuid` | NULL | — | content の措置（論理の参照） |
+| `moderation_action_id` | `uuid` | NULL | — | content の措置（論理参照） |
 | `case_id` | `uuid` | NULL | — | |
 | `expires_at` | `timestamptz` | NULL | — | |
 | `lifted_at` | `timestamptz` | NULL | — | |
 | `lifted_by` | `uuid` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(id)`。索引：`(owner_id, id)`。`(owner_id) WHERE lifted_at IS NULL` — まとめの前の確かめ。
+- キー：PK `(id)`。索引：`(owner_id, id)`。`(owner_id) WHERE lifted_at IS NULL` — まとめの前の確認。
 - RLS：なし（本人には「確認中」とだけ出す）。区分：F。保持：10 年。
 
 ### 2.7 `points_lots`
@@ -303,16 +303,16 @@ T&S・運用の判断による振込の止め（ADR-0067 の決まった待ち�
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(id)`。UK `(campaign_id, user_id)`。FK `campaign_id`、`lot_id`。
-- 付与のジョブは 1,000 件ずつ、`point_campaigns` を `FOR UPDATE` で取って予算を確かめる。
+- 付与のジョブは 1,000 件ずつ、`point_campaigns` を `FOR UPDATE` で取って予算を確認する。
 - RLS：なし。区分：F。保持：10 年。
 
 ### 2.10 `balance_reservations`
 
-購入の前の残高の引き当て（ADR-0040）。勝った試行だけが作る（ADR-0026）。
+購入前の残高の引き当て（ADR-0040）。勝った試行だけが作る（ADR-0026）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
-| `purchase_attempt_id` | `uuid` | NOT NULL | — | 購入の要求の `Idempotency-Key` |
+| `purchase_attempt_id` | `uuid` | NOT NULL | — | 購入のリクエストの `Idempotency-Key` |
 | `buyer_id` | `uuid` | NOT NULL | — | |
 | `amount` | `bigint` | NOT NULL | — | 引き当ての合計 |
 | `points_amount` | `bigint` | NOT NULL | `0` | |
@@ -330,10 +330,10 @@ T&S・運用の判断による振込の止め（ADR-0067 の決まった待ち�
 - CHECK：`amount = points_amount + proceeds_amount + balance_amount`。`amount > 0`。`state <> 'reserved' OR hold_journal_id IS NULL`。`state <> 'held' OR hold_journal_id IS NOT NULL`。`(state = 'released') = (release_journal_id IS NOT NULL)`。
 - 状態：`reserved` → `held`（預かりへ移した）、`reserved` → `released`（購入の失敗、T5、預かりへ移す前に終わった取引）、`held` → `released`（refund）だけ。`released` からは動かない。この行を `FOR UPDATE` で取ってから仕訳を書くので、移すことと戻すことの両方は起きない。
 - 引き当ての中身（どのロット・口座から幾ら）は `reserve` の仕訳の行と `proceeds_lot_consumptions` が正本。
-- RLS：なし（`ledger` の役割）。区分：F。保持：10 年。S1 の量：1 日 2 万行（見込み）。
+- RLS：なし（`ledger` のロール）。区分：F。保持：10 年。S1 の量：1 日 2 万行（見込み）。
 
 ## 3. 外の置き場所
 
 - S3：`records` の `payouts/zengin/<yyyy>/<mm>/<dd>/<batch_id>.txt`（[stores.md](stores.md) の 3・8 節）。
-- outbox の話題：`payout.requested`、`payout.settled`、`payout.failed`、`payout.returned`、`points.granted`、`points.expiring`。
+- outbox のトピック：`payout.requested`、`payout.settled`、`payout.failed`、`payout.returned`、`points.granted`、`points.expiring`。
 - AppConfig：`ops.payouts_enabled`、`legal.payout_limit_yen.{level}`、`legal.payout_monthly_limit_yen.{level}`、`legal.points_expiry_enabled`、`legal.balance_spend_limit_yen.{level}`、`legal.minor_payout_limit_yen`。

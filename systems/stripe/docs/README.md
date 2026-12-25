@@ -1,8 +1,8 @@
 # Stripe の設計ドキュメント
 
-入口。このリポジトリには設計の文書だけを置き、実装は Stripe の開発リポジトリで行う（[リポジトリ共通の ADR-0005](../../../docs/decisions/0005-design-record-repository.md)）。
+入口。このリポジトリには設計文書だけを置き、実装は Stripe の開発リポジトリで行う（[リポジトリ共通の ADR-0005](../../../docs/decisions/0005-design-record-repository.md)）。
 
-> 初めて読むときは、先に[前提知識の資料](https://shoito.github.io/rebuilds/systems/stripe/docs/primer/index.html)（図解つき）を読むと入りやすい。用語は資料の用語集で引ける。読み手の順は、intent.md → architecture/README.md → 主な ADR → 気になる領域の文書。
+> 初めて読むときは、先に[前提知識の資料](https://shoito.github.io/rebuilds/systems/stripe/docs/primer/index.html)（図解付き）を読むと入りやすい。用語は資料の用語集で引ける。読み手の順は、intent.md → architecture/README.md → 主な ADR → 気になる領域の文書。
 
 | 文書 | 内容 | 持ち主 |
 | --- | --- | --- |

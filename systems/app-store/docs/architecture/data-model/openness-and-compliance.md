@@ -1,17 +1,17 @@
-# Data model: 開いた道と法令
+# Data model: 開いた経路と法令
 
-配る先、ほかのストア、別の決済の印と報告・請求・監査。`legal.*` の変更の記録、表示の文、透明性の報告、公的機関の求め。振る舞いは [openness.md](../openness.md) と [compliance-japan.md](../compliance-japan.md)。
+配布先、ほかのストア、別の決済の印と報告・請求・監査。`legal.*` の変更の記録、表示の文、透明性レポート、公的機関の求め。振る舞いは [openness.md](../openness.md) と [compliance-japan.md](../compliance-japan.md)。
 
 - 別の決済の報告は、`ledger` の中の別のスキーマ `partner_data` に置く。ストアの営業、審査、順位、自社のアプリの役割からは読めない（[ADR-0010](../../decisions/0010-open-distribution-and-payment-routes.md)）。
 - 名前は、元の `partner-data` から `partner_data` に揃えた。SQL の識別子は、引用しない限りハイフンを使えないためである。
 
 ## 1. ER 図
 
-開いた道
+開いた経路
 
 ```mermaid
 erDiagram
-    submissions ||--o{ distribution_targets : "配る先"
+    submissions ||--o{ distribution_targets : "配布先"
     alternative_stores |o--o{ distribution_targets : "ストア"
     alternative_stores ||--o{ alternative_store_events : "遷移"
     store_registry_lists }o--o{ alternative_stores : "載せる"
@@ -80,7 +80,7 @@ erDiagram
     }
 ```
 
-法令。保全の印 `legal_holds` は [security-and-operations.md](security-and-operations.md) にある。
+法令。保全フラグ `legal_holds` は [security-and-operations.md](security-and-operations.md) にある。
 
 ```mermaid
 erDiagram
@@ -133,13 +133,13 @@ erDiagram
 
 ## 2. 表
 
-見出しの下の行は、置き場所、書く者、区分（[data-model.md](../data-model.md) の 3.5 節）、量（S1、想定）、保持である。`created_at` は全部の表にあり、下の表では省く。
+見出しの下の行は、置き場所、書き込み元、区分（[data-model.md](../data-model.md) の 3.5 節）、量（S1、想定）、保持である。`created_at` はすべての表にあり、下の表では省く。
 
 ### 2.1 `distribution_targets`
 
-提出の時に選んだ配る先。10 まで。
+提出時に選んだ配布先。10 まで。
 
-- 置き場所：`catalog`。書く者：`review-service`。区分：submission。
+- 置き場所：`catalog`。書き込み元：`review-service`。区分：submission。
 - 量：1 提出に平均 1.2 行。保持：提出と同じ。
 
 | 列 | 型 | NULL | 説明 |
@@ -154,7 +154,7 @@ erDiagram
 
 ほかのストアの登録簿。
 
-- 置き場所：`catalog`。書く者：`review-service`。区分：public。
+- 置き場所：`catalog`。書き込み元：`review-service`。区分：public。
 - 量：数十行。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
@@ -172,7 +172,7 @@ erDiagram
 
 登録簿の遷移。追記だけ。
 
-- 置き場所：`catalog`。書く者：`review-service`。区分：audit。
+- 置き場所：`catalog`。書き込み元：`review-service`。区分：audit。
 - 量：年に数十行。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
@@ -187,7 +187,7 @@ erDiagram
 
 署名して配る、認可の一覧。
 
-- 置き場所：`catalog`。書く者：`review-service`。区分：public。
+- 置き場所：`catalog`。書き込み元：`review-service`。区分：public。
 - 量：年に数十行。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
@@ -201,9 +201,9 @@ erDiagram
 
 ### 2.5 `route_tokens`
 
-別の決済や外へのリンクに入る時に出す印。**だれの印かを残さない**。
+別の決済や外へのリンクに入る時に出す印。**誰の印かを残さない**。
 
-- 置き場所：`commerce`。書く者：`commerce-service`。区分：public。
+- 置き場所：`commerce`。書き込み元：`commerce-service`。区分：public。
 - 量：約 30 万行/月（想定）。保持：13 か月。仮の印で届かないものは 30 日。
 
 | 列 | 型 | NULL | 説明 |
@@ -213,25 +213,25 @@ erDiagram
 | `route` | `text` | 不可 | `in_app_alternative`・`link_out` |
 | `country` | `char(2)` | 不可 |  |
 | `issued_at` | `timestamptz` | 不可 |  |
-| `attribution_hours` | `integer` | 不可 | 率の表から写した値 |
-| `gate_result` | `text` | 不可 | 年齢の門の結果。区分は書かない |
+| `attribution_hours` | `integer` | 不可 | 率の表からコピーした値 |
+| `gate_result` | `text` | 不可 | 年齢のゲートの結果。区分は書かない |
 | `provisional` | `boolean` | 不可 | つながらずに出した仮の印 |
 
-- **アカウント、端末、IP、商品の列を置かない**（CI で列の名前を調べる）。
+- **アカウント、端末、IP、商品の列を置かない**（CI で列名を調べる）。
 - 定期購入で更新の報告が続くものは、最初の取引が終わるまで残す。
 
 ### 2.6 `reported_transactions`
 
-開発者が報告した、別の道の取引。追記だけ。
+開発者が報告した、別の経路の取引。追記だけ。
 
-- 置き場所：`ledger` の `partner_data` スキーマ。書く者：`ledger-service`。区分：money。
+- 置き場所：`ledger` の `partner_data` スキーマ。書き込み元：`ledger-service`。区分：money。
 - 量：約 5 万行/月（想定）。保持：`legal.retention`。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `report_id` | `uuid` | 不可 | 主キー |
 | `developer_id` | `uuid` | 不可 | 別のクラスタの ID（外部キーなし） |
-| `external_ref` | `text` | 不可 | 開発者の側の番号 |
+| `external_ref` | `text` | 不可 | 開発者側の番号 |
 | `kind` | `text` | 不可 | `purchase`・`renewal`・`refund`・`no_purchase` |
 | `report_seq` | `integer` | 不可 | 訂正の番号 |
 | `token_id` | `uuid` | 可 | 別のクラスタの ID（外部キーなし） |
@@ -246,7 +246,7 @@ erDiagram
 
 開発者への手数料の請求。
 
-- 置き場所：`ledger` の `partner_data` スキーマ。書く者：`ledger-service`。区分：money。
+- 置き場所：`ledger` の `partner_data` スキーマ。書き込み元：`ledger-service`。区分：money。
 - 量：開発者 × 月。保持：`legal.retention`。
 
 | 列 | 型 | NULL | 説明 |
@@ -262,7 +262,7 @@ erDiagram
 
 請求の行。
 
-- 置き場所：`ledger` の `partner_data` スキーマ。書く者：`ledger-service`。区分：money。
+- 置き場所：`ledger` の `partner_data` スキーマ。書き込み元：`ledger-service`。区分：money。
 - 量：約 5 万行/月。保持：請求と同じ。
 
 | 列 | 型 | NULL | 説明 |
@@ -277,7 +277,7 @@ erDiagram
 
 報告と支払いの遅れ。
 
-- 置き場所：`ledger` の `partner_data` スキーマ。書く者：`ledger-service`。区分：money。
+- 置き場所：`ledger` の `partner_data` スキーマ。書き込み元：`ledger-service`。区分：money。
 - 量：数十行。保持：`legal.retention`。
 
 | 列 | 型 | NULL | 説明 |
@@ -287,14 +287,14 @@ erDiagram
 | `invoice_id` | `uuid` | 可 | 外部キー。報告の遅れでは NULL |
 | `kind` | `text` | 不可 | `unreported`・`unpaid` |
 | `stage` | `integer` | 不可 | DT-OPN-004 の行 |
-| `decided_by` | `text[]` | 可 | 道を閉じるのは 2 人 |
+| `decided_by` | `text[]` | 可 | 経路を閉じるのは 2 人 |
 | `resolved_at` | `timestamptz` | 可 |  |
 
 ### 2.10 `route_audits`
 
 報告の監査。
 
-- 置き場所：`ledger` の `partner_data` スキーマ。書く者：`ledger-service`。区分：money。
+- 置き場所：`ledger` の `partner_data` スキーマ。書き込み元：`ledger-service`。区分：money。
 - 量：四半期に数件。保持：資料は 180 日。結果の行は `legal.retention`。
 
 | 列 | 型 | NULL | 説明 |
@@ -307,9 +307,9 @@ erDiagram
 
 ### 2.11 `legal_config_changes`
 
-`legal.*` の値の変更の記録。追記だけ。
+`legal.*` の値の変更記録。追記だけ。
 
-- 置き場所：`catalog`。書く者：運用者の画面。区分：audit。
+- 置き場所：`catalog`。書き込み元：運用者の画面。区分：audit。
 - 量：年に数百行。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
@@ -325,7 +325,7 @@ erDiagram
 
 表示する事項の一覧。
 
-- 置き場所：`catalog`。書く者：運用者の画面。区分：public。
+- 置き場所：`catalog`。書き込み元：運用者の画面。区分：public。
 - 量：約 60 行。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
@@ -339,7 +339,7 @@ erDiagram
 
 表示の文。
 
-- 置き場所：`catalog`。書く者：運用者の画面。区分：public。
+- 置き場所：`catalog`。書き込み元：運用者の画面。区分：public。
 - 量：事項 × 言語 × バージョン。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
@@ -352,9 +352,9 @@ erDiagram
 
 ### 2.14 `policy_changes`
 
-規約と条件の変更の知らせ。
+規約と条件の変更通知。
 
-- 置き場所：`catalog`。書く者：運用者の画面。区分：public。
+- 置き場所：`catalog`。書き込み元：運用者の画面。区分：public。
 - 量：年に数十行。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
@@ -367,9 +367,9 @@ erDiagram
 
 ### 2.15 `report_metric_defs`
 
-透明性の報告の数え方。
+透明性レポートの数え方。
 
-- 置き場所：`catalog`。書く者：運用者の画面。区分：public。
+- 置き場所：`catalog`。書き込み元：運用者の画面。区分：public。
 - 量：約 40 行 × バージョン。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
@@ -383,7 +383,7 @@ erDiagram
 
 報告の値。追記だけ。
 
-- 置き場所：`catalog`。書く者：運用者の画面。区分：public。
+- 置き場所：`catalog`。書き込み元：運用者の画面。区分：public。
 - 量：約 500 行/月。保持：消さない。
 
 | 列 | 型 | NULL | 説明 |
@@ -399,7 +399,7 @@ erDiagram
 
 公的機関の求め。法務の役割だけが読む。
 
-- 置き場所：`catalog`。書く者：運用者の画面。区分：vault。
+- 置き場所：`catalog`。書き込み元：運用者の画面。区分：vault。
 - 量：年に数十行（想定）。保持：`legal.retention`。
 
 | 列 | 型 | NULL | 説明 |
@@ -416,22 +416,22 @@ erDiagram
 
 求めへの決定。
 
-- 置き場所：`catalog`。書く者：運用者の画面。区分：vault。
-- 量：求めに 1〜3 行。保持：記録は `legal.retention`。渡した写しは 90 日。
+- 置き場所：`catalog`。書き込み元：運用者の画面。区分：vault。
+- 量：依頼に 1〜3 行。保持：記録は `legal.retention`。渡したコピーは 90 日。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `request_id` | `uuid` | 不可 | 主キー。外部キー |
 | `decision_no` | `integer` | 不可 | 主キー |
 | `result` | `text` | 不可 | `disclosed`・`partial`・`refused` |
-| `fields_disclosed` | `text[]` | 不可 | 渡した項目の名前。値は書かない |
+| `fields_disclosed` | `text[]` | 不可 | 渡した項目名。値は書かない |
 | `decided_by` | `text[]` | 不可 | 2 人 |
-| `copy_object_key` | `text` | 可 | 渡した写し |
+| `copy_object_key` | `text` | 可 | 渡したコピー |
 
 ## 3. 表の外
 
-| 置き場所 | 中身 | 書く者 |
+| 置き場所 | 中身 | 書き込み元 |
 | --- | --- | --- |
-| Git と AppConfig の `legal` の目録 | 鍵、値、`when_unset`（値がないときに閉じるもの）、関わる `gates`、L の番号 | 法務の結論の後、2 人の承認 |
+| Git と AppConfig の `legal` のマニフェスト | 鍵、値、`when_unset`（値がないときに閉じるもの）、関わる `gates`、L の番号 | 法務の結論の後、2 人の承認 |
 
-`legal` の目録の値が正本で、`legal_config_changes` は「いつ、どの結論で変わったか」の記録である。食い違えば、AppConfig の適用の履歴と比べ、機能を閉じる側に倒す。
+`legal` のマニフェストの値が正本で、`legal_config_changes` は「いつ、どの結論で変わったか」の記録である。食い違えば、AppConfig の適用の履歴と比べ、機能を閉じる側に倒す。

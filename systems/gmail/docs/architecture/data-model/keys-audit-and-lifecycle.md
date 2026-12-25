@@ -4,9 +4,9 @@
 
 | 表 | 置き場所 | 書く |
 | --- | --- | --- |
-| `tenant_keys`・`tenant_keks`・`account_index_keys` | directory `public` | `mailstore`・`search-indexer`（KEK と索引の鍵の作成）、`accounts`（TRK の作成と破棄） |
+| `tenant_keys`・`tenant_keks`・`account_index_keys` | directory `public` | `mailstore`・`search-indexer`（KEK と索引の鍵作成）、`accounts`（TRK の作成と破棄） |
 | `audit_events`・`audit_chain_heads` | directory `public` | 操作と同じトランザクションで各サービス |
-| `break_glass_sessions` | directory `sys` | 昇格の道具 |
+| `break_glass_sessions` | directory `sys` | 昇格のツール |
 | `mailbox_shards`・`account_moves`・`dr_events` | directory `sys` | 運用、`shard-mover`（X8） |
 | `ip_ranges`・`ip_assignments`・`provider_groups` | directory `sys` | 運用、`mta-out`・`mx-edge` の起動と終わり |
 | `schema_versions` | 各 DB の `sys` | マイグレーションの走り手 |
@@ -101,7 +101,7 @@ erDiagram
     }
 ```
 
-- `tenant_keks ||--o{ account_index_keys`：索引の鍵は作った日の KEK で包む。blob の鍵（`blob_wrapped_keys`）も KEK で包むが、別の DB（blob の目録のシャード）なので図は [messages-and-blobs.md](messages-and-blobs.md) にある。
+- `tenant_keks ||--o{ account_index_keys`：索引の鍵は作った日の KEK でラップする。blob の鍵（`blob_wrapped_keys`）も KEK でラップするが、別の DB（blob のカタログのシャード）なので図は [messages-and-blobs.md](messages-and-blobs.md) にある。
 - `mailbox_shards ||--o{ account_moves`：`from_shard`・`to_shard` の両方で参照する。
 - `break_glass_sessions`・`dr_events`・`schema_versions` は他の表と関係を持たない。
 
@@ -112,17 +112,17 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
-| `trk_wrapped` | `bytea` | NULL | — | TRK（256 ビット）を KMS の `tenant-root` の鍵で包んだ暗号文（`GenerateDataKey`）。破棄で NULL |
+| `trk_wrapped` | `bytea` | NULL | — | TRK（256 ビット）を KMS の `tenant-root` の鍵でラップした暗号文（`GenerateDataKey`）。破棄で NULL |
 | `kms_key_arn` | `text` | NOT NULL | — | |
-| `trk_version` | `integer` | NOT NULL | `1` | 漏えいの疑いで新しくしたら 1 上げ、KEK を包み直す（blob を書き直さない） |
-| `addr_key_wrapped` | `bytea` | NULL | — | アドレスの鍵（256 ビット。`address_index`・`addr_hmac`・`msgid_hmac` の HMAC）を KMS の `address-index` の鍵で包んだ暗号文（D-21） |
+| `trk_version` | `integer` | NOT NULL | `1` | 漏えいの疑いで新しくしたら 1 上げ、KEK をラップし直す（blob を書き直さない） |
+| `addr_key_wrapped` | `bytea` | NULL | — | アドレスの鍵（256 ビット。`address_index`・`addr_hmac`・`msgid_hmac` の HMAC）を KMS の `address-index` の鍵でラップした暗号文（D-21） |
 | `addr_kms_key_arn` | `text` | NOT NULL | — | |
 | `state` | `text` | NOT NULL | `'active'` | `active`・`erasure_blocked`・`destroyed` |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `destroyed_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(tenant_id)`。CHECK：`state IN (…)`、`(state = 'destroyed') = (trk_wrapped IS NULL)`。
-- 破棄：テナントの消去（解約の 30 日、個人の消去の 7 日の後）で `trk_wrapped` と `addr_key_wrapped` を消す。`holds`・`preserved_messages`・`legal_preservations`・`archived` のアカウントが 1 つでもあれば `erasure_blocked` にして止める（[ADR-0060](../../decisions/0060-key-hierarchy-and-crypto-erasure.md)）。毎日数え直し、1 つもなくなったら破棄する。破棄は Valkey と各台のキャッシュに失効を流す。
+- 破棄：テナントの消去（解約の 30 日、個人の消去の 7 日後）で `trk_wrapped` と `addr_key_wrapped` を消す。`holds`・`preserved_messages`・`legal_preservations`・`archived` のアカウントが 1 つでもあれば `erasure_blocked` にして止める（[ADR-0060](../../decisions/0060-key-hierarchy-and-crypto-erasure.md)）。毎日数え直し、1 つもなくなったら破棄する。破棄は Valkey と各台のキャッシュに失効を流す。
 - 列の暗号化（`*_enc`）の鍵は TRK から HKDF で導く（`info = "col:v1:<表>.<列>"`）。表に持たない。
 - S1 の量：約 80 万行。
 
@@ -135,11 +135,11 @@ erDiagram
 | `day` | `date` | NOT NULL | — | 書き込みのあった日（日本時間）。書かない日は作らない |
 | `kek_wrapped` | `bytea` | NULL | — | KEK を TRK で AES-KW（40 バイト）。破棄で NULL |
 | `trk_version` | `integer` | NOT NULL | — | 包んだ TRK のバージョン |
-| `wrapped_key_count` | `bigint` | NOT NULL | `0` | 目安（毎日、目録のシャードと `account_index_keys` で数え直す）。破棄の判定は `EXISTS` で行う |
+| `wrapped_key_count` | `bigint` | NOT NULL | `0` | 目安（毎日、カタログのシャードと `account_index_keys` で数え直す）。破棄の判定は `EXISTS` で行う |
 | `destroyed_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(tenant_id, kek_id)`。UK `(tenant_id, day)`。CHECK：`kek_wrapped IS NOT NULL OR destroyed_at IS NOT NULL`。
-- 破棄：包んだ blob の鍵・索引の鍵が 0 で、日が過ぎたとき（X4。`erasure_blocked` のテナントは、包んだ鍵が残る KEK を消さない）。
+- 破棄：ラップした blob の鍵・索引の鍵が 0 で、日が過ぎたとき（X4。`erasure_blocked` のテナントは、ラップした鍵が残る KEK を消さない）。
 - `message-parsing-and-storage.md` の 12 節の `tenant_keks` の行（`kms_ciphertext` など）は、この表の古い書き方で、この表に合わせて直した（D-4）。
 - S1 の量：1 日に動くテナント約 50 万 × 日で、3 年で約 5 億行（破棄で減る）。
 
@@ -148,7 +148,7 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id`・`account_id` | `uuid` | NOT NULL | — | |
-| `key_id` | `uuid` | NOT NULL | `uuidv7()` | セグメントの頭の `key_id` |
+| `key_id` | `uuid` | NOT NULL | `uuidv7()` | セグメントのヘッダーの `key_id` |
 | `kek_id` | `uuid` | NOT NULL | — | |
 | `key_wrapped` | `bytea` | NOT NULL | — | AES-KW（40 バイト） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | 四半期ごとに新しい鍵 |
@@ -160,14 +160,14 @@ erDiagram
 
 ### 2.4 `audit_events`
 
-監査ログ（[security.md](../security.md) の 8 節）。流れ × テナントのハッシュの鎖。
+監査ログ（[security.md](../security.md) の 8 節）。流れ × テナントのハッシュチェーン。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | `operator` の流れは本システムのテナント |
 | `stream` | `text` | NOT NULL | — | `tenant_admin`・`tenant_ediscovery`・`account_security`・`operator` |
 | `seq` | `bigint` | NOT NULL | — | 流れ × テナントの連番（`audit_chain_heads` で直列） |
-| `at` | `timestamptz` | NOT NULL | `now()` | 分割の鍵 |
+| `at` | `timestamptz` | NOT NULL | `now()` | パーティションキー |
 | `actor_type`・`actor_id` | `text` | NOT NULL | — | `account`・`operator`・`system` と ID |
 | `action` | `text` | NOT NULL | — | `hold.create`、`export.approve`、`quarantine.read_body` など |
 | `target_type`・`target_id` | `text` | NULL | — | |
@@ -177,13 +177,13 @@ erDiagram
 | `prev_hash` | `bytea` | NOT NULL | — | |
 | `hash` | `bytea` | NOT NULL | — | `SHA-256(prev_hash || 行の正規化した形)` |
 
-- キー：PK `(tenant_id, stream, seq, at)`。UK は付けられない（分割の鍵）ので、`seq` の一意は `audit_chain_heads` の行の `FOR UPDATE` で守る。
+- キー：PK `(tenant_id, stream, seq, at)`。UK は付けられない（パーティションキー）ので、`seq` の一意は `audit_chain_heads` の行の `FOR UPDATE` で守る。
 - 索引：`(tenant_id, stream, at DESC)` — 監査の画面。`(tenant_id, actor_id, at)` — 担当ごとの操作。
 - RLS：`tenant_id` で FORCE RLS。追記だけ（ロールに UPDATE・DELETE を与えない）。eDiscovery と昇格は、書けなければ操作しない。
-- 分割：`at` の月。DB の保持：13 か月（分割を `DROP`）。写しは監査のアカウントの S3（Object Lock、7 年。[stores.md](stores.md) の 3.8 節）。
+- 分割：`at` の月。DB の保持：13 か月（パーティションを `DROP`）。コピーは監査のアカウントの S3（Object Lock、7 年。[stores.md](stores.md) の 3.8 節）。
 - S2 で別のクラスタへ移す候補（[ADR-0065](../../decisions/0065-stage-up-criteria-and-cells.md)）。S1 の量：1 日約 100 万行。
 
-### 2.5 `audit_chain_heads`（この工程で足した。D-13）
+### 2.5 `audit_chain_heads`（この工程で追加した。D-13）
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -203,7 +203,7 @@ erDiagram
 | `requester`・`approver` | `text` | NOT NULL | — | Ops の 2 人（違う人） |
 | `reason` | `text` | NOT NULL | — | |
 | `incident_ref` | `text` | NOT NULL | — | インシデントの番号 |
-| `role` | `text` | NOT NULL | — | 与えた昇格のロール（メールボックスのシャードと blob の読みを含まない） |
+| `role` | `text` | NOT NULL | — | 与えた昇格のロール（メールボックスのシャードと blob の読み取りを含まない） |
 | `started_at` | `timestamptz` | NOT NULL | `now()` | |
 | `ends_at` | `timestamptz` | NOT NULL | — | 1 時間 |
 | `ended_at` | `timestamptz` | NULL | — | |
@@ -218,9 +218,9 @@ erDiagram
 | `shard_id` | `text` | NOT NULL | — | `mbx-tyo-01` など |
 | `cluster_name` | `text` | NOT NULL | — | Aurora のクラスタ |
 | `region` | `text` | NOT NULL | — | |
-| `role` | `text` | NOT NULL | `'shared'` | `shared`・`dedicated`（大きなアカウント）・`canary`（見張りのシャード。スキーマの波の最初） |
+| `role` | `text` | NOT NULL | `'shared'` | `shared`・`dedicated`（大きなアカウント）・`canary`（監視用シャード。スキーマの波の最初） |
 | `state` | `text` | NOT NULL | `'active'` | `active`・`draining`・`full` |
-| `schema_version` | `integer` | NOT NULL | — | シャードの `schema_versions` の写し（[ADR-0069](../../decisions/0069-mta-drain-and-shard-schema-waves.md)） |
+| `schema_version` | `integer` | NOT NULL | — | シャードの `schema_versions` のコピー（[ADR-0069](../../decisions/0069-mta-drain-and-shard-schema-waves.md)） |
 | `account_count` | `integer` | NOT NULL | `0` | |
 | `storage_bytes` | `bigint` | NOT NULL | `0` | 段階を上げる基準（2.5 TB） |
 | `write_cpu_p95` | `real` | NULL | — | 4 週の値 |
@@ -237,7 +237,7 @@ erDiagram
 | `move_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `tenant_id`・`account_id` | `uuid` | NOT NULL | — | ID だけ（中身を持たない） |
 | `from_shard`・`to_shard` | `text` | NOT NULL | — | |
-| `m0` | `bigint` | NULL | — | 写しを始めた時の `modseq` |
+| `m0` | `bigint` | NULL | — | コピーを始めた時の `modseq` |
 | `state` | `text` | NOT NULL | `'planned'` | `planned`・`copying`・`catching_up`・`frozen`・`switched`・`cleaned`・`failed` |
 | `started_at`・`finished_at` | `timestamptz` | NULL | — | |
 
@@ -251,8 +251,8 @@ erDiagram
 | `kind` | `text` | NOT NULL | — | `failover`・`failback`・`drill` |
 | `started_at`・`finished_at` | `timestamptz` | | | |
 | `decided_by` | `text` | NOT NULL | — | |
-| `trusted_until` | `timestamptz` | NULL | — | `spool-done` の印を信じてよい時刻（[infrastructure.md](../infrastructure.md) の 7.3 節）。戻しでも使う |
-| `redelivered_count` | `bigint` | NULL | — | 大阪で配り直したスプールの数 |
+| `trusted_until` | `timestamptz` | NULL | — | `spool-done` の印を信じてよい時刻（[infrastructure.md](../infrastructure.md) の 7.3 節）。切り戻しでも使う |
+| `redelivered_count` | `bigint` | NULL | — | 大阪で再配送したスプールの数 |
 | `blob_missing_count` | `bigint` | NULL | — | |
 | `notes` | `text` | NULL | — | 中身を書かない |
 
@@ -282,7 +282,7 @@ erDiagram
 | `pool` | `text` | NULL | — | 送信のプール（`ip_pools.pool`）。受信の IP は NULL |
 | `region` | `text` | NOT NULL | — | |
 | `ptr_name` | `text` | NOT NULL | — | |
-| `instance_id` | `text` | NULL | — | いま持つ台（台の起動で取り、終わりで返す） |
+| `instance_id` | `text` | NULL | — | いま持つ台（サーバーの起動で取り、終わりで返す） |
 | `state` | `text` | NOT NULL | `'free'` | `free`・`assigned`・`quarantined`（ブロックリストの掲載で外した） |
 | `assigned_at` | `timestamptz` | NULL | — | |
 
@@ -293,20 +293,20 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `provider_group` | `text` | NOT NULL | — | 観測の群（指標の `ProviderGroup`） |
-| `mx_patterns` | `text[]` | NOT NULL | — | MX の名前の形（後方一致） |
+| `mx_patterns` | `text[]` | NOT NULL | — | MX の名前の形式（後方一致） |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(provider_group)`。`mx_groups.provider_group` から参照する。S1 の量：数十行。
 
 ### 2.12 `schema_versions`
 
-各 DB（directory、各メールボックスのシャード、各 blob の目録のシャード）に置く。
+各 DB（directory、各メールボックスのシャード、各 blob のカタログのシャード）に置く。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `version` | `integer` | NOT NULL | — | |
-| `phase` | `text` | NOT NULL | — | `expand`・`contract`（縮める段は広げる段の 14 日の後） |
+| `phase` | `text` | NOT NULL | — | `expand`・`contract`（縮める段階は広げる段階の 14 日後） |
 | `description` | `text` | NOT NULL | — | |
 | `applied_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(version, phase)`。シャードの最大の `version` を directory の `mailbox_shards.schema_version` に写す。
+- キー：PK `(version, phase)`。シャードの最大の `version` を directory の `mailbox_shards.schema_version` にコピーする。

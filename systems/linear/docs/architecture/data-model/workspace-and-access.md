@@ -15,7 +15,7 @@
 | `workspace_invite_links` | サーバーだけ | 内 |
 | `workspace_domain_verifications` | サーバーだけ | 内 |
 | `auth.user`・`auth.account`・`auth.session`・`auth.verification`・`auth.passkey` | Better Auth | **外**（`auth` スキーマ） |
-| `auth.workspace_directory` | 入り口の写し | **外** |
+| `auth.workspace_directory` | 入り口のコピー | **外** |
 | `workspace_directory` | S2 からの振り分け | **外**（ディレクトリのクラスタ） |
 
 ## 1. ER 図
@@ -202,7 +202,7 @@ erDiagram
 
 ワークスペースの行（[permissions-and-teams.md](../permissions-and-teams.md) の 3.3 節）。
 
-- モデル：グループ `workspace`（`guest_visible`：名前・slug・タイムゾーンはゲストの画面と URL に要る）、`instant`、`delete: hard`（消すのは削除のジョブだけ）。
+- モデル：グループ `workspace`（`guest_visible`：名前・slug・タイムゾーンはゲストの画面と URL に必要）、`instant`、`delete: hard`（消すのは削除ジョブだけ）。
 - 共通の列を持つ。`workspace_id = id`（CHECK）。
 
 | 列 | 型 | NULL | 既定 | 競合 | 説明 |
@@ -218,9 +218,9 @@ erDiagram
 - 主キー：`(workspace_id, id)`。一意：`(slug)`（全体。`lower(slug)`）。
 - CHECK：`workspace_id = id`、`slug ~ '^[a-z0-9][a-z0-9-]{0,47}$'`、`region IN ('tokyo')`、`status IN (...)`、`status = 'pending_deletion'` と `deletion_requested_at IS NOT NULL` は同値。
 - 索引：主キー、`(lower(slug))` 一意（関数 `resolve_workspace_slug`。[data-model.md](../data-model.md) の 5 節）。
-- RLS：`workspace_id = current_setting('app.workspace_id')::uuid`。slug からの引きは関数だけ。
-- 書く主体：`slug`・`name`・`timezone` は DT-PERM-002。`status`・`region`・`deletion_requested_at` は Writer のシステムのトランザクション（削除・移動のジョブ）。`moving` は `active` からだけ始め、その間の削除の依頼には `retry` を返す（[infrastructure.md](../infrastructure.md) の 10.1 節）。
-- 削除：[security.md](../security.md) の 9.1 節の削除のジョブ（依頼から 30 日）。
+- RLS：`workspace_id = current_setting('app.workspace_id')::uuid`。slug からの参照は関数だけ。
+- 書く主体：`slug`・`name`・`timezone` は DT-PERM-002。`status`・`region`・`deletion_requested_at` は Writer のシステムのトランザクション（削除・移動のジョブ）。`moving` は `active` からだけ始め、その間の削除依頼には `retry` を返す（[infrastructure.md](../infrastructure.md) の 10.1 節）。
+- 削除：[security.md](../security.md) の 9.1 節の削除ジョブ（依頼から 30 日）。
 - S1 の規模：5,000 行。
 
 ### workspace_settings（`WorkspaceSettings`）
@@ -241,14 +241,14 @@ erDiagram
 | `default_team_id` | `uuid` | YES | | `lww`、`ref:Team`、`on_delete: nullify` | |
 
 - 主キー：`(workspace_id, id)`。一意：`(workspace_id)`（1 行）。
-- 外部キー：`(workspace_id, default_team_id)` → `teams`（`ON DELETE SET NULL` は Writer の `on_delete` で当て、DB は `NO ACTION`）。
+- 外部キー：`(workspace_id, default_team_id)` → `teams`（`ON DELETE SET NULL` は Writer の `on_delete` で適用し、DB は `NO ACTION`）。
 - CHECK：`cardinality(allowed_email_domains) <= 10`、`login_methods <@ '{email_otp,google,passkey,saml}'`、`cardinality(login_methods) >= 1`。
 - 書く主体：`login_methods` は `owner` だけ、他は `owner`・`admin`（DT-PERM-002）。
 - S1 の規模：5,000 行。
 
 ### users（`User`）
 
-ワークスペースの中の人（[permissions-and-teams.md](../permissions-and-teams.md) の 3.2 節）。アカウント（`auth.user`）とは別。
+ワークスペース内の人（[permissions-and-teams.md](../permissions-and-teams.md) の 3.2 節）。アカウント（`auth.user`）とは別。
 
 - モデル：グループ `workspace`（`guest_visible`：担当の候補とメンションで人を選ぶ）、`instant`、`delete: hard`（実際には消さず、停止と仮名にする。[security.md](../security.md) の 9.2 節）。
 
@@ -257,14 +257,14 @@ erDiagram
 | `account_id` | `uuid` | NO | | `server_only`、`api: internal` | `auth.user.id` |
 | `name` | `text` | NO | | `lww`、`max: 128`、`pii: identity` | |
 | `display_name` | `text` | NO | | `lww`、`max: 64`、`pii: identity` | |
-| `email` | `text` | NO | | `server_only`、`max: 320`、`pii: identity` | アカウントの写し。変更は Worker が写す |
+| `email` | `text` | NO | | `server_only`、`max: 320`、`pii: identity` | アカウントのコピー。変更は Worker がコピーする |
 | `avatar_url` | `text` | YES | | `lww`、`max: 1024` | |
 | `role` | `text` | NO | `'member'` | `lww`、`enum<owner,admin,member,guest>` | |
 | `status` | `text` | NO | `'active'` | `lww`、`enum<active,suspended>` | |
 | `timezone` | `text` | NO | `'Asia/Tokyo'` | `lww`、`max: 64` | |
 
 - 主キー：`(workspace_id, id)`。一意：`(workspace_id, account_id)`（1 アカウント 1 ワークスペースに 1 人。I-9）。
-- 索引：`(workspace_id, lower(email))`（インポートの利用者の対応付け、招待の重複の確認）。
+- 索引：`(workspace_id, lower(email))`（インポートの利用者の対応付け、招待の重複確認）。
 - CHECK：`role`・`status` の値。
 - 書く主体：`role`・`status` は `manage_member`（DT-PERM-002）。Writer は同じトランザクションで購読を計算し直す。最後のオーナーの降格・停止は `workflow_violation`（I-10）。
 - S1 の規模：約 15 万行（月間 10 万人 × 1.5）。
@@ -273,7 +273,7 @@ erDiagram
 
 ### teams（`Team`）
 
-チームと、その設定。ワークフロー・見積もり・自動の処理・サイクル・PR の自動化の列を持つ。
+チームと、その設定。ワークフロー・見積もり・自動処理・サイクル・PR の自動化の列を持つ。
 
 - モデル：グループ `team_row`（公開：`workspace`、非公開：`team:<id>` と `role:admin`）、`instant`、`archivable`、`delete: trash`（30 日）。
 
@@ -306,7 +306,7 @@ erDiagram
 - 主キー：`(workspace_id, id)`。一意：`(workspace_id, upper(key))`。
 - 外部キー：`(workspace_id, default_state_id)`・`auto_close_state_id`・`git_on_*` → `workflow_states`（`DEFERRABLE INITIALLY DEFERRED`）。
 - CHECK：`key ~ '^[A-Z][A-Z0-9]{0,6}$'`、各 `enum` の値、`next_issue_number >= 1`。
-- 横断の一意：`key` は、同じワークスペースの `team_key_aliases.key` のどれとも重ならない（別のチームの古い識別子を使わせない）。2 つの表にまたがるので、Writer がロックの中で確かめる（I-7）。
+- 横断の一意：`key` は、同じワークスペースの `team_key_aliases.key` のどれとも重ならない（別のチームの古い識別子を使わせない）。2 つの表にまたがるので、Writer がロックの中で確認する（I-7）。
 - 書く主体：作成・削除・公開の切り替えは DT-PERM-002、設定は `update_settings`。チームを作る Writer のトランザクションが、最低の状態（`backlog`・`unstarted`・`started`・`completed`・`canceled`・`duplicate`）と `ProgressStat` の行を同時に作る。
 - S1 の規模：約 3 万行（ワークスペースあたり平均 6）。
 
@@ -323,24 +323,24 @@ erDiagram
 
 - 主キー：`(workspace_id, id)`。一意：`(workspace_id, team_id, user_id)`。
 - 外部キー：`(workspace_id, team_id)` → `teams`、`(workspace_id, user_id)` → `users`。
-- 索引：一意の索引（チームのメンバーの一覧）、`(workspace_id, user_id)`（`groupsFor` の計算）。
-- 書く時：参加・脱退は、同じトランザクションで `SyncSubscription` を足す・消す。非公開のチームの脱退は `narrowing_outbox` にも書く（`team_leave`）。
+- 索引：一意索引（チームのメンバー一覧）、`(workspace_id, user_id)`（`groupsFor` の計算）。
+- 書く時：参加・脱退は、同じトランザクションで `SyncSubscription` を追加する・消す。非公開チームの脱退は `narrowing_outbox` にも書く（`team_leave`）。
 - S1 の規模：約 40 万行。
 
 ### team_key_aliases
 
-チームの古い識別子（[data-model-and-schema.md](../data-model-and-schema.md) の 5.4 節）。`resolve(key, number)` と PR の識別子の引き（[integrations.md](../integrations.md) の 4.2 節）で使う。
+チームの古い識別子（[data-model-and-schema.md](../data-model-and-schema.md) の 5.4 節）。`resolve(key, number)` と PR の識別子の参照（[integrations.md](../integrations.md) の 4.2 節）で使う。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `workspace_id` | `uuid` | NO | | |
 | `key` | `text` | NO | | 大文字に正規化した古い識別子 |
-| `team_id` | `uuid` | NO | | 今のチーム |
+| `team_id` | `uuid` | NO | | 現在のチーム |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, key)`。外部キー：`(workspace_id, team_id)` → `teams`（`ON DELETE CASCADE`。チームの消去で一緒に消える）。
-- 書く時：`Team.key` を変える Writer のトランザクション（派生）。チームの今の識別子と同じ値の別名は書かない（戻したときは別名の行を消す）。
-- 同期しない：クライアントは、手元のチームの今の識別子と `IssueAlias` で引き、なければ `GET /sync/resolve` を使う。
+- 書く時：`Team.key` を変える Writer のトランザクション（派生）。チームの現在の識別子と同じ値の別名は書かない（戻したときは別名の行を消す）。
+- 同期しない：クライアントは、ローカルのチームの現在の識別子と `IssueAlias` で引き、なければ `GET /sync/resolve` を使う。
 - S1 の規模：数千行。
 
 ## 4. 招待
@@ -368,7 +368,7 @@ erDiagram
 
 ### invitation_tokens
 
-招待のトークンのハッシュ。同期しない（[accounts-and-auth.md](../accounts-and-auth.md) の 7.1 節）。
+招待トークンのハッシュ。同期しない（[accounts-and-auth.md](../accounts-and-auth.md) の 7.1 節）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -379,12 +379,12 @@ erDiagram
 
 - 主キー：`(workspace_id, invitation_id)`（作り直しで置き換える。前のトークンは無効）。一意：`(token_hash)`。
 - 外部キー：`(workspace_id, invitation_id)` → `invitations`（`ON DELETE CASCADE`）。
-- 引き方：招待の URL は `/<workspace-slug>/join?t=…` の形にし、認証のサービスは `resolve_workspace_slug` で決めたワークスペースのコンテキストの中で `token_hash` を引く（ワークスペースをまたいで引かない）。
+- 引き方：招待の URL は `/<workspace-slug>/join?t=…` の形にし、認証サービスは `resolve_workspace_slug` で決めたワークスペースのコンテキストの中で `token_hash` を引く（ワークスペースをまたいで引かない）。
 - S1 の規模：`invitations` の `pending` と同じ。
 
 ### workspace_invite_links
 
-ワークスペースの招待のリンク（1 つ）。
+ワークスペースの招待リンク（1 つ）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -413,14 +413,14 @@ erDiagram
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, domain)`。
-- CHECK：公開のメールのドメインの一覧（`gmail.com` など）に入らないことは、アプリで確かめる（一覧が変わるため DB に置かない）。
-- 関係：`WorkspaceSettings.allowed_email_domains` に足せるのは `verified` のドメインだけ（Writer の検証）。
+- CHECK：公開メールのドメイン一覧（`gmail.com` など）に入らないことは、アプリで確認する（一覧が変わるため DB に置かない）。
+- 関係：`WorkspaceSettings.allowed_email_domains` に追加できるのは `verified` のドメインだけ（Writer の検証）。
 - 保持：ドメインを外すまで。
 - S1 の規模：数千行。
 
 ## 5. アカウント（`auth` スキーマ）
 
-Better Auth の表（[accounts-and-auth.md](../accounts-and-auth.md) の 3.3 節）。表と列の名前は Better Auth の既定のまま（列は camelCase）。ID は `advanced.database.generateId` で UUIDv7 を渡す。RLS の外で、DB のロール `auth` だけが読み書きする。
+Better Auth の表（[accounts-and-auth.md](../accounts-and-auth.md) の 3.3 節）。表と列名は Better Auth の既定のまま（列は camelCase）。ID は `advanced.database.generateId` で UUIDv7 を渡す。RLS の外で、DB のロール `auth` だけが読み書きする。
 
 ### auth.user
 
@@ -433,18 +433,18 @@ Better Auth の表（[accounts-and-auth.md](../accounts-and-auth.md) の 3.3 節
 | `image` | `text` | YES | |
 | `loginLockedAt` | `timestamptz` | YES | 追加の列。運用がログインを止めた時刻（乗っ取りの疑い）。ある間は、セッションを作らない（[accounts-and-auth.md](../accounts-and-auth.md) の 6.4 節） |
 | `deletionRequestedAt` | `timestamptz` | YES | 追加の列。本人が削除を求めた時刻。30 日の猶予の起点。取り消したら NULL（[accounts-and-auth.md](../accounts-and-auth.md) の 4.3 節） |
-| `deletionRemindedAt` | `timestamptz` | YES | 追加の列。消す 3 日前の知らせを、メールの事業者へ渡せた時刻。取り消した時と、大阪へ切り替えた時に空にする |
+| `deletionRemindedAt` | `timestamptz` | YES | 追加の列。消す 3 日前の通知を、メールの事業者へ渡せた時刻。取り消した時と、大阪へ切り替えた時に空にする |
 | `deletionStartedAt` | `timestamptz` | YES | 追加の列。消し始めた時刻。ここからは取り消せず、ログインもできない |
 | `createdAt`・`updatedAt` | `timestamptz` | NO | |
 
 - 主キー：`(id)`。一意：`(email)`。
-- CHECK：`deletionStartedAt IS NULL OR (deletionRequestedAt IS NOT NULL AND deletionRemindedAt IS NOT NULL)`。索引：`(deletionRequestedAt) WHERE deletionRequestedAt IS NOT NULL`（猶予の過ぎた求めを探す）。
-- 削除：本人の求めから 30 日の後に、全ワークスペースの処理が済んでから行を消す（[accounts-and-auth.md](../accounts-and-auth.md) の 4.3 節）。
+- CHECK：`deletionStartedAt IS NULL OR (deletionRequestedAt IS NOT NULL AND deletionRemindedAt IS NOT NULL)`。索引：`(deletionRequestedAt) WHERE deletionRequestedAt IS NOT NULL`（猶予の過ぎた依頼を探す）。
+- 削除：本人の求めから 30 日後に、全ワークスペースの処理が済んでから行を消す（[accounts-and-auth.md](../accounts-and-auth.md) の 4.3 節）。
 - S1 の規模：約 12 万行。
 
 ### auth.account
 
-ログインの手段の識別子（Google の `sub` など）。
+ログイン手段の識別子（Google の `sub` など）。
 
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
@@ -452,7 +452,7 @@ Better Auth の表（[accounts-and-auth.md](../accounts-and-auth.md) の 3.3 節
 | `userId` | `uuid` | NO | `auth.user.id` |
 | `providerId` | `text` | NO | `google`・`email-otp` など |
 | `accountId` | `text` | NO | 提供者の中の ID |
-| `accessToken`・`refreshToken`・`idToken`・`scope`・`accessTokenExpiresAt`・`refreshTokenExpiresAt`・`password` | 各型 | YES | 使わない（範囲 `openid email profile` のトークンを使う処理を持たない。パスワードは使わない）。保存させない設定の有無は**未検証**（E4 の `auth-service-skeleton` で確かめる） |
+| `accessToken`・`refreshToken`・`idToken`・`scope`・`accessTokenExpiresAt`・`refreshTokenExpiresAt`・`password` | 各型 | YES | 使わない（範囲 `openid email profile` のトークンを使う処理を持たない。パスワードは使わない）。保存させない設定の有無は**未検証**（E4 の `auth-service-skeleton` で確認する） |
 | `createdAt`・`updatedAt` | `timestamptz` | NO | |
 
 - 主キー：`(id)`。一意：`(providerId, accountId)`（DT-AUTH-001 の行 1）。索引：`(userId)`。
@@ -468,11 +468,11 @@ Better Auth の表（[accounts-and-auth.md](../accounts-and-auth.md) の 3.3 節
 | `ipAddress`・`userAgent` | `text` | YES | |
 | `activeOrganizationId` | — | — | 使わない（`organization` の部品を入れない） |
 | `amr` | `text` | NO | 追加の列。`email_otp`・`google`・`passkey`（後に `saml`） |
-| `wipe_requested` | `timestamptz` | YES | 追加の列。遠隔の消去の求めの時刻（DT-AUTH-002 の行 1） |
+| `wipe_requested` | `timestamptz` | YES | 追加の列。リモート消去の依頼時刻（DT-AUTH-002 の行 1） |
 | `createdAt`・`updatedAt` | `timestamptz` | NO | |
 
-- 主キー：`(id)`。一意：`(token)`。索引：`(userId)`（全部の端末からのログアウト、セッションの一覧）。
-- 削除：切れた行は Better Auth の既定で消える（残り方は E4 で確かめる）。`wipe_requested` のある行は、端末が次にチケットを求めるまで消さない。
+- 主キー：`(id)`。一意：`(token)`。索引：`(userId)`（すべての端末からのログアウト、セッションの一覧）。
+- 削除：切れた行は Better Auth の既定で消える（残り方は E4 で確認する）。`wipe_requested` のある行は、端末が次にチケットを求めるまで消さない。
 - S1 の規模：約 30 万行。
 
 ### auth.verification
@@ -504,11 +504,11 @@ Better Auth の表（[accounts-and-auth.md](../accounts-and-auth.md) の 3.3 節
 | `createdAt` | `timestamptz` | YES | |
 
 - 主キー：`(id)`。一意：`(credentialID)`。索引：`(userId)`。
-- 上限：1 アカウント 10 個（認証のサービスで確かめる）。
+- 上限：1 アカウント 10 個（認証サービスで確認する）。
 
 ### auth.workspace_directory
 
-アカウントから入れるワークスペースの一覧（入り口の写し。[accounts-and-auth.md](../accounts-and-auth.md) の 4.1 節）。権限の判定には使わない。
+アカウントから入れるワークスペースの一覧（入り口のコピー。[accounts-and-auth.md](../accounts-and-auth.md) の 4.1 節）。権限判定には使わない。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -516,8 +516,8 @@ Better Auth の表（[accounts-and-auth.md](../accounts-and-auth.md) の 3.3 節
 | `workspace_id` | `uuid` | NO | | |
 | `user_id` | `uuid` | NO | | |
 | `status` | `text` | NO | | `active`・`suspended` |
-| `workspace_name`・`workspace_slug` | `text` | NO | | 一覧に出す名前と slug（写し） |
-| `synced_sync_id` | `bigint` | NO | | 写した変更の `sync_id`。古い写しで上書きしない |
+| `workspace_name`・`workspace_slug` | `text` | NO | | 一覧に出す名前と slug（コピー） |
+| `synced_sync_id` | `bigint` | NO | | コピーした変更の `sync_id`。古いコピーで上書きしない |
 | `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(account_id, workspace_id)`。
@@ -541,6 +541,6 @@ Better Auth の表（[accounts-and-auth.md](../accounts-and-auth.md) の 3.3 節
 | `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id)`。
-- 読む主体：全サービス（60 秒の写しと Valkey の変更の知らせ）。書く主体：`platform`（移動のジョブ）。
+- 読む主体：全サービス（60 秒のキャッシュと Valkey の変更の通知）。書く主体：`platform`（移動のジョブ）。
 - RLS の外（[data-model.md](../data-model.md) の 5 節）。
 - S2 の規模：5 万行。

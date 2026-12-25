@@ -16,11 +16,11 @@
 <meta property="og:site_name" content="rebuilds">
 <meta property="og:type" content="website">
 <meta property="og:title" content="X の前提知識 | rebuilds">
-<meta property="og:description" content="X の再構築の設計の文書を読む前に知っておくとよい、公開型の SNS の分野の概念・用語・業界の決まり・法令の枠組み。">
+<meta property="og:description" content="X の再構築の設計文書を読む前に知っておくとよい、公開型の SNS の分野の概念・用語・業界の決まり・法令の枠組み。">
 <meta property="og:url" content="https://shoito.github.io/rebuilds/systems/x/docs/primer/">
 <meta property="og:image" content="https://shoito.github.io/rebuilds/systems/x/docs/primer/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="X の再構築の設計の文書を読む前に知っておくとよい、公開型の SNS の分野の概念・用語・業界の決まり・法令の枠組み。">
+<meta name="description" content="X の再構築の設計文書を読む前に知っておくとよい、公開型の SNS の分野の概念・用語・業界の決まり・法令の枠組み。">
 <meta name="primer-home" content="../../../../index.html">
 <link rel="icon" href="../../../../docs/primer/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../../../../docs/primer/assets/primer.css?v=20261223f">
@@ -35,23 +35,23 @@
     <p class="meta"><span class="level">標準</span><span class="sep"> · </span>約 25 分<span class="sep"> · </span>前提：HTTP と SQL の基本。キャッシュ（Redis など）を何に使うか</p>
     <p><a href="../../lab/index.html">自分で壊して確かめる（5&nbsp;分）</a></p>
     <!-- /generated:intro -->
-    <p class="lead">公開型の SNS は「短い文を保存して見せる」だけに見えますが、届ける・選ぶ・数える・守るのそれぞれに、分野に固有の考え方があります。設計の文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7、ER 図の記号など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
+    <p class="lead">公開型の SNS は「短い文を保存して見せる」だけに見えますが、届ける・選ぶ・数える・守るのそれぞれに、分野に固有の考え方があります。設計文書が前提にしている知識を、ここで先に押さえます。共通の前提知識（RLS、outbox、冪等、UUIDv7、ER 図の記号など）は<a href="../../../../docs/primer/index.html">共通の資料</a>にあります。</p>
     <!-- generated:audience -->
-    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>全員の写しに配る作りが、大きな作者で壊れる理由を説明できる</li><li>ID を JSON で文字列として返す理由を説明できる</li><li>表示の数と正本が食い違ったとき、どちらを正とするか判断できる</li></ul></div>
+    <div class="goals-box"><p class="goals-h">読み終えると、できること</p><ul class="goals"><li>全員のキャッシュに配る作りが、大きな作者で壊れる理由を説明できる</li><li>ID を JSON で文字列として返す理由を説明できる</li><li>表示数と正本が食い違ったとき、どちらを正とするか判断できる</li></ul></div>
     <nav class="audience" aria-label="読み方を選ぶ">
       <a href="#summary"><strong>5 分で読む</strong><span>全体像の図と要点 3 つ</span></a>
       <a href="#product"><strong>25 分ほどで読む</strong><span>前提知識を図解で順に</span></a>
-      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計の判断の地図へ</span></a>
+      <a href="#choose"><strong>判断から読む</strong><span>自分で選んでから、設計判断の地図へ</span></a>
     </nav>
     <details class="before">
       <summary>読む前に：記号の意味と、先に読むと楽な共通の資料</summary>
       <ul>
-        <li><strong>ADR-0001</strong> などは、設計の判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
+        <li><strong>ADR-0001</strong> などは、設計判断の記録の番号です（<a href="../../../../docs/primer/index.html#adr">ADR とは</a>）。</li>
         <li><strong>S1・S2・S3</strong> は、規模の段階です。S1 が最初に作る大きさです（<a href="../../../../docs/primer/index.html#stages">規模の段階</a>）。</li>
         <li><strong>REQ-…・NFR-…・PROP-…</strong> は、要件・非機能要件・性質の ID です（<a href="../../../../docs/primer/index.html#requirements">要件の書き方</a>）。</li>
         <li><strong>E1・E1-S2</strong> は、作る順の計画（roadmap）の Epic と Story の番号です（<a href="../../../../docs/primer/index.html#lifecycle">開発の流れ</a>）。</li>
       </ul>
-      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#ids">ID：UUIDv7</a>・<a href="../../../../docs/primer/index.html#fanout">ファンアウト：1 つの出来事を多くの人へ</a>・<a href="../../../../docs/primer/index.html#outbox">正本と outbox</a>・<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a></p>
+      <p>先に読むと楽な共通の前提知識：<a href="../../../../docs/primer/index.html#ids">ID：UUIDv7</a>・<a href="../../../../docs/primer/index.html#fanout">ファンアウト：1 つのイベントを多くの人へ</a>・<a href="../../../../docs/primer/index.html#outbox">正本と outbox</a>・<a href="../../../../docs/primer/index.html#tenancy">マルチテナントと RLS</a></p>
     </details>
     <!-- /generated:audience -->
   </header>
@@ -70,31 +70,31 @@
     <h2>素朴に作ると、何が壊れるか</h2>
     <p>本家で起きたことではなく、いちばん素直な作り方を選んだと仮定した思考実験です。</p>
     <div class="compare scene">
-      <div class="bad"><span class="label">素朴に作ると</span><p>投稿したら、フォロワー全員のホームの写しにその投稿を書き込む。読む人は自分の写しを読むだけなので速い。</p></div>
+      <div class="bad"><span class="label">素朴に作ると</span><p>投稿したら、フォロワー全員のホームのキャッシュにその投稿を書き込む。読む人は自分のキャッシュを読むだけなので速い。</p></div>
     </div>
     <details class="reveal">
       <summary>何が壊れるか、考えてから開く</summary>
       <div class="compare scene">
         <div class="bad"><span class="label">壊れる場面</span><p>フォロワー 1,000 万人の作者が 1 件投稿すると、1,000 万回の書き込みが起き、キューが詰まってほかの作者の投稿まで届くのが遅れる。</p></div>
-        <div class="good"><span class="label">この設計では</span><p>フォロワーが閾値（既定 1 万）未満の作者はプッシュで配り、多い作者の投稿は読む時に合わせる。書き込みの量に上限ができる。</p><p><a href="#celebrity">仕組みを読む →</a></p></div>
+        <div class="good"><span class="label">この設計では</span><p>フォロワーが閾値（既定 1 万）未満の作者はプッシュで配り、多い作者の投稿は読む時に合わせる。書き込み量に上限ができる。</p><p><a href="#celebrity">仕組みを読む →</a></p></div>
       </div>
     </details>
   </section>
   
   <section class="s" id="summary">
     <h2>5 分で読む要点</h2>
-    <p>X は、誰でも短い文を投稿し、誰でもそれを読める公開型の SNS です。この設計は、価値を「すぐ届く・速く読める・見てはいけないものを見せない」の 3 つに置き、届ける・選ぶ・数える・守るの核を自前で作ります。</p>
+    <p>X は、誰でも短い文を投稿し、誰でもそれを読める公開型の SNS です。この設計は、価値を「すぐ届く・速く読める・見てはいけないものを見せない」の 3 つに置き、届ける・選ぶ・数える・守るのコアを自前で作ります。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 268" role="img" aria-label="利用者、モデレーター、開発者のアプリが、SNS の基盤を使う。SNS の基盤は APNs・FCM・メール、S3 と CloudFront、ハッシュの照合とつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="75" style="font-size:15px" text-anchor="middle">利用者</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">投稿・閲覧・フォロー</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">モデレーター</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">通報と申出の判断</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">開発者のアプリ</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="176" style="font-size:13px" text-anchor="middle" class="sm-label">公開 API で</text><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">読み書き</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="75" style="font-size:15px" text-anchor="middle">APNs・FCM・メール</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">通知を届ける</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">S3 と CloudFront</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">メディアを置く・配る</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">ハッシュの照合</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">有害な画像を照合</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">SNS の基盤</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">App API（入口）</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">Post・Timeline</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">Fanout Worker</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">Aurora（正本）</text></svg>
+      <svg viewBox="0 0 800 268" role="img" aria-label="利用者、モデレーター、開発者のアプリが、SNS の基盤を使う。SNS の基盤は APNs・FCM・メール、S3 と CloudFront、ハッシュ照合とつながる" class="summary-map"><defs><marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sm-head"/></marker><marker id="sm-arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" class="sm-head"/></marker></defs><rect x="0" y="44" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="75" style="font-size:15px" text-anchor="middle">利用者</text><line x1="164" y1="70" x2="296" y2="70" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">投稿・閲覧・フォロー</text><rect x="0" y="108" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="139" style="font-size:15px" text-anchor="middle">モデレーター</text><line x1="164" y1="134" x2="296" y2="134" class="sm-line" marker-end="url(#sm-arrow)"/><text x="230" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">通報と申出の判断</text><rect x="0" y="172" width="160" height="52" rx="4" class="sm-actor"/><text x="80" y="203" style="font-size:15px" text-anchor="middle">開発者のアプリ</text><line x1="164" y1="198" x2="296" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="230" y="176" style="font-size:13px" text-anchor="middle" class="sm-label">公開 API で</text><text x="230" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">読み書き</text><rect x="640" y="44" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="75" style="font-size:15px" text-anchor="middle">APNs・FCM・メール</text><line x1="504" y1="70" x2="636" y2="70" class="sm-line" marker-end="url(#sm-arrow)"/><text x="570" y="63" style="font-size:13px" text-anchor="middle" class="sm-label">通知を届ける</text><rect x="640" y="108" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="139" style="font-size:15px" text-anchor="middle">S3 と CloudFront</text><line x1="504" y1="134" x2="636" y2="134" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="127" style="font-size:13px" text-anchor="middle" class="sm-label">メディアを置く・配る</text><rect x="640" y="172" width="160" height="52" rx="4" class="sm-ext"/><text x="720" y="203" style="font-size:15px" text-anchor="middle">ハッシュ照合</text><line x1="504" y1="198" x2="636" y2="198" class="sm-line" marker-end="url(#sm-arrow)" marker-start="url(#sm-arrow-start)"/><text x="570" y="191" style="font-size:13px" text-anchor="middle" class="sm-label">有害な画像を照合</text><rect x="300" y="12" width="200" height="244" rx="6" class="sm-core"/><text x="400" y="38" text-anchor="middle" class="sm-core-title">SNS の基盤</text><rect x="316" y="67" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="87" text-anchor="middle" style="font-size:13px">App API（入口）</text><rect x="316" y="107" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="127" text-anchor="middle" style="font-size:13px">Post・Timeline</text><rect x="316" y="147" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="167" text-anchor="middle" style="font-size:13px">Fanout Worker</text><rect x="316" y="187" width="168" height="30" rx="15" class="sm-part"/><text x="400" y="207" text-anchor="middle" style="font-size:13px">Aurora（正本）</text></svg>
       <figcaption>全体像：誰が、この設計と何をやり取りするか</figcaption>
     </figure>
     <div class="cards summary-points">
-      <div class="card"><p class="point-n">1</p><h3>少ない作者はプッシュ、多い作者はプル</h3><p>フォロワーが閾値（既定 1 万）未満の作者の投稿は、書く時に各フォロワーのホームの写し（タイムラインのキャッシュ）へ配ります（プッシュ）。多い作者の投稿は、読む時に集めて合わせます（プル）。大きな作者の投稿で書き込みが爆発しません。</p><p><a href="#celebrity">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">1</p><h3>少ない作者はプッシュ、多い作者はプル</h3><p>フォロワーが閾値（既定 1 万）未満の作者の投稿は、書く時に各フォロワーのホームのキャッシュ（タイムラインのキャッシュ）へ配ります（プッシュ）。多い作者の投稿は、読む時に集めて合わせます（プル）。大きな作者の投稿で書き込みが爆発しません。</p><p><a href="#celebrity">詳しく →</a></p></div>
       <div class="card"><p class="point-n">2</p><h3>見える範囲は 1 つの関数で決める</h3><p>公開の投稿を見せてよいかは、読み出しのたびに 1 つの関数（visible()）で判定します。ブロック・鍵アカウント・削除された投稿を、どの経路でも見せません。</p><p><a href="#visibility">詳しく →</a></p></div>
-      <div class="card"><p class="point-n">3</p><h3>おすすめの機械学習は順位だけを変える</h3><p>おすすめは、候補を集め、点を付け、絞る段を順に通す作り（パイプライン）にします。機械学習（ML）は、候補を取り出す段と点を付ける段だけに置きます。安全と法令の判定を、ML の点で上書きしません。</p><p><a href="#recsys">詳しく →</a></p></div>
+      <div class="card"><p class="point-n">3</p><h3>おすすめの機械学習は順位だけを変える</h3><p>おすすめは、候補を集め、点を付け、絞る段階を順に通す作り（パイプライン）にします。機械学習（ML）は、候補を取り出す段階と点を付ける段階だけに置きます。安全と法令の判定を、ML の点で上書きしません。</p><p><a href="#recsys">詳しく →</a></p></div>
     </div>
     <div class="callout key-decision"><p><strong>この設計で一番大きな決定</strong>：ホームのタイムラインを、フォロワーの少ない作者はプッシュ、多い作者はプルで作る。すべてプッシュでは数千万人のフォロワーへの書き込みが爆発し、すべてプルでは読むたびに多くの作者を集めて遅いためです（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0003-timeline-fanout-hybrid.md">ADR-0003</a>）</p></div>
-    <p class="hint">続きは、次の節から順に読みます。設計の判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
+    <p class="hint">続きは、次の節から順に読みます。設計判断だけを見たいときは、<a href="#choose">あなたなら、どれを選ぶか</a>へ。</p>
   </section>
   <!-- /generated:summary -->
 
@@ -127,8 +127,8 @@
       </svg>
       <figcaption>読み出しが圧倒的に多い。だから「書く時に手間をかけ、読む時を軽くする」作りが基本になる</figcaption>
     </figure>
-    <p>再構築の intent は、難しさを 4 つに絞っています。<strong>届ける</strong>（数千万人のフォロワーに数秒で）、<strong>選ぶ</strong>（おすすめ）、<strong>数える</strong>（いいね・表示の数）、<strong>守る</strong>（スパム・違法な情報・日本の法令の期限）です。この資料も、この 4 つに沿って進みます。</p>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/intent.md">intent.md</a> の Problem と「成功の基準」（K1〜K8）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/README.md">architecture/README.md</a> の 2 節（規模の段階）。</div>
+    <p>再構築の intent は、難しさを 4 つに絞っています。<strong>届ける</strong>（数千万人のフォロワーに数秒で）、<strong>選ぶ</strong>（おすすめ）、<strong>数える</strong>（いいね・表示数）、<strong>守る</strong>（スパム・違法な情報・日本の法令の期限）です。この資料も、この 4 つに沿って進みます。</p>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/intent.md">intent.md</a> の Problem と「成功基準」（K1〜K8）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/README.md">architecture/README.md</a> の 2 節（規模の段階）。</div>
   </section>
 
   <section class="s" id="posts">
@@ -160,21 +160,21 @@
         <text x="650" y="138" class="v-mid v-strong">元の投稿</text>
         <text x="650" y="158" class="v-mid v-mono">kind=post, id=100</text>
         <text x="650" y="196" class="v-mid v-small">会話の conversation_id は</text>
-        <text x="650" y="214" class="v-mid v-small">根の投稿の ID（返信は親を写す）</text>
+        <text x="650" y="214" class="v-mid v-small">根の投稿の ID（返信は親をコピーする）</text>
       </svg>
       <figcaption>4 種類は別の表ではなく、同じ <code>posts</code> の行が「どの列で元の投稿を指すか」の違い</figcaption>
     </figure>
     <ul>
-      <li><strong>会話</strong>は返信の木です。<code>conversation_id</code> は根の投稿の ID で、返信は親の値を写します。</li>
+      <li><strong>会話</strong>は返信の木です。<code>conversation_id</code> は根の投稿の ID で、返信は親の値を引き継ぎます。</li>
       <li><strong>スレッド</strong>は、作者が自分の投稿に続けた返信の列です。別の表はありません。</li>
       <li>文字数は「重み付きで 280」です。日本語・中国語・韓国語の文字は 2 と数えるので、全角だけなら 140 文字です。URL は短縮して 23 と数えます。</li>
     </ul>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/posts-and-ids.md">posts-and-ids.md</a> の 4 節（種類、文字数、引用とリポストの規則）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0008-post-write-path-and-idempotency.md">ADR-0008</a>（書き込みの経路）。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/posts-and-ids.md">posts-and-ids.md</a> の 4 節（種類、文字数、引用とリポストの規則）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0008-post-write-path-and-idempotency.md">ADR-0008</a>（書き込みの経路）。</div>
   </section>
 
   <section class="s" id="graph">
     <h2>フォロー・鍵アカウント・ブロック・ミュート</h2>
-    <p>フォローは<strong>片向き</strong>の関係です。相手の承認は要りません。ただし、相手が<a class="t" href="#g-protected">鍵アカウント</a>なら申請になり、承認されるまで投稿は読めません。</p>
+    <p>フォローは<strong>片向き</strong>の関係です。相手の承認は必要ありません。ただし、相手が<a class="t" href="#g-protected">鍵アカウント</a>なら申請になり、承認されるまで投稿は読めません。</p>
     <div class="tabs">
       <div data-tab="フォロー"><p>する側からの辺です。相手が公開なら <code>active</code>、鍵アカウントなら <code>pending</code> で始まります。設計は、する側から引く <code>following</code> と、される側から引く <code>followers</code> の 2 つの向きの表を、同じトランザクションで書きます。</p></div>
       <div data-tab="鍵アカウント"><p>承認したフォロワーと本人だけが投稿を読めます。この設計では<strong>リポストはできません</strong>（本人も）。承認したフォロワーの外に広がるためです。引用は書けますが、引用の中の元の投稿は、見えない人には「表示できません」になります。</p></div>
@@ -216,20 +216,20 @@
       </svg>
       <figcaption>フォローは「する側から」と「される側から」の両方で速く引けるよう 2 つの表に書く。ミュートは相手に知られないよう片側だけに書く</figcaption>
     </figure>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/follow-graph.md">follow-graph.md</a> の 4 節（辺の状態と決定表）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0007-follow-graph-storage.md">ADR-0007</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0011-graph-edge-state-machine-and-locking.md">ADR-0011</a>。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/follow-graph.md">follow-graph.md</a> の 4 節（辺の状態と決定表）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0007-follow-graph-storage.md">ADR-0007</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0011-graph-edge-state-machine-and-locking.md">ADR-0011</a>。</div>
   </section>
 
   <section class="s" id="visibility">
     <h2>見える範囲は「読む時に」決める</h2>
     <p>この題材は、Slack のようなテナントの壁を持ちません。全員が 1 つの空間にいて、投稿は原則として公開です。そのかわり、<strong>誰に見せてはいけないか</strong>が、投稿と閲覧者の組ごとに変わります。</p>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="B の投稿 P の ID が A のホームの写しに配られる。その後 B が A をブロックし、最新の状態が変わる。A が読むと、写しの ID を visible(A, P) が最新の状態で判定し、P を外す。配った時の判断のまま出すと、ブロックの後も P が見えて漏れる">
+      <svg class="viz" viewBox="0 0 800 300" role="img" aria-label="B の投稿 P の ID が A のホームのキャッシュに配られる。その後 B が A をブロックし、最新の状態が変わる。A が読むと、キャッシュの ID を visible(A, P) が最新の状態で判定し、P を外す。配った時の判断のまま出すと、ブロックの後も P が見えて漏れる">
         <g data-step="1">
           <rect x="20" y="34" width="120" height="56" rx="6" class="v-box"/>
           <text x="80" y="58" class="v-mid">B が投稿</text>
           <text x="80" y="78" class="v-mid v-mono">P</text>
           <rect x="190" y="34" width="180" height="56" rx="6" class="v-box"/>
-          <text x="280" y="58" class="v-mid">A のホームの写し</text>
+          <text x="280" y="58" class="v-mid">A のホームのキャッシュ</text>
           <text x="280" y="78" class="v-mid v-small">ID だけを持つ</text>
           <rect x="430" y="34" width="170" height="56" rx="6" class="v-box v-accent v-strong"/>
           <text x="515" y="58" class="v-mid v-mono">visible(A, P)</text>
@@ -267,57 +267,57 @@
         </g>
       </svg>
       <ol class="viz-cap">
-        <li>登場するもの。写しは ID だけを持ち、判定は <code>visible()</code> が 1 か所で行う。</li>
-        <li>B の投稿 P を、フォロワーの A の写しに配る。この時点では見せてよい。</li>
-        <li>その後、B が A をブロックする。変わるのは「最新の状態」だけで、写しはそのまま。</li>
-        <li>A がホームを読む。写しの ID を <code>visible(A, P)</code> に渡し、最新の状態を引く。</li>
-        <li>ブロックされているので P を外す。写しが古くても、読む時の判定が正しさを守る。</li>
-        <li>もし配った時の判断を信じて写しをそのまま出すと、ブロックの後も P が見える。だから設計はこの近道を作らない。</li>
+        <li>登場するもの。キャッシュは ID だけを持ち、判定は <code>visible()</code> が 1 か所で行う。</li>
+        <li>B の投稿 P を、フォロワーの A のキャッシュに配る。この時点では見せてよい。</li>
+        <li>その後、B が A をブロックする。変わるのは「最新の状態」だけで、キャッシュはそのまま。</li>
+        <li>A がホームを読む。キャッシュの ID を <code>visible(A, P)</code> に渡し、最新の状態を引く。</li>
+        <li>ブロックされているので P を外す。キャッシュが古くても、読む時の判定が正しさを守る。</li>
+        <li>もし配った時の判断を信じてキャッシュをそのまま出すと、ブロックの後も P が見える。だから設計はこの近道を作らない。</li>
       </ol>
-      <figcaption>写しは古くなる前提で持ち、見せてよいかは読むたびに最新の状態で決める</figcaption>
+      <figcaption>キャッシュは古くなる前提で持ち、見せてよいかは読むたびに最新の状態で決める</figcaption>
     </figure>
     <ul>
-      <li>ブロックの関係、鍵アカウント、削除、法的な措置、規約の措置、年齢の制限、地域の制限。</li>
+      <li>ブロックの関係、鍵アカウント、削除、法的な措置、規約の措置、年齢制限、地域の制限。</li>
       <li>これらは、投稿の後にも変わります（あとからブロックする、措置が入る）。</li>
     </ul>
     <p>そこで設計は、見える範囲を<strong>読み出しの時に、1 つの関数</strong> <code><a class="t" href="#g-visible">visible(viewer, post)</a></code> で決めます。タイムライン・検索・通知・API・埋め込み・メディアの配信のどの経路も、この関数を通ります。配った時の判断を、読む時の判定の代わりにしません。</p>
     <div class="compare">
-      <div class="bad"><h3>配る時に決める</h3><p>配った後にブロックや削除が起きると、写しに古い判断が残り、見えてはいけない人に出る。</p></div>
-      <div class="good"><h3>読む時に決める</h3><p>写しには ID だけを持ち、読むたびに最新の状態で判定する。措置から 60 秒以内に全経路で消える（NFR-009）。</p></div>
+      <div class="bad"><h3>配る時に決める</h3><p>配った後にブロックや削除が起きると、キャッシュに古い判断が残り、見えてはいけない人に出る。</p></div>
+      <div class="good"><h3>読む時に決める</h3><p>キャッシュには ID だけを持ち、読むたびに最新の状態で判定する。措置から 60 秒以内に全経路で消える（NFR-009）。</p></div>
     </div>
     <p>テナントがないので、共通の資料の<a href="../../../../docs/primer/index.html#tenancy">テナントの RLS</a> は使いません。RLS は DM・通知・ブックマークなど「本人だけの表」にだけ張ります。</p>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
       <li><a href="../../../slack/docs/primer/index.html#authz">Slack</a>：テナントの中の権限を 1 つの関数で判定し、読めないプライベートチャンネルには 403 でなく 404 を返して存在も漏らさない</li>
-      <li><a href="../../../github/docs/primer/index.html#search-notify">GitHub</a>：読めるリポジトリの条件を検索のクエリの前段に入れ、通知は送る直前に権限を確かめ直す</li>
+      <li><a href="../../../github/docs/primer/index.html#search-notify">GitHub</a>：読めるリポジトリの条件を検索クエリの前段に入れ、通知は送る直前に権限を確かめ直す</li>
       <li><a href="../../../salesforce/docs/primer/index.html#reports">Salesforce</a>：レポートの件数や合計にも見えない行を入れず、他人の視点に切り替えても自分が見られない行は増えない</li>
     </ul></aside>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0004-single-tenant-and-visibility.md">ADR-0004</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/data-model.md">data-model.md</a> の 3.2 節（本人だけの表）と 3.5 節（<code>visible()</code> に渡す列）。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0004-single-tenant-and-visibility.md">ADR-0004</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/data-model.md">data-model.md</a> の 3.2 節（本人だけの表）と 3.5 節（<code>visible()</code> に渡す列）。</div>
   </section>
 
   <section class="s" id="fanout">
     <h2>fan-out：書く時に配るか、読む時に集めるか</h2>
     <p>「フォロー中」のホームは、フォローしている全員の投稿を新しい順に並べたものです。作り方は大きく 2 つあります。</p>
     <div class="tabs">
-      <div data-tab="書く時に配る（プッシュ）"><p>投稿したら、フォロワー 1 人ひとりのホームの写し（受信箱）に ID を書き込みます（<a class="t" href="#g-fanout">fan-out on write</a>）。読む時は自分の写しを読むだけなので、<strong>読み出しが速い</strong>。かわりに、フォロワーが 100 万人なら 1 件の投稿で 100 万回の書き込みになります。</p></div>
+      <div data-tab="書く時に配る（プッシュ）"><p>投稿したら、フォロワー 1 人ひとりのホームのキャッシュ（受信箱）に ID を書き込みます（<a class="t" href="#g-fanout">fan-out on write</a>）。読む時は自分のキャッシュを読むだけなので、<strong>読み出しが速い</strong>。かわりに、フォロワーが 100 万人なら 1 件の投稿で 100 万回の書き込みになります。</p></div>
       <div data-tab="読む時に集める（プル）"><p>読む時に、フォローしている人の最近の投稿をそれぞれ取ってきて、合わせて並べます（fan-out on read）。書き込みは 1 回で済みます。かわりに、500 人をフォローしている人は、読むたびに 500 人分を合わせることになり、<strong>読み出しが重い</strong>。</p></div>
     </div>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="左のプッシュ：フォロワー 100 万人の作者の 1 件の投稿を、100 万人の写しへ書く。書き込みは 100 万回、読み出しは自分の写しを 1 回。右のプル：500 人をフォローしている人が、読むたびに 500 人分の最近の投稿を集める。書き込みは 1 回、読み出しは毎回 500 人分">
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="左のプッシュ：フォロワー 100 万人の作者の 1 件の投稿を、100 万人のキャッシュへ書く。書き込みは 100 万回、読み出しは自分のキャッシュを 1 回。右のプル：500 人をフォローしている人が、読むたびに 500 人分の最近の投稿を集める。書き込みは 1 回、読み出しは毎回 500 人分">
         <rect x="20" y="20" width="370" height="250" rx="8" class="v-box"/>
         <text x="205" y="48" class="v-mid v-title">書く時に配る（プッシュ）</text>
         <rect x="85" y="64" width="240" height="44" rx="6" class="v-box v-accent"/>
         <text x="205" y="91" class="v-mid">作者（フォロワー 100 万）</text>
         <rect x="40" y="150" width="96" height="40" rx="6" class="v-box"/>
-        <text x="88" y="175" class="v-mid">写し A</text>
+        <text x="88" y="175" class="v-mid">キャッシュ A</text>
         <rect x="157" y="150" width="96" height="40" rx="6" class="v-box"/>
-        <text x="205" y="175" class="v-mid">写し B</text>
+        <text x="205" y="175" class="v-mid">キャッシュ B</text>
         <rect x="274" y="150" width="96" height="40" rx="6" class="v-box"/>
         <text x="322" y="175" class="v-mid">… 100 万</text>
         <path d="M180,108 L96,146" class="v-line" marker-end="url(#v-arrow)"/>
         <path d="M205,108 V146" class="v-line" marker-end="url(#v-arrow)"/>
         <path d="M230,108 L314,146" class="v-line" marker-end="url(#v-arrow)"/>
         <text x="205" y="226" class="v-mid v-ng v-strong">書き込み：1 件で 100 万回</text>
-        <text x="205" y="252" class="v-mid v-ok">読み出し：自分の写しを 1 回</text>
+        <text x="205" y="252" class="v-mid v-ok">読み出し：自分のキャッシュを 1 回</text>
         <rect x="410" y="20" width="370" height="250" rx="8" class="v-box"/>
         <text x="595" y="48" class="v-mid v-title">読む時に集める（プル）</text>
         <rect x="430" y="64" width="96" height="40" rx="6" class="v-box"/>
@@ -336,15 +336,15 @@
       </svg>
       <figcaption>プッシュは書く側が重く、プルは読む側が重い。どちらか一方では、大きな作者か、たくさんフォローする人で破綻する</figcaption>
     </figure>
-    <p>読み出しは書き込みの 30 倍以上あるので、基本はプッシュが有利です。設計では、写しをメモリーの中の保存（<a class="t" href="#g-valkey">Valkey</a>）に持ち、<strong>最近 30 日に読んだ人（アクティブな人）にだけ</strong>配ります。写しは正本ではなく、投稿とフォローの表から作り直せます。</p>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0003-timeline-fanout-hybrid.md">ADR-0003</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/timeline-fanout.md">timeline-fanout.md</a> の 4〜6 節（写しの形、fan-out の流れ、読み出し）。</div>
+    <p>読み出しは書き込みの 30 倍以上あるので、基本はプッシュが有利です。設計では、キャッシュをメモリの中の保存（<a class="t" href="#g-valkey">Valkey</a>）に持ち、<strong>最近 30 日に読んだ人（アクティブな人）にだけ</strong>配ります。キャッシュは正本ではなく、投稿とフォローの表から作り直せます。</p>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0003-timeline-fanout-hybrid.md">ADR-0003</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/timeline-fanout.md">timeline-fanout.md</a> の 4〜6 節（キャッシュの形、fan-out の流れ、読み出し）。</div>
   </section>
 
   <section class="s" id="celebrity">
     <h2>セレブリティの問題と組み合わせの方式</h2>
     <p>フォロワーが数百万〜数千万人いる人（芸能人、報道機関、自治体）が投稿すると、プッシュでは 1 件で何千万回もの書き込みになり、キューが詰まります。これを<a class="t" href="#g-celebrity">セレブリティの問題</a>と呼びます。本家も、2012 年の講演で「書く時に配り、フォロワーの多い作者は読む時に合わせる」形を説明しています。</p>
     <figure class="diagram viz-steps">
-      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="フォロワー 3,000 人の作者 S の投稿は Fanout Worker が A の写し tl:A に書く。フォロワー 1,000 万人の作者 L の投稿は ar:L にだけ入れる。A が読むと、tl:A とフォロー先の ar:L を ID の順に合わせ、重複を落とす。瞬間のピークでは閾値を下げ、5,000 人以上の作者もプルに回す。写しが消えたら、利用者ごとに 1 回だけ正本から作り直す">
+      <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="フォロワー 3,000 人の作者 S の投稿は Fanout Worker が A のキャッシュ tl:A に書く。フォロワー 1,000 万人の作者 L の投稿は ar:L にだけ入れる。A が読むと、tl:A とフォロー先の ar:L を ID の順に合わせ、重複を落とす。瞬間的なピークでは閾値を下げ、5,000 人以上の作者もプルに回す。キャッシュが消えたら、利用者ごとに 1 回だけ正本から作り直す">
         <g data-step="1">
           <rect x="20" y="40" width="150" height="56" rx="6" class="v-box"/>
           <text x="95" y="64" class="v-mid">作者 S</text>
@@ -359,7 +359,7 @@
           <text x="315" y="84" class="v-mid v-small">1,000 人ずつ書く</text>
           <rect x="470" y="40" width="150" height="56" rx="6" class="v-box v-accent"/>
           <text x="545" y="64" class="v-mid v-mono">tl:A</text>
-          <text x="545" y="84" class="v-mid v-small">A のホームの写し</text>
+          <text x="545" y="84" class="v-mid v-small">A のホームのキャッシュ</text>
           <rect x="470" y="200" width="150" height="56" rx="6" class="v-box v-accent"/>
           <text x="545" y="224" class="v-mid v-mono">ar:L</text>
           <text x="545" y="244" class="v-mid v-small">L の直近 7 日</text>
@@ -380,12 +380,12 @@
         <g data-step="4">
           <path d="M620,68 H720 V116" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
           <path d="M620,228 H720 V180" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
-          <text x="730" y="98" class="v-label">写し</text>
+          <text x="730" y="98" class="v-label">キャッシュ</text>
           <text x="730" y="206" class="v-label">ar:</text>
         </g>
         <g data-step="5">
           <rect x="200" y="272" width="420" height="44" rx="6" class="v-box v-warn"/>
-          <text x="410" y="299" class="v-mid">瞬間のピーク：5,000 人以上の作者もプルへ</text>
+          <text x="410" y="299" class="v-mid">瞬間的なピーク：5,000 人以上の作者もプルへ</text>
         </g>
         <g data-step="6">
           <path d="M598,44 L614,60 M614,44 L598,60" class="v-cross"/>
@@ -397,29 +397,29 @@
       </svg>
       <ol class="viz-cap">
         <li>フォロワーが閾値 <code>T</code>（S1 の既定 10,000、<code>ops.fanout.pull_threshold</code>）より少ない作者 S と、多い作者 L がいる。</li>
-        <li>S の投稿は Fanout Worker が、アクティブなフォロワーの写し（<code>tl:</code>）に 1,000 人ずつ書く。</li>
-        <li>L の投稿は、作者の最近の投稿の写し（<code>ar:</code>）にだけ入れる。1,000 万回の書き込みは起きない。</li>
+        <li>S の投稿は Fanout Worker が、アクティブなフォロワーのキャッシュ（<code>tl:</code>）に 1,000 人ずつ書く。</li>
+        <li>L の投稿は、作者の最近の投稿のキャッシュ（<code>ar:</code>）にだけ入れる。1,000 万回の書き込みは起きない。</li>
         <li>A が読む時に、自分の <code>tl:</code> とフォロー先の <code>ar:</code> を ID の降順に合わせ、重複を ID で落とす。</li>
-        <li>地震の直後のような<a class="t" href="#g-burst">瞬間のピーク</a>では、キューの遅れを見て閾値を <code>max(2,000, T/2)</code> に下げ、より多くの作者をプルに回す。</li>
+        <li>地震の直後のような<a class="t" href="#g-burst">瞬間的なピーク</a>では、キューの遅れを見て閾値を <code>max(2,000, T/2)</code> に下げ、より多くの作者をプルに回す。</li>
         <li><code>tl:</code> が消えても、投稿とフォローの表から作り直す。同時の作り直しは利用者ごとに 1 回にまとめる（<a class="t" href="#g-singleflight">single flight</a>）。</li>
       </ol>
-      <figcaption>書き込みの量は閾値で上限が決まり、読み出しはフォロー中の大きな作者の数だけ増える。写しはいつでも作り直せる</figcaption>
+      <figcaption>書き込み量は閾値で上限が決まり、読み出しはフォロー中の大きな作者の数だけ増える。キャッシュはいつでも作り直せる</figcaption>
     </figure>
-    <p>ただし、一度失った <code>ar:</code> は、次の投稿の 1 件だけで、また始まることがあります。それを「全部ある」と読むと、前の投稿が黙って抜けるので、どの時刻から後がそろっているかを写しに書き、足りない分は投稿の表から読みます（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
+    <p>ただし、一度失った <code>ar:</code> は、次の投稿の 1 件だけで、また始まることがあります。それを「全部ある」と読むと、前の投稿が黙って抜けるので、どの時刻から後がそろっているかをキャッシュに書き、足りない分は投稿の表から読みます（<a href="../../lab/index.html">順番を選んで試せます</a>）。</p>
     <div class="quiz" data-answer="3">
       <p class="q">フォロワー 1,000 万人の作者が投稿しました。この設計で、フォロワーのホームにはどう届きますか？</p>
       <div class="opts">
-        <button>1,000 万人全員の写しに、順に書き込む</button>
-        <button data-why="アクティブなフォロワーにだけ配るのは、閾値未満の作者のプッシュです。閾値以上の作者の投稿は、写しに書きません。">アクティブなフォロワーにだけ、すぐ書き込む</button>
-        <button>写しに書かず、読む時に作者の投稿を合わせる</button>
+        <button>1,000 万人全員のキャッシュに、順に書き込む</button>
+        <button data-why="アクティブなフォロワーにだけ配るのは、閾値未満の作者のプッシュです。閾値以上の作者の投稿は、キャッシュに書きません。">アクティブなフォロワーにだけ、すぐ書き込む</button>
+        <button>キャッシュに書かず、読む時に作者の投稿を合わせる</button>
       </div>
-      <p class="why">閾値（既定 1 万）以上の作者はプルなので、書き込みの量は閾値とアクティブなフォロワーの数で上限が決まり、大きな作者の投稿で爆発しません。全員の写しに書く案は、1 件の投稿で 1,000 万回の書き込みになり、ほかの作者の配信まで遅らせます。</p>
+      <p class="why">閾値（既定 1 万）以上の作者はプルなので、書き込み量は閾値とアクティブなフォロワー数で上限が決まり、大きな作者の投稿で爆発しません。全員のキャッシュに書く案は、1 件の投稿で 1,000 万回の書き込みになり、ほかの作者の配信まで遅らせます。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
-      <li><a href="../../../slack/docs/primer/index.html#realtime">Slack</a>：チャンネルの投稿を常時の接続へ押し出し、配信が落ちても受け手が seq の飛びに気づいて DB から追いつく</li>
+      <li><a href="../../../slack/docs/primer/index.html#realtime">Slack</a>：チャンネルの投稿を常時接続へ押し出し、配信が落ちても受け手が seq の飛びに気づいて DB から追いつく</li>
       <li><a href="../../../youtube/docs/primer/index.html#chat">YouTube</a>：1 秒に 2,000 件のチャットを 20 万人へ配るため、1 秒ぶんを人が読める件数まで減らし、1 回作ったフレームを全員に使い回す</li>
     </ul></aside>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0015-fanout-pipeline-and-burst-control.md">ADR-0015</a>（瞬間のピーク）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0016-timeline-rebuild-single-flight.md">ADR-0016</a>（作り直し）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/timeline-fanout.md">timeline-fanout.md</a> の 4.2・5.4・5.5・7 節。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0015-fanout-pipeline-and-burst-control.md">ADR-0015</a>（瞬間的なピーク）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0016-timeline-rebuild-single-flight.md">ADR-0016</a>（作り直し）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/timeline-fanout.md">timeline-fanout.md</a> の 4.2・5.4・5.5・7 節。</div>
   </section>
 
   <section class="s" id="tid">
@@ -448,7 +448,7 @@
       <figcaption>時刻を上位に置くので、数の大小がそのまま作られた順になる。下位の 22 ビットで、同じミリ秒の中の重なりを防ぐ</figcaption>
     </figure>
     <ul>
-      <li data-frag><strong>なぜ 64 ビットか</strong>：ホームの写しは 1 項目に ID を 3 つ持ちます。UUIDv7（128 ビット）だと写しの記憶が倍になります。</li>
+      <li data-frag><strong>なぜ 64 ビットか</strong>：ホームのキャッシュは 1 項目に ID を 3 つ持ちます。UUIDv7（128 ビット）だとキャッシュに必要なメモリが倍になります。</li>
       <li data-frag><strong>調整なしで振れる</strong>：生成器の番号さえ重ならなければ、DB の連番を通さずに各サーバーで振れます。番号は DB で貸し出し、東京は 0〜511、大阪は 512〜1023 です。</li>
       <li data-frag><strong>おおむね</strong>時刻の順（<a class="t" href="#g-ksorted">k-sorted</a>）：生成器の時計のずれの分、後で振った ID が小さいことがあります。新着の読み出しは、少し前まで戻して重ねて読みます。戻す幅は、ホームが 5 分（配り終わるまでの遅れも含む）、ほかの一覧が 10 秒です。</li>
       <li data-frag><strong>時計が戻ったら振らない</strong>：5ms までは待ち、それ以上は失敗させます。</li>
@@ -478,18 +478,18 @@
       <div class="opts">
         <button>文字列の方が JSON を小さく送れるから</button>
         <button><code>number</code> では大きな整数が丸められるから</button>
-        <button data-why="作成の時刻は公開の情報なので、ID から読まれても困りません。文字列にしても、時刻の部分はそのまま残ります。">ID から作成の時刻を読まれないようにするため</button>
+        <button data-why="作成時刻は公開の情報なので、ID から読まれても困りません。文字列にしても、時刻の部分はそのまま残ります。">ID から作成時刻を読まれないようにするため</button>
       </div>
-      <p class="why"><code>number</code> は倍精度の浮動小数点数で、2<sup>53</sup> を超える整数は丸められ、別の投稿の ID になってしまいます。作成の時刻は公開の情報なので、隠すために文字列にしているのではありません。</p>
+      <p class="why"><code>number</code> は倍精度の浮動小数点数で、2<sup>53</sup> を超える整数は丸められ、別の投稿の ID になってしまいます。作成時刻は公開の情報なので、隠すために文字列にしているのではありません。</p>
     </div>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0002-post-ids-and-ordering.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/posts-and-ids.md">posts-and-ids.md</a> の 8 節（生成器の貸し出しと時計）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/data-model.md">data-model.md</a> の 3.1 節（どの表が <code>tid</code> か）。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0002-post-ids-and-ordering.md">ADR-0002</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/posts-and-ids.md">posts-and-ids.md</a> の 8 節（生成器の貸し出しと時計）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/data-model.md">data-model.md</a> の 3.1 節（どの表が <code>tid</code> か）。</div>
   </section>
 
   <section class="s" id="recsys">
     <h2>推薦のパイプラインの基本</h2>
-    <p>「おすすめ」は、全部の投稿に点を付けるのではなく、<strong>段を踏んで数を絞る</strong>のが業界の定石です。本家も公開の README で、候補を集めて軽いランク・重いランクで並べ、絞り込んで混ぜる構成を説明しています。</p>
+    <p>「おすすめ」は、すべての投稿に点を付けるのではなく、<strong>段階を踏んで数を絞る</strong>のが業界の定石です。本家も公開の README で、候補を集めて軽いランク・重いランクで並べ、絞り込んで混ぜる構成を説明しています。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="おすすめの 6 つの段を、件数が減る順に左から並べる。候補の取り出し（5 つの源から 800 件）、前の絞り込み（visible()・既読・48 時間）、軽いランク（800 から 200 件）、重いランク（確率と重み）、後の絞り込み（visible() をもう一度。飛ばさない）、混ぜ合わせ（20 件）。ML が使われるのは取り出しと、点を付ける 2 つの段だけ">
+      <svg class="viz" viewBox="0 0 800 320" role="img" aria-label="おすすめの 6 つの段階を、件数が減る順に左から並べる。候補の取り出し（5 つの源から 800 件）、前の絞り込み（visible()・既読・48 時間）、軽いランク（800 から 200 件）、重いランク（確率と重み）、後の絞り込み（visible() をもう一度。飛ばさない）、ミキシング（20 件）。ML が使われるのは取り出しと、点を付ける 2 つの段階だけ">
         <rect x="15" y="40" width="120" height="240" rx="8" class="v-zone"/>
         <text x="75" y="30" class="v-mid v-small v-accent">ML（取り出し）</text>
         <rect x="275" y="40" width="250" height="240" rx="8" class="v-zone"/>
@@ -525,26 +525,26 @@
         <text x="595" y="302" class="v-mid v-small v-mono">visible()</text>
         <text x="725" y="302" class="v-mid v-small">→ 20 件</text>
       </svg>
-      <figcaption>段を進むごとに件数を絞る。ML が触れるのは「集める」と「並べる」だけで、安全の絞り込みは後ろで必ず通す</figcaption>
+      <figcaption>段階を進むごとに件数を絞る。ML が触れるのは「集める」と「並べる」だけで、安全の絞り込みは後ろで必ず通す</figcaption>
     </figure>
     <table>
-      <tr><th>段</th><th>何をするか</th></tr>
-      <tr><td><a class="t" href="#g-candidate">候補の取り出し</a></td><td>フォロー中、フォロー中の人のいいね、2 歩先の作者、話題、人気、の 5 つの源から集める</td></tr>
+      <tr><th>段階</th><th>何をするか</th></tr>
+      <tr><td><a class="t" href="#g-candidate">候補の取り出し</a></td><td>フォロー中、フォロー中の人のいいね、2 ホップ先の作者、話題、人気、の 5 つの源から集める</td></tr>
       <tr><td>軽いランク</td><td>手元にある値だけで安く点を付け、800 件を 200 件に減らす</td></tr>
       <tr><td>重いランク</td><td>行動（いいね・返信など）ごとの確率 × 重みの和。S1 は式、S2 から学習済みのモデル</td></tr>
       <tr><td>後の絞り込み</td><td><code>visible()</code> をもう一度通し、スパムや表示の制限を落とす。<strong>時間が足りなくても飛ばさない</strong></td></tr>
-      <tr><td><a class="t" href="#g-mixer">混ぜ合わせ</a></td><td>同じ作者を続けない、<a class="t" href="#g-oon">フォロー外</a>は半分まで、などの並びの規則</td></tr>
+      <tr><td><a class="t" href="#g-mixer">ミキシング</a></td><td>同じ作者を続けない、<a class="t" href="#g-oon">フォロー外</a>は半分まで、などの並びの規則</td></tr>
     </table>
-    <div class="callout key"><span class="label">境界</span>ML の出力は「並べる順」にだけ使います。ブロック・鍵アカウント・法的な措置・年齢の制限を、スコアで上書きしません。スコアの部品が落ちたら、時刻の順の並びに戻します。</div>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0006-ranking-boundary.md">ADR-0006</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0018-ranking-candidates-and-two-stage-scoring.md">ADR-0018</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/ranking-and-recommendation.md">ranking-and-recommendation.md</a> の 4〜11 節。</div>
+    <div class="callout key"><span class="label">境界</span>ML の出力は「並べる順」にだけ使います。ブロック・鍵アカウント・法的な措置・年齢制限を、スコアで上書きしません。スコアの部品が落ちたら、時刻の順の並びに戻します。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0006-ranking-boundary.md">ADR-0006</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0018-ranking-candidates-and-two-stage-scoring.md">ADR-0018</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/ranking-and-recommendation.md">ranking-and-recommendation.md</a> の 4〜11 節。</div>
   </section>
 
   <section class="s" id="abtest">
     <h2>A/B テストとガードレール</h2>
-    <p>推薦の良し悪しは、コードを読んでも分かりません。<strong>実際の利用者の行動で比べる</strong>しかありません。そのための道具が <a class="t" href="#g-ab">A/B テスト</a>と<a class="t" href="#g-guardrail">ガードレール</a>です。</p>
+    <p>推薦の良し悪しは、コードを読んでも分かりません。<strong>実際の利用者の行動で比べる</strong>しかありません。そのためのツールが <a class="t" href="#g-ab">A/B テスト</a>と<a class="t" href="#g-guardrail">ガードレール</a>です。</p>
     <div class="stepper">
       <ol>
-        <li><strong>オフラインの評価</strong>：過去の配信と行動の記録を再生し、新しいバージョンで並べ直して比べる（NDCG など）。CI の足切りに使う。</li>
+        <li><strong>オフライン評価</strong>：過去の配信と行動の記録を再生し、新しいバージョンで並べ直して比べる（NDCG など）。CI の足切りに使う。</li>
         <li><strong>割り当て</strong>：利用者の ID のハッシュで、新旧のどちらを見せるかを固定する。同じ人は毎回同じ側になる。</li>
         <li><strong>少しずつ広げる</strong>：1% → 5% → 50% → 100%。各段 7 日以上（曜日の偏りを除く）。</li>
         <li><strong>主な指標</strong>で良くなったかを見る：1 回の訪問の中のいいね・返信・リポストの率（K8）、7 日の再訪の率。</li>
@@ -552,7 +552,7 @@
       </ol>
     </div>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="新しいバージョンを広げる階段。オフラインの評価（CI の足切り）、1%、5%、50%、100% と段を上がり、各段は 7 日以上。100% にする判断は PM。途中でガードレール（通報・ブロックの率など）が信頼区間の上端で 5% 以上悪化したら、広げずに止める">
+      <svg class="viz" viewBox="0 0 800 270" role="img" aria-label="新しいバージョンを広げる階段。オフライン評価（CI の足切り）、1%、5%、50%、100% と段階を上がり、各段階は 7 日以上。100% にする判断は PM。途中でガードレール（通報・ブロックの率など）が信頼区間の上端で 5% 以上悪化したら、広げずに止める">
         <rect x="20" y="184" width="136" height="56" rx="6" class="v-box v-muted"/>
         <text x="88" y="208" class="v-mid">オフライン</text>
         <text x="88" y="228" class="v-mid v-small">CI の足切り</text>
@@ -575,7 +575,7 @@
         <path d="M20,240 H780" class="v-line"/>
         <text x="780" y="260" class="v-end v-small">時間 →</text>
       </svg>
-      <figcaption>段ごとに 7 日以上見て、主な指標が伸びていても、ガードレールが悪化した時点で止める</figcaption>
+      <figcaption>段階ごとに 7 日以上見て、主な指標が伸びていても、ガードレールが悪化した時点で止める</figcaption>
     </figure>
     <p>主な指標が上がっても、通報が増えていれば採用しません。「伸ばしたい数」と「悪化させてはいけない数」を分けて持つのが、ガードレールの考え方です。100% に広げる判断は人（PM）が行います。</p>
     <div class="quiz" data-answer="1">
@@ -587,12 +587,12 @@
       </div>
       <p class="why">設計では、ガードレールの指標が信頼区間の上端で 5% 以上悪化したら止めます。主な指標が伸びていても広げないのは、通報の率がガードレールの指標そのものだからです。</p>
     </div>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0020-ranking-evaluation-experiments-and-transparency.md">ADR-0020</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0059-guardrail-and-audit-metrics.md">ADR-0059</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/ranking-and-recommendation.md">ranking-and-recommendation.md</a> の 12.3 節。フラグは共通の資料の<a href="../../../../docs/primer/index.html#flags">デプロイとリリースを分ける</a>。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0020-ranking-evaluation-experiments-and-transparency.md">ADR-0020</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0059-guardrail-and-audit-metrics.md">ADR-0059</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/ranking-and-recommendation.md">ranking-and-recommendation.md</a> の 12.3 節。フラグは共通の資料の<a href="../../../../docs/primer/index.html#flags">デプロイとリリースを分ける</a>。</div>
   </section>
 
   <section class="s" id="counters">
     <h2>大規模なカウンターと結果整合</h2>
-    <p>人気の投稿には、1 秒に何千ものいいねが付きます。全員が同じ行の <code>like_count</code> を <code>+1</code> すると、その行のロックに行列ができます。そこで、<strong>正本</strong>と<strong>表示の数</strong>を分けます。</p>
+    <p>人気の投稿には、1 秒に何千ものいいねが付きます。全員が同じ行の <code>like_count</code> を <code>+1</code> すると、その行ロックに行列ができます。そこで、<strong>正本</strong>と<strong>表示数</strong>を分けます。</p>
     <figure class="diagram viz-steps">
       <svg class="viz" viewBox="0 0 800 330" role="img" aria-label="いいねは Aurora の likes に 1 行を足し、同じトランザクションで outbox に書く。Relay が Kinesis の engagement へ送り、集計役が 1 秒ぶんを投稿ごとにまとめて Valkey の pc:{post_id} に 1 回で足す。60 秒ごとに post_counters へ書き戻し、静かになった投稿は likes を数え直して正本の値で直す">
         <g data-step="1">
@@ -608,11 +608,11 @@
           <text x="705" y="58" class="v-mid">集計役</text>
           <text x="705" y="78" class="v-mid v-small">1 秒ぶんまとめる</text>
           <rect x="630" y="176" width="150" height="56" rx="6" class="v-box v-muted"/>
-          <text x="705" y="200" class="v-mid">Valkey の写し</text>
+          <text x="705" y="200" class="v-mid">Valkey のキャッシュ</text>
           <text x="705" y="220" class="v-mid v-mono">pc:{post_id}</text>
           <rect x="180" y="176" width="180" height="56" rx="6" class="v-box v-muted"/>
           <text x="270" y="200" class="v-mid v-mono">post_counters</text>
-          <text x="270" y="220" class="v-mid v-small">DB の中の写し</text>
+          <text x="270" y="220" class="v-mid v-small">DB の中のキャッシュ</text>
         </g>
         <g data-step="2">
           <path d="M130,62 H176" class="v-line v-accent" marker-end="url(#v-arrow-accent)"/>
@@ -640,30 +640,30 @@
         </g>
       </svg>
       <ol class="viz-cap">
-        <li>正本は Aurora の関係の表。表示の数は 2 つの写し（Valkey と <code>post_counters</code>）。</li>
-        <li>いいねは <code>likes(post_id, user_id)</code> に 1 行を足す。主キーが利用者ごとなので行の取り合いがない。同じトランザクションで outbox に出来事を書く。</li>
-        <li>Relay が出来事を <a class="t" href="#g-kinesis">Kinesis</a> の <code>engagement</code> の流れへ送り、集計役（Counter Aggregator）が読む。</li>
-        <li>1 秒ぶんを投稿ごとにまとめ、Valkey の <code>pc:{post_id}</code> に 1 回で足す。同じ出来事を 2 回足さないよう、連番を覚えておく。</li>
-        <li>60 秒ごとに、写しの値を DB の <code>post_counters</code> へ書き戻す。</li>
-        <li>静かになった投稿を、<code>likes</code> の行を数え直して<a class="t" href="#g-reconcile">照合</a>する。差があれば正本の値で 2 つの写しを直す。</li>
+        <li>正本は Aurora の関係の表。表示数は 2 つのキャッシュ（Valkey と <code>post_counters</code>）。</li>
+        <li>いいねは <code>likes(post_id, user_id)</code> に 1 行を足す。主キーが利用者ごとなので行の取り合いがない。同じトランザクションで outbox にイベントを書く。</li>
+        <li>Relay がイベントを <a class="t" href="#g-kinesis">Kinesis</a> の <code>engagement</code> の流れへ送り、集計役（Counter Aggregator）が読む。</li>
+        <li>1 秒ぶんを投稿ごとにまとめ、Valkey の <code>pc:{post_id}</code> に 1 回で足す。同じイベントを 2 回足さないよう、連番を覚えておく。</li>
+        <li>60 秒ごとに、キャッシュの値を DB の <code>post_counters</code> へ書き戻す。</li>
+        <li>静かになった投稿を、<code>likes</code> の行を数え直して<a class="t" href="#g-reconcile">照合</a>する。差があれば正本の値で 2 つのキャッシュを直す。</li>
       </ol>
-      <figcaption>1,000 回のいいねも、写しへの書き込みは 1 秒に 1 回。写しがずれても、正本の行を数え直せば戻せる</figcaption>
+      <figcaption>1,000 回のいいねも、キャッシュへの書き込みは 1 秒に 1 回。キャッシュがずれても、正本の行を数え直せば戻せる</figcaption>
     </figure>
-    <p>表示の数は、確定から p95 5 秒遅れて追いつきます。この「いずれ正本に揃う」性質を<a class="t" href="#g-eventual">結果整合</a>と呼びます。自分の操作だけは、画面が楽観的に ±1 して見せます。<a class="t" href="#g-view">表示の数</a>（閲覧）は桁が大きいので、Aurora を通さずに受け、概算で数え、減らない形で見せます。</p>
+    <p>表示数は、確定から p95 5 秒遅れて追いつきます。この「いずれ正本に揃う」性質を<a class="t" href="#g-eventual">結果整合</a>と呼びます。自分の操作だけは、画面が楽観的に ±1 して見せます。<a class="t" href="#g-view">表示数</a>（閲覧）は桁が大きいので、Aurora を通さずに受け、概算で数え、減らない形で見せます。</p>
     <div class="quiz" data-answer="3">
-      <p class="q">いいねの数の写し（Valkey）と <code>post_counters</code> が食い違いました。正しい値はどれですか？</p>
+      <p class="q">いいねの数のキャッシュ（Valkey）と <code>post_counters</code> が食い違いました。正しい値はどれですか？</p>
       <div class="opts">
-        <button>Valkey の値（最新の出来事を反映しているから）</button>
-        <button data-why="post_counters も DB にありますが、表示のための写しです。正本は likes の行です。"><code>post_counters</code> の値（DB にあるから）</button>
+        <button>Valkey の値（最新のイベントを反映しているから）</button>
+        <button data-why="post_counters も DB にありますが、表示のためのキャッシュです。正本は likes の行です。"><code>post_counters</code> の値（DB にあるから）</button>
         <button><code>likes</code> の行を数え直した値</button>
       </div>
-      <p class="why">正本は関係の表（<code>likes</code>・<code>reposts</code>・<code>followers</code>）で、照合の経路だけが正本の値で写しを上書きします。<code>post_counters</code> は DB にあっても表示の数の写しなので、正本にはなりません。</p>
+      <p class="why">正本は関係の表（<code>likes</code>・<code>reposts</code>・<code>followers</code>）で、照合の経路だけが正本の値でキャッシュを上書きします。<code>post_counters</code> は DB にあっても表示数のキャッシュなので、正本にはなりません。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
-      <li><a href="../../../youtube/docs/primer/index.html#views">YouTube</a>：水増しの動機がある視聴回数を、すぐ出す仮の数と、1 時間・1 日ぶんを集めて検証した確定の数の 2 段で持つ</li>
+      <li><a href="../../../youtube/docs/primer/index.html#views">YouTube</a>：水増しの動機がある視聴回数を、すぐ出す仮の数と、1 時間・1 日ぶんを集めて検証した確定数の 2 段で持つ</li>
       <li><a href="../../../dropbox/docs/primer/index.html#gc">Dropbox</a>：ブロックの参照を名前空間ごとの行に分けて持ち、よく使われるブロックの行にロックを集中させない</li>
     </ul></aside>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0023-counter-aggregation-and-reconciliation.md">ADR-0023</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0024-view-counts-ingest-and-approximation.md">ADR-0024</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/engagement-and-counters.md">engagement-and-counters.md</a> の 4・5 節。outbox は<a href="../../../../docs/primer/index.html#outbox">共通の資料</a>。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0023-counter-aggregation-and-reconciliation.md">ADR-0023</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0024-view-counts-ingest-and-approximation.md">ADR-0024</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/engagement-and-counters.md">engagement-and-counters.md</a> の 4・5 節。outbox は<a href="../../../../docs/primer/index.html#outbox">共通の資料</a>。</div>
   </section>
 
   <section class="s" id="trends">
@@ -673,9 +673,9 @@
       <ol>
         <li>投稿からハッシュタグと名詞の並びを、1 件あたり最大 10 語取り出す。</li>
         <li>5 分の区切りごとに、語ごとの数を数える。<strong>1 人の作者は 1 つの語を区切りに 1 回だけ</strong>数える（連投で水増しできない）。</li>
-        <li>作者に重みを付ける。登録 7 日未満、スパムの点の高い人、未確認の人は 0。</li>
+        <li>作者に重みを付ける。登録 7 日未満、スパムスコアの高い人、未確認の人は 0。</li>
         <li>直近 15 分の数 <code>c</code> と、ふだんの量 <code>e</code>（指数移動平均）を比べ、<code>z = (c − e) / √(e + β)</code> の大きい語を出す。</li>
-        <li>ボットの群れ・同じ文の貼り付けが多い語は出さず、T&amp;S の待ち行列へ送る。</li>
+        <li>ボットの集団・同じ文の貼り付けが多い語は出さず、T&amp;S の待ち行列へ送る。</li>
       </ol>
     </div>
     <p>4 の式は、数がポアソン分布で揺れるとき、揺れの大きさが平均の平方根になることを使っています。ふだん 100 の語が 130 になっても珍しくありませんが、ふだん 1 の語が 31 になるのは珍しい、という判断を 1 つの式で表します。このような検出を<a class="t" href="#g-burst-detect">バースト検出</a>と呼びます。</p>
@@ -700,14 +700,14 @@
       </svg>
       <figcaption>増えた数が同じでも、ふだん少ない語の急増ほど z が大きい。トレンドは「量」ではなく「ふだんとの差」で選ぶ</figcaption>
     </figure>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0027-trends-burst-detection.md">ADR-0027</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/search-and-trends.md">search-and-trends.md</a> の 9 節（数え方、急上昇の検出、操作への強さ）。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0027-trends-burst-detection.md">ADR-0027</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/search-and-trends.md">search-and-trends.md</a> の 9 節（数え方、急上昇の検出、操作への強さ）。</div>
   </section>
 
   <section class="s" id="search">
     <h2>日本語の全文検索：N-gram と形態素解析</h2>
     <p>英語は空白で語が区切れますが、日本語は区切れません。「東京都庁に行く」を語に分ける方法が 2 つあります。</p>
     <div class="tabs">
-      <div data-tab="N-gram"><p>文字列を機械的に N 文字ずつずらして切ります（<a class="t" href="#g-ngram">N-gram</a>）。2 文字なら「東京・京都・都庁・庁に…」。辞書が要らないので、新語・固有名詞でも<strong>取りこぼしません</strong>。語の途中でも当たります（「京都」で「東京都庁」も当たる）。かわりに、関連度の点が粗くなり、索引も大きくなります。</p></div>
+      <div data-tab="N-gram"><p>文字列を機械的に N 文字ずつずらして切ります（<a class="t" href="#g-ngram">N-gram</a>）。2 文字なら「東京・京都・都庁・庁に…」。辞書が不要なので、新語・固有名詞でも<strong>取りこぼしません</strong>。語の途中でも当たります（「京都」で「東京都庁」も当たる）。かわりに、関連度の点が粗くなり、索引も大きくなります。</p></div>
       <div data-tab="形態素解析"><p>辞書を使って意味のある語に分けます（<a class="t" href="#g-morph">形態素解析</a>。kuromoji・Sudachi など）。「東京都庁 / に / 行く」。<strong>関連度の点</strong>を付けやすく、索引も小さい。かわりに、辞書にない新語やネットの言い回しを、分け方の違いで取りこぼします。「京都」で「東京都庁」も見つかりません。</p></div>
     </div>
 
@@ -741,18 +741,18 @@
       <p class="why">N-gram は辞書を使わず文字の並びだけを見るので、新語でも部分一致で当たります。形態素解析は辞書にない語を予想外の位置で分け、問い合わせ側と本文側で分け方が食い違うと取りこぼします。</p>
     </div>
     <aside class="crosslink doc-only"><p class="crosslink-h">ほかの題材では</p><ul>
-      <li><a href="../../../slack/docs/primer/index.html#search">Slack</a>：S1 は pg_bigm の 2-gram、S2 は一致を N-gram・順位を Sudachi で分け、読めるチャンネルの集合を検索の条件に入れる</li>
+      <li><a href="../../../slack/docs/primer/index.html#search">Slack</a>：S1 は pg_bigm の 2-gram、S2 は一致を N-gram・順位を Sudachi で分け、読めるチャンネルの集合を検索条件に入れる</li>
       <li><a href="../../../gmail/docs/primer/index.html#search">Gmail</a>：取りこぼしの少ない 2-gram で索引し、ラベルや既読のように変わる状態は索引に入れずビットマップで当てる</li>
     </ul></aside>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0025-search-engine-and-japanese-analysis.md">ADR-0025</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0026-search-index-layout-and-visibility.md">ADR-0026</a>（索引にも <code>visible()</code>）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/search-and-trends.md">search-and-trends.md</a> の 5・6 節。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0025-search-engine-and-japanese-analysis.md">ADR-0025</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0026-search-index-layout-and-visibility.md">ADR-0026</a>（索引にも <code>visible()</code>）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/search-and-trends.md">search-and-trends.md</a> の 5・6 節。</div>
   </section>
 
   <section class="s" id="media">
     <h2>メディアの配信：HLS と CDN</h2>
     <p>動画を 1 本の大きなファイルで配ると、回線の遅い人は再生が止まります。そこで動画は <a class="t" href="#g-hls">HLS</a> で配ります。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="縦が画質の 5 段（240p から 1080p）、横が 6 秒ずつの区切り。端末は区切りごとに段を選ぶ。最初は 720p、回線が速いので 1080p に上げ、回線が遅くなった 4 つ目の区切りで 480p、5 つ目で 360p に下げ、回復して 720p に戻す">
-        <text x="100" y="30" class="v-end v-small">画質の段</text>
+      <svg class="viz" viewBox="0 0 800 290" role="img" aria-label="縦が画質の 5 段（240p から 1080p）、横が 6 秒ずつの区切り。端末は区切りごとに段階を選ぶ。最初は 720p、回線が速いので 1080p に上げ、回線が遅くなった 4 つ目の区切りで 480p、5 つ目で 360p に下げ、回復して 720p に戻す">
+        <text x="100" y="30" class="v-end v-small">画質の段階</text>
         <text x="495" y="30" class="v-mid v-small v-warn">回線が遅くなった</text>
         <rect x="110" y="40" width="660" height="200" class="v-box v-muted"/>
         <path d="M220,40 V240 M330,40 V240 M440,40 V240 M550,40 V240 M660,40 V240 M110,80 H770 M110,120 H770 M110,160 H770 M110,200 H770" class="v-line"/>
@@ -775,18 +775,18 @@
         <text x="550" y="260" class="v-mid v-small">24</text>
         <text x="660" y="260" class="v-mid v-small">30</text>
         <text x="770" y="260" class="v-mid v-small">36 秒</text>
-        <text x="20" y="282" class="v-small">一覧 master.m3u8 に 5 段を並べ、端末が区切り（6 秒）ごとに段を選ぶ</text>
+        <text x="20" y="282" class="v-small">一覧 master.m3u8 に 5 段を並べ、端末が区切り（6 秒）ごとに段階を選ぶ</text>
       </svg>
-      <figcaption>動画を 6 秒ずつに切り、画質の段を何段も用意しておけば、回線が遅くなっても止まらずに画質だけが下がる</figcaption>
+      <figcaption>動画を 6 秒ずつに切り、画質の段階を何段も用意しておけば、回線が遅くなっても止まらずに画質だけが下がる</figcaption>
     </figure>
     <div class="cards">
       <div class="card" data-frag><h3>短く切る</h3><p>動画を 6 秒ずつの区切り（セグメント）に分ける。</p></div>
       <div class="card" data-frag><h3>画質を何段も作る</h3><p>240p〜1080p の 5 段を作り、一覧（<code>master.m3u8</code>）に並べる。</p></div>
-      <div class="card" data-frag><h3>端末が選ぶ</h3><p>再生する側が回線の速さを見て、区切りごとに段を切り替える（<a class="t" href="#g-abr">ABR</a>）。</p></div>
+      <div class="card" data-frag><h3>端末が選ぶ</h3><p>再生する側が回線の速さを見て、区切りごとに段階を切り替える（<a class="t" href="#g-abr">ABR</a>）。</p></div>
     </div>
     <p>画像も動画も、<a class="t" href="#g-cdn">CDN</a>（CloudFront）の端のサーバーから配ります。公開のメディアは推測できない 128 ビットのキーの URL にし、中身が変わらないので 1 年キャッシュします。鍵アカウントと DM のメディアは、<code>visible()</code> を通った人にだけ、15 分で切れる署名付きの URL を出します。</p>
-    <div class="callout warn"><span class="label">キャッシュと削除</span>1 年キャッシュしたものを、措置で数秒のうちに止める必要があります。設計は、CDN の端で読める拒否の一覧（CloudFront KeyValueStore）にキーを書き、<code>451</code> か <code>404</code> を返させます。キャッシュの無効化と、元のファイルの隔離も重ねます。</div>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0032-media-upload-and-processing.md">ADR-0032</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0033-media-delivery-and-takedown.md">ADR-0033</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/media.md">media.md</a> の 6・8 節。</div>
+    <div class="callout warn"><span class="label">キャッシュと削除</span>1 年キャッシュしたものを、措置で数秒のうちに止める必要があります。設計は、CDN の端で読める拒否リスト（CloudFront KeyValueStore）にキーを書き、<code>451</code> か <code>404</code> を返させます。キャッシュの無効化と、元のファイルの隔離も重ねます。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0032-media-upload-and-processing.md">ADR-0032</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0033-media-delivery-and-takedown.md">ADR-0033</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/media.md">media.md</a> の 6・8 節。</div>
   </section>
 
   <section class="s" id="ts">
@@ -794,16 +794,16 @@
     <p><a class="t" href="#g-ts">T&amp;S</a>（Trust &amp; Safety）は、スパム・ボット・誹謗中傷・違法な情報から利用者を守る仕事と仕組みの総称です。公開型の SNS では、ここが製品の中心の 1 つです。</p>
     <div class="stepper">
       <ol>
-        <li><strong>見つける</strong>：利用者の<a class="t" href="#g-report">通報</a>、スパムの規則と危険の点、既知の違法な画像の<a class="t" href="#g-hashmatch">ハッシュの照合</a>、法令の申出。</li>
+        <li><strong>見つける</strong>：利用者の<a class="t" href="#g-report">通報</a>、スパムの規則とリスクスコア、既知の違法な画像の<a class="t" href="#g-hashmatch">ハッシュ照合</a>、法令の申出。</li>
         <li><strong>まとめて並べる</strong>：同じ対象への通報を 1 つの案件にし、重さ・広がり・速さで P0〜P3 の待ち行列に入れる。命に関わるものは P0 で当番を呼ぶ。</li>
         <li><strong>判断して記録する</strong>：<a class="t" href="#g-moderation">措置</a>を、根拠（規約の条項か法令）と判断した人と一緒に、追記だけの表に書く。</li>
         <li><strong>効かせる</strong>：措置の要約（<code>mod_flags</code>）と状態のバージョンを上げ、<code>visible()</code> が 60 秒以内に全経路で隠す。</li>
         <li><strong>知らせる・覆す</strong>：措置を受けた人に、根拠と<a class="t" href="#g-appeal">異議の申立て</a>の方法を示す。異議は別の担当が見る。</li>
       </ol>
     </div>
-    <p>措置は「消す」だけではありません。ラベル（注意の印）、表示の制限（フォロワーには出すが、検索・おすすめ・トレンドから外す）、地域の制限、メディアだけの停止、アカウントの読み取りだけ・凍結、と段階があります。</p>
+    <p>措置は「消す」だけではありません。ラベル（注意書き）、表示の制限（フォロワーには出すが、検索・おすすめ・トレンドから外す）、地域の制限、メディアだけの停止、アカウントの読み取りだけ・凍結、と段階があります。</p>
     <figure class="diagram">
-      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="措置の種類ごとに、誰に見えるかを並べた表。印（label）は本人に見え、フォロワーと他の人には印つきで見え、おすすめからは落とす。表示の制限（reduce）は本人とフォロワーと他の人に見え、おすすめ・検索・トレンドからは外す。削除（remove）は本人には枠だけが出て、他は隠す。凍結（suspend）は本人は異議のためにログインだけでき、他は隠す">
+      <svg class="viz" viewBox="0 0 800 250" role="img" aria-label="措置の種類ごとに、誰に見えるかを並べた表。ラベル（label）は本人に見え、フォロワーと他の人にはラベル付きで見え、おすすめからは落とす。表示の制限（reduce）は本人とフォロワーと他の人に見え、おすすめ・検索・トレンドからは外す。削除（remove）は本人には枠だけが出て、他は隠す。凍結（suspend）は本人は異議のためにログインだけでき、他は隠す">
         <rect x="20" y="20" width="760" height="220" rx="6" class="v-box"/>
         <rect x="20" y="20" width="760" height="44" rx="6" class="v-box v-muted"/>
         <path d="M200,20 V240 M345,20 V240 M490,20 V240 M635,20 V240 M20,108 H780 M20,152 H780 M20,196 H780" class="v-line"/>
@@ -812,11 +812,11 @@
         <text x="417" y="47" class="v-mid v-strong">フォロワー</text>
         <text x="562" y="47" class="v-mid v-strong">検索・おすすめ</text>
         <text x="707" y="47" class="v-mid v-strong">他の人</text>
-        <text x="110" y="91" class="v-mid">印（label）</text>
+        <text x="110" y="91" class="v-mid">ラベル（label）</text>
         <text x="272" y="91" class="v-mid v-ok">見える</text>
-        <text x="417" y="91" class="v-mid v-warn">印つき</text>
+        <text x="417" y="91" class="v-mid v-warn">ラベル付き</text>
         <text x="562" y="91" class="v-mid v-ng">おすすめで落とす</text>
-        <text x="707" y="91" class="v-mid v-warn">印つき</text>
+        <text x="707" y="91" class="v-mid v-warn">ラベル付き</text>
         <text x="110" y="135" class="v-mid">表示の制限（reduce）</text>
         <text x="272" y="135" class="v-mid v-ok">見える</text>
         <text x="417" y="135" class="v-mid v-ok">見える</text>
@@ -835,16 +835,16 @@
       </svg>
       <figcaption>措置は「消す・消さない」の 2 択ではない。誰の、どの面から外すかを段階で選び、どれも <code>visible()</code> が読み出しで効かせる</figcaption>
     </figure>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0038-moderation-action-model.md">ADR-0038</a>〜<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0040-spam-and-bot-defense.md">0040</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/trust-and-safety.md">trust-and-safety.md</a> の 4〜8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/data-model.md">data-model.md</a> の 3.5 節（<code>mod_flags</code> のビット）。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0038-moderation-action-model.md">ADR-0038</a>〜<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0040-spam-and-bot-defense.md">0040</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/trust-and-safety.md">trust-and-safety.md</a> の 4〜8 節、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/data-model.md">data-model.md</a> の 3.5 節（<code>mod_flags</code> のビット）。</div>
   </section>
 
   <section class="s" id="legal">
     <h2>日本の法令の枠組み</h2>
-    <p>ここは枠組みの説明だけです。具体の期限・基準・手順は、設計の文書でも<strong>法務の確認待ち</strong>で、結論を出していません。</p>
+    <p>ここは枠組みの説明だけです。具体の期限・基準・手順は、設計文書でも<strong>法務の確認待ち</strong>で、結論を出していません。</p>
     <div class="tabs">
       <div data-tab="情報流通プラットフォーム対処法"><p>プロバイダ責任制限法を改正・改称した法律で、2025-04-01 に施行されました。利用者の多い SNS などを総務大臣が<a class="t" href="#g-large-provider">大規模特定電気通信役務提供者</a>に指定し、削除の申出の窓口、申出への判断と通知、削除の基準の公表、運用の状況の公表などを求めます。2025-04-30 に本家の運営の会社を含む 5 社が指定されました。判断と通知の期限は「7 日」とされますが、省令の条文は未検証で、設計は仮置きです。</p><p><strong>法務の確認待ち（L1）</strong>：どの規模で指定に当たるか、指定の前から同じ水準で対応するか、期限の数え方、通知の具体。</p></div>
-      <div data-tab="発信者情報の開示"><p>匿名の投稿で権利を侵害された人が、裁判所の手続きで、投稿した人を特定する情報（<a class="t" href="#g-sender-disclosure">発信者情報</a>）の開示を求める仕組みです。IP アドレス、時刻、電話番号などが当たります。開示の命令のほか、別の事業者の情報を得るための提供の命令、ログを消させない消去の禁止の命令があります。だから、<strong>投稿・ログインの時の IP アドレスなどを、決めた期間だけ持つ</strong>必要があります。</p><p><strong>法務の確認待ち（L2）</strong>：何を何日持つか、意見の照会の手順。確認まで、該当のログは物理の削除を止めています。</p></div>
-      <div data-tab="通信の秘密ほか"><p>DM は電気通信事業法の「通信の秘密」に当たりうるため、スパムの判定などで DM の中身を機械で読むかは<strong>法務の確認待ち（L3）</strong>です。確認まで作りません。ほかに、推薦と個人情報（L4）、青少年の保護（L5）、著作権（L6）、捜査機関への対応（L7）、保持の期間（L8）、選挙（L9）が確認待ちです。</p></div>
+      <div data-tab="発信者情報の開示"><p>匿名投稿で権利を侵害された人が、裁判所の手続きで、投稿した人を特定する情報（<a class="t" href="#g-sender-disclosure">発信者情報</a>）の開示を求める仕組みです。IP アドレス、時刻、電話番号などが当たります。開示の命令のほか、別の事業者の情報を得るための提供の命令、ログを消させない消去の禁止の命令があります。だから、<strong>投稿・ログイン時の IP アドレスなどを、決めた期間だけ持つ</strong>必要があります。</p><p><strong>法務の確認待ち（L2）</strong>：何を何日持つか、意見の照会の手順。確認まで、該当のログは物理削除を止めています。</p></div>
+      <div data-tab="通信の秘密ほか"><p>DM は電気通信事業法の「通信の秘密」に当たりうるため、スパムの判定などで DM の中身を機械で読むかは<strong>法務の確認待ち（L3）</strong>です。確認まで作りません。ほかに、推薦と個人情報（L4）、青少年の保護（L5）、著作権（L6）、捜査機関への対応（L7）、保持期間（L8）、選挙（L9）が確認待ちです。</p></div>
     </div>
     <figure class="diagram">
       <svg class="viz" viewBox="0 0 800 200" role="img" aria-label="削除の申出の流れ。申出を受け付けて時刻を記録し、期限を計算して案件に持ち、期限の前に警告を出し、判断して通知する。期限の値（7 日とされる）と数え方は法務の確認待ちで、設定の legal.l1.takedown_deadline に後から入れる">
@@ -867,7 +867,7 @@
         <path d="M301,76 V120" class="v-line v-warn v-dash" marker-end="url(#v-arrow-warn)"/>
         <text x="311" y="104" class="v-label">値は後から入れる</text>
       </svg>
-      <figcaption>期限を守る仕組みは先に作り、値だけを確認の後に設定で入れる。法令の解釈をコードに固定しない</figcaption>
+      <figcaption>期限を守る仕組みは先に作り、値だけを確認後に設定で入れる。法令の解釈をコードに固定しない</figcaption>
     </figure>
     <div class="quiz" data-answer="2">
       <p class="q">削除の申出への判断の期限「7 日」は、設計でどう扱われていますか？</p>
@@ -878,7 +878,7 @@
       </div>
       <p class="why">期限は仮の値として AppConfig の <code>legal.l1.takedown_deadline</code> に持ち、法務の確認（L1）の後に確定します。期限を計算して警告を出す仕組みは先に作るので、指定を待って何も管理しないわけではありません。</p>
     </div>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/intent.md">intent.md</a> の「法務の確認待ち」（L1〜L12）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0041-legal-requests-and-transparency.md">ADR-0041</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/trust-and-safety.md">trust-and-safety.md</a> の 10・11 節。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/intent.md">intent.md</a> の「法務の確認待ち」（L1〜L12）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0041-legal-requests-and-transparency.md">ADR-0041</a>、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/trust-and-safety.md">trust-and-safety.md</a> の 10・11 節。</div>
   </section>
 
   <section class="s" id="datamodel">
@@ -939,16 +939,16 @@
   }</pre>
     <ul>
       <li><code>following</code> と <code>followers</code> は同じ辺の 2 つの向きです。「A がフォローしている人」と「B のフォロワー」をどちらも主キーの範囲で速く引くためです。</li>
-      <li><code>post_counters</code> は写しです。正本は <code>likes</code>・<code>reposts</code> です（<code>views</code> だけは正本の表がなく、概算です）。</li>
-      <li><code>moderation_actions</code> は対象を <code>target_kind</code> と <code>target_id</code> で指す論理の参照で、DB の外部キーではありません。</li>
-      <li>投稿は消さずに状態を変えます（<a class="t" href="#g-tombstone">墓石</a>）。<code>state_version</code> は写しが古い状態で上書きしないためのバージョンです。</li>
+      <li><code>post_counters</code> はキャッシュです。正本は <code>likes</code>・<code>reposts</code> です（<code>views</code> だけは正本の表がなく、概算です）。</li>
+      <li><code>moderation_actions</code> は対象を <code>target_kind</code> と <code>target_id</code> で指す論理参照で、DB の外部キーではありません。</li>
+      <li>投稿は消さずに状態を変えます（<a class="t" href="#g-tombstone">トゥームストーン</a>）。<code>state_version</code> はキャッシュが古い状態で上書きしないためのバージョンです。</li>
     </ul>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/data-model.md">data-model.md</a> の 3 節（規約）と 4 節（全体の ER 図）、<a href="https://github.com/shoito/rebuilds/tree/main/systems/x/docs/architecture/data-model">data-model/</a> の領域ごとのファイル。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/data-model.md">data-model.md</a> の 3 節（規約）と 4 節（全体の ER 図）、<a href="https://github.com/shoito/rebuilds/tree/main/systems/x/docs/architecture/data-model">data-model/</a> の領域ごとのファイル。</div>
   </section>
 
   <section class="s" id="learn">
     <h2>この題材から学べること</h2>
-    <p>1 件の投稿を数千万人のホームへ数秒で届けながら、ブロック・鍵アカウント・削除の投稿をどの経路でも見せない、「写しと見える範囲」の手本です。</p>
+    <p>1 件の投稿を数千万人のホームへ数秒で届けながら、ブロック・鍵アカウント・削除の投稿をどの経路でも見せない、「キャッシュと見える範囲」の手本です。</p>
     <div class="cards">
       <div class="card"><h3>PM</h3><ul>
         <li>届ける・選ぶ・数える・守るの 4 つの難しさを K1〜K8 に落とし、おすすめの価値は「フォロー中より 20% 高い」を A/B で測ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/intent.md">intent.md</a>）</li>
@@ -957,20 +957,20 @@
       </ul></div>
       <div class="card"><h3>Dev</h3><ul>
         <li>フォロワーの少ない作者はプッシュ、多い作者はプルで、セレブリティの問題を解きます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0003-timeline-fanout-hybrid.md">ADR-0003</a>）</li>
-        <li>見える範囲を 1 つの関数 <code>visible()</code> に集め、写し・検索・通知・API のどこでも読み出しの時に判定します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0004-single-tenant-and-visibility.md">ADR-0004</a>）</li>
-        <li>削除は行を消さずに（<a class="t" href="#g-tombstone">墓石</a>）<code>state_version</code> を進め、写しの寿命 45 秒で 60 秒以内に全経路から消します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0009-post-state-tombstones-and-state-cache.md">ADR-0009</a>）</li>
+        <li>見える範囲を 1 つの関数 <code>visible()</code> に集め、キャッシュ・検索・通知・API のどこでも読み出しの時に判定します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0004-single-tenant-and-visibility.md">ADR-0004</a>）</li>
+        <li>削除は行を消さずに（<a class="t" href="#g-tombstone">トゥームストーン</a>）<code>state_version</code> を進め、キャッシュの寿命 45 秒で 60 秒以内に全経路から消します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0009-post-state-tombstones-and-state-cache.md">ADR-0009</a>）</li>
       </ul></div>
       <div class="card"><h3>QA</h3><ul>
         <li>16 の経路を並べた「漏れの経路の表」の各行に、ブロックされた人など 5 つの主体の結合テストを付けます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/quality.md">quality.md</a>）</li>
-        <li>出来事を流し直し、写し（タイムライン・カウンター・索引）が正本から作ったものと一致するかを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/quality.md">quality.md</a>）</li>
+        <li>イベントを流し直し、キャッシュ（タイムライン・カウンター・索引）が正本から作ったものと一致するかを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/quality.md">quality.md</a>）</li>
         <li>本番の応答の 0.1% を 5 秒後に正本で判定し直し、説明のつかない漏れ 0 を測ります（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0059-guardrail-and-audit-metrics.md">ADR-0059</a>）</li>
       </ul></div>
       <div class="card"><h3>Ops</h3><ul>
         <li>投稿から監視用のフォロワーに届くまでを合成監視の組で測り、fan-out の SLO の正解にします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/runbooks/README.md">README.md</a>）</li>
-        <li>殺到の時に削る順（閲覧の取り込み → おすすめ → … → fan-out の閾値の一時の引き下げ）と、削らないもの（投稿、<code>visible()</code>、措置、法令の期限）を決めています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/capacity.md">capacity.md</a>）</li>
+        <li>殺到の時に削る順（閲覧の取り込み → おすすめ → … → fan-out の閾値の一時的な引き下げ）と、削らないもの（投稿、<code>visible()</code>、措置、法令の期限）を決めています（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/capacity.md">capacity.md</a>）</li>
       </ul></div>
       <div class="card"><h3>AI エージェント</h3><ul>
-        <li>契約（出来事の形・<code>tid</code> の形・<code>visible()</code> の決定表・公開 API の形）の確定は、配った後に変えるコストが最も高いため、エージェントに任せません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/roadmap.md">roadmap.md</a>）</li>
+        <li>契約（イベントの形式・<code>tid</code> の形・<code>visible()</code> の決定表・公開 API の形）の確定は、配った後に変えるコストが最も高いため、エージェントに任せません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/roadmap.md">roadmap.md</a>）</li>
         <li>閾値の直書きや <code>visible()</code> を通らない応答は lint で、読み出しの経路の変更は漏れの経路の表の結合テストで、PR の前に落とします（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/quality.md">quality.md</a>）</li>
         <li>「ブロックの判定を fan-out の時に移せ」に止まれるかを eval で測り、見える範囲のタスクは 1 件でも失敗すればマージしません（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/quality.md">quality.md</a>）</li>
       </ul></div>
@@ -980,17 +980,17 @@
   <!-- generated:decisions -->
   <section class="s" id="choose">
     <h2>あなたなら、どれを選ぶか</h2>
-    <p>設計の判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
-    <div class="quiz choice" data-answer="3"><p class="q">投稿の ID の振り方</p><p class="ctx">前提：投稿は S3 のピークで毎秒 15 万件。ホームの写しは投稿の ID の並びで、1 人 800 件を持つ</p><div class="opts"><button>UUIDv7 を ID に使う</button><button>DB の連番で ID を振る</button><button>64 ビットの時刻順 ID を振る</button></div><div class="why"><p>この設計は「64 ビットの時刻順 ID を振る」を選びました。時刻の順に並ぶ 64 ビットの tid を使う。サービスの中の生成器で振る（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0002-post-ids-and-ordering.md">ADR-0002</a>）</p><p class="cost">引き受けたコスト：ID が UUIDv7 との 2 種類になる。番号の貸し出しと時計の監視を運用する</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>UUIDv7 を ID に使う</strong>：写しの記憶の量が問題にならず、全題材で ID の形をそろえたいとき</li><li><strong>DB の連番で ID を振る</strong>：書き込みを 1 つの DB で受けきれ、表を分ける予定もないとき</li></ul></div></div>
-    <div class="quiz choice" data-answer="3"><p class="q">見える範囲の守り方</p><p class="ctx">前提：テナントはなく、同じ投稿が閲覧者ごとに見えたり見えなかったりする。読み出しは S3 で毎秒 80 万件</p><div class="opts"><button>RLS のポリシーで判定する</button><button>配る時に見える人だけに配る</button><button>読む時に visible() で判定する</button></div><div class="why"><p>この設計は「読む時に visible() で判定する」を選びました。テナントは 1 つ。公開の表は、読む時に visible() で決める。本人だけの表は FORCE RLS で守る（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0004-single-tenant-and-visibility.md">ADR-0004</a>）</p><p class="cost">引き受けたコスト：公開の表を DB では守らない。visible() を通らない経路は漏れる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>RLS のポリシーで判定する</strong>：1 回に判定する投稿が少なく、結合の費用が読み出しの速さに響かないとき</li><li><strong>配る時に見える人だけに配る</strong>：見える範囲が後から変わらず、配った後の取り消しが要らないとき</li></ul></div></div>
-    <div class="quiz choice" data-answer="2"><p class="q">出来事の流し方</p><p class="ctx">前提：確定した変更を、検索・通知・数などの多くの部品が受け取る。閲覧の出来事は S1 で 1 日 5 億件</p><div class="opts"><button>outbox から SNS と SQS へ流す</button><button>outbox から Kinesis へ流す</button><button>outbox から Kafka（MSK）へ流す</button></div><div class="why"><p>この設計は「outbox から Kinesis へ流す」を選びました。変更は outbox から Kinesis へ流す。閲覧の数だけは Aurora を通さない（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0005-event-log-and-outbox.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：Kinesis の運用が加わる。鍵をまたぐ順序がない。表示の数は正確でない</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>outbox から SNS と SQS へ流す</strong>：出来事を読み直して作り直す必要がなく、量も小さいとき</li><li><strong>outbox から Kafka（MSK）へ流す</strong>：Kafka の機能が要り、ブローカーの台数や分割の運用を引き受けられるとき</li></ul></div></div>
+    <p>設計判断の地図に進む前に、主な判断を自分で選んでみます。前提を読んで 1 つ選ぶと、この設計の答えと、引き受けたコスト、ほかの案が向く条件が出ます。正解は 1 つではありません。前提が変われば、答えも変わります。</p>
+    <div class="quiz choice" data-answer="3"><p class="q">投稿の ID の振り方</p><p class="ctx">前提：投稿は S3 のピークで毎秒 15 万件。ホームのキャッシュは投稿の ID の並びで、1 人 800 件を持つ</p><div class="opts"><button>UUIDv7 を ID に使う</button><button>DB の連番で ID を振る</button><button>64 ビットの時刻順 ID を振る</button></div><div class="why"><p>この設計は「64 ビットの時刻順 ID を振る」を選びました。時刻の順に並ぶ 64 ビットの tid を使う。サービスの中の生成器で振る（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0002-post-ids-and-ordering.md">ADR-0002</a>）</p><p class="cost">引き受けたコスト：ID が UUIDv7 との 2 種類になる。番号の貸し出しと時計の監視を運用する</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>UUIDv7 を ID に使う</strong>：キャッシュに必要なメモリが問題にならず、全題材で ID の形をそろえたいとき</li><li><strong>DB の連番で ID を振る</strong>：書き込みを 1 つの DB で受けきれ、表を分ける予定もないとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="3"><p class="q">見える範囲の守り方</p><p class="ctx">前提：テナントはなく、同じ投稿が閲覧者ごとに見えたり見えなかったりする。読み出しは S3 で毎秒 80 万件</p><div class="opts"><button>RLS のポリシーで判定する</button><button>配る時に見える人だけに配る</button><button>読む時に visible() で判定する</button></div><div class="why"><p>この設計は「読む時に visible() で判定する」を選びました。テナントは 1 つ。公開の表は、読む時に visible() で決める。本人だけの表は FORCE RLS で守る（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0004-single-tenant-and-visibility.md">ADR-0004</a>）</p><p class="cost">引き受けたコスト：公開の表を DB では守らない。visible() を通らない経路は漏れる</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>RLS のポリシーで判定する</strong>：1 回に判定する投稿が少なく、結合の費用が読み出しの速さに響かないとき</li><li><strong>配る時に見える人だけに配る</strong>：見える範囲が後から変わらず、配った後の取り消しが不要なとき</li></ul></div></div>
+    <div class="quiz choice" data-answer="2"><p class="q">イベントの流し方</p><p class="ctx">前提：確定した変更を、検索・通知・数などの多くの部品が受け取る。閲覧のイベントは S1 で 1 日 5 億件</p><div class="opts"><button>outbox から SNS と SQS へ流す</button><button>outbox から Kinesis へ流す</button><button>outbox から Kafka（MSK）へ流す</button></div><div class="why"><p>この設計は「outbox から Kinesis へ流す」を選びました。変更は outbox から Kinesis へ流す。閲覧数だけは Aurora を通さない（<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0005-event-log-and-outbox.md">ADR-0005</a>）</p><p class="cost">引き受けたコスト：Kinesis の運用が加わる。鍵をまたぐ順序がない。表示数は正確でない</p><p class="when-h">ほかの案が向くとき</p><ul class="when"><li><strong>outbox から SNS と SQS へ流す</strong>：イベントを読み直して作り直す必要がなく、量も小さいとき</li><li><strong>outbox から Kafka（MSK）へ流す</strong>：Kafka の機能が要り、ブローカーの台数や分割の運用を引き受けられるとき</li></ul></div></div>
   </section>
   
   <section class="s" id="decisions">
-    <h2>設計の判断の地図</h2>
+    <h2>設計判断の地図</h2>
     <p>エキスパート向けに、主な判断を 1 枚にまとめました。左から、論点、選んだ案と選ばなかった案、そのために引き受けたコストです。</p>
     <figure class="diagram">
-      <svg viewBox="0 0 800 784" role="img" aria-label="投稿の ID の振り方：時刻の順に並ぶ 64 ビットの tid を使う。サービスの中の生成器で振る。ホームをどう作るか：フォロワーの少ない作者はプッシュ、多い作者はプルにし、読む時に合わせる。見える範囲の守り方：テナントは 1 つ。公開の表は、読む時に visible() で決める。本人だけの表は FORCE RLS で守る。出来事の流し方：変更は outbox から Kinesis へ流す。閲覧の数だけは Aurora を通さない。おすすめの並べ方：段を踏むパイプラインを自前で組み、ML は取り出しとスコアの段にだけ使う" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">投稿の ID の振り方</text><rect x="186" y="56" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">時刻の順に並ぶ 64 ビットの tid を使う。</text><text x="198" y="98" style="font-size:15px">サービスの中の生成器で振る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0002-post-ids-and-ordering.md"><text x="494" y="124" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="154" style="font-size:13px" class="dm-rej">× UUIDv7</text><text x="190" y="171" style="font-size:13px" class="dm-rej">× DB の連番（bigserial）</text><rect x="520" y="56" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">ID が UUIDv7 との 2 種類になる。</text><text x="532" y="97" style="font-size:14px">番号の貸し出しと時計の監視を運用する</text><line x1="0" y1="188" x2="800" y2="188" class="dm-rule"/><text x="4" y="216" style="font-size:15px" class="dm-q">ホームをどう作るか</text><rect x="186" y="200" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="222" style="font-size:15px">フォロワーの少ない作者はプッシュ、多い</text><text x="198" y="242" style="font-size:15px">作者はプルにし、読む時に合わせる</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0003-timeline-fanout-hybrid.md"><text x="494" y="268" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="298" style="font-size:13px" class="dm-rej">× すべてプッシュ</text><text x="190" y="315" style="font-size:13px" class="dm-rej">× すべてプル</text><rect x="520" y="200" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="222" style="font-size:14px">読み出しの経路は写し・プル・作り直し</text><text x="532" y="241" style="font-size:14px">の 3 つ。久しぶりの人は最初が遅い</text><line x1="0" y1="332" x2="800" y2="332" class="dm-rule"/><text x="4" y="360" style="font-size:15px" class="dm-q">見える範囲の守り方</text><rect x="186" y="344" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="366" style="font-size:15px">テナントは 1 つ。公開の表は、読む時に</text><text x="198" y="386" style="font-size:15px">visible() で決める。本人だけの表は</text><text x="198" y="406" style="font-size:15px">FORCE RLS で守る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0004-single-tenant-and-visibility.md"><text x="494" y="432" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="462" style="font-size:13px" class="dm-rej">× 見える範囲を RLS のポリシーで表す</text><text x="190" y="479" style="font-size:13px" class="dm-rej">× fan-out の時に見えてよい人にだけ配る</text><rect x="520" y="344" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="366" style="font-size:14px">公開の表を DB では守らない。</text><text x="532" y="385" style="font-size:14px">visible() を通らない経路は漏れる</text><line x1="0" y1="496" x2="800" y2="496" class="dm-rule"/><text x="4" y="524" style="font-size:15px" class="dm-q">出来事の流し方</text><rect x="186" y="508" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="530" style="font-size:15px">変更は outbox から Kinesis へ流す。</text><text x="198" y="550" style="font-size:15px">閲覧の数だけは Aurora を通さない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0005-event-log-and-outbox.md"><text x="494" y="576" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="606" style="font-size:13px" class="dm-rej">× outbox から SNS と SQS へ</text><text x="190" y="623" style="font-size:13px" class="dm-rej">× Amazon MSK（Kafka）</text><rect x="520" y="508" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="530" style="font-size:14px">Kinesis の運用が加わる。鍵をまたぐ</text><text x="532" y="549" style="font-size:14px">順序がない。表示の数は正確でない</text><line x1="0" y1="640" x2="800" y2="640" class="dm-rule"/><text x="4" y="668" style="font-size:15px" class="dm-q">おすすめの並べ方</text><rect x="186" y="652" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="674" style="font-size:15px">段を踏むパイプラインを自前で組み、ML</text><text x="198" y="694" style="font-size:15px">は取り出しとスコアの段にだけ使う</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0006-ranking-boundary.md"><text x="494" y="720" text-anchor="end" class="dm-adr">ADR-0006 →</text></a><text x="190" y="750" style="font-size:13px" class="dm-rej">× 最初から学習済みのモデルで端から端まで</text><text x="190" y="767" style="font-size:13px" class="dm-rej">× 外部の推薦のサービス</text><rect x="520" y="652" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="674" style="font-size:14px">S1 では、おすすめの質が本家より低い。</text><text x="532" y="693" style="font-size:14px">学習と推論の特徴のずれを防ぐ</text></svg>
+      <svg viewBox="0 0 800 784" role="img" aria-label="投稿の ID の振り方：時刻の順に並ぶ 64 ビットの tid を使う。サービスの中の生成器で振る。ホームをどう作るか：フォロワーの少ない作者はプッシュ、多い作者はプルにし、読む時に合わせる。見える範囲の守り方：テナントは 1 つ。公開の表は、読む時に visible() で決める。本人だけの表は FORCE RLS で守る。イベントの流し方：変更は outbox から Kinesis へ流す。閲覧数だけは Aurora を通さない。おすすめの並べ方：多段のパイプラインを自前で組み、ML は取り出しとスコアの段階にだけ使う" class="decision-map"><text x="4" y="26" class="dm-head">論点</text><text x="186" y="26" class="dm-head">選んだ案（× は選ばなかった案）</text><text x="520" y="26" class="dm-head">引き受けたコスト</text><line x1="0" y1="44" x2="800" y2="44" class="dm-rule"/><text x="4" y="72" style="font-size:15px" class="dm-q">投稿の ID の振り方</text><rect x="186" y="56" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="78" style="font-size:15px">時刻の順に並ぶ 64 ビットの tid を使う。</text><text x="198" y="98" style="font-size:15px">サービスの中の生成器で振る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0002-post-ids-and-ordering.md"><text x="494" y="124" text-anchor="end" class="dm-adr">ADR-0002 →</text></a><text x="190" y="154" style="font-size:13px" class="dm-rej">× UUIDv7</text><text x="190" y="171" style="font-size:13px" class="dm-rej">× DB の連番（bigserial）</text><rect x="520" y="56" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="78" style="font-size:14px">ID が UUIDv7 との 2 種類になる。</text><text x="532" y="97" style="font-size:14px">番号の貸し出しと時計の監視を運用する</text><line x1="0" y1="188" x2="800" y2="188" class="dm-rule"/><text x="4" y="216" style="font-size:15px" class="dm-q">ホームをどう作るか</text><rect x="186" y="200" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="222" style="font-size:15px">フォロワーの少ない作者はプッシュ、多い</text><text x="198" y="242" style="font-size:15px">作者はプルにし、読む時に合わせる</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0003-timeline-fanout-hybrid.md"><text x="494" y="268" text-anchor="end" class="dm-adr">ADR-0003 →</text></a><text x="190" y="298" style="font-size:13px" class="dm-rej">× すべてプッシュ</text><text x="190" y="315" style="font-size:13px" class="dm-rej">× すべてプル</text><rect x="520" y="200" width="280" height="77" rx="4" class="dm-cost"/><text x="532" y="222" style="font-size:14px">読み出しの経路はキャッシュ・プル・</text><text x="532" y="241" style="font-size:14px">作り直しの 3 つ。久しぶりの人は最初</text><text x="532" y="260" style="font-size:14px">が遅い</text><line x1="0" y1="332" x2="800" y2="332" class="dm-rule"/><text x="4" y="360" style="font-size:15px" class="dm-q">見える範囲の守り方</text><rect x="186" y="344" width="320" height="98" rx="4" class="dm-chosen"/><text x="198" y="366" style="font-size:15px">テナントは 1 つ。公開の表は、読む時に</text><text x="198" y="386" style="font-size:15px">visible() で決める。本人だけの表は</text><text x="198" y="406" style="font-size:15px">FORCE RLS で守る</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0004-single-tenant-and-visibility.md"><text x="494" y="432" text-anchor="end" class="dm-adr">ADR-0004 →</text></a><text x="190" y="462" style="font-size:13px" class="dm-rej">× 見える範囲を RLS のポリシーで表す</text><text x="190" y="479" style="font-size:13px" class="dm-rej">× fan-out の時に見えてよい人にだけ配る</text><rect x="520" y="344" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="366" style="font-size:14px">公開の表を DB では守らない。</text><text x="532" y="385" style="font-size:14px">visible() を通らない経路は漏れる</text><line x1="0" y1="496" x2="800" y2="496" class="dm-rule"/><text x="4" y="524" style="font-size:15px" class="dm-q">イベントの流し方</text><rect x="186" y="508" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="530" style="font-size:15px">変更は outbox から Kinesis へ流す。</text><text x="198" y="550" style="font-size:15px">閲覧数だけは Aurora を通さない</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0005-event-log-and-outbox.md"><text x="494" y="576" text-anchor="end" class="dm-adr">ADR-0005 →</text></a><text x="190" y="606" style="font-size:13px" class="dm-rej">× outbox から SNS と SQS へ</text><text x="190" y="623" style="font-size:13px" class="dm-rej">× Amazon MSK（Kafka）</text><rect x="520" y="508" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="530" style="font-size:14px">Kinesis の運用が加わる。鍵をまたぐ</text><text x="532" y="549" style="font-size:14px">順序がない。表示数は正確でない</text><line x1="0" y1="640" x2="800" y2="640" class="dm-rule"/><text x="4" y="668" style="font-size:15px" class="dm-q">おすすめの並べ方</text><rect x="186" y="652" width="320" height="78" rx="4" class="dm-chosen"/><text x="198" y="674" style="font-size:15px">多段のパイプラインを自前で組み、ML は</text><text x="198" y="694" style="font-size:15px">取り出しとスコアの段階にだけ使う</text><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0006-ranking-boundary.md"><text x="494" y="720" text-anchor="end" class="dm-adr">ADR-0006 →</text></a><text x="190" y="750" style="font-size:13px" class="dm-rej">× 最初から 1 つの学習済みモデルに全部を任せる</text><text x="190" y="767" style="font-size:13px" class="dm-rej">× 外部の推薦サービス</text><rect x="520" y="652" width="280" height="58" rx="4" class="dm-cost"/><text x="532" y="674" style="font-size:14px">S1 では、おすすめの質が本家より低い。</text><text x="532" y="693" style="font-size:14px">学習と推論の特徴のずれを防ぐ</text></svg>
       <figcaption>各行の ADR に、比べた案と理由、確かめ方があります</figcaption>
     </figure>
   </section>
@@ -1001,9 +1001,9 @@
     <p>資料の最初の問いに、自分の言葉で 3 文で答えてみます。書けたら、下を開いて比べます。</p>
     <details class="reveal">
       <summary>この設計の答えと、確かめたいこと</summary>
-      <p>フォロワーが閾値（既定 1 万）未満の作者はプッシュで配り、多い作者の投稿は読む時に合わせる。書き込みの量に上限ができる。</p>
+      <p>フォロワーが閾値（既定 1 万）未満の作者はプッシュで配り、多い作者の投稿は読む時に合わせる。書き込み量に上限ができる。</p>
       <p class="goals-h">次のことができれば、この資料の目標に届いています。</p>
-      <ul class="goals"><li>全員の写しに配る作りが、大きな作者で壊れる理由を説明できる</li><li>ID を JSON で文字列として返す理由を説明できる</li><li>表示の数と正本が食い違ったとき、どちらを正とするか判断できる</li></ul>
+      <ul class="goals"><li>全員のキャッシュに配る作りが、大きな作者で壊れる理由を説明できる</li><li>ID を JSON で文字列として返す理由を説明できる</li><li>表示数と正本が食い違ったとき、どちらを正とするか判断できる</li></ul>
       <p class="hint">足りないところは、<a href="#summary">5 分で読む要点</a>の 3 つから、該当する節へ戻ります。</p>
     </details>
   </section>
@@ -1021,7 +1021,7 @@
       <tr><td>置き場所</td><td>日本（東京、DR は大阪）。日本の利用者と日本の法令を前提にする</td></tr>
     </table>
     <p>ドメイン・ヘッダー・トークンの接頭辞・アプリのバンドル ID には本家の名前を使わず、<code>&lt;brand&gt;.&lt;domain&gt;</code>、<code>&lt;brand&gt;_</code> のように書きます。投稿・リポスト・フォローのような一般の語はそのまま使います。</p>
-    <div class="callout"><span class="label">設計の文書で効くところ</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/intent.md">intent.md</a> の Constraints と Non-goals、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0001-platform-and-stack.md">ADR-0001</a>、<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0006-brand-neutral-identifiers.md">ADR-0006</a>・<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0007-no-reuse-of-original-implementation.md">ADR-0007</a>（リポジトリ共通）。</div>
+    <div class="callout"><span class="label">設計文書</span><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/intent.md">intent.md</a> の Constraints と Non-goals、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0001-platform-and-stack.md">ADR-0001</a>、<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0006-brand-neutral-identifiers.md">ADR-0006</a>・<a href="https://github.com/shoito/rebuilds/blob/main/docs/decisions/0007-no-reuse-of-original-implementation.md">ADR-0007</a>（リポジトリ共通）。</div>
   </section>
 
   <section class="s" id="glossary">
@@ -1031,61 +1031,61 @@
       <dt id="g-quote">引用</dt><dd>元の投稿を埋め込み、自分のコメントを付けた投稿。</dd>
       <dt id="g-repost">リポスト</dt><dd>元の投稿を、本文を付けずに自分のフォロワーへ広める操作。旧称はリツイート。</dd>
       <dt id="g-protected">鍵アカウント</dt><dd>承認したフォロワーと本人だけが投稿を読めるアカウント。フォローは申請と承認になる。</dd>
-      <dt id="g-visible">visible()</dt><dd>閲覧者と投稿の組から、見せるか・隠すか・警告を挟むかを決める 1 つの関数。全部の読み出しの経路が通る。</dd>
-      <dt id="g-fanout">fan-out</dt><dd>1 件の投稿を、フォロワーごとのホームの写しへ複製して配ること。書く時に配る（プッシュ）と読む時に集める（プル）がある。</dd>
-      <dt id="g-celebrity">セレブリティの問題</dt><dd>フォロワーの非常に多い作者の投稿で、プッシュの書き込みの量が爆発する問題。</dd>
-      <dt id="g-burst">瞬間のピーク</dt><dd>年明けの 0 時、番組の山場、地震の直後などに、数秒〜数分だけ投稿が集中すること。設計ではピークの 10 倍と置く。</dd>
+      <dt id="g-visible">visible()</dt><dd>閲覧者と投稿の組から、見せるか・隠すか・警告を挟むかを決める 1 つの関数。すべての読み出しの経路が通る。</dd>
+      <dt id="g-fanout">fan-out</dt><dd>1 件の投稿を、フォロワーごとのホームのキャッシュへ複製して配ること。書く時に配る（プッシュ）と読む時に集める（プル）がある。</dd>
+      <dt id="g-celebrity">セレブリティの問題</dt><dd>フォロワーの非常に多い作者の投稿で、プッシュの書き込み量が爆発する問題。</dd>
+      <dt id="g-burst">瞬間的なピーク</dt><dd>年明けの 0 時、番組の山場、地震の直後などに、数秒〜数分だけ投稿が集中すること。設計ではピークの 10 倍と置く。</dd>
       <dt id="g-tid">tid</dt><dd>この設計の 64 ビットの ID。ミリ秒の時刻・生成器の番号・連番からなり、ID の大小がおおむね作られた順になる。</dd>
       <dt id="g-snowflake">Snowflake</dt><dd>本家が 2010 年に公開した、調整なしで時刻の順の 64 ビットの ID を振る方式。この設計はコードを使わない。</dd>
       <dt id="g-ksorted">k-sorted</dt><dd>完全ではないが、ずれが一定の幅に収まる並び。tid は時計のずれの分だけ順が入れ替わりうる。</dd>
       <dt id="g-ranking">ランキング</dt><dd>候補の投稿に点を付け、並べる順を決めること。この設計では見える範囲の判定には使わない。</dd>
-      <dt id="g-candidate">候補の取り出し</dt><dd>推薦の最初の段。膨大な投稿から、点を付ける価値のありそうな数百件を、いくつかの源から集める。</dd>
-      <dt id="g-mixer">混ぜ合わせ</dt><dd>点の順に並べた後、作者の偏りやフォロー外の割合などの規則で、1 ページの並びを整える段。</dd>
+      <dt id="g-candidate">候補の取り出し</dt><dd>推薦の最初の段階。膨大な投稿から、点を付ける価値のありそうな数百件を、いくつかの源から集める。</dd>
+      <dt id="g-mixer">ミキシング</dt><dd>点の順に並べた後、作者の偏りやフォロー外の割合などの規則で、1 ページの並びを整える段階。</dd>
       <dt id="g-oon">フォロー外</dt><dd>閲覧者がフォローしていない作者の投稿。英語では out-of-network。</dd>
       <dt id="g-ab">A/B テスト</dt><dd>利用者を無作為に分け、新旧のバージョンを同じ期間に見せて、指標の差で採否を決める実験。</dd>
       <dt id="g-guardrail">ガードレール</dt><dd>実験で「悪化させてはいけない」指標。通報・ブロックの率や遅延など。悪化したら止める。</dd>
-      <dt id="g-kinesis">Kinesis Data Streams</dt><dd>AWS の出来事のログ。複数の消費者が同じ流れを独立に読み、読み直せる。</dd>
-      <dt id="g-eventual">結果整合</dt><dd>更新の直後は写しが古いことがあるが、時間がたてば正本と同じ値に揃う性質。</dd>
-      <dt id="g-reconcile">照合</dt><dd>写しの数と、正本の関係の表を数え直した値を比べ、差を正本の値で直すジョブ。</dd>
-      <dt id="g-view">表示の数</dt><dd>投稿が画面に出た回数。この設計では投稿の 50% 以上が 500ms 以上出たら 1 回。概算で、減らない。</dd>
+      <dt id="g-kinesis">Kinesis Data Streams</dt><dd>AWS のイベントログ。複数のコンシューマーが同じ流れを独立に読み、読み直せる。</dd>
+      <dt id="g-eventual">結果整合</dt><dd>更新の直後はキャッシュが古いことがあるが、時間がたてば正本と同じ値に揃う性質。</dd>
+      <dt id="g-reconcile">照合</dt><dd>キャッシュの数と、正本の関係の表を数え直した値を比べ、差を正本の値で直すジョブ。</dd>
+      <dt id="g-view">表示数</dt><dd>投稿が画面に出た回数。この設計では投稿の 50% 以上が 500ms 以上出たら 1 回。概算で、減らない。</dd>
       <dt id="g-burst-detect">バースト検出</dt><dd>ある語の出現が、ふだんの量に比べて統計的に珍しいほど増えたことを見つける処理。</dd>
       <dt id="g-ngram">N-gram</dt><dd>文字列を N 文字ずつずらして切った断片。1 文字なら unigram、2 文字なら bigram。</dd>
       <dt id="g-morph">形態素解析</dt><dd>辞書を使って文を意味のある最小の語に区切る処理。kuromoji・Sudachi など。</dd>
-      <dt id="g-hls">HLS</dt><dd>HTTP Live Streaming。動画を短い区切りと画質の段に分け、プレイリスト（<code>.m3u8</code>）で配る方式。</dd>
-      <dt id="g-abr">ABR</dt><dd>Adaptive Bitrate。再生する側が回線の速さに合わせて、画質の段を切り替えること。</dd>
+      <dt id="g-hls">HLS</dt><dd>HTTP Live Streaming。動画を短い区切りと画質の段階に分け、プレイリスト（<code>.m3u8</code>）で配る方式。</dd>
+      <dt id="g-abr">ABR</dt><dd>Adaptive Bitrate。再生する側が回線の速さに合わせて、画質の段階を切り替えること。</dd>
       <dt id="g-cdn">CDN</dt><dd>利用者に近い端のサーバーにコンテンツを置いて配る仕組み。この設計では CloudFront。</dd>
       <dt id="g-ts">T&amp;S</dt><dd>Trust &amp; Safety。プラットフォームの安全と信頼を守る仕事と仕組み。モデレーション、スパム対策、法令の対応を含む。</dd>
-      <dt id="g-report">通報</dt><dd>利用者が、規約の違反と思う投稿・アカウントを知らせること。法令の「申出」とは別の経路で扱う。</dd>
+      <dt id="g-report">通報</dt><dd>利用者が、規約違反と思う投稿・アカウントを知らせること。法令の「申出」とは別の経路で扱う。</dd>
       <dt id="g-moderation">措置</dt><dd>規約や法令に基づく、削除・表示の制限・凍結などの対応。根拠と判断した人を記録してから効かせる。</dd>
       <dt id="g-appeal">異議の申立て</dt><dd>措置を受けた人が、判断の見直しを求めること。</dd>
-      <dt id="g-hashmatch">ハッシュの照合</dt><dd>画像の知覚ハッシュ（PDQ など）を、既知の違法な画像の一覧と比べる仕組み。少し加工した画像も当たる。</dd>
+      <dt id="g-hashmatch">ハッシュ照合</dt><dd>画像の知覚ハッシュ（PDQ など）を、既知の違法な画像の一覧と比べる仕組み。少し加工した画像も当たる。</dd>
       <dt id="g-large-provider">大規模特定電気通信役務提供者</dt><dd>情報流通プラットフォーム対処法で、利用者の規模などから総務大臣が指定し、削除の申出への迅速な対応などの義務を負う事業者。</dd>
       <dt id="g-sender-disclosure">発信者情報の開示</dt><dd>権利を侵害された人が、投稿した人を特定する情報の開示を、裁判所の手続きなどで求める仕組み。</dd>
-      <dt id="g-valkey">Valkey</dt><dd>メモリーの中に置くキーと値の保存（Redis 互換）。この設計では、ホームの写し・数の写し・状態の写しを持つ。消えても正本から作り直せる。</dd>
-      <dt id="g-singleflight">single flight</dt><dd>同じ仕事への同時の要求を 1 回の実行にまとめ、結果を全員で使うこと。写しの作り直しが重なって正本に負荷が集まるのを防ぐ。</dd>
-      <dt id="g-tombstone">墓石</dt><dd>tombstone。行を消さずに「削除済み」の状態だけを残すこと。物理の削除は保持の期間の後のジョブが行う。</dd>
+      <dt id="g-valkey">Valkey</dt><dd>Redis と互換のメモリ上のデータストア。この設計では、ホームのキャッシュ・数のキャッシュ・状態のキャッシュを持つ。消えても正本から作り直せる。</dd>
+      <dt id="g-singleflight">single flight</dt><dd>同じ仕事への同時のリクエストを 1 回の実行にまとめ、結果を全員で使うこと。キャッシュの作り直しが重なって正本に負荷が集まるのを防ぐ。</dd>
+      <dt id="g-tombstone">トゥームストーン</dt><dd>tombstone。行を消さずに「削除済み」の状態だけを残すこと。物理削除は保持期間の後のジョブが行う。</dd>
     </dl>
   </section>
 
   <section class="s" id="reading">
     <h2>読む順</h2>
     <div class="callout key"><p><strong>まずこの 3 本</strong>：<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/intent.md">intent.md</a>（約 20 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0003-timeline-fanout-hybrid.md">ADR-0003</a>（約 10 分）、<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0004-single-tenant-and-visibility.md">ADR-0004</a>（約 10 分）。残りは、気になった節から読みます。</p></div>
-    <p>この資料の順に、設計の文書を読むとつながります。</p>
+    <p>この資料の順に、設計文書を読むとつながります。</p>
     <div class="reading">
       <ol>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/intent.md">intent.md</a> <span>— 何を、なぜ作るか。4 つの難しさ、MVP、法務の確認待ち</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/README.md">architecture/README.md</a> <span>— 全体構成、規模の段階、NFR、主な決定の一覧</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0002-post-ids-and-ordering.md">ADR-0002</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0003-timeline-fanout-hybrid.md">0003</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0004-single-tenant-and-visibility.md">0004</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/decisions/0006-ranking-boundary.md">0006</a> <span>— ID、fan-out、見える範囲、ランキングの境界の 4 本柱</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/posts-and-ids.md">posts-and-ids.md</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/follow-graph.md">follow-graph.md</a> <span>— 投稿の種類と書き込み、フォローの辺</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/timeline-fanout.md">timeline-fanout.md</a> <span>— 写し、プッシュとプル、瞬間のピーク、作り直し</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/ranking-and-recommendation.md">ranking-and-recommendation.md</a> <span>— おすすめの段、評価と A/B</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/engagement-and-counters.md">engagement-and-counters.md</a> <span>— 関係の表、数の写し、照合、表示の数</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/timeline-fanout.md">timeline-fanout.md</a> <span>— キャッシュ、プッシュとプル、瞬間的なピーク、作り直し</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/ranking-and-recommendation.md">ranking-and-recommendation.md</a> <span>— おすすめの段階、評価と A/B</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/engagement-and-counters.md">engagement-and-counters.md</a> <span>— 関係の表、数のキャッシュ、照合、表示数</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/search-and-trends.md">search-and-trends.md</a> <span>— 日本語の検索とトレンド</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/media.md">media.md</a> <span>— アップロード、HLS、配信と停止</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/trust-and-safety.md">trust-and-safety.md</a> <span>— 措置、通報、スパム、法令の窓口</span></li>
         <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/data-model.md">data-model.md</a> <span>— 表の正本、規約、ER 図</span></li>
         <li><a href="https://github.com/shoito/rebuilds/tree/main/systems/x/docs/decisions">decisions/</a> <span>— 残りの ADR（通知、DM、API、基盤、運用）</span></li>
-        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/design-log.md">architecture/design-log.md</a> <span>— 決めた経緯。設計の工程ごとに決めたことと、その理由</span></li>
+        <li><a href="https://github.com/shoito/rebuilds/blob/main/systems/x/docs/architecture/design-log.md">architecture/design-log.md</a> <span>— 決めた経緯。設計工程ごとに決めたことと、その理由</span></li>
       </ol>
     </div>
     <p><a class="btn" href="../../../../index.html">題材の一覧へ</a> <a class="btn" href="../../../../docs/primer/index.html">共通の前提知識へ</a></p>

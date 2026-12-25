@@ -167,8 +167,8 @@ erDiagram
     }
 ```
 
-- `accounts` と `members` は 1 対 1（1 つのアカウントは 1 つのテナントに属する。[ADR-0041](../../decisions/0041-accounts-auth-and-device-credentials.md)）。`auth` スキーマとテナントの表の間は論理の参照で、DB の外部キーを張らない（S2 で別のクラスタになる）。
-- `members.root_ns_id` → `namespaces` は同じテナントの中の外部キー。
+- `accounts` と `members` は 1 対 1（1 つのアカウントは 1 つのテナントに属する。[ADR-0041](../../decisions/0041-accounts-auth-and-device-credentials.md)）。`auth` スキーマとテナントの表の間は論理参照で、DB の外部キーを張らない（S2 で別のクラスタになる）。
+- `members.root_ns_id` → `namespaces` は同じテナント内の外部キー。
 
 ## 2. 表
 
@@ -180,12 +180,12 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `kind` | `text` | NOT NULL | — | `personal`・`team` |
-| `name` | `text` | NULL | — | チームの名前（個人は NULL） |
-| `plan` | `text` | NOT NULL | `'free'` | `tenant_plans.plan` の写し（ログイン時の判定に使う） |
+| `name` | `text` | NULL | — | チーム名（個人は NULL） |
+| `plan` | `text` | NOT NULL | `'free'` | `tenant_plans.plan` のコピー（ログイン時の判定に使う） |
 | `status` | `text` | NOT NULL | `'active'` | `active`・`suspended`・`purging`。`purging` になるまでは、`deletion_requested_at` があれば `suspended`、なければ `active`（トリガーが求める） |
 | `deletion_requested_at` | `timestamptz` | NULL | — | 削除の依頼。猶予（個人 7 日、チーム 30 日）の起点。取り消したら NULL |
 | `deletion_requested_by` | `uuid` | NULL | — | 依頼した `account_id` |
-| `deletion_reminded_at` | `timestamptz` | NULL | — | 消す 1 日前の知らせを、メールの事業者へ渡せた時刻。取り消した時と、大阪へ切り替えた時は NULL に戻す |
+| `deletion_reminded_at` | `timestamptz` | NULL | — | 消す 1 日前の通知を、メールの事業者へ渡せた時刻。取り消した時と、大阪へ切り替えた時は NULL に戻す |
 | `data_region` | `text` | NOT NULL | `'jp'` | S1 は `jp` だけ |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
@@ -193,12 +193,12 @@ erDiagram
 - 索引：`(status, deletion_requested_at) WHERE status IN ('suspended','purging')` — 猶予の過ぎたテナントを `tenant-purge` が拾う。`purging` に進めるのは、関数 `begin_tenant_purge(tenant_id)` だけにする。依頼した人の `accounts` の行を `FOR SHARE` で取ってから、猶予が過ぎていて、`login_locked_at` が NULL で、`deletion_reminded_at` から 24 時間たった時だけ進める。`ops.writes_enabled` が偽の間は動かない。
 - CHECK：`kind IN ('personal','team')`、`status IN (…)`、`kind = 'team' OR name IS NULL`。
 - RLS：なし。`auth`・`access`・`purge` のロール。
-- 保持：消去の後も行を残す（`purged_at` は `maint.tenant_purge_jobs`）。名前は消去で NULL にする。
+- 保持：消去後も行を残す（`purged_at` は `maint.tenant_purge_jobs`）。名前は消去で NULL にする。
 - S1 の量：約 40.2 万行（個人 40 万、チーム 2,000）。
 
 ### 2.2 `auth.accounts`
 
-ログインの主体。Better Auth の `user` のモデルをこの名前に対応づける。定義元：[accounts-and-teams.md](../accounts-and-teams.md) の 4・5 節。
+ログインの主体。Better Auth の `user` のモデルをこの名前に対応付ける。定義元：[accounts-and-teams.md](../accounts-and-teams.md) の 4・5 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -209,7 +209,7 @@ erDiagram
 | `display_name` | `text` | NOT NULL | — | |
 | `locale` | `text` | NOT NULL | `'ja'` | `ja`・`en` |
 | `status` | `text` | NOT NULL | `'active'` | `active`・`suspended`・`deleted`。`deleted` になるまでは、`login_locked_at` か `deletion_requested_at` があれば `suspended`、どちらもなければ `active`（トリガーが求める） |
-| `login_locked_at` | `timestamptz` | NULL | — | 乗っ取りの疑いで、運用の人か、本人が知らせの「自分ではない」で、ログインを止めた時刻。本人との見直しが済んだ時だけ NULL に戻す（[security.md](../security.md) の 3.3 節） |
+| `login_locked_at` | `timestamptz` | NULL | — | 乗っ取りの疑いで、運用の人か、本人が通知の「自分ではない」で、ログインを止めた時刻。本人との見直しが済んだ時だけ NULL に戻す（[security.md](../security.md) の 3.3 節） |
 | `access_version` | `bigint` | NOT NULL | `1` | 読める名前空間の集合が変わるたびに上げる（[namespaces-and-sharing.md](../namespaces-and-sharing.md) の 5.2 節） |
 | `auth_epoch` | `bigint` | NOT NULL | `1` | 全セッションの取り消しで上げる |
 | `recent_auth_at` | `timestamptz` | NULL | — | 最後に認証し直した時刻（`recent_auth` の 10 分） |
@@ -218,7 +218,7 @@ erDiagram
 
 - キー：PK `account_id`。UK `primary_email`。
 - 索引：`(tenant_id)` — テナントのアカウントの一覧、消去。
-- CHECK：`status IN (…)`、`access_version >= 1`。トリガーで `access_version`・`auth_epoch` を下げる更新を拒む。
+- CHECK：`status IN (…)`、`access_version >= 1`。トリガーで `access_version`・`auth_epoch` を下げる更新を拒否する。
 - RLS：なし（`auth` スキーマ）。`access_version` の読み出しは `access_version_of(account_id)` の関数で他のロールに出す。
 - 保持：削除の依頼から 7 日の猶予の後、`tenant-purge` で行を消す（L6）。
 - S1 の量：50 万行。
@@ -241,7 +241,7 @@ erDiagram
 
 ### 2.4 `auth.external_identities`・`auth.verifications`・`auth.passkeys`
 
-Better Auth の外部のアカウント（`account` のモデル）、検証の値、パスキーの表。名前は本システムの表の名前（`accounts` とぶつかるため、Better Auth の `account` を `external_identities` に対応づける）。
+Better Auth の外部のアカウント（`account` のモデル）、検証の値、パスキーの表。名前は本システムの表名（`accounts` とぶつかるため、Better Auth の `account` を `external_identities` に対応付ける）。
 
 | 表 | 主な列 | キー・索引 | 保持 | S1 の量 |
 | --- | --- | --- | --- | --- |
@@ -250,18 +250,18 @@ Better Auth の外部のアカウント（`account` のモデル）、検証の�
 | `passkeys` | `id uuid`、`account_id uuid`、`credential_id text`、`public_key bytea`、`counter bigint`、`transports text[]`、`name text`、`created_at`、`last_used_at` | PK `id`。UK `credential_id`。索引 `(account_id)` | 削除まで | 約 30 万 |
 
 - `external_identities` の SSO の行は、IdP の主体の ID とチームの組で結ぶ。メールアドレスの一致だけで結ばない（[ADR-0042](../../decisions/0042-teams-sso-scim-and-plans.md)）。
-- CHECK：`passkeys` は 1 アカウント 10 まで（挿入のトリガー）。Better Auth の列の名前は部品の設定で対応づける（**未検証**。E12 の `personal-accounts-and-plans`）。
+- CHECK：`passkeys` は 1 アカウント 10 まで（挿入のトリガー）。Better Auth の列名は部品の設定で対応付ける（**未検証**。E12 の `personal-accounts-and-plans`）。
 
 ### 2.5 `members`
 
-テナントの中の人。定義元：[accounts-and-teams.md](../accounts-and-teams.md) の 4・12 節。
+テナント内の人。定義元：[accounts-and-teams.md](../accounts-and-teams.md) の 4・12 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `member_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `account_id` | `uuid` | NOT NULL | — | |
-| `display_name` | `text` | NOT NULL | — | 管理者が決めた表示の名前（本人のフォルダーのマウントの名前に使う） |
+| `display_name` | `text` | NOT NULL | — | 管理者が決めた表示名（本人のフォルダーのマウントの名前に使う） |
 | `status` | `text` | NOT NULL | `'active'` | `invited`・`active`・`suspended`・`removed`。`active` と `suspended` は、下の 2 つの時刻からトリガーが求める |
 | `suspended_by_admin_at` | `timestamptz` | NULL | — | 管理者が止めた時刻。管理者だけが書く。IdP の印がない人を退出させた時も付ける。`removed` の間も残し、後から送った招待が受けられた時に消す |
 | `suspended_by_idp_at` | `timestamptz` | NULL | — | IdP が SCIM で止めた時刻。SCIM の受け口が付けて消す。SCIM をやめた後は、管理者が外せる |
@@ -272,10 +272,10 @@ Better Auth の外部のアカウント（`account` のモデル）、検証の�
 | `removed_at` | `timestamptz` | NULL | — | 退出させた時刻。これより前に送った招待では戻れない |
 
 - キー：PK `(tenant_id, member_id)`。UK `(account_id)`、`(tenant_id, scim_external_id) WHERE scim_external_id IS NOT NULL`（SCIM の冪等）。FK `(tenant_id, root_ns_id)` → `namespaces`、`(tenant_id, successor_member_id)` → `members`。
-- 索引：`(tenant_id, status)` — 席の数え、メンバーの一覧。`(tenant_id, removed_at) WHERE status = 'removed' AND successor_member_id IS NULL` — 30 日の引き継ぎの待ち。
+- 索引：`(tenant_id, status)` — 席のカウント、メンバーの一覧。`(tenant_id, removed_at) WHERE status = 'removed' AND successor_member_id IS NULL` — 30 日の引き継ぎの待ち。
 - CHECK：`status IN (…)`、`status <> 'removed' OR removed_at IS NOT NULL`。
 - RLS：テナント。
-- 保持：テナントと同じ。退出の後も行を残す（監査ログの主体の表示のため）。
+- 保持：テナントと同じ。退出後も行を残す（監査ログの主体の表示のため）。
 - S1 の量：50 万行（個人 40 万、チーム 10 万）。
 
 ### 2.6 `groups`・`group_members`
@@ -292,7 +292,7 @@ Better Auth の外部のアカウント（`account` のモデル）、検証の�
 
 ### 2.7 `team_domains`
 
-チームが確かめたドメイン（[accounts-and-teams.md](../accounts-and-teams.md) の 10.1 節）。
+チームが確認したドメイン（[accounts-and-teams.md](../accounts-and-teams.md) の 10.1 節）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -304,7 +304,7 @@ Better Auth の外部のアカウント（`account` のモデル）、検証の�
 | `missing_since` | `timestamptz` | NULL | — | TXT が見つからなくなった時刻（7 日で `lapsed`） |
 
 - キー：PK `(tenant_id, domain)`。UK `(domain) WHERE state = 'verified'` — 1 つのドメインは 1 つのチームだけ（テナントをまたぐ一意。索引は RLS に関係なく効く）。
-- 索引：`(last_checked_at) WHERE state <> 'pending'` — 毎日の確かめ直し。
+- 索引：`(last_checked_at) WHERE state <> 'pending'` — 毎日の再確認。
 - 関数：`auth_resolve_domain(domain)`（`SECURITY DEFINER`）が `verified` の行から `tenant_id` と `team_sso_configs.required` だけを返す（D-20）。
 - RLS：テナント。S1 の量：約 3,000 行。
 
@@ -317,9 +317,9 @@ Better Auth の外部のアカウント（`account` のモデル）、検証の�
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `protocol` | `text` | NOT NULL | — | `saml`・`oidc` |
 | `idp_entity_id`・`idp_sso_url` | `text` | NULL | — | SAML |
-| `idp_certificates` | `jsonb` | NULL | — | 公開の証明書と期限（30 日前に知らせる） |
+| `idp_certificates` | `jsonb` | NULL | — | 公開の証明書と期限（30 日前に通知する） |
 | `oidc_issuer`・`oidc_client_id` | `text` | NULL | — | OIDC |
-| `oidc_client_secret_ref` | `text` | NULL | — | Secrets Manager の名前（秘密は DB に置かない） |
+| `oidc_client_secret_ref` | `text` | NULL | — | Secrets Manager の名前（シークレットは DB に置かない） |
 | `required` | `boolean` | NOT NULL | `false` | SSO の必須化 |
 | `jit_enabled` | `boolean` | NOT NULL | `false` | |
 | `metadata_fetched_at` | `timestamptz` | NULL | — | 24 時間ごとに取り直す |
@@ -352,7 +352,7 @@ Better Auth の外部のアカウント（`account` のモデル）、検証の�
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `invitation_id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `email_normalized` | `text` | NOT NULL | — | 送り先 |
+| `email_normalized` | `text` | NOT NULL | — | 送信先 |
 | `token_hash` | `bytea` | NOT NULL | — | `<brand>_inv_…` の SHA-256 |
 | `invited_by` | `uuid` | NOT NULL | — | `member_id` |
 | `state` | `text` | NOT NULL | `'pending'` | `pending`・`accepted`・`revoked`・`expired` |
@@ -375,7 +375,7 @@ Better Auth の外部のアカウント（`account` のモデル）、検証の�
 | `granted_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, member_id, role)`。FK → `members`。
-- CHECK：`role IN (…)`。トリガーで、テナントの最後の `team_admin` の行の削除を拒む（[ADR-0043](../../decisions/0043-admin-roles-device-wipe-and-member-access.md)）。`team_standard` のプランでは `team_admin` 以外を拒む（`plan_features` の `admin_roles_split`）。
+- CHECK：`role IN (…)`。トリガーで、テナントの最後の `team_admin` の行の削除を拒否する（[ADR-0043](../../decisions/0043-admin-roles-device-wipe-and-member-access.md)）。`team_standard` のプランでは `team_admin` 以外を拒否する（`plan_features` の `admin_roles_split`）。
 - RLS：テナント。S1 の量：約 1 万行。
 
 ### 2.12 `admin_member_access_grants`
@@ -436,7 +436,7 @@ Better Auth の外部のアカウント（`account` のモデル）、検証の�
 | `allow_keep_copy` | `boolean` | `false` | | 同上 |
 | `members_can_create_shared_folders` | `boolean` | `true` | | 同上 |
 | `link_audience_max` | `text` | `'anyone'` | `anyone`・`team`・`members`・`none` | [shared-links.md](../shared-links.md) の 6 節 |
-| `link_default_audience` | `text` | `'team'` | 上の範囲の中 | 同上 |
+| `link_default_audience` | `text` | `'team'` | 上の範囲内 | 同上 |
 | `link_require_password_for_anyone` | `boolean` | `false` | | 同上 |
 | `link_max_expiry_days` | `smallint` | NULL | 1〜365 | 同上 |
 | `link_allow_download_for_anyone` | `boolean` | `true` | | 同上 |

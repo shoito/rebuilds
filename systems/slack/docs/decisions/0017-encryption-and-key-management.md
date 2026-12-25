@@ -7,7 +7,7 @@ date: 2026-09-26
 
 ## Context
 
-チャットの本文とファイルは、顧客の最も機密性の高いデータになる。企業顧客からは、暗号化の範囲、鍵の管理者、鍵の失効（顧客が自分で鍵を止められるか）を問われる。
+チャットの本文とファイルは、顧客の最も機密性の高いデータになる。企業顧客からは、暗号化の範囲、鍵管理者、鍵の失効（顧客が自分で鍵を止められるか）を問われる。
 
 暗号化の設定のいくつかは、あとから変えられない。
 
@@ -24,7 +24,7 @@ date: 2026-09-26
 
 ## Decision
 
-> 2026-09-26 の確認：Better Auth の `secrets`（バージョン付きの秘密）は、**暗号化**については新旧の鍵を並べて持てる（新しい鍵で暗号化し、バージョンで旧い鍵を選んで復号する）。一方、セッションの Cookie の**署名**は先頭の 1 つの鍵（`secrets[0]`）だけで作り、検証する。旧い鍵で署名した Cookie を受け付ける期間は持てず、入れ替えると全員のセッションが無効になる（[`secrets` の文書](https://www.better-auth.com/docs/reference/options#secrets)、[`create-context.ts`](https://github.com/better-auth/better-auth/blob/main/packages/better-auth/src/context/create-context.ts)）。そこで、Better Auth の秘密は 90 日の定期の入れ替えをせず、漏洩の疑いがあるときだけ、全員の再ログインを受け入れて入れ替える。Cookie の値は DB で照合する不透明なランダムなトークンなので、署名の鍵を長く使っても、トークンの推測のしやすさは変わらない。JWT プラグインの鍵（OAuth のアクセストークン）は `jwks.rotationInterval` と `gracePeriod` で重なりを持って入れ替えられる（[JWT の文書](https://www.better-auth.com/docs/plugins/jwt)）ので、下の表のとおり 90 日で入れ替える。
+> 2026-09-26 の確認：Better Auth の `secrets`（バージョン付きのシークレット）は、**暗号化**については新旧の鍵を並べて持てる（新しい鍵で暗号化し、バージョンで旧い鍵を選んで復号する）。一方、セッションの Cookie の**署名**は先頭の 1 つの鍵（`secrets[0]`）だけで作り、検証する。旧い鍵で署名した Cookie を受け付ける期間は持てず、入れ替えると全員のセッションが無効になる（[`secrets` の文書](https://www.better-auth.com/docs/reference/options#secrets)、[`create-context.ts`](https://github.com/better-auth/better-auth/blob/main/packages/better-auth/src/context/create-context.ts)）。そこで、Better Auth のシークレットは 90 日の定期の入れ替えをせず、漏洩の疑いがあるときだけ、全員の再ログインを受け入れて入れ替える。Cookie の値は DB で照合する不透明なランダムなトークンなので、署名鍵を長く使っても、トークンの推測のしやすさは変わらない。JWT プラグインの鍵（OAuth のアクセストークン）は `jwks.rotationInterval` と `gracePeriod` で重なりを持って入れ替えられる（[JWT の文書](https://www.better-auth.com/docs/plugins/jwt)）ので、下の表のとおり 90 日で入れ替える。
 
 > Terraform の状態ファイル（`tfstate`）の暗号化の鍵は、[260926-terraform-foundation](../changes/260926-terraform-foundation/spec.md) で、データの種類ごとの鍵の 1 つとして定めた。
 
@@ -41,7 +41,7 @@ date: 2026-09-26
   | ALB → ECS タスク | HTTPS（タスク側の証明書） |
   | アプリ → Aurora | TLS を必須にする（`rds.force_ssl`）。クライアントは証明書を検証する |
   | アプリ → ElastiCache | 転送中の暗号化を有効にする |
-  | アプリ → SQS・S3・KMS・Secrets Manager | VPC エンドポイント経由の HTTPS。S3 のバケットポリシーで `aws:SecureTransport` が false の要求を拒否する |
+  | アプリ → SQS・S3・KMS・Secrets Manager | VPC エンドポイント経由の HTTPS。S3 のバケットポリシーで `aws:SecureTransport` が false のリクエストを拒否する |
 
 ### 保存時
 
@@ -59,7 +59,7 @@ date: 2026-09-26
 | `secrets` | Secrets Manager |
 | `logs` | CloudWatch Logs |
 
-> 2026-09-28 の注記：アプリの署名の秘密と、渡す前のボットのトークンを、アプリ層でエンベロープ暗号化する `apps` キーを加える（[apps.md](../architecture/apps.md) の 8 節・14.3 節、[data-model/app-platform.md](../architecture/data-model/app-platform.md)）。HMAC の署名に使うため、ハッシュにできず、復号できる必要がある。本文などのテナントのデータには使わない。
+> 2026-09-28 の注記：アプリの署名シークレットと、渡す前のボットのトークンを、アプリ層でエンベロープ暗号化する `apps` キーを加える（[apps.md](../architecture/apps.md) の 8 節・14.3 節、[data-model/app-platform.md](../architecture/data-model/app-platform.md)）。HMAC の署名に使うため、ハッシュにできず、復号できる必要がある。本文などのテナントのデータには使わない。
 
 - 自動のキーローテーション（年 1 回）を有効にする。
 - キーの削除の待機期間は最長の 30 日にする。削除の予約はアラートにする。
@@ -84,9 +84,9 @@ date: 2026-09-26
 
 企業顧客が「自分の鍵で暗号化し、自分で止められる」ことを求めたときに、次の順で進める。
 
-1. **ワークスペースごとのデータキー（DEK）** を作り、KMS の CMK で包んで（wrap して）DB に保存する。
+1. **ワークスペースごとのデータキー（DEK）** を作り、KMS の CMK でラップして（wrap して）DB に保存する。
 2. 本文・ファイル名・ファイルの中身など、機密性の高い列とオブジェクトを、アプリ層で DEK によって暗号化する。ファイルは S3 のキーの接頭辞（`ws/{workspace_id}/`）ごとに別の KMS キーを指定できるため、先に移せる。
-3. 顧客の鍵を使う（EKM）ときは、DEK を包む CMK を顧客が管理するキー（顧客のアカウントのキー、または KMS の外部キーストア）に置き換える。顧客がキーを無効にすると、そのワークスペースのデータは読めなくなる。
+3. 顧客の鍵を使う（EKM）ときは、DEK をラップする CMK を顧客が管理するキー（顧客のアカウントのキー、または KMS の外部キーストア）に置き換える。顧客がキーを無効にすると、そのワークスペースのデータは読めなくなる。
 4. ワークスペースの削除時に DEK を破棄すれば、バックアップに残ったデータも読めなくなる（暗号学的な消去）。削除の最終的な期限を、バックアップの期限より短くできる（ADR-0019）。
 
 移るときの課題：
@@ -99,8 +99,8 @@ date: 2026-09-26
 
 - 良くなること：
   - 鍵の利用が CloudTrail に残り、キーポリシーで利用者を限定できる。スナップショットの持ち出しにも効く。
-  - データの種類ごとにキーが分かれているので、漏洩時の影響の範囲と、ローテーションの単位が明確になる。
-  - 作成時にしか決められない設定を、最初に固定できる。
+  - データの種類ごとにキーが分かれているので、漏洩時の影響範囲と、ローテーションの単位が明確になる。
+  - 作成時にしか決められない設定を最初に固定できる。
   - ワークスペースごとの鍵へ、ストレージを作り直さずに移れる。
 - 引き受けるコスト：
   - KMS のキーと API 呼び出しの費用がかかる。
@@ -112,4 +112,4 @@ date: 2026-09-26
 - IaC の検査：暗号化されていない、または CMK 以外で暗号化されたストレージ（Aurora、ElastiCache、SQS、S3、Backup のボールト、CloudWatch Logs）があれば失敗させる。
 - AWS Config のルールで、本番の逸脱（暗号化なし、`aws:SecureTransport` の条件なし、キーのローテーションなし）を検知する。
 - 結合テスト：TLS なしでの DB への接続が拒否される。
-- 秘密情報のローテーションを、ステージングで定期的に実行し、アプリが停止しないことを確かめる（runbook の `key-rotation`）。
+- 秘密情報のローテーションをステージングで定期的に実行し、アプリが停止しないことを確認する（runbook の `key-rotation`）。

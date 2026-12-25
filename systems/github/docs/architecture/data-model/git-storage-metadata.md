@@ -3,8 +3,8 @@
 [data-model.md](../data-model.md) の一部。振る舞いは [git-storage.md](../git-storage.md)・[git-protocols.md](../git-protocols.md)、決定は [ADR-0003](../../decisions/0003-replicated-git-storage.md)・[ADR-0005](../../decisions/0005-git-as-source-of-truth.md)・[ADR-0006](../../decisions/0006-ref-update-consensus.md)・[ADR-0007](../../decisions/0007-fork-network-object-sharing.md)・[ADR-0008](../../decisions/0008-pack-caching-and-bundle-cdn.md)・[ADR-0009](../../decisions/0009-lfs-storage-on-s3.md)。
 
 - ルーティングの表（`storage_nodes`、`repository_networks`、`network_replicas`、`repositories`）は reader から読み、配置の変更だけ writer に書く。フロントエンドは 5 秒の TTL でキャッシュする。
-- `repository_checksums`・`ref_transactions` は ref の更新の合意の一部で、正しさの要（[ADR-0006](../../decisions/0006-ref-update-consensus.md)）。読み取りの要求でも、`repository_checksums` は writer から読み、キャッシュしない（2026-12-23 に変更。[git-storage.md](../git-storage.md) の 4.3 節の注記）。
-- `repository_refs`・`push_events` は Git の写しで、正本ではない（ADR-0005）。
+- `repository_checksums`・`ref_transactions` は ref の更新の合意の一部で、正しさの要（[ADR-0006](../../decisions/0006-ref-update-consensus.md)）。読み取りのリクエストでも、`repository_checksums` は writer から読み、キャッシュしない（2026-12-23 に変更。[git-storage.md](../git-storage.md) の 4.3 節の注記）。
+- `repository_refs`・`push_events` は Git のコピーで、正本ではない（ADR-0005）。
 - Git の中身のディスク上の配置は [non-relational.md](non-relational.md) の 1 節にある。
 
 ## ER 図
@@ -126,9 +126,9 @@ erDiagram
 
 ### `storage_nodes`
 
-ストレージのノード。出典：[git-storage.md](../git-storage.md) の 3・4.1 節。
+ストレージノード。出典：[git-storage.md](../git-storage.md) の 3・4.1 節。
 
-- 区分：S／分割：なし／保持：`retired` の行は 1 年残す／S1：42 行（`large` の群は S2）
+- 区分：S／分割：なし／保持：`retired` の行は 1 年残す／S1：42 行（`large` のグループは S2）
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -164,15 +164,15 @@ erDiagram
 | `updated_at` | timestamptz | NO | now() | |
 
 - PK：`(network_id, storage_node_id)`。FK：`network_id` → `repository_networks.id`、`storage_node_id` → `storage_nodes.id`。
-- 索引：`(storage_node_id, state)` — ノードの退避と修復の対象の列挙。`(network_id) WHERE state <> 'healthy'` — 監視（`healthy` が 3 未満のネットワークの数）。
+- 索引：`(storage_node_id, state)` — ノードの退避と修復対象の列挙。`(network_id) WHERE state <> 'healthy'` — 監視（`healthy` が 3 未満のネットワークの数）。
 - 「投票する複製は異なる 3 つの AZ」は配置の関数で守る（SQL の制約にしない）。
-- `state` を書くトランザクションと、ref の更新を確定・中止するトランザクションは、先にネットワークの全ての行をロックしてから、`state` と `repository_checksums` を読む。逆の順だと、確かめた後に相手が変える。書いてよい条件は [git-storage.md](../git-storage.md) の 5.2・5.3・6.1・6.3 節。
+- `state` を書くトランザクションと、ref の更新を確定・中止するトランザクションは、先にネットワークのすべての行をロックしてから、`state` と `repository_checksums` を読む。逆の順だと、確認した後に相手が変える。書いてよい条件は [git-storage.md](../git-storage.md) の 5.2・5.3・6.1・6.3 節。
 
 ### `repository_checksums`
 
 確定した ref の状態の要約と、更新の通し番号。push の直列化の CAS に使う。出典：同 5 節、[ADR-0006](../../decisions/0006-ref-update-consensus.md)。
 
-- 区分：S（読み取りの要求のたびに、writer から主キーで読む）／分割：なし／保持：リポジトリの消去で消す／S1：100 万行
+- 区分：S（読み取りのリクエストのたびに、writer から主キーで読む）／分割：なし／保持：リポジトリの消去で消す／S1：100 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -228,7 +228,7 @@ erDiagram
 | `priority` | smallint | NO | | 0 が最優先（`healthy` が 1 つ）、1（2 つ）、2（平準化） |
 | `state` | text | NO | `'queued'` | `queued`・`running`・`done`・`failed` |
 | `attempts` | integer | NO | 0 | |
-| `lease_until` | timestamptz | YES | | 実行中の担当の期限 |
+| `lease_until` | timestamptz | YES | | 実行中担当の期限 |
 | `created_at` | timestamptz | NO | now() | |
 | `updated_at` | timestamptz | NO | now() | |
 
@@ -238,7 +238,7 @@ erDiagram
 
 ### `repository_refs`
 
-ref の写し。表示・一覧・PR の探索に使う。出典：同 5.4 節、[capacity.md](../capacity.md) の 3.4 節。
+ref のコピー。表示・一覧・PR の探索に使う。出典：同 5.4 節、[capacity.md](../capacity.md) の 3.4 節。
 
 - 区分：R（`contents:read`）／分割：なし／保持：リポジトリの消去で消す／S1：3,000 万行（平均 30 ref）
 
@@ -255,7 +255,7 @@ ref の写し。表示・一覧・PR の探索に使う。出典：同 5.4 節�
 
 ### `push_events`
 
-確定した ref の更新の記録。リージョンの障害で失った push の列挙、写しの作り直し、自動マージの前に push した人を確かめること（[pull-requests.md](../pull-requests.md) の 9 節）に使う。監査は `audit_events` の `git.push` が持つ。出典：同 5.2 節、[ADR-0029](../../decisions/0029-audit-log.md)。
+確定した ref の更新の記録。リージョン障害で失った push の列挙、コピーの作り直し、自動マージ前に push した人を確認すること（[pull-requests.md](../pull-requests.md) の 9 節）に使う。監査は `audit_events` の `git.push` が持つ。出典：同 5.2 節、[ADR-0029](../../decisions/0029-audit-log.md)。
 
 - 区分：S／分割：`occurred_at` の週ごとの範囲／保持：5 週（バックアップの 35 日を覆う）／S1：4,500 万行
 
@@ -270,7 +270,7 @@ ref の写し。表示・一覧・PR の探索に使う。出典：同 5.4 節�
 | `updates` | jsonb | NO | | `[{ref, before, after, forced}]`。1,000 件を超えたら S3 のキー |
 | `occurred_at` | timestamptz | NO | now() | |
 
-- PK：`(repo_id, version, occurred_at)`（パーティションのキーを含める。`version` の一意性は `repository_checksums` の CAS が守る）。
+- PK：`(repo_id, version, occurred_at)`（パーティションキーを含める。`version` の一意性は `repository_checksums` の CAS が守る）。
 - `repository_checksums` の確定、outbox の `repository.refs_updated` と同じトランザクションで書く。
 
 ### `lfs_objects`
@@ -285,10 +285,10 @@ LFS の objects の登録。ネットワークの中で共有する。出典：[
 | `oid` | bytea | NO | | SHA-256（32 バイト） |
 | `size_bytes` | bigint | NO | | |
 | `uploaded_by_repo_id` | bigint | NO | | 最初に上げたリポジトリ |
-| `verified_at` | timestamptz | NO | | `verify` で S3 の存在・大きさ・チェックサムを確かめた時刻 |
+| `verified_at` | timestamptz | NO | | `verify` で S3 の存在・大きさ・チェックサムを検証した時刻 |
 
 - PK：`(network_id, oid)`。FK：`network_id` → `repository_networks.id`。
-- push の検査（LFS の pointer の objects があるか）と、batch の `upload` で既にあるかの判定に PK を使う。
+- push の検査（LFS の pointer の objects があるか）と、batch の `upload` ですでにあるかの判定に PK を使う。
 - S3 のキーは `lfs/<network_id>/<oid の先頭 2 文字>/<oid>`（[non-relational.md](non-relational.md) の 3 節）。
 
 ### `lfs_usage`
@@ -309,7 +309,7 @@ LFS の容量と転送量。リポジトリの持ち主のアカウントごと�
 
 ### `commit_verifications`
 
-コミットの署名の検証の結果。検証した時点で固定し、後で鍵を消しても変えない。出典：[identity-and-permissions.md](../identity-and-permissions.md) の 3.3 節、[pull-requests.md](../pull-requests.md) の 5.5 節。
+コミットの署名の検証結果。検証した時点で固定し、後で鍵を消しても変えない。出典：[identity-and-permissions.md](../identity-and-permissions.md) の 3.3 節、[pull-requests.md](../pull-requests.md) の 5.5 節。
 
 - 区分：S（コミットを読めるリポジトリの経路からだけ返す）／分割：なし／保持：ネットワークの消去で消す／S1：2 億行（署名のあるコミットだけ）
 
@@ -328,9 +328,9 @@ LFS の容量と転送量。リポジトリの持ち主のアカウントごと�
 
 ### `repository_bundles`
 
-bundle-uri で配る bundle の一覧。clone の多い公開のリポジトリだけ。出典：[git-protocols.md](../git-protocols.md) の 6.4 節、[ADR-0008](../../decisions/0008-pack-caching-and-bundle-cdn.md)。
+bundle-uri で配る bundle の一覧。clone の多い公開リポジトリだけ。出典：[git-protocols.md](../git-protocols.md) の 6.4 節、[ADR-0008](../../decisions/0008-pack-caching-and-bundle-cdn.md)。
 
-- 区分：S（公開のリポジトリだけ）／分割：なし／保持：新しい全体の bundle の 2 世代前より古いものを消す／S1：2 万行
+- 区分：S（公開リポジトリだけ）／分割：なし／保持：新しい全体の bundle の 2 世代前より古いものを消す／S1：2 万行
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -343,7 +343,7 @@ bundle-uri で配る bundle の一覧。clone の多い公開のリポジトリ�
 | `created_at` | timestamptz | NO | now() | |
 
 - PK：`id`。FK：`repo_id` → `repositories.id`。UK：`(repo_id, creation_token)`。
-- 公開の種類を非公開にしたら、同じトランザクションで行を消し、S3 の削除を outbox で行う。
+- 公開範囲を非公開にしたら、同じトランザクションで行を消し、S3 の削除を outbox で行う。
 
 ### `repository_backups`
 

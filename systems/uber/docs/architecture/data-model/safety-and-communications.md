@@ -1,9 +1,9 @@
 # Data model: 安全・連絡・不正
 
-乗車の共有、緊急の通報と押した後の位置、安全の報告と事業者への書き出し、評価と拒否の組、乗る車の PIN、番号の中継と通話の記録、乗車の中のメッセージ、ドライバーの顔の照合、不正の点数と処置。振る舞いの正本は [safety-and-trust.md](../safety-and-trust.md)・[notifications-and-realtime-push.md](../notifications-and-realtime-push.md)・[security.md](../security.md) の 9 節、決定は [ADR-0028](../../decisions/0028-emergency-share-trip-and-incident-flow.md)・[ADR-0029](../../decisions/0029-masked-communications-identity-and-ratings.md)・[ADR-0036](../../decisions/0036-location-privacy-keys-retention-and-audited-access.md)・[ADR-0037](../../decisions/0037-authentication-device-integrity-and-fraud-response.md)。規約は [data-model.md](../data-model.md) の 3 節。
+乗車の共有、緊急通報と押した後の位置、安全の報告と事業者への書き出し、評価と拒否の組、乗る車の PIN、番号の中継と通話の記録、乗車中のメッセージ、ドライバーの顔の照合、不正スコアと処置。振る舞いの正本は [safety-and-trust.md](../safety-and-trust.md)・[notifications-and-realtime-push.md](../notifications-and-realtime-push.md)・[security.md](../security.md) の 9 節、決定は [ADR-0028](../../decisions/0028-emergency-share-trip-and-incident-flow.md)・[ADR-0029](../../decisions/0029-masked-communications-identity-and-ratings.md)・[ADR-0036](../../decisions/0036-location-privacy-keys-retention-and-audited-access.md)・[ADR-0037](../../decisions/0037-authentication-device-integrity-and-fraud-response.md)。規約は [data-model.md](../data-model.md) の 3 節。
 
 - 置き場所はすべて Aurora `core`。
-- 法務の確認待ちの機能は、行を作る前に legal のフラグで止める：乗車の共有（`legal.l4.share_trip`）、顔の照合（`legal.l4.driver_face_check`）。**緊急の通報の表は、どのフラグにも依らずに書ける。**
+- 法務の確認待ちの機能は、行を作る前に legal のフラグで止める：乗車の共有（`legal.l4.share_trip`）、顔の照合（`legal.l4.driver_face_check`）。**緊急通報の表は、どのフラグにも依らずに書ける。**
 - 報告の本文・通話の記録・メッセージの本文の閲覧は、`jit_grants`（位置は `location_access_grants`）の中だけ（[operations-and-governance.md](operations-and-governance.md)）。
 
 ## 1. ER 図
@@ -138,7 +138,7 @@ erDiagram
 
 ### 2.1 `share_links`
 
-乗車の共有のリンク（`legal.l4.share_trip` の裏）。トークンはハッシュだけ。定義元：safety の 3 節。
+乗車の共有リンク（`legal.l4.share_trip` の裏）。トークンはハッシュだけ。定義元：safety の 3 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -157,25 +157,25 @@ erDiagram
 
 ### 2.2 `safety_incidents`
 
-緊急の通報・異常の検知・重い報告のインシデント。定義元：safety の 4・8・10 節、[ADR-0028](../../decisions/0028-emergency-share-trip-and-incident-flow.md)。
+緊急通報・異常の検知・重い報告のインシデント。定義元：safety の 4・8・10 節、[ADR-0028](../../decisions/0028-emergency-share-trip-and-incident-flow.md)。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | `SafetyIncident` の ID |
-| `client_incident_id` | `uuid` | NULL | — | 端末が作る。送り直しの冪等 |
+| `client_incident_id` | `uuid` | NULL | — | 端末が作る。再送の冪等 |
 | `trip_id` | `uuid` | NULL | — | 乗車の外の押下もありうる |
-| `operator_id` | `uuid` | NULL | — | 乗車の事業者（知らせる先） |
+| `operator_id` | `uuid` | NULL | — | 乗車の事業者（通知する先） |
 | `reporter_kind` | `text` | NOT NULL | — | `rider`・`driver`・`system` |
 | `reporter_id` | `uuid` | NULL | — | |
 | `kind` | `text` | NOT NULL | — | `emergency_call`・`emergency_ops`・`anomaly_long_stop`・`anomaly_deviation`・`anomaly_signal_loss`・`anomaly_pickup_stall`・`report` |
 | `call_target` | `text` | NULL | — | `110`・`119`（`emergency_call`） |
 | `severity` | `text` | NOT NULL | — | `S1`〜`S4` |
 | `status` | `text` | NOT NULL | `'open'` | `open`・`acked`・`closed` |
-| `assigned_to` | `uuid` | NULL | — | 安全の担当 |
+| `assigned_to` | `uuid` | NULL | — | 安全担当 |
 | `received_at` | `timestamptz` | NOT NULL | `now()` | |
 | `acked_at` | `timestamptz` | NULL | — | NFR-010 の計測（受信から p95 30 秒） |
 | `paged_at` | `timestamptz` | NULL | — | 30 秒で当番を呼んだ時刻 |
-| `follow_up_at` | `timestamptz` | NULL | — | 20 分後の確かめ |
+| `follow_up_at` | `timestamptz` | NULL | — | 20 分後の確認 |
 | `operator_notified_at` | `timestamptz` | NULL | — | 1 時間以内に事業者へ |
 | `closed_at` | `timestamptz` | NULL | — | |
 | `outcome` | `text` | NULL | — | `mistap`・`resolved`・`police`・`ambulance`・`accident` |
@@ -194,7 +194,7 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `incident_id` | `uuid` | NOT NULL | — | |
-| `seq` | `int` | NOT NULL | — | 端末の送信の番号（冪等） |
+| `seq` | `int` | NOT NULL | — | 端末の送信番号（冪等） |
 | `t` | `timestamptz` | NOT NULL | — | 位置の時刻 |
 | `point_enc` | `bytea` | NOT NULL | — | `lat_e7`・`lng_e7`・精度を AWS Encryption SDK で暗号化した値（◎） |
 | `received_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -216,7 +216,7 @@ erDiagram
 | `category` | `text` | NOT NULL | — | `violence`・`sexual_misconduct`・`dangerous_driving`・`discrimination`・`accident`・`intoxication`・`rude`・`route`・`vehicle_condition`・`lost_item`・`fare`・`other` |
 | `severity` | `text` | NOT NULL | — | `S1`〜`S4` |
 | `during_trip` | `boolean` | NOT NULL | — | 乗車中の報告 |
-| `body` | `text` | NULL | — | 本文（安全の担当の限られたロールだけ） |
+| `body` | `text` | NULL | — | 本文（安全担当の限られたロールだけ） |
 | `incident_id` | `uuid` | NULL | — | S1・S2 で作ったインシデント |
 | `status` | `text` | NOT NULL | `'open'` | `open`・`in_progress`・`closed` |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -237,7 +237,7 @@ erDiagram
 | `operator_id` | `uuid` | NOT NULL | — | |
 | `s3_key` | `text` | NOT NULL | — | S3 `incident-packets/`（`location` の鍵。軌跡を含むため） |
 | `footage_preservation_requested` | `boolean` | NOT NULL | `false` | 事業者の映像の保存を依頼したか |
-| `created_by` | `uuid` | NOT NULL | — | 安全の担当 |
+| `created_by` | `uuid` | NOT NULL | — | 安全担当 |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `delivered_at` | `timestamptz` | NULL | — | 24 時間以内 |
 
@@ -246,7 +246,7 @@ erDiagram
 
 ### 2.6 `driver_identity_checks`
 
-ドライバーの顔の照合の結果（`legal.l4.driver_face_check` の裏）。**顔の特徴の値（テンプレート）を持たない。** 画像は S3 に 30 日（`biometric` の鍵）。定義元：safety の 7.2・12 節。
+ドライバーの顔の照合結果（`legal.l4.driver_face_check` の裏）。**顔の特徴の値（テンプレート）を持たない。** 画像は S3 に 30 日（`biometric` の鍵）。定義元：safety の 7.2・12 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -293,14 +293,14 @@ erDiagram
 
 ### 3.2 `rating_aggregates`
 
-評価の平均（直近の窓）。定義元：safety の 7.1 節。
+評価の平均（直近のウィンドウ）。定義元：safety の 7.1 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `subject_kind` | `text` | NOT NULL | — | `driver`・`rider` |
 | `subject_id` | `uuid` | NOT NULL | — | |
 | `avg_centi` | `int` | NULL | — | 平均 × 100（小数 2 桁）。5 件未満は NULL |
-| `rating_count` | `int` | NOT NULL | `0` | 窓の中の件数 |
+| `rating_count` | `int` | NOT NULL | `0` | ウィンドウ内の件数 |
 | `window_size` | `smallint` | NOT NULL | — | ドライバー 100、乗客の注意の判定は 50 |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
@@ -320,7 +320,7 @@ erDiagram
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
-- キー：PK `(rider_id, driver_id)`。索引：`(driver_id)`（配車の除外の写し）。
+- キー：PK `(rider_id, driver_id)`。索引：`(driver_id)`（配車の除外のコピー）。
 - 保持：乗客かドライバーの行が消えるまで。S1 の量：数十万行。
 
 ### 3.4 `trip_pins`
@@ -330,7 +330,7 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `trip_id` | `uuid` | NOT NULL | — | |
-| `pin_hmac` | `bytea` | NOT NULL | — | PIN の HMAC（平文は乗客のアプリに 1 回返すだけ） |
+| `pin_hmac` | `bytea` | NOT NULL | — | PIN の HMAC（平文は乗客アプリに 1 回返すだけ） |
 | `attempts` | `smallint` | NOT NULL | `0` | 3 回違えば乗車を始められない |
 | `locked_at` | `timestamptz` | NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
@@ -383,7 +383,7 @@ erDiagram
 
 ### 3.7 `trip_messages`
 
-乗車の中のメッセージ（定型文と 200 文字の文。電話番号・URL は送る前に伏せ字）。持ち主は notifications。定義元：[notifications-and-realtime-push.md](../notifications-and-realtime-push.md) の 11・15 節、safety の 6.2 節。
+乗車中のメッセージ（定型文と 200 文字の文。電話番号・URL は送る前に伏せ字）。持ち主は notifications。定義元：[notifications-and-realtime-push.md](../notifications-and-realtime-push.md) の 11・15 節、safety の 6.2 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -404,7 +404,7 @@ erDiagram
 
 ### 4.1 `fraud_scores`
 
-主体ごとの不正の点数。主体の識別子は HMAC だけ。定義元：[security.md](../security.md) の 9・14 節。
+主体ごとの不正スコア。主体の識別子は HMAC だけ。定義元：[security.md](../security.md) の 9・14 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -413,10 +413,10 @@ erDiagram
 | `subject_hmac` | `bytea` | NOT NULL | — | 主体の ID の HMAC（`pii` の鍵の HMAC） |
 | `score_window` | `text` | NOT NULL | — | `daily`・`burst_10m` |
 | `score` | `int` | NOT NULL | — | 0〜1000 |
-| `signals` | `text[]` | NOT NULL | — | 理由のコード（`mock_location`・`integrity_fail`・`jump_rate`・`clock_skew`・`pair_repeat` など） |
+| `signals` | `text[]` | NOT NULL | — | 理由コード（`mock_location`・`integrity_fail`・`jump_rate`・`clock_skew`・`pair_repeat` など） |
 | `computed_at` | `timestamptz` | NOT NULL | — | |
 
-- キー：PK `(id)`。UK `(subject_kind, subject_hmac, score_window, computed_at)`。索引：`(score DESC, computed_at) WHERE score >= 700` — 運用の確認の一覧。
+- キー：PK `(id)`。UK `(subject_kind, subject_hmac, score_window, computed_at)`。索引：`(score DESC, computed_at) WHERE score >= 700` — 運用の確認一覧。
 - 保持：1 年（2026-09-28 に既定を置いた。[security.md](../security.md) の 7.2 節）。S1 の量：1 日 約 5 万行。
 
 ### 4.2 `fraud_actions`
@@ -431,10 +431,10 @@ erDiagram
 | `action` | `text` | NOT NULL | — | 自動：`exclude_from_dispatch`・`block_promo`・`pair_block`・`require_3ds`・`hold_fare`。人：`suspend_requested`・`suspend_released` |
 | `by_kind` | `text` | NOT NULL | — | `auto`・`staff` |
 | `by_id` | `uuid` | NULL | — | |
-| `reason` | `text` | NOT NULL | — | 理由のコードと点数の ID |
+| `reason` | `text` | NOT NULL | — | 理由コードと点数の ID |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `revoked_at` | `timestamptz` | NULL | — | |
 
 - キー：PK `(id)`。
 - CHECK：`by_kind = 'staff' OR action IN ('exclude_from_dispatch','block_promo','pair_block','require_3ds','hold_fare')`（自動で停止しない）、`by_kind <> 'staff' OR by_id IS NOT NULL`。
-- 保持：監査ログと同じ（Aurora に 1 年、その後は `audit_events` の写しで 7 年）。S1 の量：1 日 数百行。
+- 保持：監査ログと同じ（Aurora に 1 年、その後は `audit_events` のコピーで 7 年）。S1 の量：1 日 数百行。

@@ -2,9 +2,9 @@
 
 データベースの定義と、問い合わせの索引の表。各シャード（`shardNNN`）に置く。行はブロック（`blocks` の `type = page`、`parent_type = data_source`）で、[blocks.md](blocks.md) にある。
 
-- 正本は、行の `blocks.properties` と `relation_edges`。`dbx_*` は問い合わせのための写しで、変更と同じ DB のトランザクションで更新する（[ADR-0014](../../decisions/0014-database-query-index.md)）。
+- 正本は、行の `blocks.properties` と `relation_edges`。`dbx_*` は問い合わせのためのコピーで、変更と同じ DB のトランザクションで更新する（[ADR-0014](../../decisions/0014-database-query-index.md)）。
 - ロールアップ・数式は専用の表を持たない。結果を `dbx_values` に実体化する（[ADR-0015](../../decisions/0015-formula-evaluation-model.md)、[ADR-0017](../../decisions/0017-rollups-over-readable-rows-only.md)）。
-- `dbx_*` は整合の検査のジョブが定期的に正本と突き合わせ、ずれたら作り直す（[databases.md](../databases.md) の 3.1 節）。
+- `dbx_*` は整合性検査ジョブが定期的に正本と突き合わせ、ずれたら作り直す（[databases.md](../databases.md) の 3.1 節）。
 - `pg_trgm` と `btree_gin` の拡張を使う。拡張は `global` と同じく DB 全体に 1 回入れる。
 
 ## ER 図
@@ -32,8 +32,8 @@ erDiagram
     uuid database_block_id FK "親の database ブロック"
     uuid page_id "seq を消費するページ"
     jsonb schema "プロパティ ID から定義"
-    int row_count "行の数"
-    int restricted_row_count "固有の ACL を持つ行の数"
+    int row_count "行数"
+    int restricted_row_count "固有の ACL を持つ行数"
     bigint next_unique_id "unique_id の採番"
   }
   views {
@@ -117,20 +117,20 @@ erDiagram
 | `workspace_id` | uuid | NO | | |
 | `id` | uuid | NO | | UUIDv7。クライアントが作る |
 | `database_block_id` | uuid | NO | | 親の `database` ブロック |
-| `page_id` | uuid | NO | | `database` ブロックの `page_id` の写し |
+| `page_id` | uuid | NO | | `database` ブロックの `page_id` のコピー |
 | `name` | text | NO | `''` | |
 | `schema` | jsonb | NO | `'{}'` | プロパティ ID → `{name, type, config}`。`title` の ID は固定の `title`。リレーションは `config.target_data_source_id`・`config.dual_property_id`・`config.limit`（`one` / `none`）を持つ |
 | `deleted_properties` | jsonb | NO | `'{}'` | 論理削除したプロパティ（戻せる） |
-| `row_count` | int | NO | `0` | 行の数（ゴミ箱を除く）。上限 25 万の検査に使う |
-| `restricted_row_count` | int | NO | `0` | 行に固有の ACL を持つ行の数。0 なら行ごとの権限の判定を省く |
-| `next_unique_id` | bigint | NO | `1` | `unique_id` の次の値。この行のロックで採番する |
+| `row_count` | int | NO | `0` | 行数（ゴミ箱を除く）。上限 25 万の検査に使う |
+| `restricted_row_count` | int | NO | `0` | 行に固有の ACL を持つ行数。0 なら行ごとの権限判定を省く |
+| `next_unique_id` | bigint | NO | `1` | `unique_id` の次の値。この行ロックで採番する |
 | `alive` | boolean | NO | `true` | |
 | `created_at` / `created_by` | timestamptz / uuid | NO | | |
 | `updated_at` / `updated_by` | timestamptz / uuid | NO | | |
 | `version` | bigint | NO | `1` | |
 
 - PK `(workspace_id, id)`。FK `(workspace_id, database_block_id)` → `blocks(workspace_id, id)`、`created_by`・`updated_by` → `members`。
-- CHECK `row_count BETWEEN 0 AND 250000`、`restricted_row_count BETWEEN 0 AND row_count`。スキーマの大きさ（1.5MB）とプロパティの数（500）はアプリの検証で確かめる。
+- CHECK `row_count BETWEEN 0 AND 250000`、`restricted_row_count BETWEEN 0 AND row_count`。スキーマの大きさ（1.5MB）とプロパティの数（500）はアプリの検証で確認する。
 - 索引 `(workspace_id, database_block_id)`：ブロックからデータソースを引く。
 
 ## views
@@ -145,7 +145,7 @@ erDiagram
 | `workspace_id` | uuid | NO | | |
 | `id` | uuid | NO | | UUIDv7。クライアントが作る |
 | `parent_block_id` | uuid | NO | | `database` か `linked_database` のブロック |
-| `page_id` | uuid | NO | | 親のブロックの `page_id` の写し（`seq` を消費する） |
+| `page_id` | uuid | NO | | 親のブロックの `page_id` のコピー（`seq` を消費する） |
 | `data_source_id` | uuid | NO | | 対象。同じワークスペースに限る |
 | `type` | text | NO | | `table` / `board` / `list` / `calendar` / `gallery` / `timeline`（`chart` は MVP の後） |
 | `name` | text | NO | `''` | |
@@ -157,7 +157,7 @@ erDiagram
 
 - PK `(workspace_id, id)`。FK `(workspace_id, parent_block_id)` → `blocks`、`(workspace_id, data_source_id)` → `data_sources`。
 - CHECK `type IN (...)`。1 データベースあたり 200 はアプリの検証。
-- 索引 `(workspace_id, parent_block_id)`：ブロックのビューの一覧。`(workspace_id, data_source_id)`：スキーマの変更で影響するビューを引く。
+- 索引 `(workspace_id, parent_block_id)`：ブロックのビューの一覧。`(workspace_id, data_source_id)`：スキーマ変更で影響するビューを引く。
 
 ## view_member_overrides
 
@@ -189,7 +189,7 @@ erDiagram
 | `workspace_id` | uuid | NO | | |
 | `data_source_id` | uuid | NO | | |
 | `row_id` | uuid | NO | | 行のページの `blocks.id` |
-| `created_at` / `created_by` | timestamptz / uuid | NO | | 行のブロックの写し |
+| `created_at` / `created_by` | timestamptz / uuid | NO | | 行のブロックのコピー |
 | `updated_at` / `updated_by` | timestamptz / uuid | NO | | 同上（`last_edited_time`・`last_edited_by`） |
 | `in_trash` | boolean | NO | `false` | 行か祖先がゴミ箱 |
 | `has_row_acl` | boolean | NO | `false` | 行のページが `page_acls` を持つ |
@@ -202,13 +202,13 @@ erDiagram
 | --- | --- |
 | `(workspace_id, data_source_id, created_at, row_id)` | 作成日時の並べ替えとキーセットのページ送り |
 | `(workspace_id, data_source_id, updated_at, row_id)` | 最終編集の並べ替え |
-| `(workspace_id, data_source_id) WHERE has_row_acl` | 固有の ACL を持つ行だけを判定の関数に通す（[databases.md](../databases.md) の 3.2 節） |
+| `(workspace_id, data_source_id) WHERE has_row_acl` | 固有の ACL を持つ行だけを判定関数に通す（[databases.md](../databases.md) の 3.2 節） |
 
 ## dbx_values
 
 - 目的：問い合わせの索引（プロパティの値ごと）。型ごとに 1 列だけ使う。複数値（multi_select・people・relation）は `ord` で複数行。数式・ロールアップの実体化した値も入る。
 - 正：[databases.md](../databases.md) の 3.1・7・8 節、[ADR-0014](../../decisions/0014-database-query-index.md)、[ADR-0015](../../decisions/0015-formula-evaluation-model.md)
-- 保持・削除：行・プロパティの削除で消す。種類の変更と数式の定義の変更は、ジョブが作り直す。
+- 保持・削除：行・プロパティの削除で消す。種類の変更と数式の定義変更は、ジョブが作り直す。
 - 規模（S1）：約 2 億行（行 1,000 万 × 値のあるプロパティ 20 の見積もり）。ブロックの表の行数の数分の 1
 
 | 列 | 型 | NULL | 既定 | 説明 |
@@ -235,7 +235,7 @@ erDiagram
 | --- | --- |
 | `(workspace_id, data_source_id, property_id, v_num, row_id)` | 数値の範囲・並べ替え |
 | `(workspace_id, data_source_id, property_id, v_ts, row_id)` | 日付の範囲・並べ替え、カレンダー・タイムラインの期間 |
-| `(workspace_id, data_source_id, property_id, v_text, row_id)` | テキストの完全一致・前方一致・並べ替え（照合順序つき） |
+| `(workspace_id, data_source_id, property_id, v_text, row_id)` | テキストの完全一致・前方一致・並べ替え（照合順序付き） |
 | `(workspace_id, data_source_id, property_id, v_ref, row_id)` | 選択・人・リレーションの一致と空・非空、グループ化 |
 | `(workspace_id, data_source_id, property_id, v_bool, row_id)` | チェックの一致 |
 | `GIN (data_source_id, v_text gin_trgm_ops) WHERE trgm` | 「含む」（title・rich_text）。`btree_gin` で `data_source_id` を先に絞る |
@@ -271,7 +271,7 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `workspace_id` | uuid | NO | | |
-| `from_data_source_id` | uuid | NO | | A 側のデータソース。プロパティ ID はデータソースの中でだけ一意なので持つ（2026-09-28 に追加） |
+| `from_data_source_id` | uuid | NO | | A 側のデータソース。プロパティ ID はデータソースの中でだけ一意なので持つ |
 | `from_property_id` | text | NO | | A 側のリレーションのプロパティ |
 | `from_row_id` | uuid | NO | | A 側の行 |
 | `to_row_id` | uuid | NO | | B 側の行（同じワークスペース） |
@@ -282,7 +282,7 @@ erDiagram
 
 - PK `(workspace_id, from_data_source_id, from_property_id, from_row_id, to_row_id)`。
 - FK `(workspace_id, from_data_source_id)` → `data_sources`、`(workspace_id, from_row_id)`・`(workspace_id, to_row_id)` → `blocks` ON DELETE CASCADE。ワークスペースをまたぐ辺は、複合の外部キーで作れない。
-- 1 行・1 プロパティあたり 10,000 本と、「1 ページ」の制限は、辺を足すトランザクションで検査する。
+- 1 行・1 プロパティあたり 10,000 本と、「1 ページ」の制限は、辺を追加するトランザクションで検査する。
 
 | 索引 | 用途のクエリ |
 | --- | --- |

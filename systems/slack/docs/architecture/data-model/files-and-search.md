@@ -93,7 +93,7 @@ erDiagram
   - `app_asset`：アプリの UI ブロックの画像とアイコン。そのワークスペースのメンバー全員。
   - スキャン・状態・削除の経路（`deleteFile`）は、どれも同じ。
 - 削除：論理削除（`deleted`）→ file Worker が S3 から消し、容量を戻す。リーガルホールドの対象は消さない（ADR-0019）。
-- 保持：メッセージと同じ保持ポリシー。行は S3 の消去の後、保持の Worker が消す。
+- 保持：メッセージと同じ保持ポリシー。行は S3 の消去後、保持の Worker が消す。
 - S1 の規模：1 日約 35 万行（投稿の約 7%）、1 年で約 1.3 億行。
 
 ### message_files
@@ -138,14 +138,14 @@ S1 の検索用の表（[search.md](../search.md) の 4 節）。**RLS を持た
 | `thread_root_id` | `uuid` | YES | | |
 | `created_at` | `timestamptz` | NO | | メッセージの投稿時刻 |
 | `content_seq` | `bigint` | NO | | バージョン。古いバージョンで上書きしない（I-12） |
-| `deleted` | `boolean` | NO | `false` | 墓標。本文は空 |
+| `deleted` | `boolean` | NO | `false` | トゥームストーン。本文は空 |
 | `has_file`、`has_link` | `boolean` | NO | `false` | |
 | `text` | `text` | NO | | `normalizeForSearch(toPlainText(body))` とファイル名 |
 
 - 主キー：`(workspace_id, message_id)`。
-- 外部キーは張らない。indexer が非同期に書き、墓標を 7 日残すため。
+- 外部キーは張らない。indexer が非同期に書き、トゥームストーンを 7 日残すため。
 - 索引：`USING gin (text gin_bigm_ops)`、`(workspace_id, created_at DESC, message_id DESC)`、`(workspace_id, channel_id, created_at DESC)`、`(workspace_id, member_id, created_at DESC)`。
 - 分割：`HASH (workspace_id)`、32 分割。
-- 保持：墓標は 7 日後に定期ジョブで消す。ワークスペースの消去で `workspace_id` ごと消す。
+- 保持：トゥームストーンは 7 日後に定期ジョブで消す。ワークスペースの消去で `workspace_id` ごと消す。
 - S2 で OpenSearch に移り、4 週間の並行の後に表を消す（[search.md](../search.md) の 5.4 節）。
 - S1 の規模：`messages` と同じ行数（1 年で約 18 億行）。本文のテキストと GIN の索引で、`messages` と同程度の容量を見込む。

@@ -169,7 +169,7 @@ erDiagram
 
 ### channels
 
-パブリック・プライベートのチャンネル、DM、グループ DM。`seq` の採番の元（ADR-0001）。
+パブリック・プライベートチャンネル、DM、グループ DM。`seq` の採番の元（ADR-0001）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -183,7 +183,7 @@ erDiagram
 | `topic` | `text` | YES | | 250 文字まで |
 | `description` | `text` | YES | | 250 文字まで |
 | `last_seq` | `bigint` | NO | `0` | 最後に採番した `seq` |
-| `member_count` | `integer` | NO | `0` | 参加者の数。参加・退出と同じトランザクションで更新する。@channel の確認（6 人以上）と大規模チャンネルの判定に使う |
+| `member_count` | `integer` | NO | `0` | 参加者数。参加・退出と同じトランザクションで更新する。@channel の確認（6 人以上）と大規模チャンネルの判定に使う |
 | `is_large` | `boolean` | NO | `false` | 大規模チャンネル（初期値 1,000 人以上）。Relay と Gateway が参照する（[realtime.md](../realtime.md) の 5.3 節）。しきい値は共通の設定から読む |
 | `created_by_member_id` | `uuid` | YES | | DM は NULL |
 | `archived_at` | `timestamptz` | YES | | |
@@ -194,7 +194,7 @@ erDiagram
 - 一意：`UNIQUE (workspace_id, name) WHERE kind = 'channel'`。`UNIQUE (workspace_id, dm_key) WHERE kind IN ('dm', 'group_dm')`。
 - 外部キー：`(workspace_id, created_by_member_id)`、`(workspace_id, archived_by_member_id)` → `members`。
 - CHECK：`kind = 'channel'` と `name IS NOT NULL` は同値。`kind <> 'channel'` なら `is_private` と `dm_key IS NOT NULL`。`last_seq >= 0`、`member_count >= 0`。
-- 索引：主キー（チャンネルの取得と `last_seq` の採番）、`(workspace_id, is_private, name) WHERE kind = 'channel' AND archived_at IS NULL`（パブリックチャンネルの一覧・参加の画面）。S2 で `(workspace_id) WHERE visibility_indexed_seq < visibility_seq` を足す（検索で除く、切り替え中のチャンネル）。
+- 索引：主キー（チャンネルの取得と `last_seq` の採番）、`(workspace_id, is_private, name) WHERE kind = 'channel' AND archived_at IS NULL`（パブリックチャンネルの一覧・参加の画面）。S2 で `(workspace_id) WHERE visibility_indexed_seq < visibility_seq` を追加する（検索で除く、切り替え中のチャンネル）。
 - 採番：`UPDATE channels SET last_seq = last_seq + 1 WHERE ... RETURNING last_seq`。メッセージ・`channel_events`・`outbox` と同じトランザクション（I-2）。
 - 格納：`fillfactor = 70`、`autovacuum_vacuum_scale_factor = 0.01`（HOT 更新にする。[capacity.md](../capacity.md) の 3.1 節）。
 - 削除：アーカイブだけ。チャンネルの削除（ADR-0018 の「チャンネルの削除」）は管理者の操作として、メッセージを含めて保持の Worker の経路で消す。
@@ -215,7 +215,7 @@ erDiagram
 
 - 主キー：`(workspace_id, channel_id, member_id)`。
 - 外部キー：`(workspace_id, channel_id)` → `channels`、`(workspace_id, member_id)` → `members`。
-- 索引：主キー（チャンネルの参加者、通知の受け手、アプリの配送先のボット）、`(workspace_id, member_id, channel_id)`（自分のチャンネルの一覧、`readable_channel_ids()`、未読の要約）。
+- 索引：主キー（チャンネルの参加者、通知の受け手、アプリの配送先のボット）、`(workspace_id, member_id, channel_id)`（自分のチャンネル一覧、`readable_channel_ids()`、未読の要約）。
 - 退出で行を消す（`channel.member_left` を積む）。`guest_single` の参加は 1 行だけ（サービス関数で検査。409 `guest_channel_limit`）。
 - 格納：`fillfactor = 80`、`autovacuum_vacuum_scale_factor = 0.02`（既読の更新が多い）。
 - S1 の規模：約 500 万行。既読の更新はピークで 1,500 行/秒。
@@ -224,7 +224,7 @@ erDiagram
 
 ### messages
 
-メッセージとスレッドの返信。削除は墓標（本文を消して行を残す）。
+メッセージとスレッドの返信。削除はトゥームストーン（本文を消して行を残す）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -239,7 +239,7 @@ erDiagram
 | `ui_blocks` | `jsonb` | YES | | アプリの UI ブロック（[apps.md](../apps.md) の 10 節）。削除で NULL |
 | `installation_id` | `uuid` | YES | | アプリから送ったとき、そのインストール |
 | `client_msg_id` | `uuid` | NO | | 冪等キー（I-5） |
-| `broadcast_mention` | `text` | NO | `'none'` | `none` / `here` / `channel` / `everyone`。投稿の時にだけ決め、編集では変えない |
+| `broadcast_mention` | `text` | NO | `'none'` | `none` / `here` / `channel` / `everyone`。投稿時にだけ決め、編集では変えない |
 | `content_seq` | `bigint` | NO | | 本文を最後に変えたイベントの `seq`。作成時は `seq` と同じ（検索のバージョン。I-12） |
 | `reply_count` | `integer` | NO | `0` | 親に非正規化 |
 | `reply_member_ids` | `uuid[]` | NO | `'{}'` | 返信した人の先頭 5 人 |
@@ -262,7 +262,7 @@ erDiagram
   - `(workspace_id, thread_root_id, seq) WHERE thread_root_id IS NOT NULL`：スレッドの返信（`seq` の昇順）。
   - 主キー：ID での取得。保持の Worker は、UUIDv7 の ID の範囲で古い行を選ぶ（時刻の索引を別に持たない）。
 - 履歴 API は `thread_root_id IS NULL OR also_send_to_channel` の行を返す。返信のない削除済みの行は返さない。
-- 保持：ワークスペース・チャンネルの保持ポリシー（既定は無期限）。物理削除は保持の Worker だけ（ADR-0019）。子の行（リアクション、メンション、ピン留め、プレビューと添付の紐付け、スレッドの購読、保存）から順に消す。返信か、ホールドの退避（`held_message_versions`）が残る行は、墓標にして残し、それらがなくなってから消す。
+- 保持：ワークスペース・チャンネルの保持ポリシー（既定は無期限）。物理削除は保持の Worker だけ（ADR-0019）。子の行（リアクション、メンション、ピン留め、プレビューと添付の紐付け、スレッドの購読、保存）から順に消す。返信か、ホールドの退避（`held_message_versions`）が残る行は、トゥームストーンにして残し、それらがなくなってから消す。
 - 格納：既定のまま（[capacity.md](../capacity.md) の 3.1 節）。
 - S1 の規模：1 日 500 万行、1 年で約 18 億行・約 1.8 TB。
 
@@ -271,7 +271,7 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `workspace_id`、`message_id`、`member_id` | `uuid` | NO | | |
-| `emoji` | `text` | NO | | 標準の絵文字の短縮名（肌の色は `::skin-tone-N`）、またはカスタム絵文字の名前 |
+| `emoji` | `text` | NO | | 標準絵文字の短縮名（肌の色は `::skin-tone-N`）、またはカスタム絵文字の名前 |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, message_id, member_id, emoji)`。
@@ -290,13 +290,13 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `workspace_id`、`message_id`、`member_id` | `uuid` | NO | | `member_id` はメンションされた人 |
 | `channel_id` | `uuid` | NO | | 非正規化 |
-| `seq` | `bigint` | NO | | メンションが付いたイベントの `seq`。投稿の時に付けば投稿の `seq`、編集で増えれば編集の `seq`。バッジの数え方に使う |
+| `seq` | `bigint` | NO | | メンションが付いたイベントの `seq`。投稿時に付けば投稿の `seq`、編集で増えれば編集の `seq`。バッジの数え方に使う |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, message_id, member_id)`。
 - 外部キー：`(workspace_id, message_id)` → `messages`、`(workspace_id, member_id)` → `members`。
 - 索引：`(workspace_id, member_id, channel_id, seq)`（未読のメンションの数。`seq > last_read_seq`）、`(workspace_id, member_id, message_id DESC)`（メンションの一覧。ID は時刻順）。
-- 編集では差分だけを直す（消えた人の行を消し、増えた人の行を足す。残った人の行は変えない）。メッセージの削除で消す。
+- 編集では差分だけを直す（消えた人の行を消し、増えた人の行を追加する。残った人の行は変えない）。メッセージの削除で消す。
 - S1 の規模：1 日約 150 万行、1 年で約 5.5 億行。
 
 ### thread_subscriptions
@@ -306,14 +306,14 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `workspace_id`、`root_message_id`、`member_id` | `uuid` | NO | | |
-| `channel_id` | `uuid` | NO | | 非正規化。権限の判定と一覧に使う |
+| `channel_id` | `uuid` | NO | | 非正規化。権限判定と一覧に使う |
 | `subscribed` | `boolean` | NO | `true` | false は明示的な解除（行を残す） |
 | `last_read_seq` | `bigint` | NO | `0` | スレッドで読んだ最後の返信の `seq`。後退しない |
 | `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, root_message_id, member_id)`。
 - 外部キー：`(workspace_id, root_message_id)` → `messages`、`(workspace_id, member_id)` → `members`、`(workspace_id, channel_id)` → `channels`。
-- 索引：`(workspace_id, member_id, subscribed)`（「スレッド」画面、未読のスレッドの数）。
+- 索引：`(workspace_id, member_id, subscribed)`（「スレッド」画面、未読のスレッド数）。
 - S1 の規模：1 年で約 1 億行。
 
 ### pins
@@ -331,7 +331,7 @@ erDiagram
 
 ### link_previews
 
-リンクのプレビューのキャッシュ。ワークスペースをまたがない（URL が秘密でありうるため）。
+リンクのプレビューのキャッシュ。ワークスペースをまたがない（URL がシークレットでありうるため）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -340,7 +340,7 @@ erDiagram
 | `url` | `text` | NO | | |
 | `status` | `text` | NO | | `ok` / `failed` / `blocked` |
 | `title`、`description`、`site_name` | `text` | YES | | 取得器が返した値（長さを切り詰める） |
-| `image_key` | `text` | YES | | `derived` バケットのキー（[stores.md](stores.md) の 3 節） |
+| `image_key` | `text` | YES | | `derived` バケットキー（[stores.md](stores.md) の 3 節） |
 | `fetched_at` | `timestamptz` | NO | | 24 時間を過ぎたら取り直す |
 
 - 主キー：`(workspace_id, url_hash)`。
@@ -353,7 +353,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `workspace_id`、`message_id` | `uuid` | NO | | |
 | `url_hash` | `bytea` | NO | | |
-| `position` | `smallint` | NO | | 本文の中の順（0〜2） |
+| `position` | `smallint` | NO | | 本文内の順（0〜2） |
 | `hidden` | `boolean` | NO | `false` | 投稿者が消した |
 
 - 主キー：`(workspace_id, message_id, url_hash)`。
@@ -412,7 +412,7 @@ erDiagram
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(workspace_id, id)`。
-- 外部キー：`channels`、`members`。`thread_root_id` と `sent_message_id` には張らない。保持の Worker が、期限を過ぎた投稿を消せなくなるためである。親が残っているかは、送るときに投稿の規則で確かめる。
+- 外部キー：`channels`、`members`。`thread_root_id` と `sent_message_id` には張らない。保持の Worker が、期限を過ぎた投稿を消せなくなるためである。親が残っているかは、送るときに投稿の規則で確認する。
 - 索引：`(send_at) WHERE state = 'scheduled'`（1 分ごとの Worker。ワークスペースをまたいで期限の来た行を探すので、`tenant_resolver` の関数 `scheduler_due_items` から引く。[data-model.md](../data-model.md) の 2.3 節）、`(workspace_id, member_id, send_at)`（本人の一覧）。
 - 保持：`sent` / `canceled` / `failed` を 30 日で消す。
 - S1 の規模：数十万行。
@@ -422,7 +422,7 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `workspace_id` | `uuid` | NO | | |
-| `name` | `text` | NO | | `/^[a-z0-9_+-]{1,64}$/`。標準の絵文字の名前と重ならない |
+| `name` | `text` | NO | | `/^[a-z0-9_+-]{1,64}$/`。標準絵文字の名前と重ならない |
 | `file_id` | `uuid` | YES | | 画像（`files.purpose = 'custom_emoji'`）。別名なら NULL |
 | `alias_of` | `text` | YES | | 別名の元（標準またはカスタムの名前） |
 | `created_by_member_id` | `uuid` | NO | | |
@@ -442,7 +442,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `workspace_id`、`member_id`、`message_id` | `uuid` | NO | | |
 | `saved_at` | `timestamptz` | NO | `now()` | |
-| `remind_at` | `timestamptz` | YES | | リマインダーと同じ仕組みで知らせる |
+| `remind_at` | `timestamptz` | YES | | リマインダーと同じ仕組みで通知する |
 | `reminded_at` | `timestamptz` | YES | | |
 | `completed_at` | `timestamptz` | YES | | 済みにした |
 

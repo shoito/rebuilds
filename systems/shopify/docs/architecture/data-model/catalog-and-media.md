@@ -8,10 +8,10 @@
 | `collections`、`collection_products` | ポッド `public` | `admin-api`、`workers`（`collection_rebuild`） |
 | `metafield_definitions`、`metafields` | ポッド `public` | `admin-api` |
 | `product_sales_30d` | ポッド `public` | `workers`（日次） |
-| `product_categories` | 全体 `ref`、ポッド `sys`（P5 の参照のデータの写し） | 本システムの運用 |
+| `product_categories` | 全体 `ref`、ポッド `sys`（P5 の参照のデータのコピー） | 本システムの運用 |
 
 - バリエーションの価格の通貨はショップの `shop_settings.base_currency`（列に持たない。3.6 節の例外）。
-- 商品・バリエーション・オプション・メディア・公開・所属を変えるトランザクションは、`products.catalog_version` を 1 上げ、outbox に事象を 1 つ書く（[ADR-0016](../../decisions/0016-collection-membership-and-catalog-events.md)）。
+- 商品・バリエーション・オプション・メディア・公開・所属を変えるトランザクションは、`products.catalog_version` を 1 上げ、outbox にイベントを 1 つ書く（[ADR-0016](../../decisions/0016-collection-membership-and-catalog-events.md)）。
 
 ## 1. ER 図
 
@@ -122,8 +122,8 @@ erDiagram
 ```
 
 - `product_variants` → `inventory_items` は 1 対 1 で、[inventory.md](inventory.md) の図にある。
-- `metafields.owner_id` は `owner_type` で先の表が分かれる多態の参照（商品、バリエーション、コレクション、顧客、注文、ショップ）。DB の外部キーを張らず、所有者の削除の関数が同じトランザクションで消す。`definition_id` は任意の参照（定義のない値を許す）。
-- `product_categories` は全体の参照のデータで、ポッドの `sys` の写しへの `products.category_id` の外部キーは張らない（写しの入れ替えで行が消えうる。存在はアプリで確かめる）。
+- `metafields.owner_id` は `owner_type` で先の表が分かれる多態の参照（商品、バリエーション、コレクション、顧客、注文、ショップ）。DB の外部キーを張らず、所有者削除の関数が同じトランザクションで消す。`definition_id` は任意の参照（定義のない値を許す）。
+- `product_categories` は全体の参照のデータで、ポッドの `sys` のコピーへの `products.category_id` の外部キーは張らない（コピーの入れ替えで行が消えうる。存在はアプリで確認する）。
 - `product_media` → `product_variants`（代表の画像）は任意の参照。
 
 ## 2. 表
@@ -135,22 +135,22 @@ erDiagram
 | `shop_id`・`product_id` | `uuid` | NOT NULL | `product_id` は `uuidv7()` | |
 | `handle` | `text` | NOT NULL | — | URL の名前。小文字、255 文字まで |
 | `title` | `text` | NOT NULL | — | 255 文字まで |
-| `body_html` | `text` | NOT NULL | `''` | 許可の一覧で安全化した HTML。512 KB まで |
+| `body_html` | `text` | NOT NULL | `''` | 許可リストで安全化した HTML。512 KB まで |
 | `product_type`・`vendor` | `text` | NULL | — | |
 | `tags` | `text[]` | NOT NULL | `'{}'` | 250 まで、1 つ 255 文字 |
 | `status` | `text` | NOT NULL | `'draft'` | `draft`・`active`・`archived` |
 | `tax_category` | `text` | NOT NULL | `'standard_10'` | `standard_10`・`reduced_8`・`exempt`・`out_of_scope`（`export_zero` は MVP の後） |
 | `category_id` | `uuid` | NULL | — | 商品の区分（`product_categories`） |
-| `regulated_license` | `jsonb` | NULL | — | 区分の `regulated_kind` に対する許可の番号の入力（L10 の確認待ち。入力の欄だけ） |
+| `regulated_license` | `jsonb` | NULL | — | 区分の `regulated_kind` に対する許可番号の入力（L10 の確認待ち。入力欄だけ） |
 | `complementary_product_ids` | `uuid[]` | NOT NULL | `'{}'` | 合わせて買う商品の手の選択（10 まで。[search.md](search.md) の 2.4 節） |
-| `catalog_version` | `bigint` | NOT NULL | `1` | 商品ごとに単調に増える。Webhook の `<brand>_version`、検索の外部のバージョン |
+| `catalog_version` | `bigint` | NOT NULL | `1` | 商品ごとに単調に増える。Webhook の `<brand>_version`、検索の外部バージョン |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(shop_id, product_id)`。UK `(shop_id, handle)`。FK なし（`category_id` は上の注記）。
 - 索引：`(shop_id, status, updated_at)` — 管理画面の一覧、予約の公開。`(shop_id, title text_pattern_ops)` — 管理画面の前方一致。`USING gin (shop_id, tags)`（btree_gin）— タグ。
 - CHECK：`status IN (…)`、`tax_category IN (…)`、`cardinality(tags) <= 250`、`cardinality(complementary_product_ids) <= 10`、`octet_length(body_html) <= 524288`。
-- トリガー：`catalog_version` を下げる・同じに保つ更新を拒む（`NEW > OLD` だけ）。ハンドルの変更で `url_redirects` に 301 の行を足す（同じトランザクション）。
-- 削除：物理の削除（注文は写しを持つ）。outbox の `products/delete` に `catalog_version + 1` を載せる。1 ショップ 10 万（トリガー、`ops.catalog_limits` で引き上げ）。
+- トリガー：`catalog_version` を下げる・同じに保つ更新を拒否する（`NEW > OLD` だけ）。ハンドルの変更で `url_redirects` に 301 の行を足す（同じトランザクション）。
+- 削除：物理削除（注文はコピーを持つ）。outbox の `products/delete` に `catalog_version + 1` を載せる。1 ショップ 10 万（トリガー、`ops.catalog_limits` で引き上げ）。
 - RLS：テナントの表。S1 の量：約 500 万行。
 
 ### 2.2 `product_options`・`product_option_values`
@@ -160,7 +160,7 @@ erDiagram
 | `shop_id`・`option_id` | `uuid` | NOT NULL | `option_id` は `uuidv7()` | |
 | `product_id` | `uuid` | NOT NULL | — | |
 | `position` | `smallint` | NOT NULL | — | 1〜3 |
-| `name` | `text` | NOT NULL | — | 表示の名前 |
+| `name` | `text` | NOT NULL | — | 表示名 |
 | `name_norm` | `text` | NOT NULL | — | NFKC と小文字 |
 
 | `product_option_values` の列 | 型 | NULL | 既定 | 説明 |
@@ -173,7 +173,7 @@ erDiagram
 
 - キー：`product_options` PK `(shop_id, option_id)`、FK `(shop_id, product_id)` → `products`（`ON DELETE CASCADE`）、UK `(shop_id, product_id, position) DEFERRABLE INITIALLY DEFERRED`（並べ替え）、UK `(shop_id, product_id, name_norm)`。`product_option_values` PK `(shop_id, value_id)`、FK → `product_options`（`ON DELETE CASCADE`）、UK `(shop_id, option_id, position) DEFERRABLE INITIALLY DEFERRED`、UK `(shop_id, option_id, value_norm)`。
 - CHECK：`position BETWEEN 1 AND 3`、`position BETWEEN 1 AND 100`。
-- 領域の文書の主キー `(shop_id, product_id, position)` は一意の制約にし、主キーは ID にした（D-31。並べ替えで主キーが変わらないように）。
+- 領域の文書の主キー `(shop_id, product_id, position)` は一意制約にし、主キーは ID にした（D-31。並べ替えで主キーが変わらないように）。
 - S1 の量：オプション 約 750 万行、値 約 2,000 万行。
 
 ### 2.3 `product_variants`
@@ -184,7 +184,7 @@ erDiagram
 | `product_id` | `uuid` | NOT NULL | — | |
 | `option_value_ids` | `uuid[]` | NOT NULL | `'{}'` | オプションの位置の順。長さ = オプションの数 |
 | `price_amount` | `bigint` | NOT NULL | — | 基本の通貨の最小単位、税込み |
-| `compare_at_amount` | `bigint` | NULL | — | 比較の価格（表示は L2 の確認待ち） |
+| `compare_at_amount` | `bigint` | NULL | — | 比較価格（表示は L2 の確認待ち） |
 | `compare_at_basis` | `text` | NULL | — | `former_price`・`msrp` |
 | `compare_at_basis_from`・`compare_at_basis_to` | `date` | NULL | — | 自店の過去の価格の販売の期間 |
 | `sku`・`barcode` | `text` | NULL | — | 255 文字。一意を強制しない |
@@ -197,26 +197,26 @@ erDiagram
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(shop_id, variant_id)`。FK `(shop_id, product_id)` → `products`。UK `(shop_id, product_id, option_value_ids)`（[ADR-0014](../../decisions/0014-product-variant-option-model.md)）。UK `(shop_id, inventory_item_id)`。FK `(shop_id, inventory_item_id)` → `inventory_items`（`DEFERRABLE INITIALLY DEFERRED`。同じトランザクションで作る）。
-- 索引：`(shop_id, sku)` — 管理画面と CSV の引き。`(shop_id, barcode)`。
+- 索引：`(shop_id, sku)` — 管理画面と CSV の参照。`(shop_id, barcode)`。
 - CHECK：`price_amount >= 0`、`compare_at_amount IS NULL OR compare_at_amount >= 0`、`weight_g >= 0`、`inventory_policy IN (…)`、`compare_at_basis IS NULL OR compare_at_basis IN ('former_price','msrp')`。
-- トリガー：1 商品 1,000 まで。オプションの値の削除で在庫の `on_hand > 0` か `committed > 0` の品目を消す変更を拒む（在庫の関数で確かめる）。価格・比較の価格の変更で `variant_price_history` に行を足す。`inventory_policy` の変更は `packages/inventory` の `set_policy()` を同じトランザクションで呼び、枠の `policy_deny` を揃える（`deny` へは全枠の `available >= 0` が要る）。
+- トリガー：1 商品 1,000 まで。オプションの値の削除で在庫の `on_hand > 0` か `committed > 0` の品目を消す変更を拒否する（在庫の関数で確認する）。価格・比較価格変更で `variant_price_history` に行を追加する。`inventory_policy` の変更は `packages/inventory` の `set_policy()` を同じトランザクションで呼び、枠の `policy_deny` を揃える（`deny` へは全枠の `available >= 0` が必要）。
 - RLS：テナントの表。S1 の量：約 2,500 万行（ポッドあたり 625 万）。
 
 ### 2.4 `variant_price_history`
 
-自店の過去の価格の履歴（2 年）。比較の価格の根拠の確かめに使う。
+自店の過去の価格の履歴（2 年）。比較価格の根拠の確認に使う。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `shop_id`・`variant_id` | `uuid` | NOT NULL | — | |
 | `changed_at` | `timestamptz` | NOT NULL | `now()` | |
-| `price_amount` | `bigint` | NOT NULL | — | 変更の後の値 |
+| `price_amount` | `bigint` | NOT NULL | — | 変更後の値 |
 | `compare_at_amount` | `bigint` | NULL | — | |
 | `compare_at_basis` | `text` | NULL | — | |
 | `actor_type`・`actor_id` | `text` | NULL | — | |
 
-- キー：PK `(shop_id, variant_id, changed_at)`。バリエーションの削除の後も残す（外部キーを張らない）。
-- 保持：2 年（日次のジョブ）。S1 の量：約 2,000 万行/年。
+- キー：PK `(shop_id, variant_id, changed_at)`。バリエーションの削除後も残す（外部キーを張らない）。
+- 保持：2 年（日次ジョブ）。S1 の量：約 2,000 万行/年。
 
 ### 2.5 `product_media`
 
@@ -228,7 +228,7 @@ erDiagram
 | `s3_key` | `text` | NOT NULL | — | `shops/<shop_id>/media/<media_id>/original` |
 | `content_sha256` | `bytea` | NULL | — | |
 | `state` | `text` | NOT NULL | `'uploaded'` | `uploaded`・`processing`・`ready`・`failed` |
-| `failure_reason` | `text` | NULL | — | 理由のコード |
+| `failure_reason` | `text` | NULL | — | 理由コード |
 | `alt` | `text` | NULL | — | 512 文字まで |
 | `width`・`height` | `integer` | NULL | — | |
 | `duration_ms` | `integer` | NULL | — | 動画 |
@@ -328,12 +328,12 @@ erDiagram
 
 - キー：定義 PK `(shop_id, definition_id)`、UK `(shop_id, owner_type, namespace, key)`。値 PK `(shop_id, metafield_id)`、UK `(shop_id, owner_type, owner_id, namespace, key)`、FK `(shop_id, definition_id)` → 定義（任意）。
 - CHECK：`storefront_access = 'none' OR owner_type NOT IN ('customer','order')`（[ADR-0047](../../decisions/0047-loom-data-access-and-prefetch.md)）、`pg_column_size(value) <= 131072`。1 所有者 200 の値、1 所有者の種類 256 の定義（トリガー）。
-- アプリの導入の削除の後、アプリの名前空間の値は 30 日残す（日次のジョブが消す）。
+- アプリの導入の削除後、アプリの名前空間の値は 30 日残す（日次ジョブが消す）。
 - S1 の量：定義 約 50 万行、値 約 3,000 万行。
 
-### 2.10 `product_categories`（全体 `ref`、ポッド `sys` の写し）
+### 2.10 `product_categories`（全体 `ref`、ポッド `sys` のコピー）
 
-本システムの商品の区分の木（3 段）。ショップのデータでない参照のデータ（ADR-0003 の注記の「全体の参照のデータの写し」）。
+本システムの商品の区分のツリー（3 段）。ショップのデータでない参照のデータ（ADR-0003 の注記の「全体の参照のデータのコピー」）。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -343,8 +343,8 @@ erDiagram
 | `depth` | `smallint` | NOT NULL | — | 1〜3 |
 | `name_ja`・`name_en` | `text` | NOT NULL | — | |
 | `regulated_kind` | `text` | NULL | — | `alcohol`・`pharmaceutical`・`cosmetics`・`food`・`secondhand`（L10 の確認待ち。印だけ） |
-| `suggested_tax_category` | `text` | NULL | — | 勧める税の区分 |
-| `version` | `bigint` | NOT NULL | — | 写しの番号 |
+| `suggested_tax_category` | `text` | NULL | — | 勧める税区分 |
+| `version` | `bigint` | NOT NULL | — | コピーの番号 |
 
 - キー：PK `category_id`。FK `parent_id` → `product_categories`。UK `path`。CHECK：`depth BETWEEN 1 AND 3`。
-- 写しは同じ列と `replicated_at`。S1 の量：数千行。
+- コピーは同じ列と `replicated_at`。S1 の量：数千行。
