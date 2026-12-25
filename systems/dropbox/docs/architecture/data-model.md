@@ -157,7 +157,7 @@ CREATE POLICY ns_scope ON <t>
 | `gc` | `block-gc` | `blocks` の `deleting` と削除、`block_gc_log` の `INSERT` |
 | `x1_copy` | X1 | 3.3 節 |
 | `link` | `link` | `link_tokens`・`shared_links` の読み出し、`link_bandwidth_daily`、`link_resolve()`、`node_link_stopped()` |
-| `auth` | `auth` | `auth` スキーマ、`tenants`、`members`・`team_*`・`scim_tokens`・`admin_*`・`tenant_plans` の書き込み、`auth_resolve_domain()` |
+| `auth` | `auth` | `auth` スキーマ、`tenants`、`members`・`team_*`・`scim_tokens`・`admin_*`・`tenant_plans`・`oauth_*`（`hook_*` の列を除く）・`webhook_deliveries` の書き込み、`auth_resolve_domain()` |
 | `tenant_resolver` | なし（NOLOGIN。3.3 節の関数の所有者） | 関数が読み書きする表だけ。RLS のある表には、`TO tenant_resolver USING (true)` のポリシーも持つ。GRANT は、関数が使う列だけ。`BYPASSRLS` なし |
 | `webhook` | `webhook-fanout`（`webhook-sender` は DB に届かない） | `oauth_apps` の読み出しと、`webhook_state`・`webhook_failing_since` の `UPDATE`。`oauth_grants` の読み出しと、`hook_*` の `UPDATE`。`webhook_deliveries`。`ns_access`・`ns_directory`、名前空間の持ち主のテナントの `members`・`group_members` の読み出し。`webhook_accounts()`。`outbox` の `INSERT`（送信を止めた時の `mail`） |
 | `mailer`・`mobile_push` | 順に `mailer`、`mobile-push` | 順に `auth_mail_address()` だけ、`auth_push_targets()` と `notification_events.pushed_at` の `UPDATE` だけ |
