@@ -7,7 +7,7 @@ date: 2026-10-09
 
 ## Context
 
-名前空間内の移動は 1 行の変更で済む（[ADR-0008](0008-node-identity-and-names.md)）。名前空間をまたぐ移動（自分のフォルダーから共有フォルダーへ）は、移動先の名前空間に子孫のすべての行が要り、2 つの名前空間の書き込みになる（[ADR-0004](0004-tenancy-namespaces-and-rls.md)）。[ADR-0008](0008-node-identity-and-names.md) は、同じ `node_id` を保ち、元の `delete` と移動先の `upsert` としてマウントすると決めた。[architecture/README.md](../architecture/README.md) の 6 節は、10 万ファイルの移動をバッチの非同期の操作にし、途中の状態を端末に表示しない形をこの領域に残した。
+名前空間内の移動は 1 行の変更で済む（[ADR-0008](0008-node-identity-and-names.md)）。名前空間をまたぐ移動（自分のフォルダーから共有フォルダーへ）は、移動先の名前空間に子孫のすべての行が要り、2 つの名前空間の書き込みになる（[ADR-0004](0004-tenancy-namespaces-and-rls.md)）。[ADR-0008](0008-node-identity-and-names.md) は、同じ `node_id` を保ち、元の `delete` と移動先の `upsert` として記録すると決めた。[architecture/README.md](../architecture/README.md) の 6 節は、10 万ファイルの移動をバッチの非同期の操作にし、途中の状態を端末に表示しない形をこの領域に残した。
 
 条件：
 

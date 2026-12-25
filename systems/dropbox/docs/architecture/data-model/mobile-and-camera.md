@@ -123,7 +123,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | 受け手のテナント |
 | `account_id` | `uuid` | NOT NULL | — | 受け手 |
-| `event_id` | `uuid` | NOT NULL | `uuidv7()` | 不透明な ID（プッシュにマウントする） |
+| `event_id` | `uuid` | NOT NULL | `uuidv7()` | 不透明な ID（プッシュに入れる） |
 | `type` | `text` | NOT NULL | — | `share_invite`・`link_bandwidth_capped`・`camera_upload_paused`・`mass_change_alert`・`wipe_completed` など |
 | `ref_kind` | `text` | NULL | — | `ns_invite`・`shared_link`・`mass_change_event`・`device` |
 | `ref_id` | `uuid` | NULL | — | 参照する ID（名前は持たない。文は取得時に `can()` の範囲で組み立てる） |

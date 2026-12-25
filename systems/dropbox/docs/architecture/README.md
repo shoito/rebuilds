@@ -244,7 +244,7 @@ flowchart TB
 | [0002](../decisions/0002-chunking-and-block-addressing.md) | ファイルを内容で区切って分割し（最小 1 MiB・平均 4 MiB・最大 16 MiB、`chunker_version` で固定）、ブロックを SHA-256 でアドレス付けする。ファイルのハッシュはブロックの一覧から作る。最大 2 TiB、大きな一覧は S3 に置く |
 | [0003](../decisions/0003-dedupe-scope-and-privacy.md) | 重複排除はテナントの中だけ。「送らなくてよい」と答えるのは、要求した人が読める名前空間の参照にあるブロックだけで、それ以外は受け取ってから保存を重ねる |
 | [0004](../decisions/0004-tenancy-namespaces-and-rls.md) | 個人とチームをテナントにし、名前空間（利用者のルート、共有フォルダー、チームのフォルダー）を持ち主のテナントに置く。名前空間の表は `app.ns_ids` の RLS で絞り、権限は `can()` の 1 つの関数で判定する |
-| [0005](../decisions/0005-namespace-journal-and-cursors.md) | 名前空間ごとに単調な `ns_seq` と `ns_journal` を持ち、すべての書き込みを `packages/committer` でマウントする。カーソルはマウントした名前空間ごとの位置の組を署名した不透明な文字列で、最後の利用から 90 日で取り直しを求める（分割は 92 日）。`epoch` は DR の切り替えと運用者の DB の時点への復元でだけ上げる |
+| [0005](../decisions/0005-namespace-journal-and-cursors.md) | 名前空間ごとに単調な `ns_seq` と `ns_journal` を持ち、すべての書き込みを `packages/committer` で記録する。カーソルはマウントした名前空間ごとの位置の組を署名した不透明な文字列で、最後の利用から 90 日で取り直しを求める（分割は 92 日）。`epoch` は DR の切り替えと運用者の DB の時点への復元でだけ上げる |
 | [0006](../decisions/0006-sync-conflict-model.md) | クライアントは Remote・Local・Synced の 3 つのツリーで計画し、サーバーは条件付きの書き込みだけを受ける（ファイルの削除は `base_rev`＋`base_node_ver`、フォルダーの削除は `base_seq`）。衝突は中身が残るほうを選び、編集どうしは競合コピー、削除と編集は編集を残す |
 | [0007](../decisions/0007-block-storage-layout-on-s3.md) | ブロックはテナントの接頭辞を持つ不変の S3 オブジェクトで、クライアントは署名付き URL で `incoming` へ直接送る。commit は `have`・`copy`・`granted` のブロックだけを受ける（ADR-0018）。SSE-KMS とバケットキー、バージョニング（削除から 30 日）、128 KiB 以上は Intelligent-Tiering、大阪へ CRR。GC は参照 0 から 7 日の猶予の後 |
 | [0008](../decisions/0008-node-identity-and-names.md) | ノードは UUIDv7 の ID で指し、親と名前を持つ。名前は NFC で持ち、一意は `name_key`（NFC＋case folding）で決める。OS で表せない名前は、サーバーの名前を変えずに端末で「同期できない名前」として示す |

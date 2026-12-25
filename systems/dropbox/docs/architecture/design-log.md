@@ -92,7 +92,7 @@ PM の方針（本家に合わせ、判断が必要なところは推奨の既�
 
 - **スキーマ**：`public`（名前空間の表、テナントの表、RLS の外の登録簿）、`auth`（Better Auth と端末）、`maint`（保守、SLI、照合、テナントの消去の進捗）の 3 つ（D-1・D-13）。
 - **ノードの種類**：正本は `nodes.kind`。`is_folder` は生成の列にし、ジャーナルと置き場所のバージョンにも `kind`・`mount_ns_id` を持つ。`ns_mounts` は `nodes` のビュー（D-2・D-3。前の索引で持ち越していた 2 つを解いた）。
-- **`name_key_next` の埋め**：ジャーナルに載せない。`committer_maint` のロールがこの列だけを書く。ぶつかる名前の解き方は普通の commit でマウントする（D-4。[delivery.md](delivery.md) の 6.3 節の持ち越しを解いた）。
+- **`name_key_next` の埋め**：ジャーナルに載せない。`committer_maint` のロールがこの列だけを書く。ぶつかる名前の解き方は普通の commit で記録する（D-4。[delivery.md](delivery.md) の 6.3 節の持ち越しを解いた）。
 - **`node_versions` の分割**：月ではなく `ns_id` のハッシュで 64（現在のバージョンが期限で消えないため。D-5）。
 - **追加した表**：`outbox`（D-10）、`export_jobs`（`files/export/status` のため。D-11）、`block_packs`（S2 のコンパクションの判定。D-12）。Better Auth の表名を `external_identities`・`verifications`・`passkeys` に決めた。
 - **ジャーナルの列**：`on_behalf_of` を追加した（管理者のアクセス。D-9）。

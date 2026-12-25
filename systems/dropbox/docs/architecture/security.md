@@ -81,7 +81,7 @@ flowchart LR
 
 | 脅威 | 対策 |
 | --- | --- |
-| トークンの総当たり | トークンは 128 ビット以上の乱数。`link_tokens` にはトークンの SHA-256 だけを持つ（[ADR-0004](../decisions/0004-tenancy-namespaces-and-rls.md)）。当たらないトークンを IP で 1 分 30 回引いたら 1 時間止める（[ADR-0028](../decisions/0028-shared-link-abuse-controls.md)）。止めた IP は WAF の IP の集合へマウントし、エッジで止める |
+| トークンの総当たり | トークンは 128 ビット以上の乱数。`link_tokens` にはトークンの SHA-256 だけを持つ（[ADR-0004](../decisions/0004-tenancy-namespaces-and-rls.md)）。当たらないトークンを IP で 1 分 30 回引いたら 1 時間止める（[ADR-0028](../decisions/0028-shared-link-abuse-controls.md)）。止めた IP は WAF の IP の集合へ登録し、エッジで止める |
 | 存在の確認 | 存在しない・無効・期限切れのトークンに、匿名の要求者へ同じ応答（状態のコードと時間）を返す。文言の違いを出すかは [shared-links.md](shared-links.md) で決めるが、無効・期限切れを通知するのは作った人が自分で開いたときだけにする |
 | 漏れたリンクの拡散（検索エンジン、リファラー） | 共有リンクのページに `X-Robots-Tag: noindex`、`Referrer-Policy: no-referrer`。トークンをログ・トレース・メトリクスに出さない（[observability.md](observability.md) の 2.1 節）。CloudFront のアクセスログから `/s/` の経路を落とせるかは**未検証**（[infrastructure.md](infrastructure.md) の持ち越し） |
 | ボットの大量のダウンロード | リンクごと・IP ごとのダウンロードの上限、WAF のボット対策（[shared-links.md](shared-links.md)） |

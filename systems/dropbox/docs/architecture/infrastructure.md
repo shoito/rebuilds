@@ -68,7 +68,7 @@ ADR-0047。
 | --- | --- |
 | `auth`（ログインの送信） | 300 |
 | `api` | 100,000 |
-| `www/s/*` | 3,000。当たらないトークンの参照は `link` が数え、IP で 1 分 30 回を超えたら WAF の IP の集合へ 1 時間マウントする（[ADR-0028](../decisions/0028-shared-link-abuse-controls.md)） |
+| `www/s/*` | 3,000。当たらないトークンの参照は `link` が数え、IP で 1 分 30 回を超えたら WAF の IP の集合へ 1 時間登録する（[ADR-0028](../decisions/0028-shared-link-abuse-controls.md)） |
 | `notify`（接続） | 6,000 |
 
 ### 2.3 外への送信
