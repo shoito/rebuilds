@@ -12,7 +12,7 @@
 
 | ファイル | 領域 | 表の数 |
 | --- | --- | --- |
-| [data-model/orgs-users-and-rbac.md](data-model/orgs-users-and-rbac.md) | 組織、利用者、セッション、所属、チーム、役割と権限、サービスアカウント、データのアクセスの制限、SSO・SCIM、組織の設定、セルへの置き方と移し替え、組織を止めている理由 | 21 |
+| [data-model/orgs-users-and-rbac.md](data-model/orgs-users-and-rbac.md) | 組織、利用者、セッション、所属、チーム、役割と権限、サービスアカウント、データのアクセスの制限、SSO・SCIM、組織の設定、セルへの置き方と移し替え、組織を止めている理由、招待、アカウントのメール | 23 |
 | [data-model/keys-and-intake.md](data-model/keys-and-intake.md) | 取り込みのキーとその索引、アプリケーションキー、OTLP のリソースの属性、取り込みの割り当て、パーティションの組、エージェントの待ち行列 | 6 |
 | [data-model/metrics-catalog-and-cardinality.md](data-model/metrics-catalog-and-cardinality.md) | 指標の情報、カーディナリティの上限とオーバーフロー、クエリに残すタグの選択、系列数の見積もり | 5 |
 | [data-model/tsdb-formats.md](data-model/tsdb-formats.md) | 系列キー、ブロックのカタログ、確定の位置・リース・レプリカの比較、`TSB1`、`codec_id` 1・16、ロールアップ、ヘッド、`TSC1`、ヘッドの要約、照合 | 4 |
@@ -27,7 +27,7 @@
 | [data-model/ops-and-cells.md](data-model/ops-and-cells.md) | セル、DR の記録、入れ替え、形式の書き込み側の番号、キャパシティのレビュー（`maint`） | 5 |
 | [data-model/stores.md](data-model/stores.md) | Aurora の外：MSK のトピックとメッセージ（制御のレコードと `Tick` を含む）、S3 のバケット・キー・タグ、Valkey、SNS・SQS、AppConfig、自己監視、NVMe | — |
 
-合計：Aurora の 100 表（テナントの表 80、RLS の外の表 20：`public` 5・`maint` 15）。ER 図は 14 個（領域ごとに 13 個、4 節の全体図 1 個）。構造の図は 3 個（[`TSB1`](data-model/tsdb-formats.md)、[`LSEG`](data-model/log-segment-format.md)、5 節のデータポイントの流れ）。バイトの並びを決めたファイルの形式は 9 個（`TSB1`、`codec_id` 1、`codec_id` 16、`TSC1`、`LSEG`、トゥームストーン `LTMB`、`tidx`、`THBF`、`EVR1`）。
+合計：Aurora の 102 表（テナントの表 81、RLS の外の表 21：`public` 6・`maint` 15）。ER 図は 14 個（領域ごとに 13 個、4 節の全体図 1 個）。構造の図は 3 個（[`TSB1`](data-model/tsdb-formats.md)、[`LSEG`](data-model/log-segment-format.md)、5 節のデータポイントの流れ）。バイトの並びを決めたファイルの形式は 9 個（`TSB1`、`codec_id` 1、`codec_id` 16、`TSC1`、`LSEG`、トゥームストーン `LTMB`、`tidx`、`THBF`、`EVR1`）。
 
 ## 2. 置き場所
 
@@ -50,7 +50,7 @@
 
 | スキーマ | 中身 | RLS |
 | --- | --- | --- |
-| `public` | テナントの表（80）と、RLS の外の登録簿 `users`・`user_mfa_factors`・`sessions`・`tenant_cells`・`intake_keys_index` | テナントの表は FORCE RLS（3.3 節）。登録簿はロールで絞る |
+| `public` | テナントの表（81）と、RLS の外の登録簿 `users`・`user_mfa_factors`・`sessions`・`account_mails`・`tenant_cells`・`intake_keys_index` | テナントの表は FORCE RLS（3.3 節）。登録簿はロールで絞る |
 | `maint` | 組織を持たない運用の表（リース、オフセット、照合、セル、入れ替え、形式、キャパシティ、保持の方針、DR、運用者のアクセス、解約の消去） | なし。保守と X2・X3・X4 のロールだけ |
 
 - `maint` の表はテレメトリーの値・タグの値・ログの本文を持たず、組織の ID・オフセット・数・状態だけを持つ（[ADR-0003](../decisions/0003-tenancy-cells-and-isolation.md) の 2026-10-09 の注記）。
@@ -65,10 +65,10 @@
 | グループのハッシュ | `bytea`（16） | `xxh3_128(group_key)` | `monitor_transitions.group_hash`（D-11） |
 | `log_id` | 16 バイト | 取り込みの時刻の 48 ビット＋乱数 80 ビット | MSK、セグメント。Aurora には持たない |
 | `trace_id`・`span_id` | 16・8 バイト | OTLP のまま | セグメント、`tidx` |
-| シークレットのハッシュ | `bytea`（32） | SHA-256（塩なし。乱数 190 ビット） | `intake_keys.key_hash`、`application_keys.key_hash`、`scim_tokens.token_hash`、`sessions.session_hash` |
+| シークレットのハッシュ | `bytea`（32） | SHA-256（塩なし。乱数 190 ビット） | `intake_keys.key_hash`、`application_keys.key_hash`、`scim_tokens.token_hash`、`sessions.session_hash`、`invitations.token_hash`、`account_mails.secret_hash`（再設定のリンク。乱数 256 ビット）、`user_mfa_factors.code_hash`（回復コード。乱数 80 ビット） |
 | 組織内の番号 | `bigint` | 行ロックの下で振る | `incidents.number`、`pipeline_config_versions.version`、`downtime_set_versions.version`、`monitor_versions.version` |
 | 短い ID | `text` | 128 ビットの乱数の base62（22 文字） | `dashboard_share_links.short_id` |
-| `tenant_ref` | `text` | `tenant_id` の base62（22 文字、シークレットではない） | アプリケーションキーと SCIM の端点（D-19） |
+| `tenant_ref` | `text` | `tenant_id` の base62（22 文字、シークレットではない） | アプリケーションキー、招待のトークン、SCIM の端点（D-19） |
 | `cell_id` | `text` | `<region>-c<n>`（例 `apne1-c1`） | `maint.cells`、S3 のキーの先頭、`maint` の表の主キー（D-2） |
 
 - API と JSON では ID を UUID の文字列で返す。16 バイトの `bytea` の ID は 32 文字の 16 進で返す。
@@ -88,7 +88,7 @@ CREATE POLICY tenant_scope ON <t>
 ```
 
 - `current_setting` の `missing_ok` を使わない。`app.tenant_id` がなければ問い合わせ自体が失敗する（安全側）。
-- `app.tenant_id` は認証のコンテキスト（取り込みのキー、セッション、アプリケーションキーの `tenant_ref`）からだけ決める。リクエスト本文やクエリ文字列から取らない。
+- `app.tenant_id` は認証のコンテキスト（取り込みのキー、セッション、アプリケーションキーと招待のトークンの `tenant_ref`）からだけ決める。リクエスト本文やクエリ文字列から取らない。
 - 組織をまたいで回す作業（X2）は、組織を 1 つずつ `SET LOCAL` してトランザクションを分ける。
 - テナントの表の一覧は、各 `data-model/` のファイルのヘッダーの表にある。CI のスキーマの検査は、すべてのテナントの表に FORCE RLS とこのポリシーがあることと、RLS の外の表が下の一覧と一致することを確認する。
 
@@ -96,7 +96,7 @@ CREATE POLICY tenant_scope ON <t>
 
 | スキーマ | 表 | 読む・書くロール | ADR-0003 の項目 |
 | --- | --- | --- | --- |
-| `public` | `users`、`user_mfa_factors`、`sessions` | `auth` | 「`users`、`sessions`、メールアドレスから利用者の解決」（`user_mfa_factors` は利用者の一部。D-27） |
+| `public` | `users`、`user_mfa_factors`、`sessions`、`account_mails` | `auth` | 「`users`、`sessions`、メールアドレスから利用者の解決」（`user_mfa_factors` と `account_mails` は利用者の一部。D-27・D-42） |
 | `public` | `tenant_cells` | 書く `cell_assigner`（X4）、読む `intake`・`query`・`api` | 「`tenant_cells`」 |
 | `public` | `intake_keys_index` | 読む `intake`（X1、関数だけ）、書く `api` | 「`intake_keys_index`」 |
 | `maint` | `ingest_checkpoints`、`ingest_shard_leases`、`metric_block_verifications` | `ingester`（X2） | 組織を持たない運用の表 |
@@ -114,7 +114,7 @@ CREATE POLICY tenant_scope ON <t>
 | X1 | キーの確認 | `intake`（関数 `resolve_intake_key(key_hash)` だけ） | `intake_keys_index` |
 | X2 | システムの作業：ブロック・セグメントの確定、コンパクション、保持、利用量、評価、通知の送信、解約の消去。組織を 1 つずつ文脈に設定して回す | `ingester`・`compactor`・`indexer`・`assembler`・`evaluator`・`notifier`・`usage`・`limits`・`purge`・`deletion` | 各テナントの表、`maint` の各表 |
 | X3 | `relay` の outbox の読み出し | `relay`（`outbox`・`notification_requests` の `SELECT` と `UPDATE (relayed_at)` だけ、`BYPASSRLS`） | `outbox`、`notification_requests` |
-| X4 | セルの割り当てと移し替え、組織の作成 | `cell_assigner`（関数 `create_tenant()`、`move_tenant()`） | `tenant_cells`、`tenants`（作成）、`cell_moves`、`partition_set_changes`（移し替えの `k`） |
+| X4 | セルの割り当てと移し替え、組織の作成 | `cell_assigner`（関数 `create_tenant()`、`move_tenant()`） | `tenant_cells`、`tenants`（作成）、`memberships`・`role_assignments`（最初の管理者）、`cell_moves`、`partition_set_changes`（移し替えの `k`） |
 
 - ゲートウェイは、キーで決めた組織のコンテキストで `tenant_quotas`・`partition_set_changes`・`otlp_resource_attribute_rules` を読む（組織をまたぐ一括の読み出しをしない。D-20）。
 
@@ -126,7 +126,7 @@ CREATE POLICY tenant_scope ON <t>
 | --- | --- | --- |
 | `migrator` | マイグレーション | 所有者。DDL |
 | `api` | `api`・`web-bff` | テナントの表の読み書き（データプレーンが書く表は読むだけ）、`outbox`・`notification_requests`（インシデント）の `INSERT` |
-| `auth` | ログイン、SSO、SCIM | `users`・`user_mfa_factors`・`sessions`、`memberships`・`team_members`・`role_assignments`（`source` が `sso`・`scim`・`jit` の行） |
+| `auth` | ログイン、SSO、SCIM | `users`・`user_mfa_factors`・`sessions`・`account_mails`、`memberships`・`team_members`・`role_assignments`（`source` が `sso`・`scim`・`jit` の行と、招待で作る行）、`invitations`（送信と受け入れの列）、`outbox` の `INSERT` |
 | `intake` | `intake-gateway`・`intake-router` | X1 の関数、`tenant_cells` の読み出し、組織のコンテキストの `tenant_quotas`・`partition_set_changes`・`otlp_resource_attribute_rules` の読み出し |
 | `ingester` | `metrics-ingester` | `metric_metadata` の `INSERT`、`metric_blocks` の `INSERT`、`cardinality_overflow_events`・`outbox` の `INSERT`、`maint.ingest_*`・`metric_block_verifications` |
 | `compactor` | `compactor` | `metric_blocks`・`log_segments`・`log_archive_files`・`trace_segments`・`trace_hours` の書き込み、`retention_policies` の読み出し |
@@ -243,7 +243,7 @@ CREATE POLICY tenant_scope ON <t>
 | `kms-selfmon` | 自己監視のアカウント |
 
 - `kms-secrets` を使う 3 つの列は、値の形をそろえる：形のバージョン、鍵の組の番号、東京の公開鍵で暗号化したデータキー、大阪の公開鍵で暗号化したデータキー、nonce、暗号文。どちらのリージョンでも復号できる（[security.md](security.md) の 4.3 節）。
-- ハッシュだけを持つシークレット：取り込みのキー、アプリケーションキー、SCIM のトークン、セッション（SHA-256）。パスワードは Argon2id。
+- ハッシュだけを持つシークレット：取り込みのキー、アプリケーションキー、SCIM のトークン、セッション、招待のトークン、再設定のリンク、回復コード（SHA-256）。アドレスのコードは 6 桁しかないので、`mail-key` の HMAC-SHA-256 で持つ。パスワードは Argon2id。
 - 消去は鍵の破棄ではなく、行とオブジェクトを本当に消すことで行う（[ADR-0057](../decisions/0057-data-lifecycle-and-deletion-framework.md)）。
 
 ### 3.12 セル
@@ -551,6 +551,8 @@ flowchart TB
 | **トゥームストーンの行は返さない** | 読み手は条件の前にトゥームストーンを適用する。トゥームストーンのあるセグメントで辞書の近道を使わない。キャッシュの世代を上げる | [ADR-0036](../decisions/0036-personal-data-deletion-tombstones.md) |
 | **指標の型は最初の 1 つで固定** | `metric_metadata` の `INSERT … ON CONFLICT DO NOTHING`、`type` の更新を拒否するトリガー | [ADR-0016](../decisions/0016-metric-types-and-cumulative-conversion.md) |
 | **1 つのファイルに 1 つの組織** | ブロック・セグメント・アーカイブ・`tidx`・評価の記録・チェックポイントは `<cell>/<tenant_id>/` の下（D-39） | [ADR-0003](../decisions/0003-tenancy-cells-and-isolation.md) |
+| **招待で所属できるのは、宛先の確認済みのアドレスを持つ人だけ** | 受け入れのトランザクションで、`users.email_verified_at` と `email_normalized` を招待と比べる。止めた所属は戻さず、招待した人の今の権限も確認する（`DT-IAM-001`、`PROP-IAM-001`） | [ADR-0052](../decisions/0052-identity-sso-scim-keys-and-audit-trail.md) |
+| **SSO のセッションは、ログインに使った IdP の組織だけで使える** | `sessions` の CHECK と、`tenant_id` の変更を拒否するトリガー。アドレスを確認していない利用者には、パスワードも多要素も登録できない | [ADR-0052](../decisions/0052-identity-sso-scim-keys-and-audit-trail.md) |
 
 ## 7. この工程で決めたこと（2026-10-09）
 
@@ -558,7 +560,7 @@ flowchart TB
 
 | # | 決めたこと | 理由 |
 | --- | --- | --- |
-| D-1 | スキーマは `public` と `maint`。RLS の外の表は `public` の 5 と `maint` の 15（3.3 節） | ADR-0003 の一覧を表名で具体にし、CI で照合でせるようにする |
+| D-1 | スキーマは `public` と `maint`。RLS の外の表は `public` の 6（2026-12-26 に `account_mails` を追加。D-42）と `maint` の 15（3.3 節） | ADR-0003 の一覧を表名で具体にし、CI で照合できるようにする |
 | D-2 | セルの列名は `cell_id`（領域の文書の `cell` を直した） | `tenant_cells.cell_id` と揃える |
 | D-3 | 不変のファイルのカタログの ID（`block_id`・`segment_id`・`file_id`）は、決まった入力の xxh3_128 の 16 バイト | 読み直し・作り直しで同じ行になり、確定が冪等になる |
 | D-4 | 分割した表の主キー・一意制約はパーティションキーを含める。分割した表へは外部キーを張らない | PostgreSQL の分割の制約 |
@@ -599,6 +601,7 @@ flowchart TB
 | D-39 | 組織のデータを持つ S3 のオブジェクトは `<cell>/<tenant_id>/` の下だけ。評価のスナップショット、再集約の段階のチェックポイント、レプリカの食い違いの調査のキーを直した | ADR-0003 の「1 つのファイルに 1 つの組織」。スナップショットはグループのタグの値を持つ |
 | D-40 | S3 の区分に `config`（設定のバンドル。消さない）を追加する（ADR-0009 に注記） | タグのない PUT は拒否するので区分が必要 |
 | D-41 | エージェントのディスクの待ち行列のレコードに `request_id` を持つ | 再送で同じ `<Brand>-Request-Id` を送るため |
+| D-42 | アドレスのコード、再設定のリンク、変更の通知を、RLS の外の `account_mails` に置く（2026-12-26 に追加。ADR-0003 に注記） | 組織を選ぶ前に使うので、組織ごとの outbox に書けない |
 
 領域の文書の修正（この工程）：
 

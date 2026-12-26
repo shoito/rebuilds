@@ -171,6 +171,9 @@ flowchart TB
 | 複合モニターのグループの対応付け | タグの値で合わせる | タグの鍵と値の組で合わせる | 違う意味のタグの値が偶然一致して誤って合わさるのを防ぐ（[ADR-0044](../decisions/0044-composite-monitors.md)） |
 | トレースの保持 | 15 日（保持のフィルター）と 30 日（多様性のサンプリング） | 15 日の 1 つ | サーバーのテールサンプリングで残すものを決めるので、保持を分けない（[traces-and-sampling.md](traces-and-sampling.md) の 17 節） |
 | エージェントでのスパンの間引き | エージェントがヘッドサンプリングで間引く | MVP では間引かない。SDK のヘッドサンプリング（`ot=th`）とサーバーのテールサンプリングだけ | RED メトリクスをサンプリングの前のすべてのスパンから数える（[ADR-0039](../decisions/0039-red-metrics-and-service-map-before-sampling.md)） |
+| 招待のリンクの期限 | 48 時間 | 7 日 | 休日をはさんでも受け入れられるようにする。ほかの題材と同じ長さ（[tenancy-and-rbac.md](tenancy-and-rbac.md) の 7.4 節） |
+| SSO の初回のログインで付ける役割の既定 | 標準（変えられる） | 読み取り（変えられる） | 小さい権限から始める（同 7.2 節） |
+| SSO でログインした後の、ほかの組織への切り替え | **未検証** | できない。切り替える先の組織の方法でログインし直す | IdP が示したアドレスを、ほかの組織への入口にしない（同 7.1 節） |
 
 ## 2. 規模の段階
 
@@ -323,7 +326,7 @@ flowchart TB
 | [notifications-and-integrations.md](notifications-and-integrations.md) | 通知のチャネル、本文の雛形と変数、重ねない仕組み、再試行、Webhook の署名、オンコールのサービスとの連携（解決の同期）、egress | 0045–0046 | セキュリティ、Ops | E8 |
 | [dashboards.md](dashboards.md) | ウィジェット、テンプレートの変数、クエリの束ね、ライブの更新、キャッシュ、共有、画面の描画 | 0047–0048、0068 | QA | E9 |
 | [slos-and-incidents.md](slos-and-incidents.md) | SLO の種類、エラーバジェット、バーンレートのアラート、インシデントの宣言・重大度・タイムライン・振り返り | 0049–0050 | QA | E10 |
-| [tenancy-and-rbac.md](tenancy-and-rbac.md) | 組織、利用者、チーム、役割と権限、独自の役割、SSO・SCIM、データのアクセスの制限、監査ログ、サービスアカウント | 0051–0053 | セキュリティ | E11 |
+| [tenancy-and-rbac.md](tenancy-and-rbac.md) | 組織、利用者、チーム、招待とパスワードの再設定、役割と権限、独自の役割、SSO・SCIM、データのアクセスの制限、監査ログ、サービスアカウント | 0051–0053 | セキュリティ | E11 |
 | [usage-and-billing.md](usage-and-billing.md) | 利用量の単位と数え方（ホスト、カスタムメトリクス、ログ、スパン）、計測の経路、時間ごとの集計、上限と通知、課金のシステムへの受け渡し | 0054–0055 | QA、PM | E12 |
 | [security.md](security.md) | 脅威モデル、キーとシークレット、暗号化と鍵、PII の扱い、通信の制限、監査、開示請求の手順（法務の L1・L5・L6） | 0056–0058、0067 | セキュリティ | E1、E11、E13 |
 | [data-model.md](data-model.md)、[data-model/](data-model/) | データモデルの正本：規約、ER 図、表の一覧（列・キー・索引・CHECK・RLS・パーティション・保持・量）、ファイルの形式（`TSB1`・`codec_id` 1・16・`TSC1`・`LSEG`・`tidx`）、Aurora の外の置き場所、横断的な不変条件 | なし（各領域の ADR を参照する） | QA | 全 Epic |

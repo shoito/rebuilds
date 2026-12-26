@@ -114,6 +114,7 @@ erDiagram
 | `catalog.segment-changed` | SNS → `log-searcher` | NVMe のキャッシュを捨てる |
 | `usage-finalized` | SNS → `billing-export` | `(tenant_id, period, unit, version)` |
 | `key-scan-revoke-due` | SNS（24 時間の遅延） | シークレットスキャンの通報からの失効 |
+| `invitation-mail-due` | SNS → `auth` | `(tenant_id, invitation_id)`。宛先とリンクは入れない |
 
 - キー：PK `(tenant_id, id, created_at)`。
 - 索引：`(created_at) WHERE relayed_at IS NULL` — `relay` の読み出し。ADR-0003 の「outbox の読み出しの位置」は、この列と索引で持つ（別の表を作らない。D-34）。

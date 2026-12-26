@@ -41,7 +41,7 @@ ADR-0059。
 | public | `nlb-intake`、`nlb-otlp`、`alb-app`、NAT ゲートウェイ | Internet Gateway |
 | intake | `intake-gateway` | なし（受けるだけ）。MSK・Valkey・Aurora のリーダー（キーの参照）へ |
 | data | `metrics-ingester`、`log-processor`、`log-indexer`、`trace-assembler`、`derived-metrics-aggregator`、`compactor`、`deletion-worker`、`rehydrator`、`live-tail`、`limits-coordinator`、`query-reader`、`log-searcher`、`monitor-evaluator`（`slo-calculator` を含む）、`query-frontend`、`usage-aggregator` | **なし。** S3 のゲートウェイのエンドポイントと、インターフェースのエンドポイント（KMS、STS、ECR、CloudWatch Logs、AppConfig、Secrets Manager） |
-| control | `api`、`web-bff`、`relay`、SSO・SCIM | NAT → Network Firewall（IdP のメタデータ・JWKS の許可リストだけ） |
+| control | `api`、`web-bff`、`relay`、`auth`（ログイン、SSO・SCIM） | NAT → Network Firewall（IdP のメタデータ・JWKS の許可リストだけ） |
 | egress | `notifier` | 専用の NAT（Elastic IP を公開する）。VPC エンドポイントと isolated・data への経路を持たない |
 | isolated | MSK、Aurora、ElastiCache（Valkey） | なし |
 
@@ -69,7 +69,7 @@ ADR-0059。
 | 送信 | 経路 | 理由 |
 | --- | --- | --- |
 | 通知（メール以外：チャット、汎用の Webhook、オンコールのサービス） | egress → 専用の NAT | 利用者の決める宛先。SSRF の拒否（[ADR-0058](../decisions/0058-untrusted-senders-egress-and-operator-access.md)） |
-| メール | VPC エンドポイント（SES の API） | — |
+| メール（`notifier` のモニターの通知、`auth` の招待とアカウントのメール） | VPC エンドポイント（SES の API） | 送信元のドメインと設定セットを、2 つに分ける（[tenancy-and-rbac.md](tenancy-and-rbac.md) の 7.5 節） |
 | IdP のメタデータ・JWKS | control → NAT → Network Firewall | 組織が登録した IdP のホスト名を許可リストへ自動で追加する |
 | 自己の計測 | data・control の ADOT のコレクター → `selfmon-relay`（control のサブネットの ADOT のゲートウェイ）→ NAT → Network Firewall（大阪の AMP・CloudWatch Logs・トレースのエンドポイントだけ）。selfmon のアカウントのロールを引き受けて書く | [observability.md](observability.md) の 1 節 |
 
@@ -89,7 +89,7 @@ ADR-0059、ADR-0060。
 | `rehydrator` | リハイドレートのワーカー（[ADR-0035](../decisions/0035-log-rehydration-jobs.md)） | 作業の待ち行列 |
 | `deletion-worker` | 削除請求のトゥームストーンを付ける検索（[ADR-0036](../decisions/0036-personal-data-deletion-tombstones.md)）、解約の消去 `tenant-purge`（[ADR-0057](../decisions/0057-data-lifecycle-and-deletion-framework.md)）。書き直しは `compactor` に依頼する | 作業の待ち行列 |
 | `limits-coordinator` | カーディナリティの持ち分の再配分（[ADR-0017](../decisions/0017-cardinality-admission-via-control-records.md)）。セルに 1 つ（予備 1） | — |
-| `api`、`web-bff`、`relay`、`notifier`、SSO・SCIM | 管理プレーン | CPU、outbox の最古の年齢 |
+| `api`、`web-bff`、`relay`、`notifier`、`auth`（ログイン、SSO・SCIM） | 管理プレーン | CPU、outbox の最古の年齢 |
 
 - すべて ARM64。管理プレーンは他の題材と同じ。
 
@@ -185,6 +185,7 @@ ADR-0061。
 | データプレーンの EC2 のグループ | 各グループ 0 台（キャパシティープロバイダーと起動の設定だけ）。`fleet-ingest` だけ予備の 3 台 |
 | S3 | テレメトリー・アーカイブのコピー（下の複製の規則） |
 | ECR、Secrets Manager、AppConfig | レプリカ、同じ構成 |
+| SES | 送信元のドメイン（`alerts`・`account`）の登録、設定セット、送信の上限を、東京と同じにしておく。登録も上限も、リージョンごとに別である（[Creating and verifying identities](https://docs.aws.amazon.com/ses/latest/dg/creating-identities.html)、[Managing your Amazon SES sending limits](https://docs.aws.amazon.com/ses/latest/dg/manage-sending-quotas.html)、2026-12-26 に確認） |
 
 ### 6.2 S3 の複製の規則
 

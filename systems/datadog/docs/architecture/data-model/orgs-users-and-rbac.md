@@ -4,8 +4,8 @@
 
 | 表 | 置き場所 | 書く |
 | --- | --- | --- |
-| `tenants` | テナントの表 | `api`。作成は X4 の関数 `create_tenant()`（D-21） |
-| `users`、`user_mfa_factors`、`sessions` | `public`、RLS の外 | `auth` |
+| `tenants` | テナントの表 | `api`。作成は X4 の関数 `create_tenant()`（D-21）。同じトランザクションで、作った人を最初の管理者にする |
+| `users`、`user_mfa_factors`、`sessions`、`account_mails` | `public`、RLS の外 | `auth` |
 | `memberships`、`teams`、`team_members` | テナントの表 | `api`、`auth`（JIT・SSO・SCIM） |
 | `roles`、`role_permissions`、`role_assignments`、`service_accounts` | テナントの表 | `api`、`auth`（SSO の対応） |
 | `data_access_outside_policy`、`data_access_datasets`、`dataset_grants` | テナントの表 | `api` |
@@ -14,6 +14,7 @@
 | `tenant_cells` | `public`、RLS の外 | X4（`cell_assigner`）だけ |
 | `cell_moves` | テナントの表 | X4（`cell-move` のワークフロー） |
 | `tenant_suspensions` | テナントの表 | `api`（解約の申し出と取り消し）、契約の作業（未払いと支払い） |
+| `invitations` | テナントの表 | `api`（作成、取り消し、再送の依頼）、`auth`（送信、受け入れ） |
 
 ## 1. ER 図
 
@@ -28,6 +29,8 @@ erDiagram
     tenants ||--o{ memberships : "has"
     users ||--o{ user_mfa_factors : "registers"
     users ||--o{ sessions : "signs in"
+    users ||--o{ account_mails : "is mailed"
+    tenants ||--o{ invitations : "invites by"
     tenants ||--o{ teams : "has"
     teams ||--o{ team_members : "has"
     memberships ||--o{ team_members : "is"
@@ -87,12 +90,14 @@ erDiagram
     users {
         uuid user_id PK
         text email_normalized UK
+        timestamptz email_verified_at "null until confirmed"
+        bigint auth_epoch
         text status
     }
     user_mfa_factors {
         uuid factor_id PK
         uuid user_id FK
-        text kind "totp passkey"
+        text kind "totp passkey recovery_code"
     }
     sessions {
         bytea session_hash PK
@@ -174,10 +179,28 @@ erDiagram
         uuid token_id PK
         bytea token_hash UK
     }
+    invitations {
+        uuid tenant_id PK
+        uuid invitation_id PK
+        text email_normalized UK "while pending"
+        uuid_array role_ids
+        text state
+        bytea token_hash UK
+        timestamptz expires_at
+    }
+    account_mails {
+        uuid mail_id PK
+        uuid user_id FK "null before sign-up"
+        text kind
+        bigint auth_epoch
+        bytea secret_hash
+        timestamptz expires_at
+    }
 ```
 
 - `memberships`・`service_accounts` から `role_assignments` への線は、`principal_type` で分かれる多態の参照である。DB の外部キーは張らず、トリガーで `principal_type` ごとの存在を確認する（`dataset_grants`・`sso_group_mappings` も同じ）。
 - `tenants` の自分への線（親）は任意の参照（最上位の組織は `parent_tenant_id` が NULL）。
+- `account_mails` から `users` への線は任意の参照（アカウントを作る前のコードは NULL）。`invitations.role_ids` は配列なので、`roles` への線を描かない。
 - `users`・`sessions` は RLS の外で、`memberships.user_id` からの外部キーだけを張る（RLS の表から RLS の外の表への参照）。
 
 ## 2. 表
@@ -217,34 +240,40 @@ erDiagram
 | `user_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `email` | `text` | NOT NULL | — | 受けたままの表記 |
 | `email_normalized` | `text` | NOT NULL | — | 小文字・NFKC。ログインの参照 |
+| `email_verified_at` | `timestamptz` | NULL | — | 本人がアドレスのコードを入力した時刻。IdP・SCIM が示しただけなら NULL |
 | `display_name` | `text` | NULL | — | |
 | `password_hash` | `text` | NULL | — | Argon2id の文字列。SSO だけの人は NULL |
+| `auth_epoch` | `bigint` | NOT NULL | `1` | パスワードかアドレスを変えるたびに 1 上げる。前のリンクと、途中のログインを無効にする |
 | `status` | `text` | NOT NULL | `'active'` | `active`・`locked`・`deleted` |
 | `created_at`・`last_login_at` | `timestamptz` | — | — | |
 
 - キー：PK `user_id`。UK `email_normalized`。
-- CHECK：`status IN (…)`、`password_hash IS NULL OR password_hash LIKE '$argon2id$%'`。
+- CHECK：`status IN (…)`、`password_hash IS NULL OR password_hash LIKE '$argon2id$%'`、`password_hash IS NULL OR email_verified_at IS NOT NULL`。
+- トリガー：`auth_epoch` を下げる更新を拒否する。`password_hash` か `email_normalized` を変えて `auth_epoch` を上げない更新を拒否する。
 - RLS：なし。`auth` のロールだけが読み書きする。`api` は `memberships` を通した結合のビュー（`email`・`display_name` だけ）を読む。
 - 保持：どの組織にも属さなくなって 30 日で消す（この文書で決めた。**L6 の確認待ち**）。S1 の量：約 10 万行。
 
 ### 2.3 `user_mfa_factors`
 
-多要素の登録（TOTP、パスキー）。[tenancy-and-rbac.md](../tenancy-and-rbac.md) の 7.1 節。
+多要素の登録（TOTP、パスキー）と回復コード。[tenancy-and-rbac.md](../tenancy-and-rbac.md) の 7.1 節。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `factor_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `user_id` | `uuid` | NOT NULL | — | |
-| `kind` | `text` | NOT NULL | — | `totp`・`passkey` |
+| `kind` | `text` | NOT NULL | — | `totp`・`passkey`・`recovery_code` |
 | `totp_secret_ciphertext` | `bytea` | NULL | — | `kms-secrets` のエンベロープ暗号化（形は [data-model.md](../data-model.md) の 3.11 節） |
 | `credential_id` | `bytea` | NULL | — | パスキーの ID |
 | `public_key` | `bytea` | NULL | — | パスキーの公開鍵（COSE） |
 | `sign_count` | `bigint` | NOT NULL | `0` | |
+| `code_hash` | `bytea` | NULL | — | 回復コードの SHA-256（1 行に 1 つ） |
+| `used_at` | `timestamptz` | NULL | — | 回復コードを使った時刻 |
 | `created_at`・`last_used_at` | `timestamptz` | — | — | |
 
 - キー：PK `factor_id`。FK `user_id` → `users`（`ON DELETE CASCADE`）。UK `credential_id`。
-- CHECK：`kind = 'totp'` なら `totp_secret_ciphertext IS NOT NULL`、`kind = 'passkey'` なら `credential_id`・`public_key` が NOT NULL。
-- RLS：なし（`users` と同じ扱い。ADR-0003 の「`users`」に含める。D-27）。S1 の量：約 15 万行。
+- CHECK：`kind = 'totp'` なら `totp_secret_ciphertext IS NOT NULL`、`kind = 'passkey'` なら `credential_id`・`public_key` が NOT NULL、`kind = 'recovery_code'` なら `code_hash IS NOT NULL`。
+- トリガー：`email_verified_at` が NULL の利用者への追加を拒否する。回復コードは 1 人 10 個まで（作り直す時は、前の 10 個を消す）。
+- RLS：なし（`users` と同じ扱い。ADR-0003 の「`users`」に含める。D-27）。S1 の量：約 15 万行と、回復コードが約 100 万行。
 
 ### 2.4 `sessions`
 
@@ -254,17 +283,18 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `session_hash` | `bytea` | NOT NULL | — | Cookie の値の SHA-256（32 バイト） |
 | `user_id` | `uuid` | NOT NULL | — | |
-| `tenant_id` | `uuid` | NULL | — | 今選んでいる組織。`SET LOCAL app.tenant_id` の元 |
-| `auth_method` | `text` | NOT NULL | — | `password_mfa`・`passkey`・`saml`・`oidc` |
+| `tenant_id` | `uuid` | NULL | — | 今選んでいる組織。`SET LOCAL app.tenant_id` の元。`saml`・`oidc` では、作った時の組織から変えられない |
+| `auth_method` | `text` | NOT NULL | — | `password_mfa`・`passkey`・`saml`・`oidc`・`recovery`（回復コード。新しい要素の登録だけができる） |
 | `reauth_at` | `timestamptz` | NULL | — | 危ない操作の再認証（10 分以内を求める） |
 | `idle_expires_at`・`absolute_expires_at` | `timestamptz` | NOT NULL | — | |
-| `revoked_at` | `timestamptz` | NULL | — | SCIM の停止で 60 秒以内に入れる |
+| `revoked_at` | `timestamptz` | NULL | — | SCIM の停止で 60 秒以内に入れる。パスワードかアドレスを変えた時は、同じトランザクションで入れる |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `session_hash`。FK `user_id` → `users`。
 - 索引：`(user_id) WHERE revoked_at IS NULL` — 停止のときの一斉の取り消し。`(absolute_expires_at)` — 期限の掃除。
-- CHECK：`octet_length(session_hash) = 32`。
-- RLS：なし。`auth` だけ。`tenant_id` を選ぶときは、`memberships` に `active` の行があることを `auth` の関数で確認する。
+- CHECK：`octet_length(session_hash) = 32`、`auth_method NOT IN ('saml','oidc') OR tenant_id IS NOT NULL`、`auth_method <> 'recovery' OR tenant_id IS NULL`。
+- トリガー：`saml`・`oidc` の行で、`tenant_id` を変える更新を拒否する。
+- RLS：なし。`auth` だけ。`tenant_id` を選ぶときは、`memberships` に `active` の行があることを `auth` の関数で確認する。「SSO だけ」の組織では、指名した管理者のパスキーのセッションだけを許す。
 - 保持：期限か取り消しの 1 日後に消す。S1 の量：約 5 万行。
 
 ### 2.5 `memberships`
@@ -276,7 +306,7 @@ erDiagram
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `user_id` | `uuid` | NOT NULL | — | |
 | `state` | `text` | NOT NULL | `'active'` | `active`・`deactivated`。下の 2 つの時刻からトリガーが求める |
-| `source` | `text` | NOT NULL | — | `invite`・`jit`・`scim` |
+| `source` | `text` | NOT NULL | — | `creator`（組織を作った人）・`invite`・`jit`・`scim` |
 | `idp_subject` | `text` | NULL | — | IdP の不変の ID（SAML の永続の `NameID`、OIDC の `sub`）。メールアドレスで結ばない |
 | `joined_at` | `timestamptz` | — | — | |
 | `deactivated_by_admin_at` | `timestamptz` | NULL | — | 管理者が外した時刻。管理者だけが付けて消す |
@@ -529,3 +559,58 @@ SCIM 2.0 のトークン（ハッシュだけ）。SCIM の端点の URL は `/s
 - キー：PK `(tenant_id, suspension_id)`。FK → `tenants`。部分 UK `(tenant_id, reason, source_ref) NULLS NOT DISTINCT WHERE ended_at IS NULL`。
 - 書くトランザクションは、先に `tenants` の行をロックし、残っている行から `lifecycle_state` と `purge_after` を求める。
 - RLS：テナントの表。保持：`tenants` の行と同じ。S1 の量：少ない。
+
+### 2.18 `invitations`
+
+組織への招待。定義元：[tenancy-and-rbac.md](../tenancy-and-rbac.md) の 7.4 節。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `tenant_id` | `uuid` | NOT NULL | — | |
+| `invitation_id` | `uuid` | NOT NULL | `uuidv7()` | リンクのトークンの元 |
+| `email` | `text` | NOT NULL | — | 受けたままの表記 |
+| `email_normalized` | `text` | NOT NULL | — | 小文字・NFKC。`users.email_normalized` と比べる |
+| `role_ids` | `uuid[]` | NOT NULL | — | 受け入れた時に付ける役割。1〜10 個 |
+| `state` | `text` | NOT NULL | `'pending'` | `pending`・`accepted`・`revoked`・`expired`・`already_member` |
+| `expires_at` | `timestamptz` | NOT NULL | — | 作成から 7 日 |
+| `token_hash` | `bytea` | NULL | — | トークンの SHA-256。`auth` が、最初に送る前に書く |
+| `mail_key_id` | `text` | NULL | — | トークンを作った `mail-key` の ID。再送でも同じ鍵を使う |
+| `requested_at` | `timestamptz` | NOT NULL | `now()` | 送信を最後に依頼した時刻 |
+| `resend_count` | `integer` | NOT NULL | `0` | 5 まで |
+| `mailed_at` | `timestamptz` | NULL | — | SES が最後に受け付けた時刻 |
+| `invited_by` | `uuid` | NOT NULL | — | 受け入れる時に、この人が今も役割を付けられるかを確認する |
+| `accepted_by` | `uuid` | NULL | — | |
+| `created_at`・`ended_at` | `timestamptz` | — | — | `ended_at` は、待ちでなくなった時刻 |
+
+- キー：PK `(tenant_id, invitation_id)`。FK `(tenant_id, invited_by)`・`(tenant_id, accepted_by)` → `memberships`。部分 UK `(tenant_id, email_normalized) WHERE state = 'pending'`、UK `(tenant_id, token_hash)`。
+- 索引：`(tenant_id, created_at)` — 一覧、1 日の件数の上限。
+- CHECK：`state IN (…)`、`cardinality(role_ids) BETWEEN 1 AND 10`、`resend_count BETWEEN 0 AND 5`、`(state = 'pending') = (ended_at IS NULL)`、`(state = 'accepted') = (accepted_by IS NOT NULL)`、`(token_hash IS NULL) = (mail_key_id IS NULL)`、`octet_length(token_hash) = 32`。
+- 期限が切れた行は、同じアドレスへ招待し直す時に `expired` にする。受け入れの判定は、`state` と `expires_at` の両方で行う。
+- 「送れていない」は、`pending` のまま、`mailed_at` が `requested_at` より前か NULL で、`requested_at` から 10 分を過ぎた行である。
+- RLS：テナントの表。列ごとの権限：`api` は `INSERT` と、取り消し・再送の列（`state`・`ended_at`・`requested_at`・`resend_count`）。`auth` は `token_hash`・`mail_key_id`・`mailed_at` と、受け入れの列（`state`・`accepted_by`・`ended_at`）。
+- 保持：終わってから（期限切れは `expires_at` から）90 日で消す（**L6 の確認待ち**）。S1 の量：約 2 万行（初期見積もり）。
+
+### 2.19 `account_mails`
+
+アドレスのコード、再設定のリンク、変更の通知。組織を選ぶ前に使うので、RLS の外に置く（D-42）。定義元：[tenancy-and-rbac.md](../tenancy-and-rbac.md) の 7.5 節。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `mail_id` | `uuid` | NOT NULL | `uuidv7()` | |
+| `kind` | `text` | NOT NULL | — | `address_code`（アカウントの作成、回復コードの前）・`email_change_code`・`password_reset`・`password_changed`・`email_changed` |
+| `user_id` | `uuid` | NULL | — | アカウントを作る前は NULL |
+| `to_email` | `text` | NOT NULL | — | 宛先（小文字・NFKC） |
+| `auth_epoch` | `bigint` | NULL | — | 作った時の `users.auth_epoch`。今の値と違えば使えない |
+| `secret_hash` | `bytea` | NULL | — | リンクは SHA-256。コードは `mail-key` の HMAC-SHA-256（`mail_id` とコード）。変更の通知は NULL |
+| `browser_hash` | `bytea` | NULL | — | コードを求めたブラウザの Cookie の SHA-256 |
+| `attempts` | `integer` | NOT NULL | `0` | コードを入力した回数。5 まで |
+| `expires_at` | `timestamptz` | NOT NULL | — | コードは 10 分、リンクは 60 分、変更の通知は 24 時間（再送の終わり） |
+| `used_at` | `timestamptz` | NULL | — | コードかリンクを使った時刻 |
+| `mailed_at` | `timestamptz` | NULL | — | SES が受け付けた時刻 |
+| `created_at` | `timestamptz` | NOT NULL | `now()` | |
+
+- キー：PK `mail_id`。FK `user_id` → `users`（`ON DELETE CASCADE`）。部分 UK `secret_hash WHERE kind = 'password_reset'`。
+- 索引：`(to_email, created_at)` — 15 分の上限。`(browser_hash, created_at) WHERE browser_hash IS NOT NULL` — 最後に送ったコード。`(created_at) WHERE mailed_at IS NULL AND kind IN ('password_changed','email_changed')` — 変更の通知の再送。
+- CHECK：`kind IN (…)`、`attempts BETWEEN 0 AND 5`、コードなら `secret_hash`・`browser_hash` が NOT NULL、`password_reset` なら `user_id`・`auth_epoch`・`secret_hash` が NOT NULL、変更の通知なら `secret_hash IS NULL`。
+- RLS：なし。`auth` だけ（`users` と同じ扱い。ADR-0003 の「`users`」に含める）。
+- 保持：期限の 1 日後に消す。S1 の量：約 1,000 行。

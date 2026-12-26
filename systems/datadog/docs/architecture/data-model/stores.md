@@ -208,6 +208,8 @@ UsageReport {
 | `wm:{tenant_id}:{signal}` | 文字列 | ウォーターマーク `F` | 60 秒 | [query-and-cache.md](query-and-cache.md) の 5 節 |
 | `evaluated_through:{tenant_id}:{monitor_id}` | 文字列 | 評価の済んだ時刻 | 1 時間 | [monitors-and-notifications.md](monitors-and-notifications.md) の 4.2 節 |
 | `authz:{tenant_id}:{principal}` | ハッシュ | 権限の集合と述語、`authz_version` | 10 分 | [query-and-cache.md](query-and-cache.md) の 4 節 |
+| `acctmail:{ip}` | 数 | 1 つの IP から求められたアカウントのメールの数。組織を選ぶ前なので、組織を含まない。Valkey が止まっている間は、アドレスごとの上限（Aurora）だけで抑える | 1 時間 | [tenancy-and-rbac.md](../tenancy-and-rbac.md) の 7.5 節 |
+| `signin:{user_id}:{ip}` | ハッシュ | ログインをやり直した回数と、止めている終わりの時刻。組織を含まない理由は、上の行と同じ。Valkey が止まっている間は、1 回のログインで 5 回までの制限と、WAF の IP ごとの制限で抑える | 15 分 | 同上 |
 | `tver:{tenant_id}` | ハッシュ | 現在の `authz_version` と `query_cache_generation` のレプリカ、`fetched_at` | `fetched_at` から 60 秒 | 同上 |
 | `qc:…`・`dash:…`・`open:…` | 文字列 | クエリの結果、ダッシュボード | 4 節 | 同上 |
 

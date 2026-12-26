@@ -117,6 +117,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | CRR の遅れ（15 分を超える。page）、Aurora Global Database の遅延（`AuroraGlobalDBRPOLag` 10 秒が 5 分。page）、リージョン障害 | [disaster-recovery.md](disaster-recovery.md) | `osaka-warm-standby`、`dr-failover-drill` |
 | デプロイ中の自動ロールバック、シャドー比較の失敗 | [deploy-and-rollback.md](deploy-and-rollback.md) | `ci-pipeline-baseline`、`ingester-rolling-replace` |
 | 監査の読み出しの記録の欠落（ticket） | `audit-gap.md`（予定） | `audit-trail` |
+| 招待とアカウントのメールの滞留（招待の SQS の最も古いメッセージか、送れていない変更の通知が 10 分。ticket） | `account-mail-failure.md`（予定） | `account-login-and-recovery` |
 | 利用量の遅れ（ticket） | `usage-lag.md`（予定。確定の遅れ、欠落の記録） | `usage-finalization` |
 | 開示請求・捜査機関からの照会 | `legal-request.md`（予定。法務の L6 の後に確定） | `audit-trail` |
 
