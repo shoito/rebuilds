@@ -94,7 +94,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `report-folders` | レポートとダッシュボードのフォルダーと、自分のフォルダー |
 | `sandbox-org-kind` | Sandbox の組織（`kind`、`parent_org_id`、Sandbox の列、ドメイン）と、種類ごとの数と容量 |
 | `support-access-grants` | サポートのアクセスの許可の Setup の画面と、サポートのツールの監査 |
-| `org-deletion-and-purge` | 組織の削除（30 日の猶予、書き出し、7 日の消去、最後に DEK の破棄、`org_purge_overdue`）（法務：L7） |
+| `org-deletion-and-purge` | 組織の削除（30 日の猶予、書き出し、止めた組織の運用者による書き出し、7 日の消去、最後に DEK の破棄、`org_purge_overdue`）（法務：L7） |
 
 ### E3 メタデータの実行基盤
 

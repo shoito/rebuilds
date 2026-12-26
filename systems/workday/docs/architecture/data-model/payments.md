@@ -313,12 +313,13 @@ erDiagram
 | `method` | `text` | NOT NULL | — | `cash`・`other` |
 | `amount` | `bigint` | NOT NULL | — | P2 |
 | `paid_on` | `date` | NOT NULL | — | |
-| `receipt_confirmed` | `boolean` | NOT NULL | `false` | 受け取りの確認。`false` の間は一覧に残す |
+| `receipt_confirmed` | `boolean` | NOT NULL | `false` | 受け取りの確認。`false` の間は一覧に残す。`true` にする時に、同じトランザクションで仕訳を書く（4.2 節） |
 | `recorded_by`・`recorded_at` | `uuid`・`timestamptz` | NOT NULL | — | 渡す前に記録する |
 | `voided_at` | `timestamptz` | NULL | — | 渡さずに取り消した（`recorded_by` の人だけ） |
 
 - キー：PK `(tenant_id, id)`。FK `(tenant_id, result_id, pay_date)` → `payroll_results`、`(tenant_id, instruction_id)` → `payment_instructions`。
 - 一意：`(tenant_id, result_id, instruction_id) NULLS NOT DISTINCT WHERE voided_at IS NULL` — 1 つの指示（指示がなければ 1 つの結果）に、生きている記録は 1 件。
+- CHECK：`NOT (receipt_confirmed AND voided_at IS NOT NULL)`（受け取った後は取り消せない）。
 - 更新：`receipt_confirmed` と `voided_at` を付けるだけ。記録と、指示を `paid_manually` にする更新は、1 つのトランザクション（[payments-and-accounting.md](../payments-and-accounting.md) の DT-PMT-005）。運用：RLS。保存は賃金に関する書類。
 
 > 2026-12-24 の注記：前は、指示とのつながりも一意制約もなく、渡した後に記録していた。再支払いの指示と現金の両方で支払えた（使い捨てのモデルで確認した）。
@@ -400,11 +401,11 @@ erDiagram
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `company_id` | `uuid` | NOT NULL | — | |
 | `run_id` | `uuid` | NULL | — | 納入告知の調整は NULL |
-| `entry_type` | `text` | NOT NULL | — | `finalize`・`employer_estimate`・`payment`・`payment_return`・`cancel`・`employer_adjust` |
-| `effective_on` | `date` | NOT NULL | — | 会計の日（既定は支給日） |
+| `entry_type` | `text` | NOT NULL | — | `finalize`・`employer_estimate`・`payment`・`payment_return`・`manual_payment`・`cancel`・`employer_adjust` |
+| `effective_on` | `date` | NOT NULL | — | 会計の日（既定は支給日。`manual_payment` は渡した日） |
 | `reverses_entry_id` | `uuid` | NULL | — | 逆仕訳の元 |
 | `map_version_id` | `uuid` | NOT NULL | — | → `gl_account_maps` |
-| `idempotency_key` | `text` | NOT NULL | — | `finalize:{run_id}`、`employer_estimate:{run_id}`、`payment:{run_id}:{payer_account_id}:{value_date}`、`return:{instruction_id}`、`cancel:{entry_id}`、`adjust:{notice_id}` |
+| `idempotency_key` | `text` | NOT NULL | — | `finalize:{run_id}`、`employer_estimate:{run_id}`、`payment:{run_id}:{payer_account_id}:{value_date}`、`return:{instruction_id}`、`manual:{manual_payment_id}`、`cancel:{entry_id}`、`adjust:{notice_id}` |
 | `exported_batch_id` | `uuid` | NULL | — | 出力したバッチ（空から 1 回だけ） |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
@@ -425,7 +426,7 @@ erDiagram
 - 索引：`(tenant_id, company_id, created_at, id) WHERE exported_batch_id IS NULL` — 未出力の仕訳のバッチの組み立て。`(tenant_id, run_id)`。
 - CHECK：`amount <> 0`、`entry_type IN (...)`。
 - 遅延制約トリガー：仕訳ごとに行の合計が 0、行が 2 つ以上（[data-model.md](../data-model.md) の 5 節）。
-- 更新：追記のみ（`exported_batch_id` の埋め込みだけ例外）。確定の遷移と確定の仕訳、取消と逆仕訳は同じトランザクション。
+- 更新：追記のみ（`exported_batch_id` の埋め込みだけ例外）。確定の遷移と確定の仕訳、取消と逆仕訳、受け取りの確認と `manual_payment` の仕訳は、それぞれ同じトランザクション。
 - 運用：RLS。保存は給与の仕訳（既定 10 年。L5・L9）。S1 の量：1 実行 数百〜数千行。年 数千万行。
 
 ### 4.3 `gl_export_batches`
@@ -441,7 +442,7 @@ erDiagram
 | `entry_ids` | `uuid[]` | NOT NULL | — | `created_at, id` の順 |
 | `format` | `text` | NOT NULL | `'generic_csv'` | `generic_csv`・`tenant_template` |
 | `template_id` | `uuid` | NULL | — | テナントの列の対応の雛形 |
-| `file_sha256` | `bytea` | NOT NULL | — | 同じバッチは同じバイト列（PROP-PMT-005） |
+| `file_sha256` | `bytea` | NOT NULL | — | 同じバッチは同じバイト列（PROP-PMT-006） |
 | `s3_key` | `text` | NOT NULL | — | `gl-exports/{tenant}/{company}/{seq}.csv` |
 | `created_at`・`created_by` | `timestamptz`・`uuid` | NOT NULL | — | |
 

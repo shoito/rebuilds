@@ -4,7 +4,7 @@
 
 | 文書 | 内容 | 持ち主 |
 | --- | --- | --- |
-| [intent.md](intent.md) | 問題、望む結果、MVP の範囲、成功基準、制約、やらないこと、法務の確認待ち（L1〜L9）、PM の決定と判断待ち（P1〜P44。待ちは P37 だけ）、出典 | PM |
+| [intent.md](intent.md) | 問題、望む結果、MVP の範囲、成功基準、制約、やらないこと、法務の確認待ち（L1〜L9）、PM の決定（P1〜P44）、出典 | PM |
 | [architecture/](architecture/README.md) | 全体像、主要な流れ、本家の仕様、規模の段階、費用、非機能要件、技術スタック、リスク、領域の文書（16 本）の一覧 | Dev |
 | [primer/index.html](primer/index.html) | 前提知識の資料（[リポジトリ共通の ADR-0008](../../../docs/decisions/0008-primers-on-github-pages.md)） | Dev |
 | [architecture/design-log.md](architecture/design-log.md) | 工程ごとの「決定」の記録（統合、データモデル） | Dev |

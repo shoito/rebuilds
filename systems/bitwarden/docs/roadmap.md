@@ -113,13 +113,13 @@ Story は草案である。Issue にする時に、PM が範囲を決め直す�
 | Story | 内容 |
 | --- | --- |
 | `opaque-login` | 登録とログイン、偽の応答、試行の制限 |
-| `login-keyservice-custody` | シードの作成、東京と大阪、2 人の復元、訓練 |
+| `login-keyservice-custody` | シードの作成、東京と大阪、2 人の復元、訓練。途中の状態を封印する鍵の入れ替えと、復号の数の照合も試す |
 | `kdf-upgrade` | ログイン時の値の引き上げ |
 | `two-step-login` | TOTP、パスキー、回復コード |
 | `passkey-unlock` | PRF での解錠と、対応しないときの案内 |
 | `device-approval` | 新しい端末を登録済みの端末で承認する |
 | `opaque-load-poc` | ピークと攻撃の時の処理 |
-| `account-rekey` | 侵害の疑いの時の入れ替え（ADR-0017） |
+| `account-rekey` | 侵害の疑いの時の入れ替え（ADR-0017）。閉じた Web の画面に残る未送信の変更も、14 日は開ける |
 | `device-sessions-and-step-up` | 端末の一覧と、保護を弱める操作のやり直し（ADR-0022） |
 | `password-change-and-resend` | 変更、ほかの端末を切る、復旧後の再送 |
 | `keyservice-delivery`・`kms-usage-reconciliation` | `login-keyservice` の別の経路と、復号と起動の照合 |

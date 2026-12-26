@@ -89,6 +89,7 @@ Slack と同じく、SLO はマルチウィンドウのバーンレート（1 �
 | 物理クラスタの writer の CPU 50% が 15 分、1 シャード・1 ワークスペースの占有（4 節） | チケット（CPU 80% で呼び出し） | 同上の「重いシャード」 |
 | 検索への反映の遅延の遅いバーンレート | チケット | `search-indexing.md`（E6） |
 | `AuroraGlobalDBRPOLag` が 5 分を超える | 呼び出し | [disaster-recovery.md](../runbooks/disaster-recovery.md) |
+| `narrowing_outbox` の送っていない行が 5 秒を超えて残る、`narrowing_journal` の `ReplicationLatency` が 10 秒を 5 分超える（[ADR-0035](../decisions/0035-narrowing-journal-for-osaka.md)） | 呼び出し | [disaster-recovery.md](../runbooks/disaster-recovery.md) の E |
 | 論理レプリケーションのスロットが保持する WAL が閾値（初期値 100 GB）を超える | 呼び出し | `resharding.md`（E9）、`data-lake.md`（E9。S2 の CDC） |
 | `age(datfrozenxid)` が 10 億を超える | 呼び出し | `db-maintenance.md`（E8） |
 | マイグレーションの台帳で、失敗したシャードがある・30 分進まない | チケット | [deploy-and-rollback.md](../runbooks/deploy-and-rollback.md) |

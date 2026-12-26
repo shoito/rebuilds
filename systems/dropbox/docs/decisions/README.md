@@ -58,6 +58,7 @@ Dropbox の再構築に関する決定。リポジトリ共通の決定は [docs
 | [0052](0052-client-signing-staged-rollout-and-minimum-version.md) | デスクトップクライアントは `release` のアカウントで 2 人の承認のもとに OS のコード署名（macOS は公証も）をし、Ed25519 で署名した更新マニフェストで配る。段階的な配布は社内 → 1% → 10% → 50% → 100%（各 48 時間以上）で、品質の基準を外れたら止める。古いバージョンへ戻さず、前のコードを新しい番号で出し直す。サーバーは最低バージョンより古いクライアントの書き込みを 426 で拒否して読み出しだけにし、モバイルはストアの段階的な公開を使う | accepted |
 | [0053](0053-protocol-compatibility-and-schema-change-ordering.md) | サーバーは 2 つ前までのクライアントのリリースを受け、API は追加するだけにする。`chunker_version` は読み出しを消さず、新しいバージョンはサーバーが受けると通知してからクライアントが書く（フラグにしない）。`names_version` の更新はシャドー列で両方の鍵を持ってから切り替える。カーソルの形式は新旧を受けてから古いものを `reset` にする。スキーマ変更は広げる・埋める・縮める・消すの順で、埋めは `packages/committer` の保守の経路と枠で流す | accepted |
 | [0054](0054-server-assembled-downloads.md) | フォルダーの ZIP と「1 つの URL で大きなファイルを取る」ダウンロードは、Worker の `export-builder` が S3 のブロックを読んで S3 の `exports` に組み立て、署名付き URL で `<brand>usercontent.<domain>` から返す。API・Link は中身を通さない。上限は 10,000 ファイル・20 GiB | accepted |
+| [0055](0055-narrowing-journal-for-osaka.md) | 外した人・失効させたキー・切ったセッションを、大阪にも記録する | proposed |
 <!-- adr-index:end -->
 
 この一覧は、各 ADR の frontmatter と見出しから生成したもの。ADR を追加・更新したら生成し直す。

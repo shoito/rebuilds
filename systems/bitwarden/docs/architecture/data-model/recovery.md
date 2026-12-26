@@ -136,7 +136,7 @@ erDiagram
 | `single_admin_wait_until` | 読める | 1 人で進める 24 時間 |
 | `expires_at`、`completed_at`、`cancelled_at` | 読める | |
 
-**`work_handover_requests`**：`request_id`、`org_id`、`collection_id`（`work` だけ）、`left_account_id`、`recipient_account_id`、`state`（DT-REC-003）、承認の 4 列（上と同じ形）、`reason_code`、`item_count`、`expires_at`。すべて「読める」。暫定の扱い（2026-12-23）では、`state` は `requested` で止め、`expires_at` は空にする（DOC-075）。
+**`work_handover_requests`**：`request_id`、`org_id`、`collection_id`（`work` だけ）、`left_account_id`、`recipient_account_id`、`state`（DT-REC-003）、承認の 4 列（上と同じ形）、`reason_code`、`item_count`、`expires_at`。すべて「読める」。外部のレビュー（CR-37）が済むまで、`state` は `requested` で止め、`expires_at` は空にする。
 
 - 領域の文書の `reason` は、自由な文を置かない決まりに合わせて `reason_code` にした。
 - 承認数は、サーバーが守る手順で、暗号の保護ではない。DB を書き換えられる者は、承認を作れる。それでも、回復の管理者の端末がなければ開かない。

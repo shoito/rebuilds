@@ -390,13 +390,12 @@ sequenceDiagram
 | 項目 | いつ・どう決めるか |
 | --- | --- |
 | 法務の確認待ち（L1〜L8） | [intent.md](../intent.md)。結論まで、挙げた spec を承認しない |
-| PM の判断待ち（P1〜P14） | [intent.md](../intent.md)。関係する Epic の spec の前 |
 | キー入力の予算、画面の土台、本文の構造 | E1 の PoC（`keystroke-latency-poc`、`ui-shell-poc`、`text-buffer-poc`） |
 | EditContext か、隠した textarea か | E4 の前の `ime-a11y-poc` |
 | TypeScript の拡張が実用になるか | E9 の前の `ext-runtime-poc` |
 | AI のコマンドのサンドボックスの作り方（特に macOS） | E16 の前の `agent-sandbox-poc` |
 | tree-sitter の文法ごとの条件 | 法務の確認待ち（L4）。結論まで E8 の spec を始めない（ADR-0029） |
-| ビルド B と署名の Mac を置く場所 | Ops。E15 の前。それまでは ADR-0086 の暫定の扱い（[open-decisions](../../../../docs/open-decisions.md) の DOC-057） |
+| 署名用部屋の実際の場所と、入れる人の名簿 | Ops。E15 の `os-signing-environment` の最初。決まりは [ADR-0086](../decisions/0086-macos-and-windows-ci-environments.md) |
 
 ## 7. 領域の文書
 

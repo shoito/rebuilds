@@ -6,7 +6,7 @@
 - **PoC を先に済ませる。** 次の PoC は、それぞれの Epic の Story の spec を承認する前に結果を記録する。
   - E2 の前：受信と送信の 1 台あたりの量、BYOIP の手続きの時間（`mx-throughput-poc`）。
   - E4 の前：MIME の解析のライブラリの選定（`mime-parser-poc`）、blob のパックと圧縮と費用（`blob-pack-poc`）、メールボックスのシャードの大きさ（`mailbox-shard-poc`）。
-  - E6 の前：内容の分類器の形と推論の遅れ（`spam-classifier-poc`）。
+  - E6 の前：内容の分類器の形と推論の遅れ（`spam-classifier-poc`）、配った後の対処に使う索引の大きさと置き場所（`post-delivery-index-poc`）。
   - E10 の前：日本語の索引の 2-gram と形態素（`search-index-poc`）。
 - **送信の IP を早くウォームアップする。** 外部への送信の到達は、IP のレピュテーションが育つまで時間がかかる。E7 の前でも、E1 で IP を取得し、監視用メールの少ない量から送り始める。
 - **規則は 1 つのコードに。** SMTP の時点の判定は `crates/smtp-server`、認証は `crates/mailauth`、選別の統合は `crates/filter`、メールボックスの状態は `crates/mailstore`、スレッドは `crates/threading`、検索とフィルターの条件は `crates/search-lang` にだけ書く。
@@ -87,7 +87,7 @@ E1〜E17 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `connection-reputation-and-limits` | 接続のレピュテーション、IP・/24・ASN ごとの速さ、一時的な絞り（ADR-0002） |
 | `recipient-validation` | 宛先の解決のキャッシュ、宛先がない・停止・容量超過の応答 |
 | `end-of-data-checks` | DATA の終わりの同期的な検査と予算、決定表（ADR-0002） |
-| `spool-and-delivery-queue` | スプールと SQS の確定後の 250、配送の待ち行列の 2 つの層、終わりの印のバッチ、掃除ジョブ、重複の抑え（ADR-0002、ADR-0011） |
+| `spool-and-delivery-queue` | スプールと SQS の確定後の 250、配送の待ち行列の 2 つの層、終わりの印のバッチ、掃除ジョブ、配り終えていないスプールの保留、重複の抑え（ADR-0002、ADR-0011） |
 | `mta-sts-and-tls-rpt-inbound` | 本システムのドメインの MTA-STS の公開、TLS-RPT の受け取り |
 | `osaka-secondary-mx` | 大阪の副 MX（受け付けてため、東京の再開後に配る） |
 | `smtp-peer-sim` | SMTP の相手のシミュレーターと、受信の全場面（quality.md の 2.2.1 節 B） |
@@ -145,6 +145,7 @@ E1〜E17 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | Story | 内容 |
 | --- | --- |
 | `spam-classifier-poc` | PoC：分類器の形（勾配ブースティングと小さな言語モデル）、推論の遅れ、評価セットでの質 |
+| `post-delivery-index-poc` | PoC：1 通あたりの URL・ドメイン・添付の数、受け手ごとに違う URL の割合、72 時間分の索引の大きさ。Valkey の別のクラスタと、S3 の特徴の記録を 10 分ごとに調べる形の費用と時間（[attachment-and-url-scanning.md](architecture/attachment-and-url-scanning.md) の 6.5 節） |
 | `filter-pipeline-and-verdicts` | 多層パイプライン、判定と理由コード、データの区分の型（ADR-0008） |
 | `rules-engine` | ルールエンジンと最初の規則の集合 |
 | `reputation-service` | IP・ドメイン・URL・ハッシュのレピュテーション、外部のブロックリストの入力 |

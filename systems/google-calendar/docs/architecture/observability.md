@@ -184,6 +184,7 @@ ADR-0046。定義は [runbooks/README.md](../runbooks/README.md) の 1 節。こ
 | 検索の更新の遅れ | p95 5 分 | チケット | `search-index-lag.md` |
 | デプロイ中の自動ロールバック、Web の段階の止める条件 | [delivery.md](delivery.md) の 4・5 節 | 呼び出し | `deploy-and-rollback.md` |
 | DR のレプリケーション遅延 | `AuroraGlobalDBRPOLag` 10 秒を 5 分 | 呼び出し | `disaster-recovery.md` |
+| 大阪へ送る記録の遅れ | `narrowing_outbox` の送っていない行が 5 秒、`narrowing_journal` の `ReplicationLatency` が 10 秒を 5 分 | 呼び出し | `disaster-recovery.md` |
 | 大阪の待機の構成の異常 | [infrastructure.md](infrastructure.md) の 6.5 節の確認失敗 | チケット（30 分で呼び出し） | `disaster-recovery.md` |
 | シークレットの出力の検出 | 2.1 節の走査で 1 件以上 | 呼び出し（SEV2） | `incident-response.md` |
 | シークレットスキャンの通知 | 本システムの接頭辞のシークレットの公開の検知 | 呼び出し | `credential-compromise.md` |

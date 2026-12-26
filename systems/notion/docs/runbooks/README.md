@@ -71,6 +71,7 @@ observability.md の 2 節の SLI に、NFR から導いた SLO を付けたも�
 | 物理クラスタの writer の CPU、1 シャード・1 ワークスペース・1 ページの占有 | チケット（CPU 80% で呼び出し） | [incident-response.md](incident-response.md) の「重いシャード」 | 作成済み |
 | デプロイ中の自動ロールバック、デプロイ後の悪化、マイグレーションの台帳の失敗・停滞 | 通知・チケット | [deploy-and-rollback.md](deploy-and-rollback.md) | 作成済み |
 | AZ・リージョン障害、`AuroraGlobalDBRPOLag` が 5 分を超える | 呼び出し | [disaster-recovery.md](disaster-recovery.md) | 作成済み |
+| 大阪へ送る記録の遅れ（`narrowing_outbox` の送っていない行が 5 秒、`narrowing_journal` の `ReplicationLatency` が 10 秒を 5 分） | 呼び出し | [disaster-recovery.md](disaster-recovery.md) の E | 作成済み |
 | 検索への反映の遅延の遅いバーンレート、indexer の DLQ、`search-acl` の遅れ | チケット | `search-indexing.md`（再索引、別名の切り替えを含む） | E6 の `search-indexer` で作成 |
 | メールのバウンス率、push の失敗の急増、受信箱の計画の遅れ | チケット | `notification-delivery.md` | E6 の `email-and-push-notifications` で作成 |
 | Webhook の配送失敗の急増、egress での拒否の急増、停止した購読の急増 | チケット | `webhook-delivery.md` | E7 の `webhooks` で作成 |

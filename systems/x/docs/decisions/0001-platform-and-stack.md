@@ -74,6 +74,15 @@ rebuilds の他の題材（Slack、Linear、Uber など）で、次の基盤を�
 | SQS・SNS に加えて Kinesis Data Streams を使う | 複数のコンシューマーが同じイベントを独立に読み、再生する必要がある | [ADR-0005](0005-event-log-and-outbox.md) |
 | 学習と評価に Python を使う | 学習のツール。サービスの経路には置かない | [ADR-0006](0006-ranking-boundary.md) |
 
+### エージェントにとっての理由（2026-12-26 に追加）
+
+最初の検討では挙げていなかったので、後から書いた。選定は変えていない。
+
+- **サービス・Web・アプリを TypeScript にする**：文字数の数え方や見える範囲の規則を、エージェントが言語ごとに書き直さずに済む。
+- **React Native**：同じ画面を 3 つのコードベースで直さずに済む。変更もレビューも 1 回で終わる。
+- **ほかの題材と同じ基盤**：題材をまたいで、エージェントと人が同じツールで検証できる。
+- **不利な点**：学習と評価の Python が 2 つ目の言語になる。サービスの経路に置かないことで、範囲を限る。特徴の値が TypeScript と同じになるかは、一致の試験で確認する（[ranking-and-recommendation.md](../architecture/ranking-and-recommendation.md) の 13 節）。
+
 ## Consequences
 
 - 良くなること：

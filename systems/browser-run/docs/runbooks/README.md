@@ -101,6 +101,7 @@ SLO、上限、リリース、アラートと手順の正本。品質の判定�
 | 送信先ごとの合計の急増、サイトからの申し出 | ticket（急増は page） | [site-abuse-complaint.md](site-abuse-complaint.md) |
 | カナリアの悪化、異常終了の率 | page | [deploy-and-rollback.md](deploy-and-rollback.md) |
 | 東京か AZ の停止、Aurora のレプリケーション遅延 | page | [disaster-recovery.md](disaster-recovery.md) |
+| 東京と大阪の間の、主の確認が 5 分できない | page | [disaster-recovery.md](disaster-recovery.md) |
 
 ### 計画のもの
 

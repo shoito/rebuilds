@@ -4,7 +4,7 @@
 
 | 文書 | 内容 | 持ち主 |
 | --- | --- | --- |
-| [intent.md](intent.md) | 問題、望む結果、MVP の範囲、守るべき振る舞い、成功基準、利用者、制約、やらないこと、法務の確認待ち（L1〜L9）、PM の判断待ち（P1〜P31）、出典 | PM |
+| [intent.md](intent.md) | 問題、望む結果、MVP の範囲、守るべき振る舞い、成功基準、利用者、制約、やらないこと、法務の確認待ち（L1〜L9）、PM の決定（P1〜P31）、出典 | PM |
 | [architecture/](architecture/README.md) | 全体像（データプレーンとコントロールプレーン）、主要な流れ、本家の仕様と意図した違い、規模の段階（S1〜S3）、費用モデル、非機能要件、技術スタック、主な決定、リスク、領域の文書（19 本）と ADR の番号の範囲、Epic | Dev |
 | [architecture/data-model.md](architecture/data-model.md)・[architecture/data-model/](architecture/data-model/) | データモデルの正本（コントロールプレーンの Aurora の 92 表、署名の境界の記録、PoP と端末のローカルの状態） | Dev |
 | [architecture/design-log.md](architecture/design-log.md) | 工程ごとの「決定」の記録（統合、データモデル） | Dev |

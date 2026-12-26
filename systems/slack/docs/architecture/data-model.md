@@ -15,13 +15,13 @@
 | この文書 | 規約、全体の ER 図、テーブルの索引、横断的な不変条件、テナントのコンテキスト | — |
 | [data-model/identity.md](data-model/identity.md) | アカウントと認証（Better Auth）、OAuth、ワークスペース、メンバー、認証ポリシー、招待、API トークン、運用者の停止 | 25 |
 | [data-model/conversations.md](data-model/conversations.md) | チャンネル、メッセージ、スレッド、リアクション、メンション、ピン、リンクのプレビュー、会話の周辺 | 15 |
-| [data-model/realtime-and-notifications.md](data-model/realtime-and-notifications.md) | outbox、チャンネルのイベント列、DB の世代、通知設定・記録・予定、リマインダー | 10 |
+| [data-model/realtime-and-notifications.md](data-model/realtime-and-notifications.md) | outbox、大阪へ送る記録、チャンネルのイベント列、DB の世代、通知設定・記録・予定、リマインダー | 11 |
 | [data-model/files-and-search.md](data-model/files-and-search.md) | ファイル、添付、容量、検索用テーブル | 4 |
 | [data-model/app-platform.md](data-model/app-platform.md) | アプリの定義（テナントの外）、インストール、配送、ビュー、公開 API の冪等性 | 18 |
 | [data-model/governance.md](data-model/governance.md) | プランと entitlement、監査ログ、保持ポリシー、リーガルホールド、エクスポート、セル（S3） | 13 |
 | [data-model/stores.md](data-model/stores.md) | Valkey のキー、S3 のキー、検索のマッピング、outbox・イベント・ジョブのペイロード、クライアントの IndexedDB | — |
 
-合計 85 テーブル。ER 図は、全体図 1 つと、領域ごとの図 10 個（各ファイルの冒頭）。
+合計 86 テーブル。ER 図は、全体図 1 つと、領域ごとの図 10 個（各ファイルの冒頭）。
 
 ## 2. 規約
 
@@ -33,6 +33,7 @@
 | Valkey（ElastiCache） | Pub/Sub、在席、チケット、レート制限の計数、短命のキャッシュ | 正本ではない | 正しさは保たれる。クライアントが差分取得で回復する（ADR-0003） |
 | S3 | ファイルの原本、サムネイル、プレビューの画像、エクスポート、監査ログのアーカイブ、削除の台帳 | ファイルの本体の正本。メタデータは DB | バージョニングと大阪への複製（[infrastructure.md](infrastructure.md)） |
 | SQS | Relay から Worker へのきっかけ（ADR-0014） | 正本ではない | Relay が outbox から再送する |
+| DynamoDB | 外した人・失効させたキー・切ったセッションの記録。大阪へ複製する（[ADR-0036](../decisions/0036-narrowing-journal-for-osaka.md)） | 正本ではない | DB の `narrowing_outbox` から書き直す |
 | 検索 | S1 は Aurora の `search` スキーマ、S2 は OpenSearch（ADR-0004） | 正本ではない | DB から作り直す（[search.md](search.md) の 5.4 節） |
 | AppConfig | フィーチャーフラグ（ADR-0026） | フラグの正本 | — |
 | IndexedDB（ブラウザ） | 読み取りのキャッシュ、未送信のメッセージ、下書き（ADR-0024） | 未送信と下書きだけは端末の正本 | 読み取りのキャッシュは取り直す |
@@ -69,7 +70,7 @@ CREATE POLICY tenant_isolation ON <t>
 - 索引の先頭も `workspace_id` にする（RLS の条件がクエリに加わるため）。
 - `current_setting` は `missing_ok` なしで呼ぶ。コンテキストの設定を忘れたらエラーになる（安全側）。
 - `workspaces` は、テナントのルートとして `id = current_setting('app.workspace_id')::uuid` のポリシーを持つ（[data-model/identity.md](data-model/identity.md)）。
-- **テナント外の表**（`accounts`、Better Auth の表、アプリの定義、`plans`、`platform_audit_events`、`seq_epochs` など）は RLS を持たない。触れてよいモジュールを lint で限る（例：Better Auth の表は `apps/api/src/auth/` だけ）。
+- **テナント外の表**（`accounts`、Better Auth の表、アプリの定義、`plans`、`platform_audit_events`、`seq_epochs`、`narrowing_outbox` など）は RLS を持たない。触れてよいモジュールを lint で限る（例：Better Auth の表は `apps/api/src/auth/` だけ）。
 - **RLS の例外**は `search` スキーマだけ（ADR-0027）。
 
 DB ロール（ADR-0009 の表に、各 ADR と領域の文書で追加したものを加えた一覧）：
@@ -77,8 +78,8 @@ DB ロール（ADR-0009 の表に、各 ADR と領域の文書で追加したも
 | ロール | 使う主体 | 権限 | 定めた場所 |
 | --- | --- | --- | --- |
 | `migrator` | マイグレーション | すべての表の所有者。FORCE RLS の対象 | ADR-0009 |
-| `app` | api・mcp・public-api・Worker | テナントテーブルを RLS の下で読み書き。`BYPASSRLS` なし。`search` スキーマには権限なし | ADR-0009 |
-| `relay` | Relay | `outbox` の全行の SELECT・DELETE と `published_at` の UPDATE、`outbox_dead` への INSERT | ADR-0009、[realtime.md](realtime.md) の 11 節 |
+| `app` | api・mcp・public-api・Worker | テナントテーブルを RLS の下で読み書き。`BYPASSRLS` なし。`search` スキーマには権限なし。`narrowing_outbox` は INSERT だけ | ADR-0009 |
+| `relay` | Relay | `outbox` の全行の SELECT・DELETE と `published_at` の UPDATE、`outbox_dead` への INSERT、`narrowing_outbox` の SELECT と `shipped_at` の UPDATE | ADR-0009、[realtime.md](realtime.md) の 11 節 |
 | `search_owner` | `search.*` の関数の所有者（NOLOGIN） | `search` スキーマの読み書き。`BYPASSRLS` なし | ADR-0027 |
 | `tenant_resolver` | テナントをまたぐ `SECURITY DEFINER` 関数の所有者（NOLOGIN） | 下の関数が読む表だけに `TO tenant_resolver USING (true)` のポリシーを持つ。`BYPASSRLS` なし | この文書（2026-09-28 に決定） |
 | `audit_exporter` | 監査ログのエクスポーター | `audit_events` の全行の SELECT だけ | ADR-0018 |
@@ -328,6 +329,7 @@ erDiagram
 | `channel_bookmarks` | [conversations](data-model/conversations.md) | 内 | 同上 |
 | `outbox` | [realtime-and-notifications](data-model/realtime-and-notifications.md) | 内（`relay` は全行） | [realtime.md](realtime.md) の 11 節 |
 | `outbox_dead` | [realtime-and-notifications](data-model/realtime-and-notifications.md) | 内（`relay` は全行） | 同 11.4 節 |
+| `narrowing_outbox` | [realtime-and-notifications](data-model/realtime-and-notifications.md) | 外 | [ADR-0036](../decisions/0036-narrowing-journal-for-osaka.md) |
 | `channel_events` | [realtime-and-notifications](data-model/realtime-and-notifications.md) | 内 | 同 4 節 |
 | `seq_epochs` | [realtime-and-notifications](data-model/realtime-and-notifications.md) | 外 | 同 6 節 |
 | `member_notification_prefs` | [realtime-and-notifications](data-model/realtime-and-notifications.md) | 内 | [read-state-and-notifications.md](read-state-and-notifications.md) の 6 節 |

@@ -95,6 +95,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | MX の受け付けの SLO のバーンレート、DATA の終わりの遅れ（page） | 計画：`inbound-degraded.md`（大阪の副 MX への寄せを含む） | `smtp-server-core`、`slo-dashboards-alerts` |
 | 受け付けたメールの欠落、スプールと配送の不一致（page、SEV1 の候補） | 計画：`accepted-mail-integrity.md`（GC の停止、スプールからの再配送を含む）。それまで [mail-delivery-backlog.md](mail-delivery-backlog.md) と [incident-response.md](incident-response.md) | `spool-and-delivery-queue`、`mailstore-deliver` |
 | 配送の待ち行列の滞り（`inbound-delivery` の古いメッセージが 5 分、DLQ。page） | [mail-delivery-backlog.md](mail-delivery-backlog.md) | `spool-and-delivery-queue` |
+| `spool-held/` に、受け付けから 60 日を過ぎたメールが残っている（page） | [mail-delivery-backlog.md](mail-delivery-backlog.md) | `spool-and-delivery-queue` |
 | 迷惑メールの急な波（申し出の急増、新しいフィッシングの型。page） | [spam-wave.md](spam-wave.md) | `rules-engine`、`connection-reputation-and-limits` |
 | 選別の誤判定の代わりの指標の急増（page） | 計画：`filter-false-positive-spike.md`（モデルの固定とロールバックを含む） | `filter-eval-and-shadow` |
 | 送信の IP のブロックリストへの掲載（page） | [ip-blocklisted.md](ip-blocklisted.md)（5 節） | `feedback-loops-and-blocklist-monitoring` |

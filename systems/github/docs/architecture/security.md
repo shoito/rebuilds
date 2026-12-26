@@ -261,6 +261,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | Git ストレージ（EBS を使う場合） | EBS の暗号化 | KMS の CMK `git` |
 | Git のバックアップ、LFS、リリースの成果物、添付 | S3 の SSE-KMS、バケットキー | CMK をデータの種類ごとに分ける |
 | Aurora | クラスタとスナップショット | CMK `db` |
+| DynamoDB の `narrowing_journal` | 保存時の暗号化 | CMK `db` |
 | 検索のクラスタ | 保存時の暗号化 | CMK `search` |
 | SQS・ログ・監査ログのアーカイブ | SSE-KMS | CMK `queue`・`logs`・`audit` |
 | Actions のシークレット、Webhook のシークレット、OAuth のクライアントシークレット、TOTP のシード、SSH のホスト鍵 | 上に加えて、アプリ層のエンベロープ暗号化 | CMK `app-secrets` でラップしたデータキー |

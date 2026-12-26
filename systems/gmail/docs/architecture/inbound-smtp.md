@@ -373,7 +373,7 @@ sequenceDiagram
 - SQS のメッセージ：`spool_id`、オブジェクトのキー、宛先の一覧（`account_id`・グループの ID）、検査結果の要約、`attempt`。
 - 可視性タイムアウトは 5 分。`inbound-pipeline` は受け手ごとに `mailstore.deliver` を呼び、すべての受け手が終わったら（配送か、受け付けた後の配送の不能による DSN の依頼）その `spool_id` をタスク内のバッチに追加する。バッチは 10 秒か 1,000 件ごとに、1 つのオブジェクト `spool-done/<yyyy>/<mm>/<dd>/<hh>/<task_id>-<seq>`（`spool_id` の列）として書き、書けてからバッチの SQS のメッセージを消す（`DeleteMessageBatch`）。バッチを書く前にタスクが止まったら、その分は可視性タイムアウトで読み直されるか、掃除ジョブが再投入する。配送は冪等なので重複しない（[ADR-0011](../decisions/0011-spool-commit-and-sweeper.md) の注記）。
 - **待ち行列を 2 つの層に分ける**：`inbound-delivery`（接続の層が `trusted`・`good`・`neutral`）と `inbound-delivery-low`（`unknown`・`suspicious`）。`mx-edge` は確定時に層で送信先を選ぶ。`inbound-pipeline` は前者を先に読み、前者が空か 1 秒間に 10 件未満のときだけ後者を読む。後者にも最低の取り分（読み出しの 1 割）を残し、平時にためない。迷惑メールの急増（[capacity.md](capacity.md) の 1.2 節）の間も、正規のメール受信の遅れ（NFR-001）を守る。
-- 10 回読まれても終わらない依頼は DLQ に移し、page のアラートにする（[runbooks/mail-delivery-backlog.md](../runbooks/mail-delivery-backlog.md)）。DLQ の依頼は消さず、原因を直してから戻す。
+- 10 回読まれても終わらない依頼は DLQ に移し、page のアラートにする（[runbooks/mail-delivery-backlog.md](../runbooks/mail-delivery-backlog.md)）。DLQ の依頼は消さず、原因を直してから戻す。ただし SQS は、最初に入れてから 14 日で依頼を消す（[AWS の文書](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html)、2026-12-26 に確認）。依頼が消えても、11.3 節の `spool-held/` から作り直せる。
 
 ### 11.3 掃除ジョブ
 
@@ -381,6 +381,11 @@ sequenceDiagram
 - `spool/` にあって、`spool-done/` にも `spool-rejected/` にもないものは、配送の依頼を再投入する（`attempt` を追加する）。配送は冪等なので、再投入で重複しない。スプールのヘッダーにない検査結果は「判定なし」とし、`inbound-pipeline` がやり直す。
 - S1 の量（1 時間 250 万の受け付け）で、`spool/` の一覧のリクエストは 1 回の掃除で約 5,000（1 回 1,000 件）。バッチは 1 日約 30 万（PUT と GET がそれぞれ）。1 通 1 つの印（1 日 6,000 万の PUT）と比べて小さい。
 - ライフサイクル：`spool/` は 7 日、`spool-done/`・`spool-rejected/` の印は 8 日、拒否したスプールの本体は `spool-rejected/` の印を見て掃除ジョブが 1 日後に消す。スプールの保持の日数は通信の内容の保持にあたり、**法務の確認待ち**（L6）。
+- **配り終えていないスプールは消さない**（2026-12-26 に決定）：掃除ジョブは毎時、24 時間前の 1 時間に受け付けた分を見る。`spool-done/` にも `spool-rejected/` にもないスプールを、`spool-held/<spool_id>` へコピーする。グループの展開結果（`expansion/`）があれば、それもコピーする。`spool-held/` は、ライフサイクルでは消さない。
+  - 原因を直した後の再投入は、`spool-held/` のコピーで行う。受け付けから 7 日を過ぎても配れる。
+  - `spool-done/` に出たら、`spool-held/` から消す。配れないと決めたメールは、DSN を依頼して終える。
+  - 二重の配送を防ぐ記録（`delivery_log`）は 90 日で消えるので、それより前に片づける。60 日を過ぎたものがあれば、Ops を呼び出す。
+  - 届けていないメールの本文を 7 日を超えて持つことは、**法務の確認待ち**（L6）。
 - 毎時の突き合わせ（[quality.md](../quality.md) の 4.2 節）：250 から 1 時間を過ぎて `spool-done/` のないものを数え、1 件でも SEV1 の候補にする。
 
 ### 11.4 送り手の再送の重複の抑え

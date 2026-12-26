@@ -17,16 +17,16 @@
 | [data-model/identity.md](data-model/identity.md) | アカウントと認証（Better Auth）、利用者の設定 | 7 | 1 |
 | [data-model/organization.md](data-model/organization.md) | 組織、ドメイン、メンバーとシート、SSO、チーム、プロジェクト、ファイル、最近のファイル | 10 | 1 |
 | [data-model/sharing.md](data-model/sharing.md) | 役割、一般アクセス、招待、アクセスとシートの申請 | 5 | 1 |
-| [data-model/file-storage.md](data-model/file-storage.md) | バージョン、保存のジョブ、DynamoDB（ジャーナル・フェンス・割り当て・生存）、S3 の files バケット | 2（＋ DynamoDB 3） | 2 |
+| [data-model/file-storage.md](data-model/file-storage.md) | バージョン、保存のジョブ、DynamoDB（ジャーナル・フェンス・割り当て・生存・大阪へ送る記録）、S3 の files バケット | 2（＋ DynamoDB 4） | 2 |
 | [data-model/document.md](data-model/document.md) | ノードの種類、プロパティの表（番号付き）、ID、ツリーの不変条件、チェックポイント・ジャーナルの直列化 | — | 1 |
 | [data-model/comments-and-notifications.md](data-model/comments-and-notifications.md) | コメント、メンション、既読、購読、通知、メールのまとめ | 9 | 2 |
-| [data-model/events-and-audit.md](data-model/events-and-audit.md) | outbox、無効化の outbox、監査ログ、リーガルホールド | 7 | 1 |
+| [data-model/events-and-audit.md](data-model/events-and-audit.md) | outbox、無効化の outbox、大阪へ送る記録、監査ログ、リーガルホールド | 8 | 1 |
 | [data-model/assets.md](data-model/assets.md) | 画像、組織のフォント、書き出し、サムネイル | 4 | 1 |
 | [data-model/extensions.md](data-model/extensions.md) | ライブラリ（E13）、プラグイン（E14） | 10 | 2 |
 | [data-model/public-api.md](data-model/public-api.md) | OAuth のアプリ、トークン、Webhook、冪等性（E15） | 8 | 1 |
 | [data-model/stores.md](data-model/stores.md) | Valkey、S3 のキー、SQS、outbox のイベント、Webhook のエンベロープ、OpenSearch、AppConfig、ブラウザ | — | — |
 
-合計：Aurora の表 62（`app` 43、`global` 18、`realtime` 1）、DynamoDB の表 3。ER 図は 14（全体 1、領域 13。うち 2 つは表でない実体の概念の図）。
+合計：Aurora の表 63（`app` 43、`global` 19、`realtime` 1）、DynamoDB の表 4。ER 図は 14（全体 1、領域 13。うち 2 つは表でない実体の概念の図）。
 
 ## 2. 規約
 
@@ -37,6 +37,7 @@
 | Aurora PostgreSQL 18（writer 1＋reader 1、Global Database で大阪に reader） | メタデータ（`app`・`global`・`realtime` の 3 つのスキーマ） | メタデータの正本 | PITR 35 日から戻す |
 | DynamoDB `journal` | チェックポイントより後の確定した変更と、フェンス | 変更の正本 | PITR 35 日。大阪のレプリカ |
 | DynamoDB `file_leases`・`ds_liveness` | ファイルの割り当て、タスクの生存 | 持ち主の正本 | `file_leases` は PITR。`ds_liveness` は各タスクが 2 秒で書き直す |
+| DynamoDB `narrowing_journal` | 外した人・失効させたキー・切ったセッションの記録。大阪のレプリカ | 正本ではない | `global.narrowing_outbox` から書き直す |
 | S3 files | チェックポイント（マニフェストとチャンク）、大きな変更、取り戻したバージョン | ファイルの中身の正本 | 古いバージョン 30 日、大阪への複製 |
 | S3 assets | 画像、フォント、書き出し、サムネイル、コメントの添付、ライブラリの blob、プラグインのコード | バイト列の正本 | 同上 |
 | S3 log-archive | 監査のアーカイブ | アーカイブの正本 | Object Lock |
@@ -95,7 +96,7 @@ CREATE POLICY tenant_isolation ON app.<t>
 | スキーマ | 中身 | RLS |
 | --- | --- | --- |
 | `app` | テナントの表（43） | FORCE RLS |
-| `global` | アカウントと認証、利用者の設定、運用者の監査、プラグイン、OAuth のアプリとトークン、組織に属さない outbox（18） | なし。触れるモジュールをロールと lint で限る |
+| `global` | アカウントと認証、利用者の設定、運用者の監査、プラグイン、OAuth のアプリとトークン、組織に属さない outbox、大阪へ送る記録（19） | なし。触れるモジュールをロールと lint で限る |
 | `realtime` | `realtime_invalidations`（1） | RLS の例外。`app` ロールに権限を与えない |
 
 RLS の例外は `realtime.realtime_invalidations` だけ。追加するときは、この表と [security.md](security.md) を合わせて直し、Dev のテックリードの承認を得る。
@@ -105,9 +106,9 @@ DB のロール：
 | ロール | 使う主体 | 権限 |
 | --- | --- | --- |
 | `migrator` | マイグレーション | すべての表の所有者。FORCE RLS の対象 |
-| `app` | API・Realtime edge・Worker・Document Server・Render Worker | `app` の表を RLS の下で読み書き。`global` のプラグインの表を読む。`global` の認証とトークンの表、`realtime` には権限なし。`BYPASSRLS` なし |
-| `auth` | API の中の認証とトークンのモジュール | `global` の認証の表（[identity.md](data-model/identity.md)）とトークンの表（[public-api.md](data-model/public-api.md)）の読み書き、`global_outbox` への INSERT |
-| `relay` | Worker の中の中継 | `outbox`・`global_outbox` の全行の SELECT・DELETE（[events-and-audit.md](data-model/events-and-audit.md) の 2 節） |
+| `app` | API・Realtime edge・Worker・Document Server・Render Worker | `app` の表を RLS の下で読み書き。`global` のプラグインの表を読む。`global.narrowing_outbox` は INSERT だけ。`global` の認証とトークンの表、`realtime` には権限なし。`BYPASSRLS` なし |
+| `auth` | API の中の認証とトークンのモジュール | `global` の認証の表（[identity.md](data-model/identity.md)）とトークンの表（[public-api.md](data-model/public-api.md)）の読み書き、`global_outbox`・`narrowing_outbox` への INSERT |
+| `relay` | Worker の中の中継 | `outbox`・`global_outbox` の全行の SELECT・DELETE、`narrowing_outbox` の SELECT と `shipped_at` の UPDATE（[events-and-audit.md](data-model/events-and-audit.md) の 2 節） |
 | `realtime_owner` | トリガーの関数の所有者（NOLOGIN） | `realtime.realtime_invalidations` への INSERT |
 | `realtime_invalidator` | Realtime invalidator | `realtime.realtime_invalidations` の SELECT |
 | `audit_exporter` | 監査のアーカイブのデータ転送 | `audit_events`・`operator_audit_events` の全行の SELECT、`audit_export_checkpoints` の読み書き |
@@ -389,6 +390,7 @@ erDiagram
 | `email_digest_queue` | [comments-and-notifications](data-model/comments-and-notifications.md) | 内 | 同 4.3 節 |
 | `outbox` | [events-and-audit](data-model/events-and-audit.md) | 内（`relay` は全行） | [README.md](README.md) の 5 節 |
 | `global_outbox` | [events-and-audit](data-model/events-and-audit.md) | 外 | ADR-0043 |
+| `narrowing_outbox` | [events-and-audit](data-model/events-and-audit.md) | 外 | [ADR-0056](../decisions/0056-narrowing-journal-for-osaka.md) |
 | `realtime_invalidations` | [events-and-audit](data-model/events-and-audit.md) | 例外 | [ADR-0028](../decisions/0028-realtime-metadata-subscriptions.md) |
 | `audit_events` | [events-and-audit](data-model/events-and-audit.md) | 内（追記だけ） | [ADR-0045](../decisions/0045-audit-log-and-data-lifecycle.md) |
 | `operator_audit_events` | [events-and-audit](data-model/events-and-audit.md) | 外（追記だけ） | 同上 |

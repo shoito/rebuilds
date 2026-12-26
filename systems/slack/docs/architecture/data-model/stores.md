@@ -205,3 +205,17 @@ Relay から Worker へのメッセージは「きっかけ」で、Worker は�
 | `meta` | 固定 | スキーマのバージョン、キャッシュの総量、ワークスペースごとの `seq_epoch` | — |
 
 - データベースはアカウントごとに分ける（`slack:<account_id>`）。ログアウトで消す。ワークスペースから外されたら、そのワークスペースの行を消す。`seq_epoch` が変わったら、`messages` と `channel_state` のそのワークスペースの行を消す。
+
+## 8. DynamoDB：`narrowing_journal`
+
+外した人・失効させたキー・切ったセッションの操作を、東京を失った時にやり直すための記録（[ADR-0036](../../decisions/0036-narrowing-journal-for-osaka.md)）。東京の表で、大阪をレプリカにしたグローバルテーブルにする。オンデマンド、PITR。暗号化の鍵は Aurora と同じ `db`（リージョンごとに指定する）。
+
+| 属性 | キー | 中身 |
+| --- | --- | --- |
+| `day_bucket` | パーティションキー | `created_at` の日（JST）と、`op_id` から決める 0〜7 の番号（例：`20261226#3`）。やり直すジョブが、日ごとに読むため |
+| `op_key` | ソートキー | `<created_at>#<op_id>` |
+| `op_id`・`kind`・テナントの ID・`target` | — | `narrowing_outbox` と同じ。ID だけ |
+| `expires_at` | TTL | 書いてから 35 日（DB のバックアップと同じ） |
+
+- 追記だけ。書くロールには、条件付きの `PutItem`（`attribute_not_exists(op_key)`）だけを許す。更新と削除は許さない。
+- 正本ではない。失っても、`narrowing_outbox` に残る 35 日分から書き直せる。

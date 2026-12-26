@@ -79,6 +79,10 @@ POST /signup（公開の申し込み）か、社内の営業の操作
 
 - 管理者（`customize_application` と `manage_users` の両方）が削除を申し込むと、`deleting` にし、`deletion_requested_at` から **30 日の猶予**を置く。猶予の間は、管理者だけがログインでき、データの書き出し（一括問い合わせ、メタデータの書き出し）だけができる。取り消すと `active` に戻る。止める理由（`stops`）が残っていれば、止まったままである。
 - 計画外のリージョンの切り替え後は、管理者へもう一度通知し、7 日は消さない。直前の取り消しが、大阪に届いていないことがあるためである（[disaster-recovery.md](../runbooks/disaster-recovery.md) の B の 3）。
+- **規約違反で止めた組織（`stops` に `suspended` が残る組織）は、猶予の間も、画面も API も再開しない**（2026-12-26 に決定）。管理者もログインできないので、契約の担当者から求められた時に、運用者が書き出して渡す（`support-export`。[security.md](security.md) の 6 節）。
+  - 削除の申し込みと取り消しも、同じ受付で受ける。
+  - 求めを受けたら、書き出しを渡してから 7 日たつまで、消去を始めない（`purge_after` を延ばす）。
+  - 違反のもとになったデータまで渡してよいかは、法務の L7 で決める。結論までは、求めのたびに法務に確認する。
 - 猶予の後、組織のすべての行（プライマリクラスタのすべての表、`events` のクラスタ、`history` のクラスタの履歴、監査）、S3 のファイル、検索の文書、Valkey のキーを消し、**最後に組織の DEK（`org_keys`）を破棄する**（security の領域の依頼。[security.md](security.md) の 7.1 節、[ADR-0052](../decisions/0052-key-hierarchy-and-per-org-data-keys.md)）。消し終えるまで 7 日以内にし、消し終えたことを `org_purge_log`（組織の ID のハッシュと日時だけ。RLS の外）に残す。
 - 監査ログの外部の保管（[audit-and-field-history.md](audit-and-field-history.md) の 3.4 節）も、保持期間を待たずに組織の分を消すかは、法務の L5・L7 で決める。既定は「消す」。
 - Sandbox は元の本番と一緒に消す（[sandboxes-and-deploy.md](sandboxes-and-deploy.md) の 4.5 節）。

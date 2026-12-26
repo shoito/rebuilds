@@ -60,6 +60,7 @@ Figma の再構築に関する決定。リポジトリ共通の決定は [docs/d
 | [0053](0053-client-server-version-skew.md) | クライアントとサーバーのバージョンは、送受信形式のバージョン・スキーマの互換性の一覧・最低のビルドの 3 つで照合する。再読み込みは、穏やかなものと強いものを分ける | accepted |
 | [0054](0054-wasm-native-parity-and-bundle-budgets.md) | WASM とネイティブの一致を、同じ入力の列から作った正準形のバイト列で PR ごとに確認し、WASM の大きさと描画の性能に予算を置いて CI で止める | accepted |
 | [0055](0055-staged-rollout-and-schema-changes.md) | クライアントのビルドは組織の割合で段階的に出し、適用の規則を変えるフラグはファイルごとに Document Server が決めて配る。プロパティの表の変更は「サーバー → クライアント → 書き込みの解禁」の 3 段で出す | accepted |
+| [0056](0056-narrowing-journal-for-osaka.md) | 外した人・失効させたキー・切ったセッションを、大阪にも記録する | proposed |
 <!-- adr-index:end -->
 
 この一覧は、各 ADR の frontmatter と見出しから生成したもの。ADR を追加・更新したら生成し直す。

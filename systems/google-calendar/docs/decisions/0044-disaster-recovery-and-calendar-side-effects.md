@@ -55,7 +55,7 @@ Aurora Global Database の計画外のフェイルオーバーは、レプリケ
 
 | 副作用 | 扱い |
 | --- | --- |
-| 外部への iMIP と予約者へのメール | 送る Worker は、本文の元にした予定オブジェクトが、大阪の reader で同じ `version` 以上で読めてから送る（予約も、一緒に書いた予定オブジェクトで比べる）。失う変更は外へ通知しない。確認コードのメールは待たない。レプリケーション遅延は通常 1 秒未満（[Using Amazon Aurora Global Database](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database.html)。YouTube の infrastructure.md で 2026-10-10 に確認した事実を引き継ぐ）で、NFR-011 の 60 秒に収まる見込み（E5 で測る）。複製が止まれば、メールは待つ。大阪で動いている間は、ローカルの reader なのですぐに通る。Ops が `ops.mail_waits_for_osaka` を false にすると、待たずに送る |
+| 外部への iMIP と予約者へのメール | 送る Worker は、本文の元にした予定オブジェクトが、大阪の reader で同じ `version` 以上で読めてから送る（予約も、一緒に書いた予定オブジェクトで比べる）。失う変更は外へ通知しない。確認コードのメールは待たない。レプリケーション遅延は通常 1 秒未満（[Using Amazon Aurora Global Database](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database.html)。YouTube の infrastructure.md で 2026-10-10 に確認した事実を引き継ぐ）で、NFR-011 の 60 秒に収まる見込み（E5 で測る）。複製が止まれば、メールは最長 15 分待ち、その後は待たずに送る（2026-12-26 に決定）。15 分は、最初にキューへ入れた時刻から数える。大阪で動いている間は、ローカルの reader なのですぐに通る。Ops が `ops.mail_waits_for_osaka` を false にすると、15 分を待たずに送る |
 | 外部への iMIP の `SEQUENCE` | 待たずに送ったメールへの備え。`dr_epoch_started_at` の後、外部の参加者のいる主催者のコピーは、最初に外部へ送る `REQUEST`・`CANCEL` で、`SEQUENCE` を本来の値より 1 つ余分に上げる（予定オブジェクトに `seq_margin_epoch` を記録して 1 回だけ）。RFC 5546 は `SEQUENCE` が飛ぶことを禁じていない。本システム内の参加者のコピーは、`(SEQUENCE, 主催者のバージョン)` で判定するので影響しない（[ADR-0014](0014-itip-state-transfer-and-sequence.md)） |
 | リマインダーの重複 | 大阪の `reminder-scheduler` は、通知の時刻が `dr_epoch_started_at − 2 分` より前の項目を送らずに数える（遅れすぎ）。その後の項目は送る。失った範囲で東京が送った分と重なるものは重複になりうる。重複の数を `dr_window` の印で数え、NFR-003 の重複の率から分けて報告する |
 | Webhook・Web Push・メールの通知 | 取り消さない。Webhook の受け手は `epoch` の 410 で取り直す。公開 API の文書に、DR の後に同じ変更の通知が 2 回届きうることを書く |
@@ -84,7 +84,7 @@ Aurora Global Database の計画外のフェイルオーバーは、レプリケ
   - 失った範囲の変更で外部へ送った `SEQUENCE` と、大阪の次の送信の `SEQUENCE` がぶつからない。
   - リマインダーの重複が、DR のウィンドウの分として数えられ、平常時の品質の指標を汚さない。
 - 引き受けるコスト：
-  - 外部へのメールが、大阪へのレプリケーション遅延だけ遅くなる。複製が止まると、Ops が決めるまで外部へのメールが止まる。
+  - 外部へのメールが、大阪へのレプリケーション遅延だけ遅くなる。複製が止まると、外部へのメールが最長 15 分遅れる。その後に東京を失うと、外部の人だけが、消えた時刻を知っている。
   - 東京の送る側から大阪の reader へのネットワークの経路が必要である（[infrastructure.md](../architecture/infrastructure.md) の 6.3 節）。
   - DR の後、外部の参加者のいる予定の次の変更で、外部のカレンダーが出欠を戻しうる（`SEQUENCE` が上がるため。本来は戻さなくてよい変更でも）。
   - 待たずに送っている間に東京を失い、失った範囲で 2 回 `SEQUENCE` を上げた予定は、余白 1 では足りない。レプリケーション遅延と東京の障害が重なった時だけなので引き受ける。
@@ -96,7 +96,7 @@ Aurora Global Database の計画外のフェイルオーバーは、レプリケ
 
 - E12 の `dr-failover-drill`（staging、四半期）：RPO・RTO を測る。切り替え後、合成監視のクライアント（Web の API と CalDAV）が 410 から取り直して一致する。
 - プロパティベーステスト：PROP-SYNC-003（切り替え後の番号）。
-- 結合テスト：大阪の reader で読めないバージョンの予定から作った iMIP を送らず、読めた後に送る。`ops.mail_waits_for_osaka` が false なら待たない。
+- 結合テスト：大阪の reader で読めないバージョンの予定から作った iMIP を送らず、読めた後に送る。`ops.mail_waits_for_osaka` が false なら待たない。最初にキューへ入れてから 15 分たてば、読めなくても送る。
 - 結合テスト：`dr_epoch_started_at` の後の最初の外部への `REQUEST` の `SEQUENCE` が 1 つ余分に上がり、2 回目は上がらない。
 - 結合テスト：大阪の `reminder-scheduler` が、`dr_epoch_started_at − 2 分` より前の項目を送らない。
 - 合成監視：大阪の SES の受信へのテストのメールが、東京の `imip-inbound` で処理される。

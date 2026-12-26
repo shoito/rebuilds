@@ -155,7 +155,7 @@ S1 の判定（E17）で、次をすべて満たす。測り方と基準のマ�
 | DOC-054 | 最初のコピーの前の隙を「失わない」の例外と認めるか | 3 つの条件が重なる時だけの例外とする（[ADR-0035](decisions/0035-recovery-log-format-and-base.md)） |
 | DOC-055 | tree-sitter を第三者の部品と認めるか | 認める。替えられる境界を条件にする（[ADR-0029](decisions/0029-tree-sitter-provenance-and-engine-boundary.md)）。文法ごとの条件は法務の確認待ち（L4） |
 | DOC-056 | 異常終了の止める条件の形 | 1.5 倍の自動停止を残し、100% の 7 日後に 1 回の検定を足す（[ADR-0070](decisions/0070-rollout-judgement-with-small-samples.md)） |
-| DOC-057 | ビルド B と署名の Mac の置き場所 | 待ち。暫定の扱いは [ADR-0086](decisions/0086-macos-and-windows-ci-environments.md)。確認：Ops |
+| DOC-057 | ビルド B と署名の Mac の置き場所 | 署名用部屋の実機に置き、予備は大阪に置く。決まりは [ADR-0086](decisions/0086-macos-and-windows-ci-environments.md)。実際の部屋と、入れる人は、E15 の最初に Ops が選ぶ（2026-12-26 に決定） |
 
 ### 選定・計測で決めるもの（法務以外）
 

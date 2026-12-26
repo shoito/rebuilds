@@ -34,7 +34,7 @@ flowchart LR
 | --- | --- | --- | --- | --- |
 | `oprf_seed`（`seed_epoch` ごと） | 64 バイト。KMS の鍵でラップする | `login-keys` の東京と大阪。3 つ目は媒体 | タスクのメモリだけ | **周期で替えない**（[ADR-0074](../../decisions/0074-key-inventory-and-rotation.md)）。`seed_epoch` を参照する `opaque_records` が 0 になってから、14 日たったら消す |
 | 鍵交換の秘密鍵 | 同上 | 同上 | 同上 | 同上 |
-| 途中の状態を封印する鍵 | タスクが共有する AES-256-GCM の鍵 | `login-keys` の KMS でラップする。大阪とは分ける（仮） | 同上。起動時だけ開く | タスクの入れ替えの時に替え、新旧を 2 分以上重ねる（仮。間隔は未定）。暗号担当（CR-11）と Ops の確認待ち（DOC-079。[security.md](../security.md) の 6 節） |
+| 途中の状態を封印する鍵 | タスクが共有する AES-256-GCM の鍵 | `login-keys` の KMS でラップする。大阪とは分ける（仮） | 同上。起動時だけ開く | タスクの入れ替えの時に替え、新旧を 2 分以上重ねる（仮。間隔は未定）。封じ方は CR-11 で確認する（[security.md](../security.md) の 6 節） |
 | `seed_epoch` の一覧 | 番号、作った日、状態（`current`・`migrating`・`retired`） | 同上 | 秘密ではない | 消さない |
 | 使用の記録 | 口の名前、結果、時間だけ | `log-archive` | 秘密ではない | 1 年（仮） |
 

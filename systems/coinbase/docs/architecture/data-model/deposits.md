@@ -114,7 +114,7 @@ erDiagram
 | `address_id` | `uuid` | NOT NULL | |
 | `amount` | `numeric(38,0)` | NOT NULL | |
 | `block_hash`・`block_height` | `text`・`bigint` | NULL | 現在の合意のチェーンでの位置（`reorged` で NULL に戻す） |
-| `state` | `text` | NOT NULL | `detected`・`confirming`・`review_hold`・`below_minimum`・`credited`・`withdrawable`・`reorged`・`frozen`・`reversed_suspense` |
+| `state` | `text` | NOT NULL | `detected`・`confirming`・`review_hold`・`account_hold`（口座が記帳を受けられない）・`below_minimum`・`credited`・`withdrawable`・`reorged`・`frozen`・`reversed_suspense` |
 | `threshold_version` | `integer` | NULL | 記帳に使った `deposit_thresholds` |
 | `screening_result_id` | `uuid` | NULL | `screening_results` |
 | `travel_rule_status` | `text` | NULL | `not_required`・`matched`・`missing`・`incomplete`（[compliance-and-surveillance.md](compliance-and-surveillance.md) の 2.5 節） |
@@ -127,8 +127,8 @@ erDiagram
 - CHECK：`amount > 0`。`state IN (...)`。`(state IN ('credited','withdrawable','reversed_suspense')) = (credit_journal_id IS NOT NULL)`。
 - 状態の更新：`UPDATE … WHERE deposit_id = $1 AND state = $from`（条件付き）。`frozen`（法務の L6）とその後の返却は、本システムの出金として [withdrawals.md](withdrawals.md) の流れを通す。
 - 索引：`(state, block_height) WHERE state IN ('detected','confirming')` — 閾値の判定と照合の途中の項目。`(account_id, created_at DESC)` — 照会。`(account_id) WHERE state = 'credited'` — 出金の制限の待ちの表示。
-- `review_hold`・`below_minimum`・`frozen` は台帳に書かない。照合では「記帳していない既知の入金」として説明に使う。
-- RLS：本人（`frozen`・`review_hold` の理由は出さない。画面は「確認中」）。区分：F・C。保持：`legal.transaction_record_retention_days`。S1 の量：1 日 5,000 行。
+- `review_hold`・`account_hold`・`below_minimum`・`frozen` は台帳に書かない。照合では「記帳していない既知の入金」として説明に使う。
+- RLS：本人（`frozen`・`review_hold`・`account_hold` の理由は出さない。画面は「確認中」）。区分：F・C。保持：`legal.transaction_record_retention_days`。S1 の量：1 日 5,000 行。
 
 ### 2.3 `deposit_events`
 

@@ -81,7 +81,7 @@ flowchart LR
 | E5 | `review-triage-poc`、`submission-state-machine`、`review-queue-and-clocks`、`reviewer-console`、`guideline-versions-and-precedents`、`double-review-sampling`、`expedite-and-appeal`、`auto-approval-shadow` |
 | E6 | `store-verify-device-poc`、`root-hsm-pq-survey`、`signing-throughput-poc`、`signature-envelope`、`trust-bundle`、`root-key-ceremony`、`signing-service`、`reviewer-decision-signatures`、`developer-certificates`、`signing-ledger-reconciliation`、`reproducible-build-for-verify-and-signing`、`key-rotation-drill` |
 | E7 | `delta-ratio-poc`、`cdn-price-poc`、`variant-builder`、`chunk-store-and-manifest`、`pack-builder`、`release-pointer-and-url`、`two-cdn-routing`、`phased-release`、`crash-rate-auto-pause`、`preload-and-update-pacing`、`pack-sweep`、`update-size-report` |
-| E8 | `device-contract-suite`、`install-agent-verify-order`、`buyer-passkeys-and-sessions`、`client-install-and-update`、`atomic-swap-and-recovery`、`client-stoplist-check`、`launch-paths-inventory`、`disabled-app-screen`、`contract-version-negotiation`、`rating-prompt-quota`、`client-accessibility` |
+| E8 | `pre-swap-query-poc`（最初に行う）、`device-contract-suite`、`install-agent-verify-order`、`buyer-passkeys-and-sessions`、`client-install-and-update`、`atomic-swap-and-recovery`、`client-stoplist-check`、`launch-paths-inventory`、`disabled-app-screen`、`contract-version-negotiation`、`rating-prompt-quota`、`client-accessibility` |
 | E9 | `stop-propagation-poc`、`enforcement-actions-and-approval`、`approval-screen-and-impact`、`stoplist-publisher`、`stoplist-head-heartbeat`、`canary-fleet`、`stop-reach-dashboard`、`stop-reversal`、`stop-path-failover`、`monthly-stop-drill`、`user-and-developer-notices`、`enforcement-appeal-intake` |
 | E10 | `order-and-payment-attempt`、`disclosure-catalogue`、`payment-inquiry-and-late-success`、`entitlement-events`、`delivery-confirmation`、`signed-transactions`、`app-account-ref`、`offline-entitlement`、`restore-purchases`、`buyer-recovery-and-holds`、`buyer-recovery-rate-survey` |
 | E11 | `ledger-journals`、`price-tiers-and-fx`、`commission-schedule`、`tax-rule-table`、`cumulative-partial-refunds`、`monthly-commission-tax`、`tax-documents`、`reconciliation` |
@@ -101,6 +101,7 @@ Epic をまたぐ前後のうち、見落としやすいもの：
 - `portal-passkeys-and-sessions` は `organisation-roles` より、`buyer-passkeys-and-sessions` は `client-install-and-update` より前に必要である。`child-account-recovery` は L7 の結論の後に開く。
 - `guardian-gate`（E14）は、E17 の `payment-routes` より前に必要である。
 - `usage-ticket` は L9、`tax-documents` は L5、`withholding` は L13、`similar-app-detection` は L15 の結論の後に開く。
+- 手数料率の行（`commission_schedule`）は、L1 の結論の後に PM が決めてから本番に入れる（P4）。入れるまで、有料のアプリとアイテムは売れない。
 - `auto-approval-shadow` は、シャドー評価の 3 か月を含む。評価が通るまで、結果は記録だけにする（P2）。
 - L3・L13 の結論が遅れたときは、国内の開発者だけの有料の販売と、国外の開発者の無料のアプリで先に公開する（P13。2026-12-23 に PM が決定）。
 

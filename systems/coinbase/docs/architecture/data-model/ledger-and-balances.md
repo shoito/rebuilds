@@ -144,13 +144,13 @@ erDiagram
 | `ledger_account_id` | `uuid` | NOT NULL | |
 | `asset` | `text` | NOT NULL | 口座の資産と同じ |
 | `amount` | `numeric(38,0)` | NOT NULL | 借方を正 |
-| `settlement_batch_id` | `uuid` | NULL | 本システムの持ち分の精算のバッチ（[reconciliation-and-trust.md](reconciliation-and-trust.md) の 2.3 節）。空の行の和が精算の待ち |
+| `settlement_batch_id` | `uuid` | NULL | 本システムの持ち分の精算のバッチ（[reconciliation-and-trust.md](reconciliation-and-trust.md) の 2.3 節）。空の行と、終わっていないバッチの行の和が精算の待ち |
 | `created_at` | `timestamptz` | NOT NULL | ヘッダーと同じ値。パーティションキー |
 
 - キー：PK `(journal_id, line_no, created_at)`。CHECK：`amount <> 0`。`line_no BETWEEN 1 AND 20`。
 - 釣り合い：遅延制約トリガー（`DEFERRABLE INITIALLY DEFERRED`）が、commit の時に `journal_id` ごと・`asset` ごとに `sum(amount) = 0` を確認する（I1）。トリガーは型の規則（2.5 節）も確認する。
-- `settlement_batch_id` だけは、精算の仕訳を書くときに空から値へ一度だけ書ける（トリガーで、ほかの列と、値から別の値への変更を拒否する）。
-- 索引：`(ledger_account_id, created_at)` — 明細と再計算。`(ledger_account_id) WHERE settlement_batch_id IS NULL AND <精算の対象の口座>` — 精算の待ちの和。
+- `settlement_batch_id` だけは、精算のバッチを作るときに空から値へ一度だけ書ける（トリガーで、ほかの列と、値から別の値への変更を拒否する）。
+- 索引：`(ledger_account_id, created_at)` — 明細と再計算。`(ledger_account_id) WHERE settlement_batch_id IS NULL AND <精算の対象の口座>` — 次のバッチに入れる行。
 - 分割：月ごと。区分：F。保持：消さない（13 か月より古い区切りは S3）。S1 の量：1 日 約 2,900 万行（拘束と解放の 2,700 万、約定の 210 万。[capacity.md](../capacity.md) の 6 節）。
 
 ### 2.5 `journal_type_rules`

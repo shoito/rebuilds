@@ -174,7 +174,8 @@ staging は同じ構成を最小の台数で持ち、論理シャードは本番
 
 - Global Database の RPO は通常、秒の単位。計画外のフェイルオーバーでは、その時点のレプリケーション遅延ぶんを失いうる。計画的な切り替えは RPO 0（[AWS のドキュメント](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html)）。
 - headless の二次は、切り替え前にインスタンスを追加する（同上）。
-- 大阪に常に置くもの：Global Database のセカンダリ、ECR のレプリケーション、S3 のレプリカ、Secrets Manager のレプリカ、KMS のマルチリージョンキー、空の VPC、検索の辞書のファイル（大阪のバケット）。ECS・ALB・Valkey・SQS と OpenSearch のドメインは切り替え時に作る（状態ファイルは大阪のバケット。Slack の ADR-0020）。
+- 大阪に常に置くもの：Global Database のセカンダリ、DynamoDB のレプリカ、ECR のレプリケーション、S3 のレプリカ、Secrets Manager のレプリカ、KMS のマルチリージョンキー、空の VPC、検索の辞書のファイル（大阪のバケット）。ECS・ALB・Valkey・SQS と OpenSearch のドメインは切り替え時に作る（状態ファイルは大阪のバケット。Slack の ADR-0020）。
+- **外した人・失効させたキー・切ったセッションは、DynamoDB の `narrowing_journal` にも書く**（[ADR-0035](../decisions/0035-narrowing-journal-for-osaka.md)）。東京の表で、大阪をレプリカにする。DB の複製で失った分を、大阪で再開する前にやり直す。DynamoDB へは、ゲートウェイ型の VPC エンドポイントから接続する。形は [stores.md](data-model/stores.md)。
 - 検索用索引は大阪にコピーしていない。空のドメインに全ページを入れ直すので、検索は、閲覧と編集より遅れて戻る（[search.md](search.md) の 9.4 節）。ドメインを常に置くと、月に約 4,500 USD 増える（13 節）。
 - S2 では物理クラスタが数十になる。昇格とインスタンスの追加を並列に行うワークフローを用意し、RTO を訓練で確認する。
 - 手順は [runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)。

@@ -86,6 +86,7 @@
 | directory | 1 クラスタ × `db.r8g.2xlarge` × 2 | アドレスの解決はキャッシュに当たる（[inbound-smtp.md](inbound-smtp.md) の 8.1 節） |
 | blob のカタログ | 4 クラスタ × `db.r8g.xlarge` × 2 | 参照の行の増減 9,000/秒（配送と GC） |
 | Valkey | `cache.r7g.xlarge` × 6（3 シャード × レプリカ 1）。大阪 3 | レピュテーション、上限、宛先のキャッシュ、トークン、重複の抑え |
+| 配った後の対処の索引 | E6 の前の `post-delivery-index-poc` で決める | 72 時間で、受け手ごとに数えて約 2.2 億通。1 通に URL・ドメイン・添付のハッシュが合わせて 10 個、1 件 100 バイトなら（どちらも仮の値）、約 220 GB。上の Valkey は、使えるメモリが 1 台 約 28 GB（[ElastiCache の文書](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/ParameterGroups.Engine.html)、2026-12-26 に確認）、3 シャードで約 85 GB なので、載らない |
 | S3 の blob | 3 年後 1.5 PB。30 日まで Standard、パックは 90 日で Glacier Instant Retrieval（[ADR-0064](../decisions/0064-storage-classes-and-region-replication.md)） | 1.3 節 |
 | S3 の PUT | 削減の前は 1 日 2.4 億（blob 6,000 万、スプール 6,000 万、`spool-done` 6,000 万、索引のセグメント 6,000 万）。統合工程の後は約 1.25 億（blob 6,000 万、スプール 6,000 万、`spool-done` のバッチ 約 30 万、合わせたセグメント 400 万以下） | 8 節の費用で最も大きい項目の 1 つ。削減は [inbound-smtp.md](inbound-smtp.md) の 11.2 節と [search.md](search.md) の 6.2 節 |
 

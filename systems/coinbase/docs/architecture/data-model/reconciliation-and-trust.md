@@ -124,12 +124,12 @@ erDiagram
 | `direction` | `text` | NOT NULL | `to_user`（利用者の財産の不足を埋める。1 時間ごとか閾値 1,000 万円）・`to_house`（本システムの持ち分の余り。毎日） |
 | `amount` | `numeric(38,0)` | NOT NULL | 差し引いた額 |
 | `transfer_id` | `uuid` | NULL | 暗号資産は core の `internal_transfers`、日本円は銀行の振替 |
-| `journal_id` | `uuid` | NULL | `internal_transfer` の仕訳。書いたら対象の行の `journal_lines.settlement_batch_id` を埋める |
+| `journal_id` | `uuid` | NULL | `internal_transfer` の仕訳。書いたら `completed_at` も埋める |
 | `created_at` | `timestamptz` | NOT NULL | |
 | `completed_at` | `timestamptz` | NULL | |
 
-- 暗号資産の `to_user` のバッチは、移し替えの経路が決まるまで作らない（[ADR-0037](../../decisions/0037-transfer-routes-and-warm-target.md) の暫定の扱い。DOC-026）。
-- キー：PK `(batch_id)`。CHECK：`amount > 0`。`direction IN ('to_user','to_house')`。
+- バッチは、対象の行に ID を付けるのと同じトランザクションで作る（`journal_lines.settlement_batch_id`）。`amount` は、付けた行の和である。後から増えた行は、次のバッチに入る（2026-12-26 に変更。[ADR-0032](../../decisions/0032-house-share-settlement.md)）。
+- キー：PK `(batch_id)`。UK `(asset) WHERE completed_at IS NULL` — 終わっていないバッチは、資産ごとに 1 つ。CHECK：`amount > 0`。`direction IN ('to_user','to_house')`。`(journal_id IS NOT NULL) = (completed_at IS NOT NULL)`。
 - 不足の額と時間は分別管理の日次報告に出す（閾値と頻度は法務の L2・L3 で見直す）。区分：F。保持：取引の記録と同じ。S1 の量：1 日 約 70 行（3 資産 × 24 回）。
 
 ### 2.4 `trust_calculations`

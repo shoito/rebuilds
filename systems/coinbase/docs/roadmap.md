@@ -132,7 +132,7 @@ flowchart LR
 | `step-up-and-cooldowns` | 重要な操作の再確認、認証の変更（パスキーの追加、TOTP の再設定、メール・電話の変更、回復）の後の 72 時間の待ち、「これは私ではない」（ADR-0053。[kyc-and-accounts.md](architecture/kyc-and-accounts.md)） |
 | `api-keys` | 取引の API キー、署名、権限、レート制限の段（P2） |
 | `corporate-accounts` | 法人の口座と実質的支配者（P1。法務：L4） |
-| `account-closure` | 退会、残高が 0 でない口座の扱い、端数の売りと手数料なしの最後の出金（P9）、保持期限（法務：L11・L14） |
+| `account-closure` | 退会、退会の後に届いた暗号資産、残高が 0 でない口座の扱い、端数の売りと手数料なしの最後の出金（P9）、保持期限（法務：L11・L14） |
 
 ### E3 日本円の入出金と信託
 
@@ -286,7 +286,7 @@ flowchart LR
 | Story | 内容 |
 | --- | --- |
 | `chain-reconciliation` | 高さ h の選び方、途中の項目、台帳とウォレット（段階ごと）の照合、仮勘定（ADR-0005、ADR-0031） |
-| `house-share-settlement` | 本システムの持ち分の精算（ADR-0032。法務：L2・L3。[segregation-and-reconciliation.md](architecture/segregation-and-reconciliation.md)） |
+| `house-share-settlement` | 本システムの持ち分の精算と、`house_to_hot` の承認（ADR-0032、ADR-0037。法務：L2・L3・L16）。販売所の買いを公開する前に終える（[segregation-and-reconciliation.md](architecture/segregation-and-reconciliation.md)） |
 | `bank-and-trust-reconciliation` | 台帳と銀行・信託の照合（法務：L3） |
 | `segregation-daily-report` | 全体の等式、分別管理の日次報告（法務：L2・L3） |
 | `recon-heartbeats` | 照合と割合の結果の指標とハートビート（ADR-0068。[observability.md](architecture/observability.md)） |

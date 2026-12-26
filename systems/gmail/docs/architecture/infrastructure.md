@@ -131,7 +131,7 @@ BYOIP の決まり（[BYOIP](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide
 
 | バケット | 中身 | 暗号化 | バージョン | コピー | 級とライフサイクル |
 | --- | --- | --- | --- | --- | --- |
-| `spool-tyo`・`spool-osa` | スプール、`spool-done`・`spool-rejected` の印、`expansion/` | SSE-KMS（スプールの鍵） | あり（30 日） | 互いに CRR＋RTC | Standard、7 日で消す（[inbound-smtp.md](inbound-smtp.md) の 11.3 節） |
+| `spool-tyo`・`spool-osa` | スプール、`spool-done`・`spool-rejected` の印、`expansion/`、`spool-held/` | SSE-KMS（スプールの鍵） | あり（30 日） | 互いに CRR＋RTC | Standard、7 日で消す。`spool-held/` は配り終えるまで残す（[inbound-smtp.md](inbound-smtp.md) の 11.3 節） |
 | `blobs-tyo` | blob とパック | blob の形式の暗号化（[ADR-0030](../decisions/0030-blob-format-v1-and-envelope-keys.md)）＋SSE-KMS | あり（30 日） | 大阪へ CRR＋RTC | 個別の blob は Standard。256 KiB 以上の個別の blob は 30 日で Standard-IA、90 日で Glacier Instant Retrieval。パックは作って 90 日で Glacier Instant Retrieval |
 | `blobs-osa` | 大阪の複製（と、切り替え後の書き込み） | 同上 | あり（30 日） | 切り替え後は東京へ | 東京と同じ |
 | `search-tyo` | 索引のセグメント、ビットマップのスナップショット | セグメントの暗号化＋SSE-KMS | なし | コピーしない（作り直せる） | Standard。古いセグメントは合わせで消える |
@@ -159,6 +159,7 @@ BYOIP の決まり（[BYOIP](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide
 ### 5.3 Valkey
 
 - 東京：クラスタモード、3 シャード × レプリカ 1（`cache.r7g.xlarge`）。大阪：同じ形で 3 台。中身は失ってよい（レピュテーションのカウント、上限、キャッシュ。[ADR-0001](../decisions/0001-platform-and-stack.md)）。レピュテーションの値は 5 分ごとに S3 にコピーし、大阪は東京のコピーを 5 分ごとに読む（[inbound-smtp.md](inbound-smtp.md) の 12 節）。
+- 配った後の対処の索引は、このクラスタに置かない。大きさが 1 桁違うためである。Valkey の別のクラスタにするか、S3 の特徴の記録を調べる形にするかは、`post-delivery-index-poc` で決める（[capacity.md](capacity.md) の 4 節）。
 
 ## 6. シャードの配置と移し替え
 
@@ -229,7 +230,7 @@ sequenceDiagram
 3. **`epoch` を進める**：各アカウントの最初の書き込みで `epoch` を進め、`modseq` と UID のカウントを飛ばす（[ADR-0039](../decisions/0039-change-log-states-and-jmap-changes.md)）。
 4. **再配送**：
    - 大阪の SQS にたまった `mx2` の依頼を大阪の `inbound-pipeline` が配る。
-   - `spool-osa` に残っているすべてのスプール（7 日分。東京からコピーされたものと、`mx2` が受けたもの）を新しいものから順に、コピーされた `spool-done` の印と突き合わせ、印のないものを大阪の SQS に載せる（掃除ジョブの手順を大阪で動かす）。印は、下の「信じてよい時刻」より前に書かれたものだけを数える。配送は `(spool_id, account_id)` で冪等。ただし Aurora の RPO の 1 分以内に配った記録が失われたものは、もう一度配られる。重複の抑え（[inbound-smtp.md](inbound-smtp.md) の 11.4 節）は Valkey が東京にあるので効かない。**失うより重複を選ぶ**。
+   - `spool-osa` に残っているすべてのスプール（7 日分と `spool-held/`。東京からコピーされたものと、`mx2` が受けたもの）を新しいものから順に、コピーされた `spool-done` の印と突き合わせ、印のないものを大阪の SQS に載せる（掃除ジョブの手順を大阪で動かす）。印は、下の「信じてよい時刻」より前に書かれたものだけを数える。配送は `(spool_id, account_id)` で冪等。ただし Aurora の RPO の 1 分以内に配った記録が失われたものは、もう一度配られる。重複の抑え（[inbound-smtp.md](inbound-smtp.md) の 11.4 節）は Valkey が東京にあるので効かない。**失うより重複を選ぶ**。
    - 送信の依頼は東京の SQS にあり、コピーされない。外部の宛先は、毎時の突き合わせが作り直す（[outbound-smtp-and-reputation.md](outbound-smtp-and-reputation.md) の 13 節）。中の宛先は、解放の済んだ送信のうち、`queued` の行と、信じてよい時刻より後に `delivered` になった行の配送依頼を作り直す（送信者と受け手のシャードは別々にコピーされるので、`delivered` だけがコピーされていることがある。配送は冪等）。
 5. **blob の欠落**：メタデータ（RPO 1 分）はコピーされたが blob（RPO 15 分）がコピーされていないメッセージがありうる。`mailstore` は blob の読み取りの失敗を `blob_missing` として、コピー済みのスプールから blob を作り直す（受信のメッセージの blob はスプールの本文と同じバイト）。作り直せないもの（送信のメッセージ、スプールもコピーされていないもの）は、利用者に「一時的に読めません」と示し、東京が戻ったらコピーする。
 6. **送信**：大阪には送信の IP がない（BYOIP の範囲は 1 つのリージョン）。東京の範囲を大阪へ移すには、東京での広告の取り下げと大阪での持ち込みが要り、時間がかかる（**未検証**）。そのため、大阪では AWS の Elastic IP の小さなプール（`dr-out`、平常から少量の監視用メールでウォームアップしておく）から送る。送信の上限を 1/4 にし、利用者に遅れを示す。

@@ -4,7 +4,7 @@
 
 | 文書 | 内容 | 持ち主 |
 | --- | --- | --- |
-| [intent.md](intent.md) | 問題、望む結果、MVP の範囲、守るべき振る舞い、成功基準、利用者、制約、やらないこと、法務の確認待ち（L1〜L8）、PM の判断待ち（P1〜P14）、出典 | PM |
+| [intent.md](intent.md) | 問題、望む結果、MVP の範囲、守るべき振る舞い、成功基準、利用者、制約、やらないこと、法務の確認待ち（L1〜L8）、PM の決定（P1〜P14）、出典 | PM |
 | [architecture/](architecture/README.md) | 全体像、主な流れ、本家の仕様と意図した違い、規模の段階（S1〜S3）、費用モデル、非機能要件、技術スタック、主な決定、リスク、領域の文書一覧、Epic | Dev |
 | [decisions/](decisions/README.md) | ADR の一覧（0001〜0089。空きは 5 つ。どれも `proposed`） | Dev |
 | [quality.md](quality.md) | 品質戦略、リスク、キー入力の計測、暴走する拡張、異常終了の注入、異常系の試験、確認ループと eval | QA |

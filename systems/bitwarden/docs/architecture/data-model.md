@@ -29,7 +29,7 @@
 | [device-stores.md](data-model/device-stores.md) | 端末内とメモリ | — |
 | [stores.md](data-model/stores.md) | Aurora の外の保存先と、**盗まれた時に渡るもの** | — |
 
-`prod` の Aurora の表は 63。ほかに、`client-release` の 2 つ、`watch` の 1 つ、`security` の台帳の 3 つがある。
+`prod` の Aurora の表は 64。ほかに、`client-release` の 2 つ、`watch` の 1 つ、`security` の台帳の 3 つがある。
 
 ## 2. 置き場所
 
@@ -91,7 +91,7 @@
 | --- | --- |
 | 連絡先、契約、支払い | `accounts`、`email_challenges`、`org_invitations`、`outbox`、billing の 8 つ |
 | 2 段階認証のシークレット | `two_step_methods.kms_sealed_secret` |
-| 登録の記録、公開鍵、開く手段の種類と数 | `opaque_records`、`login_passkeys`、`key_wraps` |
+| 登録の記録、公開鍵、開く手段の種類と数 | `opaque_records`、`login_passkeys`、`key_wraps`、`web_store_key_wraps` |
 | 項目の数、大きさの段階、時刻、番号、書いた人 | `vaults`、`vault_items`、`item_key_wraps`、`manifest_*`、`rekey_*` |
 | 端末、IP、同期の時刻、渡した範囲 | `devices`、`sessions`、`login_counters`、`device_requests`、`vault_delivery_marks`、`org_audit_events` |
 | 回復 | `recovery_*`、`sealed_vaults`、`org_recovery_*`、`work_handover_requests` |
@@ -129,7 +129,7 @@
 | きっかけ | 消えるもの | いつ | 残るもの |
 | --- | --- | --- | --- |
 | 項目の完全な削除 | 中身と包み | 端末が書いた時 | 削除マーカー 180 日。バックアップ 14 日 |
-| `account_rekey` | 古い包み | 切り替えと同時 | 古い公開鍵。古い秘密鍵の封印は、あてた箱がなくなるまで |
+| `account_rekey` | 古い包み | 切り替えと同時 | 古い公開鍵。古い秘密鍵の封印は、あてた箱がなくなるまで。閉じた Web の未送信の変更を開く鍵の封印は 14 日 |
 | 作り直しの後の、前の保管庫 | 封印した一式 | 90 日。本人は再認証と 72 時間で早められる | — |
 | メンバーを外した | その人あての箱。次の世代から出なくなる | 切り替え時 | 名簿、監査、渡した範囲の印（1 年） |
 | アカウントの削除 | 個人の一式、封印した保管庫、平文の行 | 72 時間（取り消せる） | 組織の監査の中の ID、公開鍵。端末に手元を消させるための、セッションのハッシュ（180 日） |
@@ -148,6 +148,7 @@
 | `accounts` | account-api | A | — | — | 削除まで | 25 万 |
 | `key_wraps` | account-api | A | ○ | — | 手段を外すまで | 約 60 万 |
 | `identities` | account-api | A | ○ | — | 鍵を替え、前の組にあてた箱がなくなるまで | 25 万 |
+| `web_store_key_wraps` | account-api | A | ○ | — | `account_rekey` から 14 日 | 数百 |
 | `public_identities` | account-api | A、O | — | — | 指す文書がなくなるまで | 25 万強 |
 | `opaque_records` | account-api | A | — | — | 替えるまで | 25 万 |
 | `login_attempts` | account-api | S | — | — | 1 日 | 1 日分 |
@@ -411,7 +412,7 @@ sequenceDiagram
 | # | 項目 | 現在の扱い | 決める人 |
 | --- | --- | --- | --- |
 | G1 | サーバーがコレクションの種類（`shared`・`work`・`admin`・`settings`）を知る | 席、引き継ぎ、回復の手順に必要なので持つ。DB を盗んだ者に「どれが管理用か」が分かる。ADR-0002 の表に書いた | 暗号担当 |
-| G2 | `login-keyservice` の、途中の状態を封印する鍵が、鍵の台帳（[security.md](security.md) の表 KEY）にない。KMS の復号の監視数（タスク × 鍵の数）も変わる | 暫定の扱い（2026-12-23）：起動時だけ開く鍵として台帳に追加し、監視の式を「タスク数 × そのタスクが開く鍵の数」に揃えた（DOC-079） | 暗号担当（CR-11）、Ops |
+| G2 | `login-keyservice` の、途中の状態を封印する鍵が、鍵の台帳（[security.md](security.md) の表 KEY）にない。KMS の復号の監視数（タスク × 鍵の数）も変わる | 起動時だけ開く鍵として台帳に追加し、監視の式を「タスク数 × そのタスクが開く鍵の数」に揃えた（2026-12-26 に決定） | 封じ方は CR-11 で確認する |
 | G3 | `authority_requests`・`privileged_access_grants`・`vulnerability_reports` の保存先 | 3 つとも `security` のアカウントに置く（2026-12-23 に決めた。DOC-081）。[stores.md](data-model/stores.md) の 2 節 | 決定。`authority_requests` を見てよい人と保持は、法務の確認待ち（L4） |
 | G4 | アカウントの削除に、取り消せる待ちを置くか | 72 時間を置く（2026-12-23 に決めた。PM-160。ADR-0073） | 決定。時期の扱いは、法務の確認待ち（L1） |
 | G5 | 保全フラグの後に利用者が書き換えた項目の、前の中身を残すか | 残らない | 法務（L4） |

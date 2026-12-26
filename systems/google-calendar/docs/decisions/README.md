@@ -54,6 +54,7 @@ Google Calendar の再構築に関する決定。リポジトリ共通の決定�
 | [0047](0047-time-shaped-capacity-and-calendar-write-admission.md) | 負荷モデルは時刻の形式（月曜の朝、毎時 0 分・30 分の前後、年度の始め）を持ち、反応のオートスケールに頼らず、時刻で先に広げる。リマインダーは数分前に送る準備を済ませて時刻に放つ。1 カレンダーの書き込みは `origin` ごとの枠で割り当て、利用者の書き込みを最優先にし、tzdb の再計算・配送・取り込みを後にする | accepted |
 | [0048](0048-ci-gates-and-caldav-client-compatibility.md) | CI のゲートは変更のパスで追加し、外すラベルを持たない。展開と参照のプロパティベーステスト、tzdb のバージョンの差分、`redact()` の経路の性質、記録した CalDAV・iMIP の通信の再生を PR の必須にする。CalDAV のクライアントとの互換は、PR の再生、夜間の実際のクライアントの試験環境（macOS・iOS のシミュレーター・Android のエミュレーター）、リリース前の手動の表の 3 段で確認する | accepted |
 | [0049](0049-tzdata-rollout-and-schema-change-ordering.md) | tzdb の新しいバージョンは、前のバージョンと一緒にイメージに入れて先にデプロイし、AppConfig の `tzdata.active_version` を全サービスで一度に切り替えて採用する。Web のクライアントはバージョン付きの URL からゾーンのデータを取るので、資産のデプロイを待たない。スキーマ変更は、広げる・移る・縮める・消すの順にし、展開の索引のような作り直せる表は、シャドー表を作って入れ替える | accepted |
+| [0050](0050-narrowing-journal-for-osaka.md) | 外した人・失効させたキー・切ったセッションを、大阪にも記録する | proposed |
 <!-- adr-index:end -->
 
 この一覧は、各 ADR の frontmatter と見出しから生成したもの（統合工程で 2026-10-04 に全 49 件から生成し直した）。ADR を追加・更新したら生成し直す。統合工程で直した ADR と、決定を覆した注記の一覧は [architecture/README.md](../architecture/README.md) の 5・6 節にある。

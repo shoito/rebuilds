@@ -206,7 +206,7 @@ Express の `express.m7g.large` × 3（ADR-0065）。メッセージは Protobuf
 | `discovery.rec_impressions` | `event_date` | `request_id`、`viewer_key`、`video_id`、`position`、`source`、`reason_code`、`model_version`、`mode`、`impressed` | `rec-events` から | 13 か月（L5・L8） |
 | `discovery.search_events` | `event_date` | `request_id`、`viewer_key`、`query_norm`、`result_count`、`ts` | `search-events` から | 90 日（L5） |
 
-- `viewer_key` は、ログインなら利用者の ID のハッシュ、なければ端末の識別子を日の塩でハッシュし直した値（[view-counting-and-analytics.md](../view-counting-and-analytics.md) の 4.2 節）。生の IP は Iceberg に書かない。
+- `viewer_key` は、ログインなら利用者の ID のハッシュ、なければ端末の識別子を、30 日ごとに替える塩でハッシュし直した値（[view-counting-and-analytics.md](../view-counting-and-analytics.md) の 4.2 節）。生の IP は Iceberg に書かない。
 - `rec_impressions`・`search_events` の表名はこの文書で決めた（D-26）。
 
 ## 6. シークレットと鍵の置き場所
@@ -216,6 +216,7 @@ Express の `express.m7g.large` × 3（ADR-0065）。メッセージは Protobuf
 | 再生トークン（Ed25519） | Secrets Manager（`kms-secrets` でラップする） | `playback-token/{kid}` | 2 つを並べ 30 日 |
 | エッジのトークン（HMAC） | KeyValueStore `k:{kid}`（元は Secrets Manager `edge-token/{kid}`） | 同 | 2 つを並べ 30 日 |
 | 外への通知の署名（HMAC） | Secrets Manager | `outbound-signing/{kid}` | 2 つ |
+| 端末の識別子の塩 | Secrets Manager（`kms-secrets`）。大阪へ複製する | `viewer-salt/{使い始める日}` | 30 日ごとに替える。前の塩は 30 時間後に、大阪の複製を外してから、復元の期間を置かずに消す |
 | HMAC の索引の鍵（メール・電話・ブロックの語） | Secrets Manager（`kms-pii`） | `hmac-email-v1`・`hmac-phone-v1`・`hmac-term-v1` | 回さない（回すときは列を作り直す） |
 | DRM の内容の鍵 | Aurora `drm_keys`（`drm-content`） | — | 回さない（漏れたら新しい KID） |
 | 列の暗号のデータキー | KMS（`kms-pii`・`kms-secrets`）で作り、KMS で暗号化したものを値の先頭に持つ。平文はタスクのメモリだけ | — | 1 時間で作り直す。KMS の鍵は自動の回し |

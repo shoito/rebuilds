@@ -303,7 +303,7 @@ ADR-0008。
 | name | 中身 |
 | --- | --- |
 | `meeting.status` | `open`・`live`・`ending`、`locked`、`recording`・`transcribing`（録画の表示。recording-and-transcription.md）、`capture_unavailable`（録画と字幕を始められない理由。同じ文書の 4.2 節の 3 行目） |
-| `participant.joined` ・ `participant.left` ・ `participant.updated` | `participant_id`、`display_name`、`role`、`muted`、`video`、`sharing`、`hand_raised`、`connection`（`ok`・`reconnecting`）、`by?`（`host` のとき主催者の操作）、`media_error?`（Media Node への指示の失敗。5.4 節の 7） |
+| `participant.joined` ・ `participant.left` ・ `participant.updated` | `participant_id`、`display_name`、`role`、`muted`、`video`、`sharing`、`hand_raised`、`connection`（`ok`・`reconnecting`）、`consent_pending`（録画・文字起こしの同意を待っている）、`by?`（`host` のとき主催者の操作）、`media_error?`（Media Node への指示の失敗。5.4 節の 7） |
 | `participant.role` | `participant_id`、`role` |
 | `waiting.joined` ・ `waiting.left` | 主催者・共同主催者だけに送る |
 | `recording.not_started` | 自動の録画を始めなかったことと、その理由。主催者・共同主催者だけに送る。後から入った主催者・共同主催者にも送る |
@@ -412,6 +412,7 @@ ADR-0009。
 
 - ミュート：Actor は差分 `participant.updated{muted: true, by: host}` を配った後、Media Node に `producer.pause{producer_id, epoch, order}` を、応答が来るまで送る（5.4 節の 7）。クライアントが従わず音声を送り続けても、Media Node が転送しない。本人の端末は、差分を受けてマイクのトラックを止める（送る帯域を減らす）。
 - 本人のミュートの解除は `self.update{muted:false}` を Actor が許したときだけ、Media Node の `producer.resume` になる。
+- 録画・文字起こしの同意がない人も、同じ指示で止める（[recording-and-transcription.md](recording-and-transcription.md) の 7.2 節）。`muted` の値は変えず、`participant.updated{consent_pending: true}` で、ほかの参加者の画面にも同意を待っていることを表示する。
 - 退出させた人の接続は、`you.removed` を送った後、Gateway が閉じる。Media Node の transport も閉じる。再び入ろうとしたら、`join` で `Rejected(removed)` にする。
 
 ## 10. スナップショットと Actor の回復

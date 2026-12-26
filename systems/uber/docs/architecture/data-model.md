@@ -220,8 +220,8 @@ DB のロール：
 - **お金と乗車の記録は、保持期間の間は物理削除しない。** 支払い・台帳・精算・乗車・割り当て・遷移の行。
 - 登録表は `status` で終わりを表す（`offboarded`・`retired`・`terminated`・`closed`・`disabled`）。`deleted_at` の論理削除を持つのは `rider_accounts` だけ（アカウントの削除）。
 - 取り消しは `revoked_at`（`share_links`・`driver_attestations`・`legal_gate_records`・`jit_grants` など）。記録を消さずに効力だけを止める。
-- **個人情報の除去**：保持期限の後、個人情報の列を NULL にして `redacted_at` を入れる。ID・金額・日時は残す（`trips` は `rider_id` とピンを NULL にし `street` のセルだけを残す。`drivers` は電話番号と表示名）。
-- アカウントの削除は 30 日の猶予の後、ログインの情報・電話番号・保存した場所・デバイストークンを消す。乗車・運賃・台帳は ID を残したまま、上の期間まで持つ（[security.md](security.md) の 7.2 節）。
+- **個人情報の除去**：保持期限の後、個人情報の列を NULL にして `redacted_at` を入れる。ID・金額・日時は残す（`trips` は `rider_id` とピンを NULL にし `street` のセルだけを残す。`drivers` は電話番号（照合用のハッシュも）と表示名）。
+- アカウントの削除は 30 日の猶予の後、ログインの情報・電話番号・保存した場所・デバイストークンを消す。ドライバーの名前と電話番号だけは、登録解除から 3 年残す。乗車・運賃・台帳は ID を残したまま、上の期間まで持つ（[security.md](security.md) の 7.2 節）。
 - 削除ジョブは消す前に `legal_holds` を引く。削除は東京と大阪の両方で行う（S3 のバージョンを指定した削除は複製で伝わらない）。
 
 ### 3.10 命名と型

@@ -16,7 +16,7 @@
 | [data-model/devices-and-sessions.md](data-model/devices-and-sessions.md) | Web のセッション、端末、端末の資格情報、消去の報告、通知のトークン | 5 |
 | [data-model/namespaces-and-membership.md](data-model/namespaces-and-membership.md) | 名前空間、名前空間の登録簿、主体 → 名前空間、付与、共有の招待、マウントのビュー、外したときのコピー | 6＋ビュー 1 |
 | [data-model/nodes-and-revisions.md](data-model/nodes-and-revisions.md) | ノード（マウントを含む）、中身のリビジョンとブロックの一覧、置き場所のバージョン | 3 |
-| [data-model/journal-and-cursors.md](data-model/journal-and-cursors.md) | ジャーナル、名前空間をまたぐバッチ、待たせる部分木、outbox、全体の `epoch` | 5 |
+| [data-model/journal-and-cursors.md](data-model/journal-and-cursors.md) | ジャーナル、名前空間をまたぐバッチ、待たせる部分木、outbox、大阪へ送る記録、全体の `epoch` | 6 |
 | [data-model/blocks-and-storage.md](data-model/blocks-and-storage.md) | ブロックの索引、名前空間ごとの参照、アップロード、許可、セッションの一覧、GC の記録、中身の待ち、パック（S2）、照合の記録 | 10 |
 | [data-model/sharing-and-links.md](data-model/sharing-and-links.md) | 共有リンク、トークンの索引、アクセスの記録、帯域、通報 | 5 |
 | [data-model/versions-and-recovery.md](data-model/versions-and-recovery.md) | 巻き戻しと復元の作業、飛ばした記録、一斉変更の検知、プランの保持期間、完全な削除の予約 | 5 |
@@ -25,9 +25,9 @@
 | [data-model/api-apps-and-webhooks.md](data-model/api-apps-and-webhooks.md) | OAuth のアプリ・全体の停止・認可・トークン・コード、チームのアプリの方針、Webhook の送信の記録、サーバーで組み立てるダウンロード | 8 |
 | [data-model/security-audit-and-lifecycle.md](data-model/security-audit-and-lifecycle.md) | 監査ログ、連鎖の値、保持の方針、法的な保全、テナントの消去、SLI の記録、テナントの登録簿（S2） | 9 |
 | [data-model/client-local-db.md](data-model/client-local-db.md) | 端末の SQLite：3 つのツリー、意図の記録、送った commit、止めた削除、カーソル、ローカルのブロックの索引、カメラの項目、オフライン保存 | 13（端末） |
-| [data-model/stores.md](data-model/stores.md) | DB の外：S3 のキー、Valkey のキー、SQS・SNS と outbox のトピック、WebSocket の合図、カーソルとトークンの形式、Webhook、OpenSearch、AppConfig、OS の鍵の保管庫 | — |
+| [data-model/stores.md](data-model/stores.md) | DB の外：S3 のキー、Valkey のキー、SQS・SNS と outbox のトピック、WebSocket の合図、カーソルとトークンの形式、Webhook、OpenSearch、AppConfig、OS の鍵の保管庫、DynamoDB | — |
 
-合計：サーバー 83 表とビュー 1（うち S2 で使うもの 2：`block_packs`・`tenant_directory`）、端末 13 表。ER 図は領域ごとに 13 個（`stores.md` を除く）、4 節の全体図 1 個、5 節の中身の概念図 3 個（流れ図 2、ER 図 1）。
+合計：サーバー 84 表とビュー 1（うち S2 で使うもの 2：`block_packs`・`tenant_directory`）、端末 13 表。ER 図は領域ごとに 13 個（`stores.md` を除く）、4 節の全体図 1 個、5 節の中身の概念図 3 個（流れ図 2、ER 図 1）。
 
 ## 2. 置き場所
 
@@ -39,6 +39,7 @@
 | ElastiCache（Valkey） | 合図の pub/sub、ジャーナルの末尾、パスの解決、レート制限、取り消しの一覧、キャッシュ。失ってよい | 同 2 節 |
 | SNS・SQS | outbox から流す仕事、S3 のイベント、sandbox のジョブと結果 | 同 3 節 |
 | OpenSearch | 名前と本文の索引（コピー） | 同 7 節 |
+| DynamoDB | 外した人・失効させたキー・切ったセッションの記録（`narrowing_journal`）。大阪へ複製する。正本ではない | 同 9 節 |
 | AppConfig | `release.*`・`ops.*`・`client.*`・`content_scan_policy` | 同 8 節、[delivery.md](delivery.md) の 3 節 |
 | Firehose → S3（Parquet）、CloudWatch Logs、AMP | ファイルの活動のイベント、端末の計測 | 同 1 節、[observability.md](observability.md) の 4 節 |
 | 端末（SQLite `sync.db`、OS の鍵の保管庫） | 3 つのツリー、意図の記録、ローカルのブロックの索引、資格情報 | [data-model/client-local-db.md](data-model/client-local-db.md) |
@@ -51,7 +52,7 @@
 | --- | --- | --- |
 | `public` | 名前空間の表、テナントの表、RLS の外の登録簿（`tenants`・`ns_directory`・`ns_access`・`link_tokens`・`oauth_*` など） | 名前空間の表とテナントの表は FORCE RLS（3.3 節） |
 | `auth` | Better Auth の表（アカウント、メールアドレス、Web のセッション、外部のアカウント、検証の値、パスキー）、端末、端末の資格情報、消去の報告、通知のトークン | なし。`auth` のロールだけ（[ADR-0041](../decisions/0041-accounts-auth-and-device-credentials.md)） |
-| `maint` | 保守用：`platform_state`、プラットフォームの監査、連鎖の値、SLI の記録、照合の記録、テナントの消去の進捗、S2 のテナントの登録簿 | なし。保守のロールだけ |
+| `maint` | 保守用：`platform_state`、大阪へ送る記録（`narrowing_outbox`）、プラットフォームの監査、連鎖の値、SLI の記録、照合の記録、テナントの消去の進捗、S2 のテナントの登録簿 | なし。保守のロールだけ。`narrowing_outbox` は、`auth`・`access` が書き、`relay` が読む |
 
 ### 3.2 ID
 
@@ -120,16 +121,16 @@ CREATE POLICY ns_scope ON <t>
 | 登録簿 | `tenants`、`ns_directory`、`ns_access`、`link_tokens` | `auth`・`access`・`link`・`relay`、`webhook`（`ns_directory`・`ns_access` だけ） |
 | 公開 API | `oauth_apps`、`oauth_app_stops`、`oauth_grants`、`oauth_tokens`、`oauth_codes`、`webhook_deliveries` | `auth`（OAuth）、`webhook` |
 | 運用 | `abuse_reports`、`plan_features`、`retention_policies` | `abuse_ops`、全ロール（`plan_features`・`retention_policies` は読むだけ） |
-| 保守（`maint`） | `platform_state`、`platform_audit_events`、`audit_chain_heads`、`tenant_purge_jobs`、`delivery_samples`、`slo_minutely`、`integrity_audit_runs`、`tenant_directory`（S2） | `maint`・`slo`・`auditor` |
+| 保守（`maint`） | `platform_state`、`narrowing_outbox`、`platform_audit_events`、`audit_chain_heads`、`tenant_purge_jobs`、`delivery_samples`、`slo_minutely`、`integrity_audit_runs`、`tenant_directory`（S2） | `maint`・`slo`・`auditor`。`narrowing_outbox` だけは `auth`・`access`（`INSERT`）と `relay` |
 
 **テナントをまたぐ経路**（X1〜X6。[ADR-0004](../decisions/0004-tenancy-namespaces-and-rls.md)）。それぞれ専用の DB のロールと関数を通す。
 
 | 経路 | 中身 | DB のロール・関数 | 触れる表 |
 | --- | --- | --- | --- |
 | X1 | 重複排除のコピー：読める他のテナントの名前空間のブロックを、書き込み先のテナントへ S3 の中でコピーする | `x1_copy`。元のテナントの `ns_block_refs` を `app.ns_ids` の中で読み、先のテナントのコンテキストで `blocks` を書く | `ns_block_refs`、`blocks` |
-| X2 | 共有リンクの解決 | `link`。`link_resolve(token_hash)` が `link_tokens` から `(tenant_id, ns_id, link_id)` を返し、その名前空間の文脈で読む。通報で止めているかは、`node_link_stopped(node_id)` が、はい・いいえだけを返す | `link_tokens`、`shared_links`、`nodes`、`revisions`、`abuse_reports` |
+| X2 | 共有リンクの解決 | `link`。`link_resolve(token_hash)` が `link_tokens` から `(tenant_id, ns_id, link_id)` を返し、その名前空間の文脈で読む。通報で止めているかは、`node_link_stopped(node_ids)` が、渡したノードのうち止めているものの ID だけを返す | `link_tokens`、`shared_links`、`nodes`、`revisions`、`abuse_reports` |
 | X3 | システムの作業（GC、照合、容量の集計、保持期限、テナントの消去、通知の行の作成、招待のメールの宛先、DR の後の中身の確認） | `gc`・`lifecycle`・`quota`・`scrubber`・`purge`・`notifier`・`mailer`・`dr_check`。テナントを 1 つずつ `app.tenant_id` に設定し、名前空間は `app.ns_ids` に 1,000 ずつ入れる | 各表 |
-| X4 | Relay の outbox の読み出し、SLI の集計 | `relay`（`outbox` の `SELECT` と `sent_at` の `UPDATE` だけ、`BYPASSRLS`）、`slo` | `outbox`、`ns_journal`（集計の読み取りだけ）、`maint.*` |
+| X4 | Relay の outbox の読み出し、SLI の集計 | `relay`（`outbox` の `SELECT` と `sent_at` の `UPDATE`、`maint.narrowing_outbox` の `SELECT` と `shipped_at` の `UPDATE` だけ。`BYPASSRLS`）、`slo` | `outbox`、`ns_journal`（集計の読み取りだけ）、`maint.*` |
 | X5 | 共有の参加と退出の反映 | `access`。外したメンバーのルートに `unmount` を書く。参加は招かれた人のテナントのコンテキストで、招待を `ns_invite_resolve()` で引く（D-21） | `ns_grants`、`ns_access`、`ns_invites`、`nodes`、`ns_journal` |
 | X6 | Webhook の依頼を作る時の確認 | `webhook`。`webhook_accounts(app_id, account_ids)` が、`(account_id, tenant_id, app_blocked)` だけを返す | `accounts`、`team_app_policies` |
 
@@ -158,12 +159,12 @@ CREATE POLICY ns_scope ON <t>
 | `committer` | `packages/committer`（`api`・`restore-runner`・`lifecycle`・`tenant-purge`・`batch-runner`） | `namespaces`（`ns_seq`・`floor_seq`・`logical_bytes`・`share_state`）、`nodes`・`revisions`・`node_versions`・`ns_journal`・`ns_block_refs`・`locked_subtrees`・`ns_batches` の書き込み。`blocks` の `ns_ref_count`・`state`（`live`↔`orphaned`）。`outbox` の `INSERT`。`pending_purges` の取り消し（復元と同じトランザクション）。**ノードとジャーナルを書けるのはこのロールだけ**（[ADR-0005](../decisions/0005-namespace-journal-and-cursors.md)） |
 | `committer_maint` | 保守の経路の埋め | `nodes.name_key_next` の `UPDATE` だけ（D-4） |
 | `api` | `api`・`notify` | 名前空間の表とテナントの表の `SELECT`。`uploads`・`upload_blocks`・`upload_session_entries`・`export_jobs`・`shared_links`（作成の関数）・`pending_purges`・`rewind_jobs` の書き込み |
-| `access` | `packages/access`、X5 | `ns_grants`・`ns_access`・`ns_invites`・`ns_directory`、`accounts.access_version` |
+| `access` | `packages/access`、X5 | `ns_grants`・`ns_access`・`ns_invites`・`ns_directory`、`accounts.access_version`、`maint.narrowing_outbox` の `INSERT` |
 | `verifier` | `block-verifier` | `blocks`（作成、`pin_until`）、`block_grants` の `INSERT`、`upload_blocks.state`、`content_pending_blocks` の `state` と `resolved_at` |
 | `gc` | `block-gc` | `blocks` の `deleting` と削除、`block_gc_log` の `INSERT` |
 | `x1_copy` | X1 | 3.3 節 |
 | `link` | `link` | `link_tokens`・`shared_links` の読み出し、`link_bandwidth_daily`、`link_resolve()`、`node_link_stopped()` |
-| `auth` | `auth` | `auth` スキーマ、`tenants`、`members`・`team_*`・`scim_tokens`・`admin_*`・`tenant_plans`・`oauth_*`（`hook_*` の列を除く）・`webhook_deliveries` の書き込み、`auth_resolve_domain()` |
+| `auth` | `auth` | `auth` スキーマ、`tenants`、`members`・`team_*`・`scim_tokens`・`admin_*`・`tenant_plans`・`oauth_*`（`hook_*` の列を除く）・`webhook_deliveries` の書き込み、`auth_resolve_domain()`、`maint.narrowing_outbox` の `INSERT` |
 | `tenant_resolver` | なし（NOLOGIN。3.3 節の関数の所有者） | 関数が読み書きする表だけ。RLS のある表には、`TO tenant_resolver USING (true)` のポリシーも持つ。GRANT は、関数が使う列だけ。`BYPASSRLS` なし |
 | `webhook` | `webhook-fanout`（`webhook-sender` は DB に届かない） | `oauth_app_stops` の読み出し。`oauth_apps` の読み出しと、`webhook_state`・`webhook_failing_since` の `UPDATE`。`oauth_grants` の読み出しと、`hook_*` の `UPDATE`。`webhook_deliveries`。`ns_access`・`ns_directory`、名前空間の持ち主のテナントの `members`・`group_members` の読み出し。`webhook_accounts()`。`outbox` の `INSERT`（送信を止めた時の `mail`） |
 | `mailer`・`mobile_push` | 順に `mailer`、`mobile-push` | 順に宛先の 4 つの関数と `deletion_notice_result()` だけ（3.3 節）、`auth_push_targets()` と `notification_events.pushed_at` の `UPDATE` だけ |

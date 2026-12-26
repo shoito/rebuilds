@@ -138,7 +138,7 @@ S3 `features/<yyyy>/<mm>/<dd>/<hh>/<partition>.parquet`（本番のアカウン�
 
 ### 3.2 レピュテーションのストア
 
-- Valkey（レピュテーションの専用クラスタ）`rep:{kind}:{key}`：`kind` は `ip`・`range`・`asn`・`auth_domain`・`url_domain`・`url_hash`・`attachment_hash`・`fingerprint`・`arc_sealer`・`bulk_sender`。値はハッシュで、カウント（`delivered`・`verdict_spam`・`verdict_phish`・`report_spam`・`report_phish`・`report_not_spam`・`engaged`）ごとに半減期 7 日・30 日の 2 つの減衰の値と最後の更新時刻（[ADR-0023](../../decisions/0023-reputation-store-and-report-weighting.md)）。
+- Valkey `rep:{kind}:{key}`：`kind` は `ip`・`range`・`asn`・`auth_domain`・`url_domain`・`url_hash`・`attachment_hash`・`fingerprint`・`arc_sealer`・`bulk_sender`。値はハッシュで、カウント（`delivered`・`verdict_spam`・`verdict_phish`・`report_spam`・`report_phish`・`report_not_spam`・`engaged`）ごとに半減期 7 日・30 日の 2 つの減衰の値と最後の更新時刻（[ADR-0023](../../decisions/0023-reputation-store-and-report-weighting.md)）。
 - S3 `reputation/snapshots/<yyyymmddThhmm>/<shard>.bin`（5 分ごと。失ったら戻す）と `reputation/events/<yyyy>/<mm>/<dd>/<hh>/<task>.parquet`（イベントの C1・C2、90 日。法務の L1・L6）。
 - 受信の接続の層は、レピュテーションのサービスが 5 分ごとに `rep:ip:{ip}`・`rep:range:{range}` に `tier`・理由コード・更新時刻を書き、`mx-edge` は読むだけ（[ADR-0010](../../decisions/0010-inbound-connection-tiers-and-rate-limits.md)）。
 

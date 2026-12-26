@@ -156,7 +156,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | Story | 内容 |
 | --- | --- |
 | `freebusy-poc` | PoC：空き時間のキャッシュの形、50 人＋会議室 20 の探索、冷たいキャッシュ |
-| `room-exclusion-poc` | PoC：排他制約の書き込みの速さ、繰り返しの予約、会議室の行ロックの時間 |
+| `room-exclusion-poc` | PoC：排他制約の書き込みの速さ、繰り返しの予約、会議室の行ロックの時間、約 2,000 行の会議室の入れ直しでロックを持つ時間 |
 | `freebusy-query` | 空き時間の照会（DT-FB-001・002、PROP-FB-001・002・004） |
 | `freebusy-cross-tenant` | `freebusy_for`（ADR-0017、ADR-0004 の X2） |
 | `freebusy-cache` | 番号で確認するキャッシュ（PROP-FB-003） |
@@ -270,6 +270,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `ses-quota-increase` | SES の送信の率の引き上げ（東京・大阪） |
 | `tzdata-update-drill` | tzdb の更新の訓練（合成の改正を本番と同じ構成の環境で。切り替えのウィンドウの長さ） |
 | `dr-failover-workflow` | DR のワークフロー、`dr_epoch`、`dr_epoch_started_at`、iMIP の `SEQUENCE` の余白、リマインダーの DR のウィンドウの計数（ADR-0044） |
+| `dr-narrowing-journal` | 外した人・失効させたキー・切ったセッションの `narrowing_outbox` と、DynamoDB の `narrowing_journal`。大阪でのやり直し（[ADR-0050](decisions/0050-narrowing-journal-for-osaka.md)）。ADR の承認の後に始める |
 | `dr-failover-drill` | 大阪への切り替えの訓練、`sync_epoch` の更新 |
 | `tenant-pitr-restore` | テナントの時点への復元 |
 | `interop-acceptance` | 相互運用手動の確認の表（K9） |

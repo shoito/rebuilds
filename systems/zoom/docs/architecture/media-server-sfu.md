@@ -166,7 +166,7 @@ Actor は、受け手ごとに購読の集合を作り、`subscriptions.apply` �
 - Node Agent から明示的に `requestKeyFrame` を呼ぶのは、次のときだけにする。
   - 受け手の consumer を再開したとき（mediasoup が自動で求める。simulcast・SVC でない consumer は再開ですぐに要求し、simulcast・SVC の consumer は同期をやり直して層を選び直し、その層のキーフレームを求める。`SimpleProducerStreamManager::OnResumed` などの worker の実装、2026-09-27 に確認）
   - 付け替えの後に、新しい Node で最初の consumer を作ったとき
-  - 層を替えると決めたのに、consumer がまだ前の層を受けているとき（`currentLayers` で見る）。移るまで 1 秒ごとに繰り返す。mediasoup は、キーフレームが届かなければ 1 秒後に 1 回だけ求め直し、その後は求めない（[KeyFrameRequestManager.cpp](https://github.com/versatica/mediasoup/blob/v3/worker/src/RTC/KeyFrameRequestManager.cpp)、2026-12-24 に確認）。2 回とも失われると、下げる時は太すぎる層が細い回線に流れ続けて映像が止まり、上げる時は粗いまま戻らない
+  - 層を替えると決めたのに、consumer がまだ前の層を受けているとき（`currentLayers` で見る）。移るまで 1 秒ごとに繰り返す。下げる時は、最初に繰り返す時に consumer を止めて受け手にアバターを出させ、低い層を指定して再開する。再開した consumer には、その層のキーフレームが届くまで何も流れない（2026-12-26 に決定）。mediasoup は、キーフレームが届かなければ 1 秒後に 1 回だけ求め直し、その後は求めない（[KeyFrameRequestManager.cpp](https://github.com/versatica/mediasoup/blob/v3/worker/src/RTC/KeyFrameRequestManager.cpp)、2026-12-24 に確認）。2 回とも失われると、下げる時は太すぎる層が細い回線に流れ続けて映像が止まり、上げる時は粗いまま戻らない
 - 新しい参加者が 25 本の映像を同時に受け始めると、25 人の送り手にキーフレーム要求が集まる。Actor は、新しい参加者の `consume.resume` を、話者と共有を先にして、残りを 100ms ずつずらして返す。
 - 大きな会議（受け手 300 人以上。S2）で、1 人の送り手へのキーフレーム要求が多すぎるときは、層の切り替えに時間の層の境目を使う形（SVC）を優先する。mediasoup の資料が勧める「再エンコードの中継」は、ウェビナーの Epic で検討する（Scalability の「Broadcasting」）。
 
@@ -304,7 +304,7 @@ sequenceDiagram
 | RTT 200ms | 遅れが NFR-001 の予算内で RTT の分だけ伸びる |
 | 3 人の会議で 1 人の下りだけを 500 kbps | その人だけ低い層。他の 2 人は変わらない（ADR-0002 の Confirmation） |
 | 全員が 720p を 30 秒受けた後、1 人の下りだけを 500 kbps にし、30 秒たってから 3 Mbps に戻す | その人の映像は 1 秒以上止まらず、5 秒以内に低い層へ移る。戻したら 10 秒以内に元の層。他の人は変わらない |
-| 層を替えるためのキーフレーム要求を続けて 3 回落とす | 1 秒ごとに求め直し、層が替わる |
+| 層を替えるためのキーフレーム要求を続けて 3 回落とす | 1 秒ごとに求め直し、層が替わる。下げる時は、1 秒で前の層を止め、届くまでアバターを出す（PROP-BWE-004） |
 
 ### 12.2 障害注入
 

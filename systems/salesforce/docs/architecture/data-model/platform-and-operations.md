@@ -183,7 +183,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `org_id`・`session_id` | `uuid` | NOT NULL | — | |
 | `operator_id` | `text` | NOT NULL | — | IAM Identity Center の主体 |
-| `role` | `text` | NOT NULL | — | `support-read`・`support-data`・`break_glass` |
+| `role` | `text` | NOT NULL | — | `support-read`・`support-data`・`support-export`・`break_glass` |
 | `grant_id` | `uuid` | NULL | — | `support-data` の時 |
 | `approved_by` | `text[]` | NOT NULL | — | JIT の承認者 |
 | `reason` | `text` | NOT NULL | — | |

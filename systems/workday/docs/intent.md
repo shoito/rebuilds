@@ -152,7 +152,7 @@
 | L6 | 36 協定と労働時間：警告の閾値、管理監督者の扱い（上限の対象外でも労働時間の把握は必要）、客観的な方法での労働時間の把握（打刻と PC のログの乖離）をどこまでシステムが見るか | 社労士 | [time-and-attendance.md](architecture/time-and-attendance.md) | E6 の `overtime-alerts` |
 | L7 | 年次有給休暇：斉一的な付与日（前倒し）のときの年 5 日の義務の期間の扱い、時間単位の年休の上限（年 5 日）、就業規則の独自の規則をどこまで設定で表すか | 社労士 | [absence-and-leave.md](architecture/absence-and-leave.md) | E7 の `annual-leave-grant-rules`、`uniform-grant-policy` |
 | L8 | 社会保険料の端数：テナントと従業員の間の「特約」による端数処理（切り捨てなど）を許す設定の範囲。子ども・子育て支援金の導入で新たに生じる端数の扱い | 社労士 | [payroll-jp-rules.md](architecture/payroll-jp-rules.md) の 4.3 節 | E8 の `social-insurance-premiums` |
-| L9 | 会計の仕訳：預り金（源泉所得税、住民税、社会保険料）の科目の分け方、法定福利費の計上の時期（発生月か納付月か）、未払金の扱い | 税理士 | [payments-and-accounting.md](architecture/payments-and-accounting.md) の 7 節 | E10 の `payroll-journal-entries` |
+| L9 | 会計の仕訳：預り金（源泉所得税、住民税、社会保険料）の科目の分け方、法定福利費の計上の時期（発生月か納付月か）、未払金の扱い。現金などで支払った分の、相手の科目と会計の日（2026-12-26 に追加） | 税理士 | [payments-and-accounting.md](architecture/payments-and-accounting.md) の 7 節 | E10 の `payroll-journal-entries` |
 | L10 | 個人情報保護法：本システムの提供者は委託先か。要配慮個人情報（健康の情報、障害、労災）を持つときの取得の同意と権限。漏えい等の報告手順と、テナントとの分担 | 法務 | [security.md](architecture/security.md) の 4・10・11 節、[ADR-0005](decisions/0005-security-and-my-number.md) | E12 の GA の判定 |
 | L11 | 並行稼働：本番の給与のデータを、現行のシステムとの比較のために取り込むことの、テナントとの契約と、現行のシステムの提供者との契約上の扱い | 法務 | [integrations-and-bulk.md](architecture/integrations-and-bulk.md) の 5 節 | E9 の `parallel-run-compare`、`parallel-run-imports` |
 | L12 | 解雇の予告の 30 日の数え方（予告の日を含むか、退職日を含むか）と、解雇の制限の「その後 30 日間」の数え方。警告の境界の決定表の行 | 社労士 | [core-hr.md](architecture/core-hr.md) の 5.4 節 | E3 の `termination-and-legal-warnings` |

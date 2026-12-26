@@ -247,7 +247,7 @@ CREATE TABLE booking_reservations (
 | 変更・取り消し | 7 節 | 新しい日時と ICS（`REQUEST` か `CANCEL`） |
 | リマインダー | ページの設定（既定は 24 時間前） | 日時、場所、会議の URL、管理のリンク |
 
-- 予約の確認・変更・取り消しのメールは、予約と一緒に書いた予定オブジェクトが、大阪の reader で読めてから送る（[ADR-0044](../decisions/0044-disaster-recovery-and-calendar-side-effects.md)）。直後に東京を失っても、消えた予約の確認メールが予約者に残らない。確認コードのメールは待たない。
+- 予約の確認・変更・取り消しのメールは、予約と一緒に書いた予定オブジェクトが、大阪の reader で読めてから送る。待つのは最長 15 分である（[ADR-0044](../decisions/0044-disaster-recovery-and-calendar-side-effects.md)）。直後に東京を失っても、消えた予約の確認メールが予約者に残らない。確認コードのメールは待たない。
 - 送信は、通知メールの部品（[reminders-and-notifications.md](reminders-and-notifications.md) の 7.4 節）を使う。From は `"<持ち主の名前>（<Brand>）" <bookings@mail.<brand>.<domain>>`、Reply-To は持ち主のメールアドレス。
 - 予約者へのリマインダーは、`reminder_plans` の `kind = booker` の行として計画する（予約者はアカウントを持たないので、`user_id` の代わりに `booking_id` を持つ）。予約時刻の変更・取り消しで付け替える。
 - 予約者のメールアドレスの不達・苦情は、iMIP の抑止の一覧（[invitations-and-itip.md](invitations-and-itip.md) の 11.2 節）に入れる。

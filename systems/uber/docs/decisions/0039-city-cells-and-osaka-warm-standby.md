@@ -49,7 +49,7 @@ date: 2026-09-27
 - **位置**：大阪にも `loc-<city>` を同じシャード数で置く（空）。アプリは同じホスト名（`loc.<domain>`）に送り続け、DNS の切り替えで大阪に届く。東京の流れは複製しない。4 秒ごとに届くので、切り替え後 35 秒で索引が温まる（[ADR-0011](0011-geo-index-sharding-lease-and-rebuild.md) の再構築）。
 - **リース**：大阪の `geo_shard_leases`（空）から取り直す。
 - **乗車**：Aurora `core` を大阪へ切り替える。複製されなかった直近の遷移と乗車は、ドライバーアプリの `TripSnapshot` と journal から `restored` の印で戻す（[ADR-0022](0022-trip-outbox-and-offline-continuation.md)）。乗客アプリは復元に使わない。
-  - **戻る端末を待つ**：入口を大阪へ向けてから 3 分（`restore_until`。設計値、**未検証**）は、東京で始まった `requested`・`offered` の乗車の配車とタイマーを止め、新しい依頼も受けない。待ちの後に残った乗車は、期限を新しくして配車をやり直す。その後で戻ったドライバーには、乗車が終わったことを伝えて迎車を止める（[trips-lifecycle.md](../architecture/trips-lifecycle.md) の 8.5 節）。
+  - **戻る端末を待つ**：入口を大阪へ向けてから 3 分（`restore_until`。仮の値、**未検証**。E12 の `dr-drill` で測り、99% の端末が戻る長さに変える。2026-12-26 に決定）は、東京で始まった `requested`・`offered` の乗車の配車とタイマーを止め、新しい依頼も受けない。待ちの後に残った乗車は、期限を新しくして配車をやり直す。その後で戻ったドライバーには、乗車が終わったことを伝えて迎車を止める（[trips-lifecycle.md](../architecture/trips-lifecycle.md) の 8.5 節）。
     > 2026-12-24 の注記：当初は、大阪の配車とタイマーがすぐに動くとしていた。切り替えに 3 分より長くかかるので、残っていた期限はどれも過ぎている。誰も探さないまま乗車が終わるか、別の車に渡り、受諾を失ったドライバーも同じ乗客へ走り続けた（使い捨てのモデルで確認した）。
   - `requested` のまま失われた依頼は戻せない。乗客アプリは、現在の状態を読み直して「依頼が見つからない」を出し、同じ見積もりでの再依頼を勧める。
   - **割り当ての世代**：切り替えのたびに AppConfig の `region_gen` を 1 上げる。`assignment_epoch` の比較は `(region_gen, assignment_epoch)` の辞書順にし、失われた epoch の増分と同じ値を、新しいリージョンで再び使わないようにする。復元の経路は、署名を検証した要約の `assignment_id` で割り当てを関連付け直し、新しい世代の epoch を返す（形は [trips-lifecycle.md](../architecture/trips-lifecycle.md) の 4.2・8.5 節。統合工程で [ADR-0003](0003-trip-state-and-single-assignment.md) にも取り込んだ）。

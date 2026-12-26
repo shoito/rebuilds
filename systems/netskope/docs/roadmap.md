@@ -118,7 +118,7 @@ flowchart LR
 
 | Story | 内容 |
 | --- | --- |
-| `pop-cost-poc` | コロケーション・回線・機器・スクラビングサービス・HSM の見積もり（ADR-0001。capacity.md の 8 節の単価） |
+| `pop-cost-poc` | コロケーション・回線・機器・スクラビングサービス・HSM の見積もり（ADR-0001。capacity.md の 8 節の単価）。結果で、利用者 1 人あたりの原価を計算し直す（P31） |
 | `asn-and-ip-block` | AS 番号、IPv4 の /22、IPv6、ROA、経路の広告の方針 |
 | `pop-hardware-baseline` | `pop-node` の構成、経路の機器の ECMP（resilient hashing）とポートの範囲での振り分けの確認（ADR-0019、ADR-0021） |
 | `pop-image-build` | PoP のイメージの再現できる作り方、A/B の区画（ADR-0077） |
@@ -155,7 +155,7 @@ flowchart LR
 
 | Story | 内容 |
 | --- | --- |
-| `proxy-throughput-poc` | 1 台あたりの Gbps、新しい TLS の接続/秒、p99。`tunnel-gw` と同じサーバーに置いたときの CPU の分け方（ADR-0002、ADR-0023） |
+| `proxy-throughput-poc` | 1 台あたりの Gbps、新しい TLS の接続/秒、p99。`tunnel-gw` と同じサーバーに置いたときの CPU の分け方（ADR-0002、ADR-0023）。結果で、利用者 1 人あたりの原価を計算し直す（P31） |
 | `proxy-handoff` | PROXY protocol v2 のヘッダーと `HandoffContext`、相手のプロセスの確認、PROP-PRX-001（ADR-0023） |
 | `proxy-http-core` | HTTP/1.1・HTTP/2 の両側、トランザクションの組み立て、DT-PRX-001 |
 | `proxy-body-streaming` | 本文のコピーと最後の部分の待たせ方、PROP-PRX-002（ADR-0024） |
@@ -261,6 +261,7 @@ flowchart LR
 | --- | --- |
 | `idp-federation` | 管理者のログインと端末の登録のログイン（Auth0 の企業の接続を引き継ぐ） |
 | `scim-endpoint` | SCIM の受け口、`user_ref`、トークンの管理（ADR-0012、ADR-0053。P20） |
+| `scim-full-resync-check` | Entra ID と Okta で、全員の同期をやり直したときに何が届くかの試験。届かないものがあれば、IdP の名簿と比べる画面を作る（ADR-0075） |
 | `identity-delta-distribution` | ID の差分、境界での自動署名、`pop-agent` の適用方法、全体のコピー（ADR-0053） |
 | `mass-deprovision-hold` | 多数の無効化の保留と管理者の確認（DT-ID-001） |
 | `device-enrollment-certs` | 発行の中間 CA、登録、更新、失効、`tunnel-gw` の信頼リスト（ADR-0054） |

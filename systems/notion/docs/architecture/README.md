@@ -156,14 +156,14 @@ flowchart TB
 
 | 層 | 選定 | 理由 | エージェントにとっての理由 |
 | --- | --- | --- | --- |
-| 言語 | TypeScript（クライアント・API・Worker） | 他の題材と同じ（[ADR-0001](../decisions/0001-platform-and-stack.md)） | — |
+| 言語 | TypeScript（クライアント・API・Worker） | 他の題材と同じ（[ADR-0001](../decisions/0001-platform-and-stack.md)） | 題材をまたいで、エージェントと人が同じツールで検証できる。型をクライアントとサーバーで共有する（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
 | クライアント | React、ブロックの層は自前、テキストの編集はブロックごとの ProseMirror。ローカル保存は SQLite（WASM、`opfs-sahpool`） | [ADR-0007](../decisions/0007-block-editor-with-per-block-prosemirror.md)、[ADR-0008](../decisions/0008-sqlite-wasm-opfs-local-store.md) | — |
 | デスクトップ | Electron で Web のクライアントをラップする | [ADR-0009](../decisions/0009-electron-desktop-shell.md) | — |
-| 共同編集 | テキストはブロックごとの CRDT（Fugue＋Peritext、自前の実装）。構造とプロパティはサーバーの順序 | [ADR-0010](../decisions/0010-text-crdt-with-server-ordered-structure.md) | — |
+| 共同編集 | テキストはブロックごとの CRDT（Fugue＋Peritext、自前の実装）。構造とプロパティはサーバーの順序 | [ADR-0010](../decisions/0010-text-crdt-with-server-ordered-structure.md) | 手本が少なく、エージェントは間違えやすい。収束の性質をテストで確認する（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
 | 検索 | Amazon OpenSearch Service（S1 から） | [ADR-0023](../decisions/0023-search-engine-and-permission-filtering.md) | — |
-| DB | Aurora PostgreSQL 18。論理シャード 480（PostgreSQL のスキーマ）とアプリ内のルーター | [ADR-0027](../decisions/0027-shard-router.md) | — |
+| DB | Aurora PostgreSQL 18。論理シャード 480（PostgreSQL のスキーマ）とアプリ内のルーター | [ADR-0027](../decisions/0027-shard-router.md) | 題材をまたいで、エージェントと人が同じツールで検証できる（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
 | 配信 | WebSocket の Gateway と、配信のバス（Slack の設計に倣う） | | — |
-| 実行基盤・IaC・可観測性 | AWS、Terraform、OpenTelemetry | 他の題材と同じ | — |
+| 実行基盤・IaC・可観測性 | AWS、Terraform、OpenTelemetry | 他の題材と同じ | 題材をまたいで、エージェントと人が同じツールで検証できる（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
 
 ## 5. 主な決定
 
@@ -252,7 +252,7 @@ flowchart TB
 | [api-and-integrations.md](api-and-integrations.md) | 公開 API、Webhook、インポートとエクスポート、リモートの MCP サーバー | 0024、0025、0026 |
 | [security.md](security.md) | 脅威モデル、暗号化、監査ログ、データのライフサイクル | 0001、0003、0004、0018、0019、0020、0021、0022、0023、0024、0025、0033 |
 | [data-model.md](data-model.md) | データモデルの正（規約、ER 図、全テーブルの定義。領域ごとの定義は [data-model/](data-model/)） | 0002、0003、0004、0005、0018、0019、0021、0027 |
-| [infrastructure.md](infrastructure.md) | AWS の構成、シャード、冗長化、災害復旧 | 0001、0003、0027、0028、0029、0030 |
+| [infrastructure.md](infrastructure.md) | AWS の構成、シャード、冗長化、災害復旧 | 0001、0003、0027、0028、0029、0030、0035 |
 | [observability.md](observability.md) | ログ、メトリクス、トレース、SLO | 0001 |
 | [capacity.md](capacity.md) | 負荷モデル、部品ごとの必要量、パラメーター | — |
 | [delivery.md](delivery.md) | CI/CD、リリース、フィーチャーフラグ | 0001、0031 |

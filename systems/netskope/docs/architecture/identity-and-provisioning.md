@@ -349,6 +349,7 @@ sequenceDiagram
 | --- | --- | --- |
 | `idp-federation` | E11 | 管理者のログインと端末の登録のログイン（Auth0 の企業の接続を引き継ぐ） |
 | `scim-endpoint` | E11 | SCIM の受け口、`user_ref`、トークンの管理（4.2 節） |
+| `scim-full-resync-check`（新） | E11 | Entra ID と Okta で、全員の同期をやり直したときに何が届くかの試験（[ADR-0075](../decisions/0075-osaka-dr-for-control-plane.md) の「コピーにない数分」） |
 | `identity-delta-distribution`（新） | E11 | ID の差分、境界での自動署名、`pop-agent` の適用方法、全体のコピー（[ADR-0053](../decisions/0053-scim-intake-and-identity-delta.md)） |
 | `mass-deprovision-hold`（新） | E11 | 多数の無効化の保留と管理者の確認（DT-ID-001） |
 | `device-enrollment-certs` | E11 | 発行の中間 CA、登録、更新、失効、`tunnel-gw` の信頼リスト（[ADR-0054](../decisions/0054-device-certificate-lifecycle.md)） |
@@ -364,6 +365,7 @@ sequenceDiagram
 | TPM のない端末をどこまで受けるか（既定は受けない） | E3・E11 の spec |
 | 明示型プロキシのテナントの証拠：[ADR-0055](../decisions/0055-explicit-proxy-authentication.md) はプロキシの名前（TLS の SNI）を証拠にするが、steering-and-client.md の 4.8 節（PAC は `PROXY proxy.<brand>.<domain>:8080`）と tenant-isolation.md の DT-TEN-001（認証のない CONNECT は 407）はこの証拠を持たない。どちらに合わせるか | 統合で ADR-0055 に揃えた（2026-12-21。steering-and-client.md の 4.8 節、DT-TEN-001、ADR-0060・ADR-0007 の注記）。2026-12-23 に、この解釈に決めた（DOC-045） |
 | 多数の無効化の保留の値（20%、500 人、24 時間）の妥当性 | 最初の顧客の IdP の運用を聞いて、E11 の spec |
+| 全員の同期のやり直しで、変わっていない人と無効にした人も届くか。届かなければ、IdP の名簿と比べる画面を作る | E11 の `scim-full-resync-check`（**未検証**） |
 
 ## 未決の問い（intent へ）
 

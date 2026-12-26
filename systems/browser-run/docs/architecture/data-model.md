@@ -429,7 +429,7 @@ sequenceDiagram
 - `invoice_lines.amount` を、通貨の最小単位へいつ丸めるか。通貨は円（P24）なので、最小単位は 1 円である。外の請求の製品（P22 で使うと決めた。どれにするかは未定）が決まってから書く。今は小数 6 桁で持つ。
 - 抽出の費用を別に請求する（P23）なら、`extraction_calls` の 30 日では足りない。請求元の行を使用量と同じ保持で足す。
 - `source_ip` を監査に持つ期間と、接続の行に IP・大きさ・時間を足すか（`legal.egress_log_detail`）は、L5・L6 の確認待ち。
-- [ADR-0083](../decisions/0083-row-retention-where-undecided.md) の期間は、L5・L8・L9 の後に確定する。それまでは案の値で持ち、本番では有効にしない（暫定の扱い。DOC-073）。
+- [ADR-0083](../decisions/0083-row-retention-where-undecided.md) の期間は、L5・L8・L9 の後に確定する。それまでは本番で有効にしない。
 - 大阪に切り替えた後、コピーしていない保存先（ファイル、クロールの結果）を指す行が残る。`files` は `lost`、`crawl_results.s3_key` は NULL にする。切り替えの手順にこの修正を入れる。
 - 保全のコピー（S3）は、大阪にも置く（2026-12-23 に決めた。DOC-074）。保全の範囲と期間は L9 の確認待ち。
 - `vault-prod` の監査の行は、`api` が PrivateLink で読みに行ってコピーする形で書いた。`secret-vault` のエンドポイントに、読むだけの操作を 1 つ足すことになる。E7-S1 で形を決める。

@@ -27,9 +27,9 @@ date: 2026-12-23
 | 証拠 | 終わりから 1 年 | `platform_audit_events`、`secret_releases`、`vault_audit_events`、`tenant_restrictions`、`restriction_appeals`、`site_requests`（連絡先を除く）、外した `global_denylist`、`api_keys`、`members`、`support_grants`、`mcp_grants`、`hosts`、`host_events`、`ops_flag_events`、`file_deliveries` |
 | 使い終わったもの | 90 日（台帳と同じ） | `approvals`、`egress_grants`、`live_tickets`、`viewer_sessions`、`replay_tickets`、`handoffs`、`session_files`、`files` の行、`crawl_jobs`、`site_verifications` |
 | 人が書いた文 | 7 日 | `approvals.agent_reason`、`handoffs.request_text` |
-| 申し出た人の連絡先 | 答えてから 90 日。答えなくても、受け付けから 1 年（案）で消す | `site_requests.contact_ciphertext` |
+| 申し出た人の連絡先 | 答えてから 90 日。答えなくても、受け付けから 1 年で消す | `site_requests.contact_ciphertext` |
 
-> 暫定の扱い（2026-12-23）：上の値は案のまま `legal.*` で持ち、結論まで本番では有効にしない。保全フラグがある行は消さない。「人が書いた文」の 7 日は、依頼の時刻から数える（案）。連絡先の「受け付けから 1 年」も案である。確認：法務（L5・L8・L9 の確認待ち）と PM（DOC-073）。
+- 上の値を設計の値とし、`legal.*` で持つ（2026-12-26 に決定）。法務の L5・L8・L9 の結論まで、本番では有効にしない。保全フラグがある行は消さない。「人が書いた文」の 7 日は、依頼の時刻から数える。
 
 - 監査ログの期間（`legal.audit_retention_days`）を変えたら、「証拠」の期間も同じ値に合わせる。
 - テナントが `closed` になったら、上の期間を待たずに消す。残すのは、使用量と請求（L11）、監査（1 年）、記録を消した証（1 年）、措置（1 年）、保全の対象、名前を空にした `tenants` の行だけである。

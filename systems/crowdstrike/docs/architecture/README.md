@@ -337,7 +337,8 @@ sequenceDiagram
 
 | 項目 | いつ・どう決めるか |
 | --- | --- |
-| 法務の確認待ち（L1〜L9）、PM の判断待ち（P37：K10 の見直し） | [intent.md](../intent.md) |
+| 法務の確認待ち（L1〜L9） | [intent.md](../intent.md) |
+| K10（1 台 月 0.8 USD）の見直し（P37） | E4 の前の `sensor-cost-poc` で計算し直し、GA の前に PM が決める |
 | Windows の会員と署名の条件 | E2 の最初の `mvi-and-signing-readiness` |
 | Windows の仕組みのイベント・停止・守られたサービス | その後の `win-platform-poc` |
 | macOS の権利と、通信の隔離 | E3 の前の `mac-platform-poc` |

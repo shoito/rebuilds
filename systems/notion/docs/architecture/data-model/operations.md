@@ -1,6 +1,6 @@
-# Data model: 運用（outbox・削除・監査・濫用・上限・マイグレーション）
+# Data model: 運用（outbox・大阪へ送る記録・削除・監査・濫用・上限・マイグレーション）
 
-配信とジョブのイベント、削除ジョブ、監査ログ、濫用の通報、上限の上書き、マイグレーションの記録、Relay のリース。`relay_leases` 以外は各シャード（`shardNNN`）に置く。
+配信とジョブのイベント、大阪へ送る記録、削除ジョブ、監査ログ、濫用の通報、上限の上書き、マイグレーションの記録、Relay のリース。`relay_leases` 以外は各シャード（`shardNNN`）に置く。`narrowing_outbox` は `global` にも置く。
 
 ## ER 図
 
@@ -124,6 +124,27 @@ erDiagram
 - Relay は、Valkey へは `payload` をそのまま送り、SQS へは `ops` を除いて送る（SQS の 256KB の上限と、Worker が DB から読み直すため）。読める接続にだけ送るのは、Gateway の購読の判定で守る（[collaboration.md](../collaboration.md) の 7.2 節）。
 - Webhook は、通知の計画（`notify-events`）が購読を選び、30 秒のウィンドウでまとめて `webhook_deliveries` を作り、`webhook-delivery` のキューへ入れる。
 - `db-recompute`（ロールアップと行をまたぐ数式の再計算）と `directory-sync` は、2026-09-28 に追加したキュー（[capacity.md](../capacity.md) の 2.6 節）。
+
+## narrowing_outbox（`global` と各シャード）
+
+- 目的：東京を失った時にやり直す操作の記録（[ADR-0035](../../decisions/0035-narrowing-journal-for-osaka.md)）。外した人・失効させたキー・切ったセッションの操作と同じトランザクションで書き、DynamoDB の `narrowing_journal`（[stores.md](stores.md)）へ送る。
+- 置き場所：セッション・パスキー・MCP のトークンの操作は `global`、メンバー・API のトークン・MCP の同意の操作は各シャード。列は同じ。
+- 書き手と読み手：`app` は `INSERT` だけ。シャードの残りは、そのシャードの Relay が送る。`global` の残りは、論理シャード 0 の Relay が送る。
+- 保持：35 日。規模（S1）：1 日に数万行（ログアウトを含む見込み）
+- 図には入れていない（他の表と関係を持たない）。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `op_id` | uuid | NO | `uuidv7()` | 操作の ID。`narrowing_journal` と同じ値 |
+| `created_at` | timestamptz | NO | `now()` | 記録を古い順に読むための時刻 |
+| `kind` | text | NO | | `member_remove`・`credential_revoke`・`session_revoke` |
+| `workspace_id` | uuid | YES | | アカウント全体の操作では NULL（`global` の行だけ） |
+| `target` | jsonb | NO | | 対象の ID だけ。すべてのセッションを切る操作は、アカウントの ID |
+| `shipped_at` | timestamptz | YES | | `narrowing_journal` に書けた時刻 |
+
+- PK `(op_id)`。CHECK：`kind` は上の 3 つだけ。索引 `(created_at) WHERE shipped_at IS NULL`（送っていない行を探す）。`workspace_id` を先頭にしない（1 節の例外。Relay がワークスペースをまたいで読む）。
+- RLS：シャードの表は、`app` には自分のワークスペースの行の `INSERT` だけ、`relay` には全行を許す。`global` の表は、ほかの `global` の表と同じく RLS を持たない。
+- やり直すジョブは、`ON CONFLICT DO NOTHING` で入れ、入った行の数で、届いていたかを判断する。衝突する列は書かない。書くと、`SELECT` の権限が必要になる。
 
 ## relay_leases（`cluster_local` スキーマ）
 

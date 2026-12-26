@@ -22,10 +22,10 @@
 | [data-model/api-and-push.md](data-model/api-and-push.md) | 冪等、OAuth のアプリ・認可・トークン、トークンの解決、Webhook の経路と送信の記録 | 8 | 1 |
 | [data-model/reminders-and-notifications.md](data-model/reminders-and-notifications.md) | 計画の行、先頭のバージョン、シャードのリース、送信の記録、既定のリマインダーの購読、画面の通知、Web Push の購読、通知設定、メールの抑止 | 9 | 1 |
 | [data-model/search.md](data-model/search.md) | 検索の表 | 1 | 1 |
-| [data-model/security-and-audit.md](data-model/security-and-audit.md) | テナントの監査、プラットフォームの監査、保持の表、法的な保全、全体の状態、照合結果 | 7 | 1 |
-| [data-model/stores.md](data-model/stores.md) | Valkey、S3、SNS・SQS とメッセージ、Webhook、CalDAV のリソースと ETag、同期トークン、Web Push、iTIP のメッセージ、IndexedDB、AppConfig、データのパッケージ | — | 1 |
+| [data-model/security-and-audit.md](data-model/security-and-audit.md) | テナントの監査、プラットフォームの監査、保持の表、法的な保全、全体の状態、照合結果、大阪へ送る記録 | 8 | 1 |
+| [data-model/stores.md](data-model/stores.md) | Valkey、S3、SNS・SQS とメッセージ、Webhook、CalDAV のリソースと ETag、同期トークン、Web Push、iTIP のメッセージ、IndexedDB、AppConfig、データのパッケージ、DynamoDB | — | 1 |
 
-合計 101 表（`auth` の 6 表、`ops` の 26 表、S2 のディレクトリの 2 表を含む）。ER 図は全体図 1 つと、領域ごとの図 15 個の計 16 個。ほかに、繰り返しの予定が行になるまでの概念図 1 つ（[data-model/events-and-recurrence.md](data-model/events-and-recurrence.md) の 1 節）。
+合計 102 表（`auth` の 6 表、`ops` の 27 表、S2 のディレクトリの 2 表を含む）。ER 図は全体図 1 つと、領域ごとの図 15 個の計 16 個。ほかに、繰り返しの予定が行になるまでの概念図 1 つ（[data-model/events-and-recurrence.md](data-model/events-and-recurrence.md) の 1 節）。
 
 ## 2. 規約
 
@@ -38,6 +38,7 @@
 | Valkey（ElastiCache） | 合図の pub/sub、空き時間のキャッシュ、レート制限、書き込みの枠、資格情報のコピー、取り消しの一覧、失敗数 | 正本ではない | 正しさは保たれる。遅くなるだけ（[data-model/stores.md](data-model/stores.md) の 1 節） |
 | S3 | iMIP の生のメール、ICS の取り込み・書き出し・購読の本文、大きな iTIP の本文、保留中の招待の本文、Web の資産、tzdata、監査ログの複製 | 生のメールと ICS のファイルは正本（期限付き）。他はコピー | バージョニングと大阪への複製（資産・tzdata） |
 | SNS・SQS | outbox から Worker へのきっかけ | 正本ではない | outbox と各表から再送する |
+| DynamoDB | 外した人・失効させたキー・切ったセッションの記録（`narrowing_journal`）。大阪へ複製する（[ADR-0050](../decisions/0050-narrowing-journal-for-osaka.md)） | 正本ではない | `ops.narrowing_outbox` から書き直す |
 | AppConfig・CloudFront KeyValueStore | フラグ、`tzdata.active_version`、Web のバージョンの割合 | フラグの正本 | Terraform から作り直す |
 | 端末の IndexedDB（`cal-<account_id>`） | 前後 4 週の予定オブジェクト、トークン、ゾーンのデータ | 捨ててよいコピー（書き込みを持たない） | 取り直す（[ADR-0039](../decisions/0039-offline-read-cache-and-local-data.md)） |
 
@@ -415,8 +416,9 @@ erDiagram
 | `tenant_audit_events` | 内（追記だけ） | [security-and-audit](data-model/security-and-audit.md) | [security.md](security.md) の 6 節、ADR-0042 |
 | `legal_hold_rows` | 内 | [security-and-audit](data-model/security-and-audit.md) | ADR-0042 |
 | `platform_audit_events`・`retention_policies`・`legal_holds`・`platform_state`・`reconciliation_findings` | 外（`ops`） | [security-and-audit](data-model/security-and-audit.md) | [security.md](security.md) の 6・9 節、[infrastructure.md](infrastructure.md) の 6.3 節、[observability.md](observability.md) の 4 節 |
+| `narrowing_outbox` | 外（`ops`） | [security-and-audit](data-model/security-and-audit.md) | [ADR-0050](../decisions/0050-narrowing-journal-for-osaka.md) |
 
-- `auth` の 6 表、`ops` の 26 表、S2 の 2 表を含めて 101 表。
+- `auth` の 6 表、`ops` の 27 表、S2 の 2 表を含めて 102 表。
 - 展開の索引の構造の変更の間だけ、シャドー表 `occurrences_v<N>` と列 `event_objects.indexed_through_v<N>` を追加する（[ADR-0049](../decisions/0049-tzdata-rollout-and-schema-change-ordering.md)）。数に含めない。
 
 ## 5. RLS の外の表と DB のロール
@@ -435,6 +437,7 @@ erDiagram
 | `ops` | `reminder_plans`、`reminder_plan_heads`、`reminder_deliveries`、`reminder_shard_leases` | ID・時刻・方法・状態 | `reminder_clock` | `reminder_clock`、`app`（`reminder-planner` が計画の行を書く） |
 | `ops` | `tenant_tz_usage`、`tz_recompute_runs` | TZID と数 | `tz_maintenance` | `app`（`tenant_tz_usage` の追記）、`tz_maintenance` |
 | `ops` | `ics_fetch_schedule` | 購読の ID・テナント・時刻・状態 | `ics_scheduler` | `app`（購読を書くトランザクション）、`ics_scheduler` |
+| `ops` | `narrowing_outbox` | ID・種類・時刻だけ | `relay` | `app`・`auth`（`INSERT` だけ）、`relay`（`shipped_at`） |
 | ディレクトリのクラスタ（S2 から） | `tenant_directory`、`account_directory` | テナント → クラスタ、メールアドレスのハッシュ → アカウント | 全サービス（コピー） | テナントの移動のジョブ、`auth` |
 | `ops` | `itip_deliveries`、`itip_fanout_progress`、`imip_outbound_log`、`imip_inbound_log`、`sync_token_uses`、`reconciliation_findings` | ID・時刻・結果・理由コード | `slo_aggregator` | 各 Worker（`itip_delivery`・`app`） |
 
@@ -446,9 +449,9 @@ erDiagram
 | ロール | 使うサービス | 権限 | ADR-0004 の経路 |
 | --- | --- | --- | --- |
 | `migrator` | マイグレーション | 所有者。FORCE RLS の対象 | — |
-| `app` | `api`、`caldav`、`booking`、`worker-*`（`packages/writer` を含む） | テナントの表の読み書き（RLS の下）。`ops` の解決の表・`tenant_tz_usage`・記録の表への書き込み | — |
-| `auth` | `auth` | `auth` スキーマ、`ops.tenants` の作成、`principal_directory` の読み出し。個人のテナントを作るときだけ、そのテナントのコンテキストで `users`・`calendars`・`calendar_list_entries` の `INSERT` | X6 の一部 |
-| `relay` | `relay` | `outbox` の読み出しと送った行の削除だけ（全テナント。専用の RLS のポリシー） | X10 |
+| `app` | `api`、`caldav`、`booking`、`worker-*`（`packages/writer` を含む） | テナントの表の読み書き（RLS の下）。`ops` の解決の表・`tenant_tz_usage`・記録の表・`narrowing_outbox` への書き込み | — |
+| `auth` | `auth` | `auth` スキーマ、`ops.tenants` の作成、`principal_directory` の読み出し、`ops.narrowing_outbox` の `INSERT`。個人のテナントを作るときだけ、そのテナントのコンテキストで `users`・`calendars`・`calendar_list_entries` の `INSERT` | X6 の一部 |
+| `relay` | `relay` | `outbox` の読み出しと送った行の削除（全テナント。専用の RLS のポリシー）、`ops.narrowing_outbox` の `SELECT` と `shipped_at` の `UPDATE` だけ | X10 |
 | `ics_scheduler` | `worker-ics-apply` の予定のジョブ（`ics-fetcher` は DB に触れない） | `ops.ics_fetch_schedule` の読み書き | X11 |
 | `push_dispatch` | `worker-push`（`push-sender` は DB に触れない） | `push_channels`・`push_deliveries` の、ID・番号・状態・時刻の列の読み書き（全テナント。専用の RLS のポリシー） | X12 |
 | `itip_delivery` | `worker-itip-delivery` | 受け手のテナントのコンテキストで `packages/writer` の関数 | X1 |

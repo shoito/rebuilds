@@ -24,7 +24,7 @@ date: 2026-11-15
 1 を採用する。詳細は [deposits.md](../architecture/deposits.md) の 5 節。
 
 - 状態と遷移の決定表（DT-DEP）は deposits.md の 5 節の表を正とする。遷移は `packages/deposits` の `transitionDeposit()` だけが、条件付きの更新で書き、`deposit_events` に行を追加する。
-- `review_hold`（スクリーニング・トラベルルールの保留）、`frozen`（凍結）、`below_minimum`（最小の額に満たない）の入金は、台帳に記帳しない。オンチェーンの資産との差は、照合で「記帳していない既知の入金」として説明する。
+- `review_hold`（スクリーニング・トラベルルールの保留）、`frozen`（凍結）、`below_minimum`（最小の額に満たない）、`account_hold`（口座が凍結か退会で記帳を受けられない。2026-12-26 に追加）の入金は、台帳に記帳しない。オンチェーンの資産との差は、照合で「記帳していない既知の入金」として説明する。
 - `credited` で `withdrawable` でない入金がある口座は、暗号資産と日本円のどちらの出金も `held` の前で待たせる。停止は [ADR-0029](0029-hold-kinds-and-withdrawal-restrictions.md) の出金の制限の行（`withdrawal_restrictions`、理由 `deposit_maturity`）で持ち、範囲を口座のすべての出金にする（ADR-0029 の額の制限に範囲の印を追加する）。注文と販売所には使える。BTC は 6 承認、ETH は記帳と同時に `withdrawable` にする。
 - 最小の入金額は BTC 0.0001 BTC、ETH 0.001 ETH（本システムの値、資産の設定でバージョン付き）。満たない入金は、MVP では記帳しない（P5。2026-12-23 に PM が決定）。
 - `frozen` の後の扱い（保管、返却）は法務の確認待ち（L6）。返却は、本システムが作る出金として [ADR-0008](0008-withdrawal-pipeline-and-approvals.md) の流れを通す。
@@ -48,4 +48,4 @@ date: 2026-11-15
 
 - 表駆動テスト：DT-DEP の全行。
 - プロパティベーステスト（`chain-sim`）：PROP-DEP-001（閾値の前の記帳 0）、PROP-DEP-002（記帳は 0 か 1）、PROP-DEP-004（停止のある口座の出金の `held` 0）、PROP-DEP-005（判定が「通す」でない入金記帳 0）。
-- 照合：`review_hold`・`frozen`・`below_minimum` の額と、オンチェーンの入金アドレスの残高の差を日次で照合する。
+- 照合：`review_hold`・`account_hold`・`frozen`・`below_minimum` の額と、オンチェーンの入金アドレスの残高の差を日次で照合する。

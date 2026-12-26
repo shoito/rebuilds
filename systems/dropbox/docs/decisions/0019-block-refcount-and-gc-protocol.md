@@ -36,6 +36,7 @@ GC の削除の手順：
 
 - `ns_block_refs.ref_count` は名前空間内の参照数。行の作成で `blocks.ns_ref_count` を +1（`orphaned` なら `live` に戻す）、行の削除で −1（0 なら `orphaned`、`orphaned_at=now()`）。`blocks` はテナントの表で、トランザクションのテナントは書き込み先の名前空間の持ち主なので、RLS の中で書ける（[ADR-0004](0004-tenancy-namespaces-and-rls.md)）。
 - ロックの順は、名前空間の行 → `ns_block_refs` → `blocks`（ハッシュの順）。
+- 大きなファイルの確定と消去で、名前空間の行を 1 秒を超えてロックするなら、参照を分けて数える（2026-12-26 に追加）。先に少しずつ数えておき、確定では印だけを変える。測るのは `namespace-write-throughput-poc`、形は [block-storage.md](../architecture/block-storage.md) の 5.1 節。
 - 検証したばかりのブロックは `orphaned` で入れ、`pin_until` をアップロードの期限にする。すでに行のあるブロックは、行をロックして `pin_until` を延ばしてから、S3 のオブジェクトを確認する。
 
 > 2026-12-23 の注記：最初の起票は、行のあるブロックにピンを付ける時を決めていなかった。オブジェクトを確認した後に付けると、その間に GC が消し、確定したファイルのブロックが S3 にない状態になった（[block-storage.md](../architecture/block-storage.md) の 4.2 節）。

@@ -96,6 +96,7 @@ Media impairment report (Chrome 1xx, 5 runs, median)   base = main@<sha> (7-day 
 - 条件の正本は各領域の試験の表。ラボは、条件を宣言的な形式（YAML）で持ち、同じ名前で呼ぶ（`loss-20-random`、`loss-20-burst`、`jitter-100`、`bw-step-down`、`bw-half`、`rtt-200`、`uplink-20`、`mixed-3` など）。
 - netem の損失の型：ランダム（`loss random`）と、Gilbert-Elliott（`loss gemodel`）（[tc-netem(8)](https://man7.org/linux/man-pages/man8/tc-netem.8.html)、2026-09-27 に確認）。netem は `seed` で損失と破損の乱数のシードを固定できる（同じ man page の `SEED`）。ラボの AMI のカーネルと iproute2 で効くことは E1 の `netem-lab-namespaces` で確認する。効かない場合は 5 回の中央値で揺れを吸収する。
 - 帯域の段階の変化（`bw-step-down`）は、試験のスクリプトが時刻に合わせて `tc qdisc change` を送る。
+- キーフレームの要求を失わせる条件（`bw-step-down-pli-loss`）は、Media Node から送り手への向きを、3 秒だけ 100% 失わせて作る。送り手から届く映像と音声は止めない。
 
 ### 3.3 測り方
 

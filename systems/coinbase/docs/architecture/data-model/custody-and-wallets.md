@@ -125,12 +125,12 @@ erDiagram
 | 列 | 型 | NULL | 説明 |
 | --- | --- | --- | --- |
 | `transfer_id` | `uuid` | NOT NULL | 冪等キー `transfer:<transfer_id>` |
-| `route` | `text` | NOT NULL | `hot_to_cold`・`warm_to_cold`・`warm_to_hot`・`cold_to_warm`・`hot_to_house`（手数料の日次の移動と精算の `to_house`） |
+| `route` | `text` | NOT NULL | `hot_to_cold`・`warm_to_cold`・`warm_to_hot`・`cold_to_warm`・`hot_to_house`（手数料の日次の移動と精算の `to_house`）・`house_to_hot`（精算の `to_user` だけ） |
 | `asset` | `text` | NOT NULL | |
 | `amount` | `numeric(38,0)` | NOT NULL | |
 | `from_wallet_id`・`to_wallet_id` | `uuid` | NOT NULL | |
 | `state` | `text` | NOT NULL | 既定案：`requested`・`approving`・`ceremony`・`signing`・`broadcast`・`completed`・`rejected`（値の一覧は custody-and-keys の領域が確認する） |
-| `policy_rule_no` | `text` | NULL | DT-POL の行（P08〜P12） |
+| `policy_rule_no` | `text` | NULL | DT-POL の行（P08〜P12、P16） |
 | `settlement_batch_id` | `uuid` | NULL | 本システムの持ち分の精算（[reconciliation-and-trust.md](reconciliation-and-trust.md) の 2.3 節） |
 | `ceremony_id` | `uuid` | NULL | `cold_to_warm` |
 | `txid` | `text` | NULL | |
@@ -139,9 +139,9 @@ erDiagram
 | `requested_by` | `text` | NOT NULL | `rebalancer` か運用者の ID |
 | `created_at`・`completed_at` | `timestamptz` | — | |
 
-- キー：PK `(transfer_id)`。CHECK：`amount > 0`。`(route = 'cold_to_warm') = (ceremony_id IS NOT NULL)`。`from_wallet_id <> to_wallet_id`。
+- キー：PK `(transfer_id)`。CHECK：`amount > 0`。`(route = 'cold_to_warm') = (ceremony_id IS NOT NULL)`。`route <> 'house_to_hot' OR settlement_batch_id IS NOT NULL`。`from_wallet_id <> to_wallet_id`。UK `(settlement_batch_id) WHERE state <> 'rejected'` — 1 つのバッチを 2 回移さない。
 - 索引：`(state) WHERE state NOT IN ('completed','rejected')` — 照合の途中の項目（移し元は減り、移し先は確定の記帳前）。
-- 精算の `to_user`（本システムのウォレット → 利用者用ホット）の経路は持たない。暫定の扱い（2026-12-23）：拒否したままにし、経路が決まるまで販売所の買いを公開しない。確認：セキュリティ・財務・法務（DOC-026。[data-model.md](../data-model.md) の 10 節の G1）。
+- 精算の `to_user`（本システムのウォレット → 利用者用ホット）は `house_to_hot` で移す（2026-12-26 に決定。[ADR-0037](../../decisions/0037-transfer-routes-and-warm-target.md)）。承認の期限が切れるか拒否された依頼は `rejected` にし、同じバッチで作り直す。
 - RLS：なし。区分：F・C。保持：取引の記録と同じ。S1 の量：1 日 数十行（10 分ごとの判定のうち、最小の額を超えたものだけ）。
 
 ### 2.4 `ceremonies`

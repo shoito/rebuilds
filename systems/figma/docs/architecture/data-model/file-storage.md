@@ -191,13 +191,14 @@ erDiagram
 
 ## 3. DynamoDB
 
-3 つともオンデマンド。暗号化は KMS の `journal` の鍵（[security.md](../security.md) の 5.2 節）。属性の型は DynamoDB の `S`（文字列）・`N`（数）・`B`（バイナリ）・`BOOL`。
+4 つともオンデマンド。暗号化は、`narrowing_journal` が KMS の `metadata` の鍵、ほかの 3 つが `journal` の鍵（[security.md](../security.md) の 5.2 節）。属性の型は DynamoDB の `S`（文字列）・`N`（数）・`B`（バイナリ）・`BOOL`。
 
 | 表 | 複製 | TTL の属性 | PITR | その他 |
 | --- | --- | --- | --- | --- |
 | `journal` | グローバルテーブル（MREC、大阪） | `ttl` | 35 日 | warm throughput 毎秒 5 万の書き込み単位（[ADR-0052](../../decisions/0052-journal-throughput-and-hot-file-budget.md)） |
 | `file_leases` | グローバルテーブル（MREC、大阪） | `ttl` | 35 日 | GSI `by_owner` |
 | `ds_liveness` | リージョンごと（複製しない） | `ttl` | なし | |
+| `narrowing_journal` | グローバルテーブル（MREC、大阪） | `expires_at` | 35 日 | 外す操作の記録（3.4 節） |
 
 ### 3.1 journal
 
@@ -302,6 +303,20 @@ Document Server のタスクの生存と負荷。リージョン内の事実な�
 
 - 延長：`UpdateItem ... SET expires_at_ms = :t ... IF incarnation = :me`。
 - Router は 30 秒ごとに `Scan` する（タスク数だけの小さな表。S1 で約 100 項目）。
+
+### 3.4 narrowing_journal
+
+外した人・失効させたキー・切ったセッションの操作を、東京を失った時にやり直すための記録（[ADR-0056](../../decisions/0056-narrowing-journal-for-osaka.md)）。東京の表で、大阪をレプリカにしたグローバルテーブルにする。オンデマンド、PITR。暗号化の鍵は Aurora と同じ `metadata`（リージョンごとに指定する）。
+
+| 属性 | キー | 中身 |
+| --- | --- | --- |
+| `day_bucket` | パーティションキー | `created_at` の日（JST）と、`op_id` から決める 0〜7 の番号（例：`20261226#3`）。やり直すジョブが、日ごとに読むため |
+| `op_key` | ソートキー | `<created_at>#<op_id>` |
+| `op_id`・`kind`・テナントの ID・`target` | — | `narrowing_outbox` と同じ。ID だけ |
+| `expires_at` | TTL | 書いてから 35 日（DB のバックアップと同じ） |
+
+- 追記だけ。書くロールには、条件付きの `PutItem`（`attribute_not_exists(op_key)`）だけを許す。更新と削除は許さない。
+- 正本ではない。失っても、`narrowing_outbox` に残る 35 日分から書き直せる。
 
 ## 4. 手順の順序（保存の不変条件）
 

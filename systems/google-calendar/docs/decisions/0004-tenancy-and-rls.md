@@ -85,6 +85,7 @@ date: 2026-10-04
 | 保守用（`ops`） | リマインダー：`reminder_plans`、`reminder_plan_heads`、`reminder_deliveries`、`reminder_shard_leases` | ID・時刻・方法・状態だけ |
 | 保守用（`ops`） | tzdb：`tenant_tz_usage`、`tz_recompute_runs` | TZID と数だけ |
 | 保守用（`ops`） | ICS の購読の取得予定：`ics_fetch_schedule` | 購読の ID・テナント・時刻・状態だけ（URL を持たない） |
+| 保守用（`ops`） | 大阪へ送る記録：`narrowing_outbox`（2026-12-26 に追加。[ADR-0050](0050-narrowing-journal-for-osaka.md)） | ID・種類・時刻だけ |
 | 保守用（`ops`） | SLI の記録：`itip_deliveries`、`itip_fanout_progress`、`imip_outbound_log`、`imip_inbound_log`、`sync_token_uses`、`reconciliation_findings` | ID・時刻・結果・理由コードだけ |
 | ディレクトリのクラスタ（S2 から） | `tenant_directory`、`account_directory`（S2 で `imip_address_directory` もここへ移す） | テナント → クラスタ、メールアドレスのハッシュ → アカウント・テナント。S1 では作らない（[ADR-0045](0045-stage-up-criteria-tenant-sharding-and-cells.md)） |
 

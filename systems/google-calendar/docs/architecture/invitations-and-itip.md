@@ -401,7 +401,7 @@ sequenceDiagram
 - 本文：`multipart/alternative`（`text/plain`、`text/html`、`text/calendar; method=REQUEST; charset=UTF-8`）と、添付の `invite.ics`（`application/ics`）。`method` の引数は METHOD と同じ（RFC 6047 の 2.4 節）。
 - 本文の中身は、受け手が参加者として見てよい形（`can_see_other_guests` を適用したもの）にする。
 - `PRODID` は `-//<Brand>//Calendar//JA`。
-- **大阪に届いてから送る**：`REQUEST`・`CANCEL`・`REPLY` のどれも、本文の元にした予定オブジェクトが、大阪の reader で同じ `version` 以上で読めてから SES へ渡す。すぐに送ると、直後に東京を失った時、外部の参加者だけが、消えた時刻を持ち続ける。待ち方は [data-model/stores.md](data-model/stores.md) の 3 節、理由は [ADR-0044](../decisions/0044-disaster-recovery-and-calendar-side-effects.md)。
+- **大阪に届いてから送る**：`REQUEST`・`CANCEL`・`REPLY` のどれも、本文の元にした予定オブジェクトが、大阪の reader で同じ `version` 以上で読めてから SES へ渡す。待つのは最長 15 分である。すぐに送ると、直後に東京を失った時、外部の参加者だけが、消えた時刻を持ち続ける。待ち方は [data-model/stores.md](data-model/stores.md) の 3 節、理由は [ADR-0044](../decisions/0044-disaster-recovery-and-calendar-side-effects.md)。
 - 送信の上限（迷惑な送信の対策。法務の L3 の枠内で、値は本システムの既定）：
 
 | 単位 | 上限 | 根拠 |

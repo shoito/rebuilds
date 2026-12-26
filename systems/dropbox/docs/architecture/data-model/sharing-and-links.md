@@ -121,7 +121,7 @@ erDiagram
   - `password_hash IS NULL OR password_hash LIKE '$argon2id$%'`
   - `expires_at IS NULL OR expires_at >= created_at + interval '1 hour'`
 - トリガー：`revoked`・`disabled_by_policy` から他の状態へ戻る更新を拒否する。
-- 解決：`link` が `link_resolve(token_hash)`（X2）で `(tenant_id, ns_id, link_id)` を引き、その名前空間の文脈で読む。`can()` に状態・期限・止めている通報の有無（`node_link_stopped(node_id)`）・現在の方針・表示する相手・パスワード・`scan_state` を渡す。
+- 解決：`link` が `link_resolve(token_hash)`（X2）で `(tenant_id, ns_id, link_id)` を引き、その名前空間の文脈で読む。`can()` に状態・期限・止めている通報の有無（`node_link_stopped(node_ids)` に、ノードと、上の階層のフォルダーを渡す）・現在の方針・表示する相手・パスワード・`scan_state` を渡す。
 - RLS：名前空間の表。
 - 保持：ノードの完全な消去で消す（リンクは削除後の復元で戻るため、ノードのトゥームストーンの間は残す）。`revoked` は 1 年で消す（この文書で決めた。監査ログに残る）。
 - S1 の量：約 2,000 万行。
@@ -200,5 +200,5 @@ erDiagram
 | `created_at`・`decided_at` | `timestamptz` | — | — | |
 
 - キー：PK `report_id`。索引：`(link_id)`、`(state, created_at) WHERE state IN ('open','triaging')` — 受付の待ち。`(node_id) WHERE state = 'suspended' OR decision = 'remove'` — 止めている通報。
-- RLS：なし。`abuse_ops` のロールだけ。`link` と `api` には、`node_link_stopped(node_id)`（止めている行があるかだけを返す関数）の実行だけを許す。判断は、この表の自分の行だけを変え、`shared_links` には書かない。
+- RLS：なし。`abuse_ops` のロールだけ。`link` と `api` には、`node_link_stopped(node_ids)`（渡したノードのうち、止めているものの ID だけを返す関数）の実行だけを許す。判断は、この表の自分の行だけを変え、`shared_links` には書かない。
 - 保持：**L2・L3 の確認待ち**（消さない）。期間が決まっても、止めている行（`state = 'suspended'`、`decision = 'remove'`）は、ノードがある間は消さない。消すと、止めたファイルのリンクが開く。S1 の量：数千行。

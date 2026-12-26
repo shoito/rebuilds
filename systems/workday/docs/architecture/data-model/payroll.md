@@ -269,12 +269,15 @@ erDiagram
 | `time_period_link` | `text` | NOT NULL | `'same_as_payroll'` | `same_as_payroll`・`previous_period` |
 | `si_deduction_timing` | `text` | NOT NULL | `'next_month'` | `next_month`・`same_month`（DT-JP-004。`same_month` は警告。L33） |
 | `payslip_publish_rule` | `jsonb` | NOT NULL | — | 明細の公開時刻（既定：振込指定日の前の営業日の 12 時） |
+| `time_close_offset_days` | `int` | NOT NULL | — | 勤怠の締め。締日の後の何営業日目か。既定値を置かず、設定を必須にする |
+| `freeze_offset_days` | `int` | NOT NULL | — | 入力の固定。締日の後の何営業日目か。既定値を置かず、設定を必須にする |
+| `release_lead_days` | `int` | NULL | — | `released` の期限。支給日の何営業日前か。NULL なら、支払元の口座の `lead_business_days` |
 | `calendar_id` | `uuid` | NOT NULL | — | → `business_calendars` |
 | `go_live_on` | `date` | NULL | — | 本番の開始日。この日より前の期間に遡及の候補を作らない（[ADR-0043](../../decisions/0043-migration-history-and-parallel-run-inputs.md)） |
 | `valid` | `daterange` | NOT NULL | — | グループの有効期間 |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, code)`。FK `(tenant_id, company_id)` → `organizations`、`(tenant_id, calendar_id)` → `business_calendars`。
-- CHECK：`frequency = 'monthly'`、`si_deduction_timing IN (...)`、`time_period_link IN (...)`。支給日が締日より後にならない規則は、保存時にアプリが拒否する（[payroll-engine.md](../payroll-engine.md) の 3.1 節）。
+- CHECK：`frequency = 'monthly'`、`si_deduction_timing IN (...)`、`time_period_link IN (...)`、`time_close_offset_days >= 1`、`freeze_offset_days >= time_close_offset_days`、`release_lead_days >= 1`。`release_lead_days` が支払元の口座の `lead_business_days` より小さければ、保存時にアプリが拒否する（銀行の締め切りに間に合わない）。支給日が締日より後にならない規則は、保存時にアプリが拒否する（[payroll-engine.md](../payroll-engine.md) の 3.1 節）。
 - 更新：規則変更は新しい期間から適用する（作った `pay_periods` は変えない）。`go_live_on` は切り替えの手順で 1 回だけ設定（トリガー）。
 - 運用：RLS。保存はテナントの契約の間。
 
@@ -300,7 +303,7 @@ erDiagram
 | `pay_date` | `date` | NOT NULL | — | 支給日（営業日） |
 | `premium_month` | `date` | NOT NULL | — | 控除する社会保険料の月（`si_deduction_timing` から） |
 | `time_period_id` | `uuid` | NULL | — | 使う勤怠の締めの期間 → `time_periods` |
-| `schedule` | `jsonb` | NOT NULL | — | 支給日から逆算した期限（勤怠の締め、入力の固定、確定、振込ファイルの承認） |
+| `schedule` | `jsonb` | NOT NULL | — | 2.1 節の設定から計算した期限（勤怠の締め、入力の固定、確定、振込ファイルの承認） |
 | `state` | `text` | NOT NULL | `'planned'` | `planned`・`in_progress`・`closed` |
 
 - キー：PK `(tenant_id, id)`。UK `(tenant_id, pay_group_id, period_start)`。

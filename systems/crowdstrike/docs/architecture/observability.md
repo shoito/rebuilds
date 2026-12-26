@@ -100,6 +100,8 @@ flowchart LR
 
 電源を切る・寝る時は、`going_offline` を最善の努力で送る。
 
+1 台につき、最後に届いた値だけを `device_health` に持つ。届いた時刻の履歴は残さない。社員の勤務の様子を示しうるためである（[regulatory-and-privacy-japan.md](regulatory-and-privacy-japan.md) の 7 節）。
+
 ### 5.2 1 台の状態
 
 表 5.3 が扱いの正本で、図は 1 台の状態遷移の要約である。

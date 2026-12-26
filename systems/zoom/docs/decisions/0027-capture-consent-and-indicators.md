@@ -35,6 +35,7 @@ date: 2026-09-27
 - **同意**：
   - 動いている種類（`recording`・`transcription`）ごとに、本人の同意の記録が必要である。記録は Aurora に書いてから配る。表示した文言のバージョンも残す。
   - 記録がない人の `self.update{muted:false}`・`video:true`・`share.request` を、Actor が `consent_required` で拒否する。Media Node の producer は `paused` のままにする。
+  - 会議の途中で録画・文字起こしが始まった時は、話している最中の人の producer も、同意するまで `paused` にする。同意したら、止める前のマイクとカメラの設定に従って再開する（2026-12-26 に追加）。
   - Recorder・Transcriber の購読に、同意していない人の producer を入れない。
 - **E2EE**：開始を 3 か所で拒否する。API（`auto_recording`・`auto_captions` を E2EE の会議に付けられない）、Actor（`e2ee_incompatible`）、Media Node（`e2ee: true` の router に `rec_…`・`asr_…` の受け手を作らない）。
 - 1 を採らない理由：表示を見ていない人（画面を見ていない、古いクライアント、改造したクライアント）の声も録られる。「同意した」という記録が、実際の意思と結び付かない。L3 の結論が「明示的な同意」になったとき、対応できない。
@@ -55,5 +56,6 @@ date: 2026-09-27
 
 - プロパティベーステスト：Recorder・Transcriber の購読に入る producer は、すべて同意の記録を持つ人のもの（PROP-REC-002）。録画が動いている間、Admitted の人のクライアントは録画の状態を持つ（PROP-REC-001）。書かれている人の画面には、どの時点でも表示が出ている（PROP-REC-005）。
 - 結合試験：同意しない人が改造したクライアントで音声を送り続けても、他の参加者と録画に届かない。
+- プロパティベーステスト：producer が動いているのは、動いている種類すべてに同意した人だけ（PROP-REC-006）。
 - 結合試験：E2EE の会議で、API・Actor・Media Node のそれぞれに直接の開始リクエストを送り、すべて拒否される（PROP-REC-003）。
 - 契約テスト：`capture_indicator.v1` を申告しないクライアントが、録画中の会議に入れない。

@@ -322,21 +322,25 @@ erDiagram
 | `operator_id` | `uuid` | NOT NULL | — | |
 | `office_id` | `uuid` | NOT NULL | — | |
 | `operator_driver_code` | `text` | NOT NULL | — | 事業者の中の番号（明細に出す） |
-| `display_name` | `text` | NOT NULL | — | 乗客に表示する名（姓は出さない） |
+| `display_name` | `text` | NULL | — | 乗客に表示する名（姓は出さない）。除去した後は NULL |
 | `photo_doc_id` | `uuid` | NULL | — | 顔写真（→ `documents`）。顔の照合の登録の写真 |
-| `phone_e164_enc` | `bytea` | NOT NULL | — | 電話番号。列の暗号化（`pii`） |
-| `phone_hash` | `bytea` | NOT NULL | — | 電話番号の HMAC（ログイン・番号の中継の照合） |
+| `phone_e164_enc` | `bytea` | NULL | — | 電話番号。列の暗号化（`pii`）。除去した後は NULL |
+| `phone_hash` | `bytea` | NULL | — | 電話番号の HMAC（ログイン・番号の中継の照合）。除去した後は NULL |
 | `service_kinds` | `text[]` | NOT NULL | — | `taxi`・`rideshare` |
 | `status` | `text` | NOT NULL | `'draft'` | 登録の進み：`draft`・`pending_review`・`active`・`offboarded`。停止は `supply_suspensions`、期限切れは書類の期限から求める |
 | `offboarded_at` | `timestamptz` | NULL | — | 登録を解除した時刻（保持の起点） |
+| `deletion_requested_at` | `timestamptz` | NULL | — | 本人がアカウントの削除を依頼した時刻。30 日の猶予の始まり |
+| `deletion_reminded_at` | `timestamptz` | NULL | — | 消す 3 日前の通知を、SMS の事業者へ渡せた時刻。取り消した時と、大阪へ切り替えた時は空に戻す |
+| `signin_deleted_at` | `timestamptz` | NULL | — | 依頼に応じて、ログインの情報を消した時刻。これがあれば、残した電話番号でもログインできない |
 | `employment_kind` | `text` | NOT NULL | `'unknown'` | `employee`・`contractor`・`unknown`（L5。この基盤は判断しない） |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 | `redacted_at` | `timestamptz` | NULL | — | 登録の解除後の個人情報の除去 |
 
 - キー：PK `(id)`。UK `(id, operator_id)`。UK `(operator_id, operator_driver_code)`。FK `(office_id, operator_id)` → `offices`。
 - 索引：`(phone_hash)` — ログインと番号の中継の発信の照合（事業者をまたぐので `SECURITY DEFINER` の関数 `resolve_driver_by_phone` だけが引く。持ち主は、専用ロール `driver_resolver`。[data-model.md](../data-model.md) の 3.3 節）。`(operator_id, status)`。
-- CHECK：`status IN (...)`、`(status = 'offboarded') = (offboarded_at IS NOT NULL)`、`service_kinds <@ ARRAY['taxi','rideshare']`、`cardinality(service_kinds) >= 1`。
-- 保持：`offboarded` から 3 年で `phone_e164_enc`・`display_name` を除き `redacted_at` を入れる（法務の確認待ち（L4））。乗車の記録からの参照のため行は残す。S1 の量：約 2 万行。
+- CHECK：`status IN (...)`、`(status = 'offboarded') = (offboarded_at IS NOT NULL)`、`service_kinds <@ ARRAY['taxi','rideshare']`、`cardinality(service_kinds) >= 1`、`redacted_at IS NOT NULL OR (display_name IS NOT NULL AND phone_e164_enc IS NOT NULL AND phone_hash IS NOT NULL)`、`signin_deleted_at IS NULL OR (status = 'offboarded' AND deletion_requested_at IS NOT NULL AND deletion_reminded_at IS NOT NULL)`。
+- 削除の依頼：30 日の猶予の後、`driver_app_sessions`・`device_push_tokens`・使っていない `driver_invitations` を消し、`signin_deleted_at` を入れる。登録を解除していなければ、同じトランザクションで `offboarded` にする。消す前に行をロックし、`deletion_reminded_at` から 3 日たったこと、解いていない `login` の停止がないこと、稼働中のセッションがないことを見る（security の 7.2 節）。
+- 保持：`offboarded` から 3 年で `phone_e164_enc`・`phone_hash`・`display_name` を除き `redacted_at` を入れる（法務の確認待ち（L4））。乗車の記録からの参照のため行は残す。S1 の量：約 2 万行。
 
 ### 2.7 `driver_licenses`
 

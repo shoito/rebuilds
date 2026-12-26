@@ -342,7 +342,7 @@ E1〜E12 が MVP（S1）。E13〜E15 は S2 の Epic。領域の文書の「Stor
 | `osaka-warm-standby` | 大阪の縮小したウォームスタンバイ |
 | `dr-drill` | DR の訓練（staging で四半期ごと。quality の 2.4 節の基準） |
 | `prescale-schedules` | 大晦日・催し・雨の予報の予定の拡大 |
-| `data-deletion-both-regions` | アカウントの削除と、東京・大阪の両方の削除ジョブ（法務：L4） |
+| `data-deletion-both-regions` | 乗客とドライバーのアカウントの削除と、東京・大阪の両方の削除ジョブ（法務：L4） |
 | `pentest-and-fixes` | 外部の侵入試験と修正 |
 | `cost-dashboard` | タグごとの費用の可視化、量（転送・LCU・ログ）と可観測性・セキュリティのサービスの額の実測への置き換え |
 | `runbooks-e12` | [runbooks/README.md](runbooks/README.md) の 4 節の手順がそろっているかの確認と、足りない手順の作成 |

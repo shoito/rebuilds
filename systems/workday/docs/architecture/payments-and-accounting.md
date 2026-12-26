@@ -144,6 +144,7 @@ DT-PMT-005（払い直しと、振込以外の支払い。上から評価）：
 
 - 払い終わっていない人を、「振込以外の支払い」の一覧にすべて出す：指示が `returned`・`excluded` の人、指示も記録もない人（同意のない人など）、記録したが受け取りの確認がない人。
 - 担当は、現金などを**渡す前に**記録し（`manual_payments`：日付、方法、額）、渡した後に受け取りの確認を付ける。記録を拒否されたら、ほかの人がもう支払っているので、渡さない（DT-PMT-005）。
+- 受け取りの確認を付けると、同じトランザクションで、未払金（給与）を減らす仕訳を書く（7.2 節。2026-12-26 に決定）。確認を付けた記録は取り消せない。支払いの方法に対応する科目がなければ、記録する時に拒否する。渡した後では、仕訳を書けないことに気づいても遅いためである。
 
 ## 4. 給与明細（[ADR-0036](../decisions/0036-payslips-wage-ledger-and-e-delivery-consent.md)）
 
@@ -232,6 +233,7 @@ gl_account_maps (tenant_id, id, version, valid daterange,
 | 雇用保険料（本人） | — | 預り金（雇用保険料） |
 | テナントの控除（組合費など） | — | 預り金（控除の種類ごと） |
 | 差引の支給額 | — | 未払金（給与） |
+| 振込以外の支払い（`cash`・`other` ごと） | 未払金（給与） | 現金など（テナントが選ぶ） |
 | 社会保険料（事業主の見込み） | 法定福利費 | 未払費用（社会保険料） |
 | 雇用保険料（事業主の見込み） | 法定福利費 | 未払費用（労働保険料） |
 | 子ども・子育て拠出金（事業主） | 法定福利費 | 未払費用（社会保険料） |
@@ -250,6 +252,7 @@ gl_account_maps (tenant_id, id, version, valid daterange,
 | 確定（事業主の見込み） | 法定福利費 +45,120 / 未払費用（社保）−42,570 / 未払費用（労働保険）−2,550 |
 | 支払（振込指定日） | 未払金（給与）+237,950 / 普通預金（給与振込の口座）−237,950 |
 | 振込の不能 | 普通預金 +X / 未払金（給与）−X。再支払いで支払の仕訳をもう一度 |
+| 振込以外の支払い（受け取りの確認） | 未払金（給与）+X / 現金など −X。相手の科目は、支払いの方法ごとに 7.1 節の対応で選ぶ |
 | 取消（`payroll_cancel`） | 確定の仕訳の逆仕訳（`reverses_entry_id`） |
 | 事業主の負担の調整（納入告知の取り込み） | 法定福利費 ±D / 未払費用（社保）∓D。D ＝ 告知額 −（本人の合計 ＋ 事業主の見込み） |
 
@@ -261,7 +264,7 @@ gl_account_maps (tenant_id, id, version, valid daterange,
 ```sql
 payroll_journal_entries (tenant_id, id, company_id, run_id,
                          entry_type text,     -- finalize | employer_estimate | payment | payment_return
-                                              -- | cancel | employer_adjust
+                                              -- | manual_payment | cancel | employer_adjust
                          effective_on date,   -- accounting date (pay date by default; L9)
                          reverses_entry_id, map_version_id,
                          idempotency_key text, created_at,
@@ -273,10 +276,10 @@ payroll_journal_lines (tenant_id, entry_id, line_no, account_code, cost_center_i
 
 - **貸借が一致する**：コミット時に動く遅延制約トリガーで、仕訳ごとに `SUM(amount) = 0`、行が 2 つ以上、0 の行がないことを確認する（Stripe の題材の [ledger.md](../../../stripe/docs/architecture/ledger.md) の 3 節と同じ）。
 - **追記のみ**：アプリのロールから `UPDATE`・`DELETE` の権限を外し、トリガーでも拒否する。
-- **冪等**：キーは段階から決まる値（`finalize:{run_id}`、`payment:{run_id}:{payer_account_id}:{value_date}` など）。2 回目の書き込みは既存の仕訳を返す。
-- **同じトランザクション**：確定の状態遷移と確定の仕訳、取消と逆仕訳は、同じトランザクションで書く。
+- **冪等**：キーは段階から決まる値（`finalize:{run_id}`、`payment:{run_id}:{payer_account_id}:{value_date}`、`manual:{manual_payment_id}` など）。2 回目の書き込みは既存の仕訳を返す。
+- **同じトランザクション**：確定の状態遷移と確定の仕訳、取消と逆仕訳、受け取りの確認と振込以外の支払いの仕訳は、それぞれ同じトランザクションで書く。
 - **集計の単位**：行は会社 × 部門（コストセンター）× 勘定 × 元の項目に集計する。従業員の ID は入れない。部門は期間の末日の主たる職務のコストセンター（日数での按分は設定で選べる。按分は `allocate_largest_remainder`）。
-- 会計の日（`effective_on`）は既定で支給日。期間の末日（発生の月）にする設定を持つ（L9）。
+- 会計の日（`effective_on`）は既定で支給日。期間の末日（発生の月）にする設定を持つ（L9）。振込以外の支払いでは、渡した日（`paid_on`）を既定にする（L9）。
 
 ### 7.4 出力
 
@@ -286,7 +289,7 @@ gl_export_batches (tenant_id, id, company_id, seq int, entry_ids uuid[], format 
                    UNIQUE (tenant_id, company_id, seq))
 ```
 
-- 出力は、まだ出していない仕訳を `created_at, id` の順に集めた連番のバッチ。同じバッチの取り出しは同じバイト列（PROP-PMT-005）。
+- 出力は、まだ出していない仕訳を `created_at, id` の順に集めた連番のバッチ。同じバッチの取り出しは同じバイト列（PROP-PMT-006）。
 - 形式は汎用の CSV（会社、会計の日、仕訳の ID、行、勘定、部門、借方、貸方、摘要）と、テナントの列の対応の雛形。会計システムの固有の形式は MVP の外。
 - 会計システムがバッチを拒否しても、仕訳は直さない。直すための仕訳（逆仕訳と正しい仕訳）を追加して次のバッチで出す。
 - 仕訳の出力と保存は電子帳簿保存法の対象になりうる（[intent.md](../intent.md) の L5）。
@@ -338,7 +341,7 @@ gl_export_batches (tenant_id, id, company_id, seq int, entry_ids uuid[], format 
 | PROP-PMT-002 | 任意の指示の集合で、ファイルのどのレコードも 120 バイトで、トレーラーの件数・金額はデータの合計に等しい |
 | PROP-PMT-003 | 任意の指示の集合で、ファイルの生成を 2 回すると同じバイト列 |
 | PROP-PMT-004 | 任意の明細の文書で、PDF の生成を 2 回すると同じバイト列 |
-| PROP-PMT-005 | 任意の実行の列（確定、支払、不能、取消、調整）で、仕訳ごとに借方と貸方の合計が 0。実行ごとの未払金（給与）の残りは、支払と不能と取消の後に 0 か未払いの額に等しい |
+| PROP-PMT-005 | 任意の実行の列（確定、支払、不能、振込以外の支払い、取消、調整）で、仕訳ごとに借方と貸方の合計が 0。実行ごとの未払金（給与）の残りは、どの時点でも、まだ払い終わっていない額に等しい |
 | PROP-PMT-006 | 任意の出力の列で、同じバッチの取り出しは同じバイト列で、どの仕訳もちょうど 1 つのバッチに入る |
 | PROP-PMT-007 | 不能、払い直し、振込以外の支払いとその取消を、2 人が任意の順に行っても、1 つの結果に対して生きている支払いの合計は、差引の支給額を超えない。足りない間は、3.7 節の一覧に出る |
 | PROP-PMT-008 | 承認、取り出し、前に出した URL を後で開くこと、1 人を外すこと、取消を、2 人が任意の順に行っても、外した人の入ったファイルと、取り消した実行ファイルは、その後に開かない。2 つの問いに正しく答えていれば、同じ支払いのファイルは、銀行に 1 回しか渡らない |
@@ -380,6 +383,7 @@ gl_export_batches (tenant_id, id, company_id, seq int, entry_ids uuid[], format 
 - **明細は変わらない文書で、PDF も決定的に作る**。HTML の変換は使わない（[ADR-0036](../decisions/0036-payslips-wage-ledger-and-e-delivery-consent.md)）。
 - **電子交付のみなしの承諾は、テナントが選んだときだけ**。
 - **仕訳は会社 × 部門 × 勘定に集計し、従業員の ID を入れない**（[ADR-0037](../decisions/0037-payroll-journal-export.md)）。
+- **振込以外の支払いは、受け取りの確認を付けた時に仕訳にする**（2026-12-26。[ADR-0037](../decisions/0037-payroll-journal-export.md)）。科目と計上の日は L9 の確認で見直す。
 - **会計の日の既定は支給日**。
 - **事業主の社会保険料は見込みで計上し、納入告知で調整する**。
 

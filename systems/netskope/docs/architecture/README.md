@@ -272,7 +272,7 @@ sequenceDiagram
 | コントロールプレーン（Fargate、Aurora、MSK） | 約 1.5 万 | |
 | ログ（1 日 10 億件、索引と 30〜90 日の検索、1 年の保管） | 約 2 万 | [Datadog の題材](../../../datadog/docs/architecture/README.md)の保管の形で見積もる |
 | 検査の提供者 | 約 4 万 | 利用者あたり 0.8 USD と置いた。**未検証**（選定の後に入れる） |
-| 合計 | 約 14.6 万（利用者 1 人 約 2.9 USD） | ±50%。K10 の目標は 3 USD 以下で、差は小さい（PM の判断待ち P31） |
+| 合計 | 約 14.6 万（利用者 1 人 約 2.9 USD） | ±50%。K10 の目標は 3 USD 以下で、差は小さい。2 つの PoC の結果で計算し直す（P31） |
 
 - 比較：同じ 1 PB/月をパブリッククラウド（AWS 東京）から送り出すと、データ転送の料金だけで月 約 8 万 USD になる見込み（公開の段階の料金からの概算。**未検証**）。PoP をコロケーションに置く理由である（[ADR-0001](../decisions/0001-platform-and-stack.md)）。
 - 最も大きいのは、PoP の固定の原価（S1 では利用者が少なく割高）と検査の提供者の料金である。S2 で PoP あたりの利用者が増えると、利用者あたりの PoP の原価は下がる。
@@ -368,7 +368,7 @@ sequenceDiagram
 | 項目 | いつ・どう決めるか |
 | --- | --- |
 | 法務の確認待ち（L1〜L9） | [intent.md](../intent.md) の「法務の確認待ち」。結論まで、そこに挙げた Story の spec を承認しない |
-| PM の判断待ち（P1〜P31） | [intent.md](../intent.md) の「PM の判断待ち」。関係する Epic の spec の前 |
+| 利用者 1 人あたりの原価の計算し直し（P31） | `pop-cost-poc`（E2 の前）と `proxy-throughput-poc`（E4 の前）の結果を記録するとき |
 | プロキシの 1 台あたりの性能 | E4 の前の `proxy-throughput-poc`（[ADR-0002](../decisions/0002-data-plane-proxy-in-rust.md)） |
 | HSM の機種とリーフ証明書の作成の性能 | E5 の前の `tls-mint-poc`（[ADR-0005](../decisions/0005-tls-interception-and-tenant-ca.md)） |
 | コロケーション・回線・機器の単価 | E2 の前の `pop-cost-poc`（[ADR-0001](../decisions/0001-platform-and-stack.md)） |

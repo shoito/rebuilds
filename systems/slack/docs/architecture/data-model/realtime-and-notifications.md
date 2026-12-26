@@ -2,7 +2,7 @@
 
 [data-model.md](../data-model.md) の一部。規約は、そちらの 2 節に従う。振る舞いは [realtime.md](../realtime.md)、[read-state-and-notifications.md](../read-state-and-notifications.md)、[ADR-0002](../../decisions/0002-db-as-source-of-truth-with-outbox.md)、[ADR-0014](../../decisions/0014-sqs-worker-queues-and-notification-delivery.md) を正とする。ペイロードの形式は [stores.md](stores.md) の 4 節にある。
 
-`seq_epochs` を除き、すべてテナントテーブル。`outbox` と `outbox_dead` は、`relay` ロールに全行を読む別のポリシーを持つ。
+`seq_epochs` と `narrowing_outbox` を除き、すべてテナントテーブル。`outbox` と `outbox_dead` は、`relay` ロールに全行を読む別のポリシーを持つ。
 
 ## 1. ER 図
 
@@ -102,7 +102,7 @@ erDiagram
     }
 ```
 
-`seq_epochs` は、他の表と関係を持たないので図から省いた。
+`seq_epochs` と `narrowing_outbox` は、他の表と関係を持たないので図から省いた。
 
 ## 2. イベント
 
@@ -152,6 +152,25 @@ transactional outbox（ADR-0002）。API が業務の変更と同じトランザ
 - RLS：`tenant_isolation` と、`relay` の INSERT のポリシー。
 - 保持：`resolved_at` から 30 日で消す。
 - S1 の規模：通常 0 件。
+
+### narrowing_outbox
+
+東京を失った時にやり直す操作の記録（[ADR-0036](../../decisions/0036-narrowing-journal-for-osaka.md)）。外した人・失効させたキー・切ったセッションの操作と同じトランザクションで書き、DynamoDB の `narrowing_journal`（[stores.md](stores.md) の 8 節）へ送る。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `op_id` | `uuid` | NO | `uuidv7()` | 操作の ID。`narrowing_journal` と同じ値 |
+| `created_at` | `timestamptz` | NO | `now()` | 記録を古い順に読むための時刻 |
+| `kind` | `text` | NO | | `member_remove`・`credential_revoke`・`session_revoke` |
+| `workspace_id` | `uuid` | YES | | アカウント全体の操作では NULL |
+| `target` | `jsonb` | NO | | 対象の ID だけ。すべてのセッションを切る操作は、アカウントの ID |
+| `shipped_at` | `timestamptz` | YES | | `narrowing_journal` に書けた時刻 |
+
+- 主キー：`(op_id)`。CHECK：`kind` は上の 3 つだけ。
+- 索引：`(created_at) WHERE shipped_at IS NULL`（送っていない行を探す）。
+- 権限：操作を行うロール（`app`）は INSERT だけ。Relay は SELECT と `shipped_at` の UPDATE だけ。
+- やり直すジョブは、`ON CONFLICT DO NOTHING` で入れ、入った行の数で、届いていたかを判断する。衝突する列は書かない。書くと、SELECT の権限が必要になる。
+- 保持：35 日。S1 の規模：1 日に数万行（ログアウトを含む見込み）。
 
 ### channel_events
 

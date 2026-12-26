@@ -186,6 +186,8 @@ erDiagram
 | --- | --- | --- | --- |
 | `singleton` | `boolean` | NOT NULL | 主キー。`CHECK (singleton)` |
 | `region_epoch` | `integer` | NOT NULL | 主を替えるたびに 1 増える。`fleet-api` の命令に付ける |
+| `writes_open_at` | `timestamptz` | NOT NULL | この時刻まで、書き込みを受けない。計画外の切り替えでは、番号を上げてから 35 分後。戻す時と訓練では、番号を上げた時刻 |
+| `hold_until` | `timestamptz` | NULL | 主の確認ができない間も、書き込みを続けてよい時刻。Ops の 2 人が 60 分ずつ延ばす |
 | `confirm_epoch` | `integer` | NOT NULL | コピーが欠けたまま主を替えた、最後の `region_epoch`。なければ 0。戻す時と訓練では変えない |
 | `confirm_before` | `timestamptz` | NULL | その時刻。これより前に作ったキーは、所有者が確認するまで使えない。これより前の MCP の許可は、本人が許可し直すまで使えない |
 | `primary_region` | `text` | NOT NULL | `ap-northeast-1`・`ap-northeast-3` |

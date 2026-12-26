@@ -336,12 +336,12 @@ flowchart TB
 | [security.md](security.md) | 信頼境界、脅威モデル（迷惑な招待、解析の攻撃、CalDAV の資格情報、漏れ、SSRF）、入力の検査、暗号化と鍵、シークレット、監査ログ、運用者のアクセス、データのライフサイクル、試験、法務の論点の整理 | [0040](../decisions/0040-untrusted-calendar-input-gate.md)、[0041](../decisions/0041-encryption-keys-and-secret-storage.md)、[0042](../decisions/0042-audit-log-and-data-lifecycle.md) | セキュリティ | E1、E11、E12 |
 | [data-model.md](data-model.md)、[data-model/](data-model/) | データモデルの正本：規約（ID、テナンシー、時刻の列、iCalendar の往復、バージョン、分割、保持、命名、シークレット）、ER 図、表の一覧（列・キー・索引・CHECK・RLS・保持・量）、RLS の外の表と DB のロール、DB の外のストアの形、横断的な不変条件 | なし（各領域の ADR を参照する） | QA | 全 Epic |
 | [design-log.md](design-log.md) | 設計工程ごとの「決定」の記録（経緯） | なし | — | — |
-| [infrastructure.md](infrastructure.md) | AWS のアカウントとネットワーク、入口とホスト名、外への送信、サービスと配置、データの置き場所、台数、バックアップと DR（`sync_epoch`）、tzdb のバージョンの配布方法、段階を上げる基準、S2・S3、Terraform、コスト | [0043](../decisions/0043-accounts-network-ingress-and-service-placement.md)、[0044](../decisions/0044-disaster-recovery-and-calendar-side-effects.md)、[0045](../decisions/0045-stage-up-criteria-tenant-sharding-and-cells.md) | Ops | E1、E12 |
+| [infrastructure.md](infrastructure.md) | AWS のアカウントとネットワーク、入口とホスト名、外への送信、サービスと配置、データの置き場所、台数、バックアップと DR（`sync_epoch`）、tzdb のバージョンの配布方法、段階を上げる基準、S2・S3、Terraform、コスト | [0043](../decisions/0043-accounts-network-ingress-and-service-placement.md)、[0044](../decisions/0044-disaster-recovery-and-calendar-side-effects.md)、[0045](../decisions/0045-stage-up-criteria-tenant-sharding-and-cells.md)、[0050](../decisions/0050-narrowing-journal-for-osaka.md) | Ops | E1、E12 |
 | [observability.md](observability.md) | 中身を出さない計装、トレース、RUM、正しさの照合と応答の監査、SLI の計測（業務の記録から）、アラートの条件、合成監視、ダッシュボード | [0046](../decisions/0046-sli-from-ledgers-and-delivery-tracing.md) | Ops | E1、E12 |
 | [capacity.md](capacity.md) | 負荷モデル（時刻の形式）、1 カレンダーの書き込みの上限と割り当て、リマインダーの集中、大きな会議の空き時間、部品ごとの必要量、取り直しの殺到、台数、負荷試験 L1〜L10 | [0047](../decisions/0047-time-shaped-capacity-and-calendar-write-admission.md) | Ops | E12 |
 | [delivery.md](delivery.md) | CI のゲート、CalDAV のクライアントとの互換の 3 段、フラグ、サーバーのデプロイ、Web のクライアントの配布、tzdb のバージョンの採用、スキーマ変更の順序 | [0048](../decisions/0048-ci-gates-and-caldav-client-compatibility.md)、[0049](../decisions/0049-tzdata-rollout-and-schema-change-ordering.md) | QA、Ops | E1、E3、E12 |
 
-- 次に採番する ADR は 0050。統合後に追加する ADR は、関わる領域の行に番号を書き足す。
+- 次に採番する ADR は 0051。統合後に追加する ADR は、関わる領域の行に番号を書き足す。
 
 ## 8. Epic
 

@@ -9,7 +9,7 @@
 
 ## 1. Valkey
 
-失ってよい。正本にしない。アカウントの鍵は `{account_id}` を含む。レピュテーションは専用クラスタ、配った後の対処の索引も専用クラスタに置く。
+失ってよい。正本にしない。アカウントの鍵は `{account_id}` を含む。レピュテーションは、上限やキャッシュと同じクラスタに置く（[infrastructure.md](../infrastructure.md) の 5.3 節）。配った後の対処の索引は、そのクラスタには置かない。置き場所と大きさは、E6 の前の `post-delivery-index-poc` で決める（[capacity.md](../capacity.md) の 4 節）。
 
 | 鍵 | 種類 | TTL | 中身 | 書く・読む | 決めた場所 |
 | --- | --- | --- | --- | --- | --- |
@@ -22,7 +22,7 @@
 | `shard:{account_id}` | 文字列 | 10 分 | `accounts.mailbox_shard` のコピー（移し替えの通知で消す） | `mailstore`・`jmap-api`・`imap-server` | [ADR-0007](../../decisions/0007-tenancy-accounts-orgs-and-rls.md)（名前はこの文書） |
 | `bcat:{blob_id}` | 文字列（Protobuf） | 10 分 | カタログの行（場所とラップした鍵。包んだ形のまま） | `mailstore` | [message-parsing-and-storage.md](../message-parsing-and-storage.md) の 7.4 節（名前はこの文書） |
 | `feat:{feature_id}` | 文字列 | 30 日 | 特徴の記録の Parquet のオブジェクトと行の位置 | `inbound-pipeline` → 報告の処理 | [spam-and-abuse-filtering.md](../spam-and-abuse-filtering.md) の 18 節（名前はこの文書） |
-| `aidx:{attachment_hash}`・`uidx:{url_hash}`・`udidx:{url_domain}` | SET（`account_id:message_id`） | 72 時間 | 配った後の対処の逆引き（専用クラスタ）。失ったら change log と特徴の記録から作り直す | `inbound-pipeline` → 対処の作業 | [ADR-0027](../../decisions/0027-url-reputation-and-click-time-checks.md) |
+| `aidx:{attachment_hash}`・`uidx:{url_hash}`・`udidx:{url_domain}` | SET（`account_id:message_id`） | 72 時間 | 配った後の対処の逆引き（置き場所は PoC で決める）。失ったら change log と特徴の記録から作り直す | `inbound-pipeline` → 対処の作業 | [ADR-0027](../../decisions/0027-url-reputation-and-click-time-checks.md) |
 | `orl:{pool}:{group}`・`ogrp:{pool}:{group}` | HASH | なし | 組の速さ（GCRA）と並行の `c`・`r`、停止の期限 | `mta-out` | [ADR-0019](../../decisions/0019-mta-out-queues-throttling-and-retries.md) |
 | `slim:{account_id}` | HASH（分のバケット 1,440） | 24 時間 | 送信上限のカウント | `outbound-gate` | [ADR-0021](../../decisions/0021-sending-limits-and-compromised-account-detection.md) |
 | `sburst:{account_id}` | 文字列（TAT） | 1 時間 | 短い時間の上限（1 分 60、1 時間 300） | `outbound-gate` | 同上 |
@@ -207,6 +207,7 @@ S3 `search/<account_id>/bitmaps/<applied_modseq>`。セグメントと同じ形�
 | `spool-done/<yyyy>/<mm>/<dd>/<hh>/<task_id>-<seq>` | 終わった `spool_id` の列（16 バイトの並び、最後に SHA-256） | 8 日 |
 | `spool-rejected/<yyyy>/<mm>/<dd>/<hh>/<host>-<seq>` | 拒否した `spool_id` の列（同じ形） | 8 日。拒否した本体は 1 日後に掃除ジョブが消す |
 | `expansion/<yyyy>/<mm>/<dd>/<spool_id>` | グループの展開結果（Protobuf：受け手の `account_id` の集合、外のアドレス（C3）、飛ばしたグループと理由コード） | 8 日 |
+| `spool-held/<spool_id>`・`spool-held/<spool_id>.expansion` | 24 時間を過ぎても配り終えていないスプールと展開結果のコピー（[inbound-smtp.md](../inbound-smtp.md) の 11.3 節） | 配り終えるまで（法務の L6） |
 | `region/writer`（`spool-osa` だけ） | 書き手のリージョン。`tyo` か `osa`（[infrastructure.md](../infrastructure.md) の 7.3 節）。東京のすべての部品が読む。スプールの鍵を配らないよう、SSE-S3 で置く。書けるのは Ops の昇格のロールだけ | 消さない |
 
 スプールのオブジェクト：

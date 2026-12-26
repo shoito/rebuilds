@@ -152,7 +152,7 @@ AWS Organizations で用途ごとに分ける。Slack・Stripe・Figma と同じ
 - **位置と索引**：Kinesis は複製しない。アプリが DNS の切り替えで大阪の `loc-<city>` に送り始め、35 秒で索引が温まる。
 - **リースと割り当ての世代**：大阪の空の `geo_shard_leases` から取り直す。AppConfig の `region_gen` を 1 上げ、`assignment_epoch` の比較を `(region_gen, assignment_epoch)` にする。
 - **緊急通報**：端末は 110・119 の画面をサーバーなしに開ける。`SafetyIncident` は端末に残って再送され、大阪の safety-intake が受ける（[safety-and-trust.md](safety-and-trust.md) の 4.3 節）。
-- **RTO の内訳（目安）**：判断 10 分、書き込みの停止と Aurora の切り替え 5 分、ECS を広げる 10 分（Valhalla の起動を含む。**未検証**。E12 の `dr-drill`）、DNS の切り替え 1〜2 分、ドライバーの端末を待つ 3 分（索引の温まり 1 分と重なる）。合計 約 30 分。E12 の DR の訓練で計る。
+- **RTO の内訳（目安）**：判断 10 分、書き込みの停止と Aurora の切り替え 5 分、ECS を広げる 10 分（Valhalla の起動を含む。**未検証**。E12 の `dr-drill`）、DNS の切り替え 1〜2 分、ドライバーの端末を待つ 3 分（仮の値。索引の温まり 1 分と重なる）。合計 約 30 分。E12 の DR の訓練で計る。
 - **戻す**：Aurora の switchover（RPO 0）で東京へ戻す。平日の夜に事前に告知して行う。
 
 ### 7.3 バックアップ

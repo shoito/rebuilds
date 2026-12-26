@@ -156,6 +156,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `log-pii-lint` | ログの個人情報の検査 |
 | `capacity-load-tests` | [capacity.md](architecture/capacity.md) のモデルでの k6 試験（1 倍・2 倍、AZ の喪失、再接続の殺到、巨大チャンネル） |
 | `dr-pilot-light-osaka` | 大阪の Global Database と、切り替えのワークフロー |
+| `dr-narrowing-journal` | 外した人・失効させたキー・切ったセッションの `narrowing_outbox` と、DynamoDB の `narrowing_journal`。大阪でのやり直し（[ADR-0036](decisions/0036-narrowing-journal-for-osaka.md)）。ADR の承認の後に始める |
 | `restore-drill` | 復元訓練の自動化 |
 | `product-analytics-ga4` | `packages/analytics`、同意、ワークスペースの設定（ADR-0025） |
 | `client-perf-budget-ci` | 性能の予算の CI |

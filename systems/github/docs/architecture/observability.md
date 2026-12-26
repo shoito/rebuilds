@@ -131,6 +131,7 @@
   | 修復の遅れ | 修復の待ちの最古が 2 時間を超える | page |
   | ストレージノードの喪失 | ノードが応答しない、または AWS Health の停止・退役の予定 | page（予定はチケット） |
   | バックアップの遅れ | p99 が 12 分を超える | page |
+  | 大阪へ送る記録の遅れ | `narrowing_outbox` の送っていない行が 5 秒を超えて残る、`narrowing_journal` の `ReplicationLatency` が 10 秒を 5 分超える（[ADR-0039](../decisions/0039-narrowing-journal-for-osaka.md)） | page |
   | 権限の合成監視失敗 | 5.3 の権限の確認で、読めてはいけないものが読めた | page、SEV1 |
 
 - 原因側の指標（ノードの CPU、ディスクの充填率）は、ダッシュボードとチケットにとどめる。ただし充填率 75% はチケット、85% は page にする（repack と修復ができなくなるため）。

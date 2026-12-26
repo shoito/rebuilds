@@ -78,6 +78,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 漏洩の疑い（監査の不一致、通報） | [incident-response.md](incident-response.md) の「テナント分離の侵害」、`tenant-isolation-breach.md` | 作成済み（個別の手順は E9 で作成） | `leak-test-suite`、`audit-events-core` |
 | デプロイ後の悪化、api の blue/green の自動ロールバック、ドレインの停滞（`router_drain_remaining_files` が 30 分減らない。ticket）、新しいビルドの異常終了の急増 | [deploy-and-rollback.md](deploy-and-rollback.md) | 作成済み | `ds-drain-deploy`、`client-build-channels` |
 | 大阪へのレプリケーション遅延（10 秒で警告、30 秒・S3 の RTC の 15 分超で page）、大阪からの合成監視の連続の失敗（page）、AZ の障害 | [disaster-recovery.md](disaster-recovery.md) | 作成済み | `osaka-warm-standby`、`synthetic-bots`、`dr-drill` |
+| 大阪へ送る記録の遅れ（`narrowing_outbox` の送っていない行が 5 秒。page） | [disaster-recovery.md](disaster-recovery.md) の C | 作成済み | `dr-narrowing-journal` |
 | Document Server のメモリ（`ds_memory_budget_ratio` 85% が 10 分。ticket） | `ds-memory-pressure.md`（capacity.md の 13 節） | E3 で作成 | `ds-memory-accounting`、`ds-admission-and-shedding` |
 | ジャーナルの遅延・スロットリング（書き込みの p99 100 ms が 10 分、`ThrottledRequests` > 0。page） | `journal-throttling.md`（file-storage-and-history.md の 17 節） | E3 で作成 | `dynamodb-warm-throughput`、`journal-write-budget` |
 | 1 ファイルへの集中の調べ方と、まとめの間隔の変更、大きいタスクへの移行 | `document-server-hot-file.md`（multiplayer.md の 18 節） | E3 で作成 | `hot-files-log` |

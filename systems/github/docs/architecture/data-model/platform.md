@@ -102,6 +102,25 @@ Event の出口。Relay が読んで SQS に送り、`relayed_at` を書く。�
 - PK：`id`。索引：`(id) WHERE relayed_at IS NULL` — Relay の取り出し。`(relayed_at)` — 掃除。
 - `repository.refs_updated` の順序は payload の `version`、PR の Event は `pull_request_events.seq` が持つ。SQS は順序を保証せず、同じ Event が二度届くこともある。ref のコピーを持つ受け手は、並べ直さずに Git の今の ref を読む（[git-protocols.md](../git-protocols.md) の 5.4 節）。ほかの受け手は、`seq` で並べ直す。
 
+### `narrowing_outbox`
+
+東京を失った時にやり直す操作の記録（[ADR-0039](../../decisions/0039-narrowing-journal-for-osaka.md)）。外した人・失効させたキー・切ったセッションの操作と同じトランザクションで書き、DynamoDB の `narrowing_journal`（[non-relational.md](non-relational.md) の 6 節）へ送る。他の表と関係を持たないので、図には入れていない。
+
+- 区分：S／分割：なし／保持：35 日／S1：1 日に数万行（ログアウトを含む見込み）
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `op_id` | uuid | NO | `uuidv7()` | 操作の ID。`narrowing_journal` と同じ値 |
+| `created_at` | timestamptz | NO | `now()` | 記録を古い順に読むための時刻 |
+| `kind` | text | NO | | `member_remove`・`credential_revoke`・`session_revoke` |
+| `org_id` | bigint | YES | | Organization に属さない操作では NULL |
+| `target` | jsonb | NO | | 対象の ID だけ。すべてのセッションを切る操作は、アカウントの ID |
+| `shipped_at` | timestamptz | YES | | `narrowing_journal` に書けた時刻 |
+
+- PK：`op_id`。CHECK：`kind` は上の 3 つだけ。索引：`(created_at) WHERE shipped_at IS NULL` — 送っていない行を探す。
+- 操作を行うサービスのロールは `INSERT` だけ。Relay は `SELECT` と `shipped_at` の `UPDATE` だけ。
+- やり直すジョブは、`ON CONFLICT DO NOTHING` で入れ、入った行の数で、届いていたかを判断する。衝突する列は書かない。書くと、`SELECT` の権限が必要になる。
+
 ### `audit_events`
 
 Organization・Enterprise の監査ログ。追記だけ。出典：[ADR-0029](../../decisions/0029-audit-log.md)。

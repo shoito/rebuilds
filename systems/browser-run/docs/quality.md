@@ -13,7 +13,7 @@
 | 特性 | 目標 | 起きうる誤り | 重大度 | 主な対策 |
 | --- | --- | --- | --- | --- |
 | 隔離 | テナント間の漏れ 0（NFR-006） | VM の使い回し、ホストの設定の緩め、VM からの脱出 | 最大 | `breakout-suite`、PROP-ISO、PROP-POOL-001、ペンテスト |
-| 送信先 | 内部と許可の外への到達 0（NFR-007） | 新しい抜け道（IPv6、別の表記、新しい通信の方式） | 最大 | `egress-bypass`、DT-EGR-001、監視 |
+| 送信先 | 内部と許可の外への到達 0（NFR-007。見える名前と IP アドレスで数える） | 新しい抜け道（IPv6、別の表記、新しい通信の方式） | 最大 | `egress-bypass`、DT-EGR-001、監視 |
 | シークレット | 漏れ 0（NFR-012） | エラーの文に値が混じる、新しい経路の見落とし | 最大 | 目印の値と、漏れの経路の表 |
 | 操作権 | 人が持つ間に届く自動操作 0 | 引き取りと命令の競い合い | 大 | PROP-CTL-001 |
 | 使用量 | 多すぎる請求 0、説明できない差 0.1% 以下（NFR-011） | ハートビートの重複、終わりの欠落 | 大 | PROP-MTR-001、毎日の照合 |
@@ -76,7 +76,7 @@ Design 段階で、QA は `spec.md` について次を確認する。満たさ�
 | [tenancy-and-access.md](architecture/tenancy-and-access.md) | DT-TEN-001〜003 | PROP-TEN-001〜010 |
 | [metering-and-billing.md](architecture/metering-and-billing.md) | DT-MTR-001、DT-QTA-001・002 | PROP-MTR-001〜003、PROP-QTA-001・002 |
 | [abuse-and-legal.md](architecture/abuse-and-legal.md) | DT-ABU-001・002、DT-LEG-001 | PROP-ABU-001〜003 |
-| [infrastructure.md](architecture/infrastructure.md) | DT-INF-001 | PROP-INF-001・002 |
+| [infrastructure.md](architecture/infrastructure.md) | DT-INF-001 | PROP-INF-001〜003 |
 | [observability-and-release.md](architecture/observability-and-release.md) | DT-REL-001・002 | PROP-OBS-001、PROP-REL-001・002 |
 
 `breakout-suite` の攻撃は I1〜I6 に分ける。ADR-0002 の段階の表の「守れる」の行に、対応する試験が 1 つもなければ CI が落ちる。
@@ -195,7 +195,7 @@ pnpm test:integration --changed
 | --- | --- | --- |
 | E1 基盤と隔離 | 段階の表のすべての行 | `breakout-suite` がすべて通る。PROP-ISO-001〜003、PROP-INF-001、PROP-OBS-001、PROP-REL-002、DT-LEG-001、DT-REL-002。1 台に 150 の結果が出ている |
 | E2 貸し出し | 遷移、再接続、使い回しなし | DT-SES-001・002、PROP-SES-001〜005、DT-POOL-001、PROP-POOL-001〜004、DT-TEN-002 |
-| E3 CDP の中継 | 分類の漏れなし、互換、流量 | DT-CDP-001 に未分類 0、DT-CDP-002、PROP-CDP-001〜004、`cdp-compat` 100%、追加遅延 p99 5 ms |
+| E3 CDP の中継 | 分類の漏れなし、互換、流量 | DT-CDP-001 に未分類 0、分類の見直しの承認（セキュリティ）、DT-CDP-002、PROP-CDP-001〜004、`cdp-compat` 100%、追加遅延 p99 5 ms |
 | E4 送信先 | 抜け道のすべて | DT-EGR-001・002、PROP-EGR-001〜004、`egress-bypass` 0 件 |
 | E5 供給と修正 | 24 時間 | 訓練で内訳を満たす。DT-PATCH-001・002、DT-INF-001、DT-REL-001 |
 | E6 1 回の操作 | 正しさ、壊れたページ、大きいページ | 参照の結果との比較（日本語 20 枚、差 0.1% 以下）、抽出の正しさの基準、DT-QCK-001、PROP-QCK-001〜003、PROP-CRL-004 |
@@ -205,7 +205,7 @@ pnpm test:integration --changed
 | E10 MCP と承認 | 最悪の命令で被害が絞られる | `injection-suite`、DT-MCP-001、DT-APR-001・002、PROP-APR-001〜003、PROP-MCP-001〜003 |
 | E11 クロール | 合計の速さ、robots.txt | PROP-CRL-001〜003、DT-CRL-001〜005、DT-ABU-002 |
 | E12 計測と課金 | 重複と欠落 | DT-MTR-001、PROP-MTR-001〜003、DT-QTA-001・002、PROP-QTA-001・002 |
-| E13 本番の準備 | 全体 | K1〜K11、外部のペンテスト、DR の訓練、DT-TEN-001・003、PROP-TEN-001〜010、DT-ABU-001、PROP-ABU-001〜003 |
+| E13 本番の準備 | 全体 | K1〜K11、外部のペンテスト、DR の訓練、PROP-INF-003、DT-TEN-001・003、PROP-TEN-001〜010、DT-ABU-001、PROP-ABU-001〜003 |
 
 ## 6. 責任分担
 

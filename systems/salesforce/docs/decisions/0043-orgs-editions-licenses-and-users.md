@@ -33,6 +33,7 @@ intent は、組織の作成、エディションとライセンス、利用者�
 
 - 組織は `kind`（`production`・`sandbox`・`trial`・`developer`）と `status`（`provisioning`・`active`・`read_only`・`suspended`・`deleting`）を持つ。作成は 1 つのトランザクションで、標準のシードと最初の管理者を入れる。
 - 削除は、申し込みから 30 日の猶予（管理者だけがログインして書き出せる）の後、7 日以内にすべての行・ファイル・索引・イベントを消す。値は法務の L7 の結論で変えうる。
+- 規約違反で止めた組織は、猶予の間もログインできない。求められた時に、運用者が書き出して渡し、渡してから 7 日たつまで消さない（2026-12-26 に追加。[ADR-0053](0053-operator-access-and-data-lifecycle.md)）。
 - エディションは `starter`・`pro`・`enterprise`・`unlimited`・`developer`。本家の段階との対応と機能・価格は E2 の着手前に PM が決める。下げで使えなくなる設定は消さずに無効にする。
 - ライセンスは `full`・`platform`・`integration`。権限セットは割り当てられるライセンスを持ち、ライセンスの外の権限を持つ権限セットを割り当てられない。`integration` は画面のログインを持たない。
 - 利用者は `invited`・`active`・`frozen`・`deactivated`。無効化でセッションとトークンを失効し、キュー・グループから外す。匿名化は氏名・カナ・メール・電話を置き換え、ID は残す。`username` はすべての組織で一意。

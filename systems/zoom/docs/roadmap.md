@@ -142,7 +142,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | --- | --- |
 | `sfu-netem-suite` | sfu の回線の劣化の試験を CI で（行列のすべてを夜間に） |
 | `red-forwarding` | mediasoup の RED の転送と剥がし、テストベクトル、上流への提案 |
-| `downlink-allocation` | 優先度、上限の層、上げ下げの規則、音声の枠 |
+| `downlink-allocation` | 優先度、上限の層、上げ下げの規則、音声の枠。推定の伸びの速さを測り、上げた後の 10 秒の待ちをどの映像に適用するかを決める |
 | `sender-layer-hint` | 不要な上の層を送り手に止めさせる（codecs の `unused-layer-pause` と 1 つにした） |
 | `audio-top-n` | 受け手ごとに最大 3 本の音声 |
 | `keyframe-control` | キーフレーム要求の間隔 |

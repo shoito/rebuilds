@@ -22,10 +22,10 @@
 | 通知 | [data-model/notifications.md](data-model/notifications.md) | 9 |
 | App・OAuth・Webhook | [data-model/apps-and-webhooks.md](data-model/apps-and-webhooks.md) | 15 |
 | 検索 | [data-model/search.md](data-model/search.md) | 5 |
-| 連携・監査・削除・措置 | [data-model/platform.md](data-model/platform.md) | 7 |
-| Aurora の外（Git・Valkey・S3・索引・Event） | [data-model/non-relational.md](data-model/non-relational.md) | — |
+| 連携・大阪へ送る記録・監査・削除・措置 | [data-model/platform.md](data-model/platform.md) | 8 |
+| Aurora の外（Git・Valkey・S3・索引・Event・DynamoDB） | [data-model/non-relational.md](data-model/non-relational.md) | — |
 
-合計 141 テーブル。ER 図は領域ごとの 15 と全体の 1 の、計 16。Packages は MVP の外（[intent.md](../intent.md) の Non-goals）なので持たない。
+合計 142 テーブル。ER 図は領域ごとの 15 と全体の 1 の、計 16。Packages は MVP の外（[intent.md](../intent.md) の Non-goals）なので持たない。
 
 ## 1. 置き場所
 
@@ -36,6 +36,7 @@
 | Valkey（ElastiCache） | 権限判定のキャッシュ、レート制限、Actions のキューの順番とライブのログ、差分の統計のキャッシュ、短いロック | 正本ではない | 作り直す。判定は DB を直接読む（fail-open にしない） |
 | S3 | LFS、Git のバックアップ（大阪）、Actions のログ・成果物・キャッシュ、差分の本文のキャッシュ、bundle、Webhook のペイロード、コード検索のシャード、リリースの成果物、添付、受信のメール、アクセスログ | LFS・成果物・リリースの成果物・添付は正本。キャッシュ・シャードは正本ではない | 正本のものはバージョニングと大阪への複製で守る |
 | OpenSearch | Issue・PR・リポジトリの検索用索引 | 正本ではない | DB と Git から作り直す |
+| DynamoDB | 外した人・失効させたキー・切ったセッションの記録（`narrowing_journal`）。大阪へ複製する（[ADR-0039](../decisions/0039-narrowing-journal-for-osaka.md)） | 正本ではない | DB の `narrowing_outbox` から書き直す |
 | Zoekt（索引のノードのローカル NVMe、2 つの複製） | コード検索のシャード | 正本ではない | S3 のシャードか Git から作り直す（[ADR-0014](../decisions/0014-code-search-engine.md)） |
 
 - Aurora は 1 つのクラスタ（メタデータ）から始める。受信箱の書き込みが writer を圧迫したら、通知だけのクラスタに分ける（[notifications.md](notifications.md) の 6.1 節）。

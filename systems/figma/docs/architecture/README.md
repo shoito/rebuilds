@@ -335,7 +335,7 @@ sequenceDiagram
 | [0054](../decisions/0054-wasm-native-parity-and-bundle-budgets.md) | WASM とネイティブの一致を、同じ入力の列から作った正準形のバイト列で PR ごとに確認し、WASM の大きさと描画の性能に予算を置いて CI で止める |
 | [0055](../decisions/0055-staged-rollout-and-schema-changes.md) | クライアントのビルドは組織の割合で段階的に出し、適用の規則を変えるフラグはファイルごとに Document Server が決めて配る。プロパティの表の変更は「サーバー → クライアント → 書き込みの解禁」の 3 段で出す |
 
-領域ごとの ADR は、8 節の番号の範囲で起票する。範囲を使い切ったら 0056 以降から振る。リポジトリ共通の決定（本家の名前・接頭辞・ドメインを使わない [ADR-0006](../../../../docs/decisions/0006-brand-neutral-identifiers.md) など）は、ルートの [docs/decisions/](../../../../docs/decisions/README.md) にある。
+領域ごとの ADR は、8 節の番号の範囲で起票する。範囲を使い切ったら 0057 以降から振る。リポジトリ共通の決定（本家の名前・接頭辞・ドメインを使わない [ADR-0006](../../../../docs/decisions/0006-brand-neutral-identifiers.md) など）は、ルートの [docs/decisions/](../../../../docs/decisions/README.md) にある。
 
 ## 7. リスクと未解決事項
 
@@ -400,7 +400,7 @@ sequenceDiagram
 | [plugins.md](plugins.md) | プラグインのサンドボックス、API、配布と審査（E14） | 0037〜0039 | セキュリティ | E14 |
 | [api-and-webhooks.md](api-and-webhooks.md) | 公開の REST API、トークン、Webhook（E15） | 0040〜0042 | QA、セキュリティ | E15 |
 | [security.md](security.md) | 信頼境界、脅威モデル、認証、暗号化、監査ログ、データのライフサイクル、不正利用 | 0043〜0045 | セキュリティ | E1、E9、E12 |
-| [infrastructure.md](infrastructure.md) | AWS の構成、Gateway と Document Server の置き方、Router、冗長化と DR、段階の移行、費用 | 0046〜0048 | Ops | E1、E3、E12 |
+| [infrastructure.md](infrastructure.md) | AWS の構成、Gateway と Document Server の置き方、Router、冗長化と DR、段階の移行、費用 | 0046〜0048、範囲の外：0056 | Ops | E1、E3、E12 |
 | [observability.md](observability.md) | ログ、メトリクス、トレース、クライアントの計測、SLI、アラート、合成監視 | 0049〜0050 | Ops | E1〜E3、E12 |
 | [capacity.md](capacity.md) | 負荷モデル、部品ごとの必要量、パラメーター、負荷試験 L1〜L10 | 0051〜0052 | Ops | E3、E12 |
 | [delivery.md](delivery.md) | CI/CD、WASM とネイティブの一致、バージョンの照合、段階的なリリース、プロパティの表の変更 | 0053〜0055 | QA、Ops | E1〜E3 |

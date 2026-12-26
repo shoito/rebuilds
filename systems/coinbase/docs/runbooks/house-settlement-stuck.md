@@ -6,7 +6,7 @@
 
 前提の設計は [ADR-0032](../decisions/0032-house-share-settlement.md) と [segregation-and-reconciliation.md](../architecture/segregation-and-reconciliation.md) の 6・7 節。不足をどれだけの時間・額まで許すかは法務の確認待ち（L2・L3）で、結論までは上の既定で運用し、不足の額と時間を分別管理の日次報告に出す。**利用者の財産と本システムの財産を同じアドレス・口座に混ぜて解かない。**
 
-暫定の扱い（2026-12-23）：暗号資産の `house_wallet` → 利用者用ホットの移し替えは、署名の方針が拒否する。経路が決まるまで販売所の買いを公開しないので、この向きの詰まりは起きないはずである。起きていたら、販売所の買いが公開されていないかを先に確認して止める。確認：セキュリティ・財務・法務（DOC-026）。
+暗号資産の `house_wallet` → 利用者用ホットの移し替えは、財務の当番 2 人が承認するまで動かない（[ADR-0037](../decisions/0037-transfer-routes-and-warm-target.md)）。1 時間の呼び出しは、承認の依頼を兼ねる。販売所の買いを公開するまでは、この向きの詰まりは起きない。起きていたら、買いが公開されていないかを先に確認して止める。
 
 ## 症状
 
@@ -21,8 +21,8 @@
 
 ## 確認
 
-1. 資産、向き、`settlement_batch_id` が空の仕訳の行の和（不足の額）、最も古い行の経過時間。
-2. 暗号資産：精算の移し替え（`internal_transfers`）の状態。署名方針の判定、ブロードキャスト、詰まり（[stuck-withdrawals.md](stuck-withdrawals.md)）、ホットの残高。宛先が互いの許可リストのアドレスか。
+1. 資産、向き、`settlement_batch_id` が空の行と、終わっていないバッチの行の和（不足の額）、最も古い行の経過時間。
+2. 暗号資産：精算の移し替え（`internal_transfers`）の状態。財務 2 人の承認が済んでいるか、署名方針の判定、ブロードキャスト、詰まり（[stuck-withdrawals.md](stuck-withdrawals.md)）、ホットの残高。宛先が互いの許可リストのアドレスか。
 3. 日本円：`funding` の振替の依頼状態、銀行の障害（[bank-outage.md](bank-outage.md)）、営業日。
 4. `rebalancer`・`funding` のジョブの停止。
 5. ネットワークにつながる額の上限（[hot-ratio-breach.md](hot-ratio-breach.md)）で、ホットへの移し替えが止められていないか。
@@ -32,9 +32,9 @@
 1. **販売所の偏りを増やす向きの提示を止める**（不足が閾値を超えている間。brokerage-quotes の側の規則）。不足をこれ以上増やさない。
 2. **ジョブの停止**：`rebalancer`・`funding` を起こし直す。精算は両方向を差し引いて資産ごとに 1 回の移し替えにする規則のまま動かす。
 3. **移し替えの詰まり**：置き換えの規則で解く（[stuck-withdrawals.md](stuck-withdrawals.md)、[ADR-0044](../decisions/0044-stuck-transaction-replacement.md)）。別の取引を作らない。
-4. **署名の方針で拒否された**：許可リストの宛先と方針の行を確認する。`house_wallet` → 利用者用ホットは、今は必ず拒否される（上の暫定の扱い）。販売所の買いの提示を止め、エスカレーションへ。方針変更が必要なら [signing-policy-rollout.md](signing-policy-rollout.md) の手順で、運用で迂回しない。
+4. **署名の方針で拒否された**：許可リストの宛先と方針の行を確認する。`house_wallet` → 利用者用ホットは、割合が上限を超えている（P15）か、1 件か 24 時間の累計の上限を超えると拒否される（P16 に当たらず、P13）。販売所の買いの提示を止め、エスカレーションへ。方針変更が必要なら [signing-policy-rollout.md](signing-policy-rollout.md) の手順で、運用で迂回しない。
 5. **銀行の障害**：回復を待つ。1 営業日を超えるなら、全銀の形式のファイルの予備の手段を財務と Ops の 2 人の承認で使う（[ADR-0050](../decisions/0050-fiat-withdrawals-idempotency-and-inquiry.md)）。
-6. 精算の仕訳（`internal_transfer`）が書かれ、対象の行にバッチの ID が付き、不足が 0 に戻ったことを確認してから、止めた提示を戻す。
+6. 精算の仕訳（`internal_transfer`）が書かれ、バッチに `completed_at` が付き、不足が閾値を下回ったことを確認してから、止めた提示を戻す。
 
 ## エスカレーション
 

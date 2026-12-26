@@ -235,6 +235,9 @@ sequenceDiagram
 - 対処は `mailstore` の普通の変更（`modseq` と change log）で、同期の経路でクライアントに届く。IMAP のクライアントでも、メールボックスの移動として見える。
 - **索引に書いた処理は、書いた後に一覧をもう一度見る。** `inbound-pipeline` は、配って索引に書いた後、悪い一覧のバージョンが判定の時から進んでいれば、もう一度当てる。当たれば、上の対処を依頼する。判定の後、索引に書く前に一覧に載った URL は、判定にも、索引からの探しにも当たらないため。
 - **索引を失ったら、作り直す。** 索引は Valkey にあり、空になることも、主が替わって最後の書き込みだけが消えることもある。5 分ごとの定期チェックが、索引のクラスタの主の複製の ID（主が替わるか、空から始まると変わる。[Valkey の文書](https://valkey.io/topics/replication/)）を前の値と比べる。変わっていたら、change log の `created` の行をアカウントを 1 つずつ文脈に設定して読み、特徴の記録（S3）と合わせて、消えたかもしれない分を足す。範囲は、空なら 72 時間、そうでなければ直近 1 時間（初期値）。追加した分も、追加した後に一覧と照合する。
+- **索引の置き場所**（2026-12-26 に決定）：E6 の前の `post-delivery-index-poc` で、1 通あたりの URL・ドメイン・添付の数、受け手ごとに違う URL の割合、1 件の大きさを測り、72 時間分の大きさを出す。上限やキャッシュのクラスタには置かない。次の 2 つを、費用と、対処までの時間で比べて選ぶ。
+  - Valkey の別のクラスタに、上の索引を置く。
+  - 索引を持たず、特徴の記録（S3）を 10 分ごとにまとめて調べる。この形では、`feature_id` からメッセージを引く索引をシャードに追加する。特徴の記録を書き出した後にも、一覧をもう一度見る。
 - 1 つの URL の対処の数が 10 万通を超えるときは、運用の確認（誤って正規の URL を載せていないか）を待ってから進める。
 
 ## 7. 外部画像の代理（ADR-0028）
@@ -299,7 +302,7 @@ sequenceDiagram
 | メールボックスのシャードの MIME の構造の索引（表の本体は message-parsing-and-storage.md）に追加する列：パートごとの `scan_result`（種類、理由コード）、`blocked`、`scan_version` | 添付の判定 | 4.3 |
 | メールボックスのシャードのメッセージの行に追加する列：`url_warn`（`none`・`warn`・`post_delivery_phish`）、`attachment_warn` | 配った後の対処の印 | 4.6、6.5 |
 | 特徴の記録（[spam-and-abuse-filtering.md](spam-and-abuse-filtering.md) の 18 節）に足す項目：添付ごとの種類・ハッシュ・本当の形式、URL のドメインとハッシュと印（`display_mismatch`、`idn_mixed`、`scheme_risky`） | C2 の特徴 | 5、6 |
-| Valkey（専用）`aidx:{attachment_hash}`、`uidx:{url_hash}`、`udidx:{url_domain}` → `(account_id, message_id)` の集合（72 時間） | 配った後の対処の索引 | 4.6、6.5 |
+| Valkey（PoC で Valkey を選んだ場合。6.5 節）`aidx:{attachment_hash}`、`uidx:{url_hash}`、`udidx:{url_domain}` → `(account_id, message_id)` の集合（72 時間） | 配った後の対処の索引 | 4.6、6.5 |
 | S3 `scanner/defs/<version>/`（署名付きの定義）、`scanner/malware-hashes/<version>`（ハッシュの一覧） | 定義と一覧 | 4.2、4.5 |
 | S3 `url-lists/<version>/`（悪い一覧の全体のハッシュと種類）、`url-lists/prefixes/<version>`、差分 | URL の悪い一覧 | 6.4 |
 | directory `confirmed_phish_urls`（`url_hash`、`url_domain`、`source`、`confirmed_by`、`confirmed_at`、`expires_at`）。URL の全体は持たない | 確かなフィッシングの URL | 6.3 |
@@ -333,6 +336,7 @@ sequenceDiagram
 | E6 | `scanner-sandbox` | 監督と検査プロセス、seccomp と rlimit、定義更新の役（4.5 節） |
 | E6 | `malware-hash-list` | ハッシュ一覧の作成、`mx-edge` と `inbound-pipeline` への配布方法（4.2 節） |
 | E6 | `post-delivery-remediation` | 添付と URL の索引、配った後の対処（4.6・6.5 節） |
+| E6 | `post-delivery-index-poc` | PoC：配った後の対処に使う索引の大きさと置き場所（6.5 節） |
 | E6 | `url-extraction-and-reputation` | 取り出し、正規化、配送時のレピュテーション、確かなフィッシングの一覧（6.1〜6.3 節） |
 | E9 | `click-time-url-check` | `url-check` の API、先頭の集合の配布方法、Web の警告の画面（6.4 節） |
 | E16 | `click-time-url-check-mobile` | アプリのリンクの処理（6.4 節） |

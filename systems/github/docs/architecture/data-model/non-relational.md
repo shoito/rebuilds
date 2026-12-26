@@ -184,3 +184,17 @@ outbox の行（[platform.md](platform.md)）が Relay で SQS のメッセー�
 - ヘッダー：`X-<Brand>-Event`、`X-<Brand>-Delivery`（`webhook_deliveries.guid`）、`X-<Brand>-Hook-ID`、`X-<Brand>-Hook-Installation-Target-Type`・`-ID`、`X-<Brand>-Signature-256`（`sha256=` ＋ HMAC-SHA256 の 16 進）、`User-Agent`、`Content-Type`（[api-and-webhooks.md](../api-and-webhooks.md) の 9.2 節）。
 - 本文：イベントごとの形は本家に合わせる。共通の最上位の項目は `action`、`sender`、`repository`、`organization`、`installation`。Webhook に固定した REST のバージョン（`webhooks.api_version`）の変換を受ける。
 - 本文はイベントの時点のスナップショット。送る直前の権限確認（[api-and-webhooks.md](../api-and-webhooks.md) の 9.4 節）で満たさなければ送らず、`skipped` と記録する。
+
+## 6. DynamoDB：`narrowing_journal`
+
+外した人・失効させたキー・切ったセッションの操作を、東京を失った時にやり直すための記録（[ADR-0039](../../decisions/0039-narrowing-journal-for-osaka.md)）。東京の表で、大阪をレプリカにしたグローバルテーブルにする。オンデマンド、PITR。暗号化の鍵は Aurora と同じ CMK `db`（リージョンごとに指定する）。
+
+| 属性 | キー | 中身 |
+| --- | --- | --- |
+| `day_bucket` | パーティションキー | `created_at` の日（JST）と、`op_id` から決める 0〜7 の番号（例：`20261226#3`）。やり直すジョブが、日ごとに読むため |
+| `op_key` | ソートキー | `<created_at>#<op_id>` |
+| `op_id`・`kind`・テナントの ID・`target` | — | `narrowing_outbox` と同じ。ID だけ |
+| `expires_at` | TTL | 書いてから 35 日（DB のバックアップと同じ） |
+
+- 追記だけ。書くロールには、条件付きの `PutItem`（`attribute_not_exists(op_key)`）だけを許す。更新と削除は許さない。
+- 正本ではない。失っても、`narrowing_outbox` に残る 35 日分から書き直せる。

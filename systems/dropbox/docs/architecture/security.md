@@ -173,6 +173,7 @@ ADR-0044。
 | S3 `previews` | `kms-previews` | 作り直せる |
 | S3 `audit`、活動のイベント | `kms-audit` | Object Lock |
 | Aurora | `kms-aurora` | 大阪の二次は大阪の鍵 |
+| DynamoDB `narrowing_journal` | `kms-aurora` | 大阪のレプリカは大阪の鍵 |
 | OpenSearch、Valkey | `kms-search`、`kms-cache` | |
 | Secrets Manager | `kms-secrets` | 大阪へレプリカ |
 | CloudWatch Logs、Firehose | `kms-logs` | |

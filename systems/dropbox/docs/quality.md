@@ -134,6 +134,7 @@ Design 段階で、QA は `spec.md` について次を確認する。満たさ�
 - **障害注入**：`block-verifier` のコピーの途中の停止、GC の消す途中の停止、S3 の 503 の多発。
 - **復元の訓練**：GC が誤って消したことにしたブロックを、S3 の古いバージョンから戻す手順を、検証環境で毎月、E13 で本番と同じ構成で行う。
 - **DR の訓練**：大阪へ切り替え、CRR の遅れで届いていないブロックを参照するリビジョンが「中身の待ち」になり、端末からの再送で埋まることを確認する。次の場合を含める：同じ中身を別の端末が先に commit する。検証が済み、確定前に切り替わる。大きなファイルの一覧だけが届いていない。テナントをまたいで移した直後に切り替わる。直前にカメラの写真を上げている（PROP-CAM-001）。合格基準は [runbooks/disaster-recovery.md](runbooks/disaster-recovery.md) の「訓練の合格基準」（メタデータ RPO 1 分・RTO 1 時間、CRR を止めた間のブロックの数と `pending` の数の一致、`lost` 0、読み直しの間の commit の p99 2 秒以内、switchover で `epoch` が変わらない）。
+- **外す操作のやり直し**（ADR-0055）：任意の時点で東京を失わせても、記録が大阪に届いた操作は、再開する前に効いている。DB に届いていた操作は、2 回適用しない（PROP-DR-001）。訓練では、直前の 10 秒に外した人・失効させたトークン・切ったセッションと端末が、大阪で使えない。
 
 **E. ジャーナルとカーソル**
 
@@ -201,7 +202,7 @@ Design 段階で、QA は `spec.md` について次を確認する。満たさ�
 | E3 | DT-META-001〜003 | PROP-META-001〜006 | [metadata-and-journal.md](architecture/metadata-and-journal.md) |
 | E4 | DT-SYNC-001〜003 | PROP-SYNC-001〜010 | [sync-engine.md](architecture/sync-engine.md) |
 | E5 | DT-FS-001〜003、DT-DESK-001・002 | PROP-FS-001〜004、PROP-DESK-001・002 | [file-system-integration.md](architecture/file-system-integration.md)、[desktop-client.md](architecture/desktop-client.md) |
-| E6 | DT-NS-001〜003、DT-LINK-001・002 | PROP-NS-001〜005、PROP-LINK-001〜005 | [namespaces-and-sharing.md](architecture/namespaces-and-sharing.md)、[shared-links.md](architecture/shared-links.md) |
+| E6 | DT-NS-001〜003、DT-LINK-001・002 | PROP-NS-001〜005、PROP-LINK-001〜006 | [namespaces-and-sharing.md](architecture/namespaces-and-sharing.md)、[shared-links.md](architecture/shared-links.md) |
 | E8 | DT-VER-001〜003 | PROP-VER-001〜006 | [versions-and-recovery.md](architecture/versions-and-recovery.md) |
 | E9 | 中身の検査の `scan_state` と経路の表（[ADR-0046](decisions/0046-content-scanning-framework.md)） | PROP-PREV-001〜003、PROP-SRCH-001〜004 | [previews-and-thumbnails.md](architecture/previews-and-thumbnails.md)、[search.md](architecture/search.md) |
 | E10 | DT-CAM-001 | PROP-CAM-001・002 | [mobile-and-camera-upload.md](architecture/mobile-and-camera-upload.md) |

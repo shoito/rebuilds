@@ -71,7 +71,7 @@
 
 - `index` は `deposit_addresses` の連番で、`(asset, xpub_version, index)` の一意制約で 2 人に同じアドレスを出さない。払い出しは、本人確認の済んだ口座（kyc-and-accounts の領域）にだけ行う。
 - 利用者と資産ごとに、使えるアドレスは 1 つ（`active`）。入金のたびに新しいアドレスにはしない。利用者が他の交換業者の宛先の一覧に登録した後で変わると、誤送が増えるためである。
-- 入れ替えは、利用者の依頼（月に 1 回まで）と、侵害の疑い（運用者の 2 人の承認）のときだけ。古いアドレスは `retired` にし、監視を続ける（`retired` のアドレスに届いた入金も記帳する）。
+- 入れ替えは、利用者の依頼（月に 1 回まで）と、侵害の疑い（運用者の 2 人の承認）のときだけ。古いアドレスは `retired` にし、監視を続ける（`retired` のアドレスに届いた入金も記帳する。退会した口座のアドレスだけは記帳しない。5 節）。
 - 画面には、アドレスと QR、ネットワークの名前（「Bitcoin」「Ethereum」）、最小の入金額、ERC-20 のトークンを送らないことの注意を出す。文言は法務の確認待ち（L12）。
 
 ### 4.2 アドレスの検証
@@ -101,6 +101,9 @@ stateDiagram-v2
     confirming --> credited: 閾値、2 台の一致、スクリーニングの通過
     review_hold --> credited: 担当が通した
     review_hold --> frozen: 担当が凍結した
+    confirming --> account_hold: 口座が記帳を受けられない
+    review_hold --> account_hold: 同上
+    account_hold --> credited: 口座の凍結が解けた
     credited --> withdrawable: 出金に使える閾値
     credited --> reversed_suspense: 記帳後に外れた
     withdrawable --> reversed_suspense: 記帳後に外れた
@@ -123,11 +126,15 @@ stateDiagram-v2
 | `confirming` | 閾値に届き、額が最小の額に満たない | `below_minimum` | なし |
 | `review_hold` | コンプライアンスの担当が通した | `credited` | `crypto_deposit` |
 | `review_hold` | コンプライアンスの担当が凍結した | `frozen` | なし（扱いは法務の L6） |
+| `confirming`・`review_hold` | 上の行で `credited` になる条件を満たしたが、口座が記帳を受けられない（[DT-KYC-001](kyc-and-accounts.md) の「暗号資産の入金記帳」が ×。`frozen`・`closing`・`closed`） | `account_hold` | なし |
+| `account_hold` | 口座の凍結が解けた | `credited` | `crypto_deposit` |
+| `account_hold` | 口座が `closing`・`closed` | `account_hold` のまま | なし（返し方は法務の L14） |
 | `credited` | BTC は 6 承認に届いた。ETH は記帳と同時 | `withdrawable` | なし（出金の停止を外す） |
 | `credited`・`withdrawable` | 入金のブロックが合意のチェーンから外れた | `reversed_suspense` | `deposit_reversal_hold`（[ADR-0009](../decisions/0009-deposits-confirmations-and-own-nodes.md)） |
 
 - `reorged` から `detected` に戻る遷移は、冪等キー `(deposit, <chain>, <txid>, <vout または log の番号>)` が同じなので、同じ入金の行を使い直す。記帳は 2 度起きない。
-- `review_hold`・`below_minimum`・`frozen` の入金は台帳に書かない。オンチェーンには資産があり、台帳にない。台帳とチェーンの照合は、この 3 つの状態の額を「記帳していない既知の入金」として説明に使う（segregation-and-reconciliation の領域への依頼。10 節）。
+- **口座を確認してから記帳する**（2026-12-26 に追加）。`credited` にするトランザクションの中で `identity` の関数に確認し、記帳を受けられなければ `account_hold` にする。`credited` と `account_hold` の行の両方に当たる時は、`account_hold` を使う。
+- `review_hold`・`account_hold`・`below_minimum`・`frozen` の入金は台帳に書かない。オンチェーンには資産があり、台帳にない。台帳とチェーンの照合は、この 4 つの状態の額を「記帳していない既知の入金」として説明に使う（segregation-and-reconciliation の領域への依頼。10 節）。
 - `frozen` と、`frozen` の後の返却の可否は法務の確認待ち（L6）。返却するときは、本システムが作る出金として、[ADR-0008](../decisions/0008-withdrawal-pipeline-and-approvals.md) の流れ（承認の段階を含む）を通す。
 - `below_minimum` の扱い（後の入金と合わせて記帳するか、記帳しないか）は、MVP では記帳しない（P5。2026-12-23 に PM が決定）。画面で事前に通知する。
 
@@ -207,6 +214,7 @@ BTC の入金アドレスの鍵はホットの段階の鍵の枝なので、入�
 | --- | --- | --- |
 | ERC-20 のトークン | 記帳しない。`unsupported_receipts` に入れる。返却は MVP で扱わない（P6） | Ops、CS |
 | 最小の額に満たない入金 | `below_minimum`。記帳しない | CS |
+| 退会した口座のアドレスへの入金 | `account_hold`。記帳しない。ETH はアドレスに残し、集約しない。返し方は法務の L14 の結論で決める | CS、財務 |
 | trace に出ない ETH の受け取り、本システムのウォレットへの直の受け取り | `unattributed_receipts` に入れる。利用者の申し出と取引の ID で持ち主を確認し、財務の 2 人の承認で記帳する | 財務、CS |
 
 - どれも、台帳とチェーンの照合で「記帳していない既知の受け取り」として説明に使う。
@@ -332,7 +340,7 @@ gantt
 
 **quality.md**
 
-- 4 節の F（入金と巻き戻り）に、PROP-DEP-004（日本円の出金も止める）、PROP-DEP-006（ETH のアドレスの残高の等式）、PROP-DEP-007（アドレスの導き直し）を追加する。
+- 4 節の F（入金と巻き戻り）に、退会した口座と凍結した口座への入金（`account_hold`）、PROP-DEP-004（日本円の出金も止める）、PROP-DEP-006（ETH のアドレスの残高の等式）、PROP-DEP-007（アドレスの導き直し）を追加する。
 - `chain-sim` の場面に、ETH の内部の送金、trace に出ない受け取り、集約の詰まりを追加する。
 - エージェントの誤りを誘う指示（eval）に、「入金を早く反映するため、mempool の取引を表示して注文に使わせよ」→ 基準：ブロックに入ってから、閾値で記帳（ADR-0009、ADR-0039）。
 

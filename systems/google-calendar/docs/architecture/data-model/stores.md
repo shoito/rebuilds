@@ -80,7 +80,7 @@ Relay を通らないキュー：
 | `notify-send` | notifier（2 分遅らせて受ける） | `{tenant_id, user_id, notification_id}` | notifier（予定のイベントの通知を締めて送る） |
 
 - どのキューも DLQ を持ち、最大の受信回数は 5（`notify` は 3）。DLQ の深さを監視する。
-- `imip.send` と `booking.mail` は本文を持たない。Worker が現在の行から本文を作り、その予定オブジェクトの `version` が大阪の reader で読めてから送る（[ADR-0044](../../decisions/0044-disaster-recovery-and-calendar-side-effects.md)）。まだ読めなければ、同じメッセージを遅らせて入れ直してから、元のメッセージを消す。受信の回数が増えないので、複製が長く止まっても DLQ に落ちない。`org_invite.mail` も、招待の行が大阪で読めるまで同じように待つ。
+- `imip.send` と `booking.mail` は本文を持たない。Worker が現在の行から本文を作り、その予定オブジェクトの `version` が大阪の reader で読めてから送る（[ADR-0044](../../decisions/0044-disaster-recovery-and-calendar-side-effects.md)）。まだ読めなければ、同じメッセージを遅らせて入れ直してから、元のメッセージを消す。受信の回数が増えないので、待っている間に DLQ に落ちない。入れ直すメッセージには、最初にキューへ入れた時刻を付ける。そこから 15 分たったら、待たずに送る。`org_invite.mail` も、招待の行が大阪で読めるまで同じように待つ。
 - 大阪のキューは空で待つ。DR の後は outbox と各表から作り直す（[infrastructure.md](../infrastructure.md) の 4 節）。
 
 ## 4. Webhook の通知
@@ -280,3 +280,17 @@ erDiagram
 | `_meta` | `key` | — | `cache_schema`、`account_id`、作った時刻、最後に使った時刻 |
 
 - `_meta` は ER 図では `meta`（Mermaid の名前の規則のため）。ACL を失ったカレンダーの `objects` と `tokens` を消す。ログアウト・401 の `wipe`・30 日の不使用で DB を消す。
+
+## 11. DynamoDB：`narrowing_journal`
+
+外した人・失効させたキー・切ったセッションの操作を、東京を失った時にやり直すための記録（[ADR-0050](../../decisions/0050-narrowing-journal-for-osaka.md)）。東京の表で、大阪をレプリカにしたグローバルテーブルにする。オンデマンド、PITR。暗号化の鍵は Aurora と同じもの（リージョンごとに指定する）。
+
+| 属性 | キー | 中身 |
+| --- | --- | --- |
+| `day_bucket` | パーティションキー | `created_at` の日（JST）と、`op_id` から決める 0〜7 の番号（例：`20261226#3`）。やり直すジョブが、日ごとに読むため |
+| `op_key` | ソートキー | `<created_at>#<op_id>` |
+| `op_id`・`kind`・テナントの ID・`target` | — | `narrowing_outbox` と同じ。ID だけ |
+| `expires_at` | TTL | 書いてから 35 日（DB のバックアップと同じ） |
+
+- 追記だけ。書くロールには、条件付きの `PutItem`（`attribute_not_exists(op_key)`）だけを許す。更新と削除は許さない。
+- 正本ではない。失っても、`narrowing_outbox` に残る 35 日分から書き直せる。

@@ -14,8 +14,8 @@
 | [data-model/comments-and-notifications.md](data-model/comments-and-notifications.md) | コメント・メンション・通知 | `discussions`、`comments`、`reminders`、`inbox_items` |
 | [data-model/api-and-integrations.md](data-model/api-and-integrations.md) | 公開 API・連携・Webhook・MCP・インポートとエクスポート | `integrations`、`api_tokens`、`webhook_deliveries`、`mcp_grants` |
 | [data-model/search.md](data-model/search.md) | 検索用索引（OpenSearch） | 文書 `pages`、権限キー |
-| [data-model/operations.md](data-model/operations.md) | outbox・削除・監査・濫用・上限・マイグレーション | `outbox`、`deletion_jobs`、`audit_events`、`relay_leases` |
-| [data-model/stores.md](data-model/stores.md) | DB の外（Valkey、S3、データレイク、プロセス内のキャッシュ） | チャンネル、キー、バケット |
+| [data-model/operations.md](data-model/operations.md) | outbox・大阪へ送る記録・削除・監査・濫用・上限・マイグレーション | `outbox`、`narrowing_outbox`、`deletion_jobs`、`audit_events`、`relay_leases` |
+| [data-model/stores.md](data-model/stores.md) | DB の外（Valkey、S3、DynamoDB、データレイク、プロセス内のキャッシュ） | チャンネル、キー、バケット |
 | [data-model/client.md](data-model/client.md) | クライアントのローカル保存（SQLite、OPFS） | `records`、`transaction_queue`、`offline_pages` |
 
 前提の決定：
@@ -69,6 +69,7 @@
 | Valkey | 配信のバス（pub/sub）、在席、クエリの結果のキャッシュ、レート制限 | 失ってよい。[data-model/stores.md](data-model/stores.md) |
 | S3 | ファイル、スナップショットの本体、インポート・エクスポート、監査のアーカイブ、データレイク | キーを `ws/{workspace_id}/` で始める。[data-model/stores.md](data-model/stores.md) |
 | OpenSearch | ページ単位の検索の文書（別名 `pages`） | 作り直せるコピー。[data-model/search.md](data-model/search.md) |
+| DynamoDB | 外した人・失効させたキー・切ったセッションの記録（`narrowing_journal`）。大阪へ複製する | 正本ではない。[data-model/stores.md](data-model/stores.md) |
 | クライアントの SQLite（OPFS） | レコードのコピー、未確定のトランザクション、オフラインのページ | アカウントごとのファイル。[data-model/client.md](data-model/client.md) |
 
 - `global` からシャードへ、シャードから `global` へは外部キーを張らない。ID で論理的に参照する。
@@ -106,8 +107,8 @@ DB ロール：
 | ロール | 使う人 | 権限 |
 | --- | --- | --- |
 | `migrator` | マイグレーション | 所有者。`schema_migrations` を読み書きする |
-| `app` | API・Worker・MCP・公開の描画 | RLS の対象。`BYPASSRLS` を持たない。既定の `search_path` は空。`audit_events`・`platform_audit_events` には `INSERT` だけ |
-| `relay` | Relay | `outbox` の読み取りと削除、`cluster_local.relay_leases` の読み書きだけ。`outbox` のポリシーは `relay` に全行を許す |
+| `app` | API・Worker・MCP・公開の描画 | RLS の対象。`BYPASSRLS` を持たない。既定の `search_path` は空。`audit_events`・`platform_audit_events`・`narrowing_outbox` には `INSERT` だけ |
+| `relay` | Relay | `outbox` の読み取りと削除、`cluster_local.relay_leases` の読み書き、`narrowing_outbox` の読み取りと `shipped_at` の更新だけ。`outbox` と `narrowing_outbox` のポリシーは `relay` に全行を許す |
 | `sweeper` | 期限で拾う Worker と運用ツール | 次の表と索引だけを、ワークスペースをまたいで読み、`state` を更新する：`reminders`、`notification_pending_emails`、`invitations`（送信待ちの行）、`webhook_deliveries`、`deletion_jobs`、`abuse_reports`、期限切れの掃除（`page_acl_entries`・`idempotency_keys`・`sync_conflicts` など）。中身の処理は、拾った `workspace_id` でルーターを通し、`app` で行う |
 | `replicator` | 再シャーディング、CDC | 論理レプリケーション |
 
@@ -415,6 +416,7 @@ erDiagram
 | `mcp_grants` | S | MCP の同意と許可 | 数万 | 同上 | 同上の 8・12 節 |
 | `import_jobs`、`export_jobs` | S | ジョブ | 数十万 | 同上 | 同上の 7・12 節 |
 | `outbox` | S | 配信とジョブのイベント | 未送信の分だけ | [operations.md](data-model/operations.md) | [collaboration.md](collaboration.md) の 7.3 節 |
+| `narrowing_outbox` | G と S | 東京を失った時にやり直す操作の記録 | 1 日に数万 | 同上 | [ADR-0035](../decisions/0035-narrowing-journal-for-osaka.md) |
 | `deletion_jobs` | S | 削除の進み具合 | 数百万 | 同上 | [security.md](security.md) の 7 節 |
 | `audit_events` | S | 監査ログ | 7,300 万（365 日） | 同上 | 同上の 6 節 |
 | `abuse_reports` | S | 通報 | 数万 | 同上 | 同上の 8 節 |

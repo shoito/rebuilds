@@ -56,7 +56,7 @@
    - 東京の writer が生きていれば switchover（RPO 0）。
    - 応答しなければ、計画外の切り替え（`aws rds failover-global-cluster --allow-data-loss`、大阪で実行）。`money` を先にし、支払いの結果不明を増やさない。
    - 大阪の reader を 1 台足す。
-   - 削除を待っている `rider_accounts` の行の `deletion_reminded_at` を空にする。消す 3 日前の通知からやり直すためである。東京で直前に取り消した分が、大阪に届いていないことがある。削除ジョブは、5 で `ops.region.writable` を大阪にするまで動かない。
+   - 削除を待っている `rider_accounts` と `drivers` の行の `deletion_reminded_at` を空にする。消す 3 日前の通知からやり直すためである。東京で直前に取り消した分が、大阪に届いていないことがある。削除ジョブは、5 で `ops.region.writable` を大阪にするまで動かない。
 5. **世代を上げる。** 大阪の AppConfig で `region_gen = 現在 + 1`、`ops.region.writable = apne3`。以後、割り当ての比較は `(region_gen, assignment_epoch)` になり、東京で使われた epoch と衝突しない。`restore_until` は空にしておく（空の間、東京で始まった乗車は進まない）。
 6. **アプリを広げる。** 「DR：大阪を有効化」のワークフローで、大阪の各サービスのタスク数を東京と同じにする（状態ファイルは大阪のバケット）。valhalla-eta は起動に時間がかかるので最初に始める。Valkey を平常時の大きさにする。
 7. **入口を切り替える。** Route 53 の `api`・`loc`・`rt`・`operator`・`share` のレコードを大阪の ALB・CloudFront のオリジンにする（TTL 60 秒）。同じワークフローで、`restore_until` を今から 3 分後にする（手順 4 が switchover なら、現在の時刻にする）。この時刻まで、東京で始まった `requested`・`offered` の乗車は、ドライバーの端末が戻るのを待つ（[trips-lifecycle.md](../architecture/trips-lifecycle.md) の 8.5 節）。
@@ -95,10 +95,11 @@
 
 | 訓練 | 頻度 | 中身 | 合格基準 |
 | --- | --- | --- | --- |
-| 計画外の切り替え | 四半期に 1 回（staging） | `loc-loadgen`・`rider-loadgen`・`driver-bot` で L1 の半分の負荷をかけ、Aurora の複製を止めて 30 秒後に B の手順で切り替える。その後 D | 失った範囲 1 分以内、RTO 30 分以内、戻した乗車の数が「確認」の 6 と整合、二重割り当て 0、二重請求 0。切り替えの直前に受諾した `driver-bot` の乗車が、待ちの内に戻って続く。端末が戻るまでの時間の分布（`restore_until` の 3 分を見直す） |
-| 計画した切り替え | 年 1 回（本番、利用の少ない時間帯） | D の逆の手順で大阪へ移し、数時間運用して戻す | 失った範囲 0、RTO の実測 |
+| 計画外の切り替え | 四半期に 1 回（staging） | `loc-loadgen`・`rider-loadgen`・`driver-bot` で L1 の半分の負荷をかけ、Aurora の複製を止めて 30 秒後に B の手順で切り替える。その後 D | 失った範囲 1 分以内、RTO 30 分以内、戻した乗車の数が「確認」の 6 と整合、二重割り当て 0、二重請求 0。切り替えの直前に受諾した `driver-bot` の乗車が、待ちの内に戻って続く。端末が戻るまでの時間の分布を記録し、`restore_until` を、99% が戻る長さにする |
+| 計画した切り替え | 年 1 回（本番、利用の少ない時間帯） | D の逆の手順で大阪へ移し、数時間運用して戻す | 失った範囲 0、RTO の実測。実際の端末がつながり直すまでの時間も測り、訓練の値より長ければ、`restore_until` をその長さにする |
 | AZ の障害 | 半年に 1 回（staging） | FIS で 1 つの AZ を切り離す | `dispatch_decision` の悪いイベントが 5 分で平常、乗車の記録の損失 0 |
 
+- `restore_until` を 3 分より長くしたら、その分だけ、RTO のほかの内訳を縮める。合計が、もう 30 分に達しているためである。
 - 訓練のたびに、RTO の内訳（判断、Aurora、ECS、Valhalla の起動、DNS、索引）と、大阪の Fargate の起動の成否（容量）を記録し、[infrastructure.md](../architecture/infrastructure.md) の 7.2 節の目安を置き換える。
 
 ## エスカレーション

@@ -113,6 +113,7 @@ sequenceDiagram
 - 経路ごとに、送った番号の集合と届いた番号の集合を照合する。届かない番号を、送った後 15 分で「遅れ」、1 時間で「欠落」とする。
 - `inbound` の欠落が 1 時間で 1 件でもあれば、page（SEV1 の候補。[runbooks/README.md](../runbooks/README.md) の 1 節の「受け付けたメールの欠落」）。外部の事業者側で送れなかった（外部事業者の送信の誤り）ものは、外部の監視用アカウントの送信記録で除く。
 - スプールと配送の突き合わせ（毎時、[quality.md](../quality.md) の 4.2 節）は `inbound-smtp` の掃除ジョブのカウント（`spool-done` のない 1 時間を超えたスプール）を指標 `mail_spool_unfinished_over_1h` にする。
+- 配り終えていないメールの置き場所（`spool-held/`。[inbound-smtp.md](inbound-smtp.md) の 11.3 節）は、いちばん古いものの日数を指標 `mail_spool_held_oldest_days` にする。60 日を過ぎたら page。
 
 ## 4. SLI の計測（ADR-0066）
 

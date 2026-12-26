@@ -43,7 +43,7 @@ ADR-0047。
 | sandbox | `preview-renderer`、`text-extractor`、`content-scanner` | **なし。** S3 のゲートウェイのエンドポイント（方針で `blocks` の GET と `previews` の PUT だけ）と、インターフェースのエンドポイント（ECR、CloudWatch Logs、ジョブの SQS）だけ |
 | isolated | Aurora、ElastiCache（Valkey）、OpenSearch | なし |
 
-- VPC エンドポイント（private）：S3、SQS、SNS、KMS、Secrets Manager、AppConfig、CloudWatch Logs、X-Ray、ECR、STS、SES（API）、Firehose。
+- VPC エンドポイント（private）：S3、DynamoDB、SQS、SNS、KMS、Secrets Manager、AppConfig、CloudWatch Logs、X-Ray、ECR、STS、SES（API）、Firehose。
 - sandbox のタスクのロールは、イメージの取得、ログの出力、自分のジョブのキュー（`preview-renderer` は `preview-jobs-interactive`・`preview-jobs`、`text-extractor` は `text-extract-jobs`、`content-scanner` は `scan-jobs`）の受信・削除・見えない時間の変更と、結果のキュー `sandbox-results` への送信だけ。S3・DB・KMS の権限を持たない。入出力はジョブごとの署名付き URL で行う（[ADR-0032](../decisions/0032-sandboxed-preview-pipeline.md)、[security.md](security.md) の 3.4 節）。SQS のエンドポイントの方針も、同じ範囲に絞る。
 - `webhook-sender` のタスクのロールは、イメージの取得、ログの出力、`webhook-send` の受信・削除・見えない時間の変更と、`webhook-results` への送信だけにする。DB・Valkey・S3・KMS・Secrets Manager の権限を持たない。署名は、依頼を作る `webhook-fanout` が済ませておく（[api-and-webhooks.md](api-and-webhooks.md) の 9.4 節）。
 - セキュリティグループはサービスごとに入る側と出る側を明示する。
@@ -140,7 +140,7 @@ ADR-0047。すべて Fargate（ARM64）。サービスごとにタスク定義�
 | OpenSearch | [search.md](search.md) の大きさ（E9 の `search-sizing-poc`） |
 | ECS | [capacity.md](capacity.md) の 5.2 節（東京 平均 約 450 vCPU） |
 | NAT ゲートウェイ | private × 3、egress × 3（東京）。大阪も同じ |
-| 大阪（ウォームスタンバイ） | 各サービスを最小 1〜2 タスク、Aurora のセカンダリに reader 1 台、Valkey は小さい別のクラスタ、`incoming` のバケット、`dr-content-check` は止めておく |
+| 大阪（ウォームスタンバイ） | 各サービスを最小 1〜2 タスク、Aurora のセカンダリに reader 1 台、Valkey は小さい別のクラスタ、DynamoDB のレプリカ、`incoming` のバケット、`dr-content-check` は止めておく |
 
 ## 6. バックアップと災害復旧
 
@@ -194,6 +194,7 @@ sequenceDiagram
 > 2026-12-23 の注記：これまでは「Synced と比べるので、ローカルの変更は失わない」としていた。まだ上げていない変更はそのとおりだが、失った commit で確定していた変更は、端末が自分で古い中身に置き換えて消した。
 
 - **outbox**：大阪の `relay` は、昇格した DB の outbox の未送信の行から再送する。Worker と Webhook は重複を受けても同じ結果になる（冪等）。
+- **外した人・失効させたキー・切ったセッションは、DynamoDB の `narrowing_journal` にも書く**（[ADR-0055](../decisions/0055-narrowing-journal-for-osaka.md)）。東京の表で、大阪をレプリカにする。DB の複製で失った分を、大阪で再開する前にやり直す。形は [stores.md](data-model/stores.md) の 9 節。
 - **中身**：6.4 節。
 - **ダウンロード**：`content` の CloudFront は `/b/*` に東京と大阪の 2 つのオリジンを持ち、東京が 5xx を返せば大阪の複製から読む（オリジンのフェイルオーバー）。SSE-KMS のバケット 2 つと OAC と鍵の方針の組み合わせで動くかは E1 の `edge-and-waf` で確認する（**未検証**）。
 - **検索**：大阪に索引はない。1 時間ごとのスナップショットから戻し、その後の変更を読み直す（[search.md](search.md) の 7 節。2026-12-24 の PM の決定）。目安は 4 時間で、その間、検索は使えない。
@@ -235,6 +236,7 @@ sequenceDiagram
 | --- | --- |
 | 大阪からの合成監視（大阪の `alb-app` へ直接、読み出しだけ） | 1 分 |
 | CRR の遅れ（`ReplicationLatency`、`OperationsPendingReplication`） | 1 分（15 分を超えたら呼び出し） |
+| `narrowing_journal` の大阪への遅れ（DynamoDB の `ReplicationLatency`） | 1 分（10 秒を 5 分超えたら呼び出し） |
 | 大阪の Terraform の plan に差分がない | 日次 |
 | ECR・Secrets Manager のレプリカ、大阪の KMS の鍵の方針 | 日次 |
 | 東京で暗号化した見本の値を、大阪のレプリカの `column-key` と `mail-key` で復号できる | 日次 |

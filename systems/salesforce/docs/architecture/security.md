@@ -226,10 +226,12 @@ AWS KMS（セルごと、マルチリージョンの鍵で大阪へ）
 | --- | --- | --- | --- |
 | `support-read` | メタデータ、エラー、トレース、組織の使用量（レコードの値なし） | JIT の申請、理由の記録 | 4 時間 |
 | `support-data` | 許可された範囲のレコードの値（読むだけ） | 組織の管理者（`manage_users`）の許可（1〜7 日、オブジェクトの単位）＋JIT＋別の運用者の承認 | 2 時間 |
+| `support-export` | なし（書き出しのジョブを動かすだけ。中身は見られない） | 規約違反で止めた組織だけ。契約の担当者の求め＋JIT＋別の運用者の承認 | 2 時間 |
 | break-glass | すべて（直接の SQL を含む） | 2 人の承認＋セキュリティ担当の承認、セッションの記録 | 1 時間 |
 
 - すべての操作は、組織の監査に `actor_kind = support`・`via = support` で残り、組織の管理者が見られる（ADR-0046）。break-glass は、事後 24 時間以内に組織の管理者へ通知する（法的に通知できない時は法務が判断する）。
 - 運用者のツールはデータ層を通る。組織の解決、RLS、上限がかかる。
+- `support-export` で作ったファイルは、契約の担当者に、期限付きの URL（7 日）で渡す。求めた人が契約の担当者であることは、契約に記録した連絡先に折り返して確認する。
 - 本番のアカウントへの人の経路は、IAM Identity Center の JIT のロールだけ。長期の IAM ユーザーを持たない。
 - AI エージェントは本番に経路を持たない。本番の調査は、人がツールで取り出した、個人データを含まない材料（トレース、組織の設定の形式、メトリクス）だけを渡す。
 
@@ -314,7 +316,7 @@ Aurora のバックアップの期限で、バックアップの中の行も消�
 
 | # | この文書に関わる問い | 設計の備え | 承認を止める spec |
 | --- | --- | --- | --- |
-| L1 | 組織の個人データを、委託として扱うのか、クラウドの例外に当たるのか。サポートでの参照、障害の調査、AI での利用 | 運用者のアクセスの 3 段と、組織の許可（6 節）。AI エージェントに本番の経路なし | E2 の組織の作成の利用規約、E5 の取引先責任者とリード |
+| L1 | 組織の個人データを、委託として扱うのか、クラウドの例外に当たるのか。サポートでの参照、障害の調査、AI での利用 | 運用者のアクセスの 4 つの入口と、組織の許可（6 節）。AI エージェントに本番の経路なし | E2 の組織の作成の利用規約、E5 の取引先責任者とリード |
 | L2 | 外国にある第三者への提供（メールの送信事業者、Webhook の宛先、SSO の IdP） | 海外部の宛先の表示（events-and-integrations）、サブプロセッサーの一覧 | E8 の Webhook、E2 の SSO |
 | L3 | Sandbox へのデータの複製の条件、マスキングの必須 | マスキングを外せない（ADR-0038） | E10 のデータを含む Sandbox |
 | L5 | 監査ログ・履歴の保持と、本人の請求。ごみ箱と削除の期限 | 7 節の表を設定の値にする。履歴の値の消去（`erase_history_values`） | E11 の監査の保持と削除 |
@@ -395,5 +397,5 @@ Aurora のバックアップの期限で、バックアップの中の行も消�
 | --- | --- | --- |
 | `org_keys` | `org_id`、`purpose`（`files`・`audit`・`secrets`）、`key_version`、`wrapped_dek`、`kms_key_arn`、`state`（`active`・`retired`・`destroyed`）、`created_at`、`destroyed_at` | RLS の外（管理のサービスと Worker だけ）。削除で `wrapped_dek` を消す |
 | `support_access_grants` | `org_id`、`grant_id`、`granted_by`、`scope`（オブジェクトの一覧）、`expires_at`、`revoked_at` | RLS。組織の管理者が作る |
-| `support_sessions` | `org_id`、`session_id`、`operator_id`、`role`（`support-read`・`support-data`・`break_glass`）、`approved_by`、`reason`、`started_at`、`ended_at` | 監査にもコピーする |
+| `support_sessions` | `org_id`、`session_id`、`operator_id`、`role`（`support-read`・`support-data`・`support-export`・`break_glass`）、`approved_by`、`reason`、`started_at`、`ended_at` | 監査にもコピーする |
 | `leak_path_register` | — | 表でなく、この文書の 4 節（開発リポジトリの CI が読む） |

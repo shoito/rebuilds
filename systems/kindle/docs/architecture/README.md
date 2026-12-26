@@ -377,7 +377,6 @@ sequenceDiagram
 | 項目 | いつ・どう決めるか |
 | --- | --- |
 | 法務の確認待ち（L1〜L15） | [intent.md](../intent.md) の表。結論まで、そこに挙げた spec を承認しない |
-| PM の判断待ち（P1〜P23） | 同上。関係する Epic の spec の前 |
 | 基準端末の機種と、組む速さ | `typeset-poc`、`epaper-poc` |
 | 標準ページの重みの見直し | `std-page-poc` |
 | 漫画の画像の大きさ、配信の単価 | `manga-image-poc`、`delivery-cost-poc` |

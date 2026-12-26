@@ -176,6 +176,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `slo-dashboards-and-alerts` | SLO、バーンレート、偏りの検出（[runbooks/README.md](runbooks/README.md)、[observability.md](architecture/observability.md)） |
 | `synthetic-monitoring` | 大阪からの合成監視（[observability.md](architecture/observability.md) の 6 節） |
 | `dr-global-database` | 大阪の Global Database のセカンダリ、パイロットライト、検索用索引の作り直し（[search.md](architecture/search.md) の 9.4 節）、訓練（[ADR-0029](decisions/0029-disaster-recovery.md)） |
+| `dr-narrowing-journal` | 外した人・失効させたキー・切ったセッションの `narrowing_outbox` と、DynamoDB の `narrowing_journal`。大阪でのやり直し（[ADR-0035](decisions/0035-narrowing-journal-for-osaka.md)）。ADR の承認の後に始める |
 | `backups-and-restore-drill` | AWS Backup、Vault Lock、1 つのワークスペースだけを戻す手順（[infrastructure.md](architecture/infrastructure.md) の 8 節） |
 | `db-maintenance` | VACUUM と周回の監視、`pg_stat_statements`、runbook の `db-maintenance.md`（[capacity.md](architecture/capacity.md) の 3.1 節） |
 | `data-deletion-worker` | 削除の 3 段と物理削除、運用者による復元、runbook の `data-deletion.md`（[ADR-0022](decisions/0022-trash-history-and-deletion-retention.md)） |

@@ -90,7 +90,7 @@ E1〜E13 が MVP（S1）。領域の文書の「Story の候補」は、この�
 
 | Story | 内容 |
 | --- | --- |
-| `namespace-write-throughput-poc` | PoC：1 名前空間 1 秒 200 件の commit、ロック待ちの p99 |
+| `namespace-write-throughput-poc` | PoC：1 名前空間 1 秒 200 件の commit、ロック待ちの p99。参照が 26 万行と 210 万行のファイルの確定と消去で、名前空間の行をロックする時間 |
 | `names-and-name-key` | `name_key`（Rust と TypeScript）、名前の受け付け、`names_version`、テストベクトル（ADR-0008） |
 | `nodes-and-revisions` | ノード・リビジョンの表、`node_ver`、一意索引 |
 | `commit-conditional-ops` | commit の操作（`create`・`update`・`move`・`delete`・`undelete`）と条件（`base_rev`・`base_node_ver`・ファイルの削除の `base_rev`・フォルダーの削除の `base_seq`・作成）、2 段の置き場所、循環の検査（ADR-0006、ADR-0021） |
@@ -258,6 +258,7 @@ E1〜E13 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `ga-readiness` | GA の判定。法務：L2・L3・L4・L5・L6・L9 |
 | `device-swarm` | ヘッドレスの端末群（capacity の 8 節） |
 | `dr-failover-workflow` | 切り替えのワークフロー、`epoch`、`dr-content-check`（ADR-0048） |
+| `dr-narrowing-journal` | 外した人・失効させたキー・切ったセッションの `narrowing_outbox` と、DynamoDB の `narrowing_journal`。大阪でのやり直し（[ADR-0055](decisions/0055-narrowing-journal-for-osaka.md)）。ADR の承認の後に始める |
 | `dr-reset-slotting` | DR の後の取り直しの待ちの割り当て（ADR-0051） |
 | `search-snapshot-restore` | 検索のスナップショットと、大阪での復元（[search.md](architecture/search.md) の 7 節） |
 | `synthetic-devices` | 合成監視の端末（observability の 7 節） |

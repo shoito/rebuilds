@@ -51,6 +51,7 @@ SLO のウィンドウは 30 日（月次）とする。エラーバジェット
 | 権限の監査の不一致（テナント境界・チャンネルの権限。[quality.md](../quality.md) の 4 節） | [incident-response.md](incident-response.md) | 作成済み |
 | デプロイ中の自動ロールバック、デプロイ後の悪化 | [deploy-and-rollback.md](deploy-and-rollback.md) | 作成済み |
 | AZ・リージョン障害 | [disaster-recovery.md](disaster-recovery.md) | 作成済み |
+| 大阪へ送る記録の遅れ（`narrowing_outbox` の送っていない行が 5 秒、`narrowing_journal` の `ReplicationLatency` が 10 秒を 5 分） | [disaster-recovery.md](disaster-recovery.md) の E | 作成済み |
 | outbox の最古の行の経過時間、`outbox_dead` の増加、未処理件数の増加 | `relay-backlog.md`（Relay のリースの交代を含む） | E4 で作成 |
 | SQS の DLQ に 1 件以上、キューの最古のメッセージの経過時間 | `dlq-reprocess.md` | E4 で作成 |
 | 切断コード 4003・4029 の急増 | `gateway-overload.md` | E4 で作成 |

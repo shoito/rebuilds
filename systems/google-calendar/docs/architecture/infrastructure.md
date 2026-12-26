@@ -42,7 +42,7 @@ ADR-0043。他の題材と同じ形にする。
 | egress | `ics-fetcher`、`push-sender`（Webhook） | 専用の NAT（Elastic IP を公開する）。VPC エンドポイントと isolated への経路を持たない |
 | isolated | Aurora、ElastiCache（Valkey） | なし |
 
-- VPC エンドポイント：S3、SQS、SNS、SES（API）、KMS、Secrets Manager、AppConfig、CloudWatch Logs、X-Ray、ECR、STS。
+- VPC エンドポイント：S3、DynamoDB、SQS、SNS、SES（API）、KMS、Secrets Manager、AppConfig、CloudWatch Logs、X-Ray、ECR、STS。
 - セキュリティグループはサービスごとに入る側と出る側を明示する。egress のサブネットのサービスは、結果を SQS の公開のエンドポイントへ専用の NAT 越しに送る（VPC エンドポイントを使わない）。タスクのロールは、決めた 2 つのキューへの `SendMessage` と、入力のキューの受信だけを許す。
 
 ### 2.2 入口とホスト名
@@ -147,7 +147,7 @@ flowchart LR
 | ECS | [capacity.md](capacity.md) の 6 節の表（平均 約 130 vCPU） |
 | NAT ゲートウェイ | private × 3、egress × 3（東京）。大阪も同じ |
 | Network Firewall | private の外向きに 3 AZ |
-| 大阪（ウォームスタンバイ） | 各サービスを最小 1〜2 タスク（`imip-inbound-relay` は常に 1）、Aurora のセカンダリに reader 1 台、Valkey は小さい別のクラスタ、SES の受信（MX 20） |
+| 大阪（ウォームスタンバイ） | 各サービスを最小 1〜2 タスク（`imip-inbound-relay` は常に 1）、Aurora のセカンダリに reader 1 台、Valkey は小さい別のクラスタ、DynamoDB のレプリカ、SES の受信（MX 20） |
 
 ## 6. バックアップと災害復旧
 
@@ -188,6 +188,7 @@ sequenceDiagram
   WF->>OS: Aurora の計画外のフェイルオーバー（大阪を昇格）
   WF->>OS: 全体の sync_epoch と dr_epoch を上げる、dr_epoch_started_at を記録
   WF->>OS: サービスを広げる（api・caldav・realtime）
+  WF->>OS: 外した人・失効させたキー・切ったセッションの操作をやり直す
   WF->>OS: ops.writes_enabled = true
   WF->>WF: CloudFront のオリジン、dav の DNS、AppConfig の確認
   OS-->>IC: 合成監視の結果
@@ -196,7 +197,8 @@ sequenceDiagram
 - 事実（Aurora Global Database の計画外のフェイルオーバーでレプリケーション遅延ぶんを失いうること、古い一次の書き込みを止める仕組みが最善努力であること、`rds.global_db_rpo` の意味）は、Linear の infrastructure.md の 6.3 節で 2026-09-28 に確認したもの（[Using switchover or failover in Amazon Aurora Global Database](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html)）を引き継ぐ。`rds.global_db_rpo` は設定しない。`AuroraGlobalDBRPOLag` が 10 秒を 5 分超えたら呼び出す。
 - **`sync_epoch` を必ず上げる**（[ADR-0005](../decisions/0005-change-log-and-sync-tokens.md)）。Web・API・CalDAV のトークンはすべて 410 になる。取り直しの殺到の構成の広げ方は [capacity.md](capacity.md) の 5 節。
 - **`dr_epoch` も、書き込みを再開する前に上げる。** 切り替え後の `version`・`change_seq` が、東京の出した番号と重ならなくなる（ADR-0044 の「番号を使い回さない」）。
-- **外部へのメールは、大阪に届いてから送る**（ADR-0044）。東京の `worker-itip-delivery`・`worker-notifier` が、大阪の Aurora の reader を読む。リージョンの間の VPC ピアリングで、この 2 つと、`tzdata.active_version` を切り替えるワークフロー（7 節）から、大阪の reader への経路だけを許す。DB のロールとテナントの設定は東京と同じにする。読めるまでの時間は E5 で測る（**未検証**）。
+- **外した人・失効させたキー・切ったセッションは、DynamoDB の `narrowing_journal` にも書く**（[ADR-0050](../decisions/0050-narrowing-journal-for-osaka.md)）。東京の表で、大阪をレプリカにする。DB の複製で失った分を、大阪で再開する前にやり直す。形は [stores.md](data-model/stores.md) の 11 節。
+- **外部へのメールは、大阪に届いてから送る**（ADR-0044）。待つのは最長 15 分である。東京の `worker-itip-delivery`・`worker-notifier` が、大阪の Aurora の reader を読む。リージョンの間の VPC ピアリングで、この 2 つと、`tzdata.active_version` を切り替えるワークフロー（7 節）から、大阪の reader への経路だけを許す。DB のロールとテナントの設定は東京と同じにする。読めるまでの時間は E5 で測る（**未検証**）。
 - **失った範囲外への副作用**（iMIP の `SEQUENCE` の余白、リマインダーの重複、通知、外部からの iMIP の受信、送信上限の数）の扱いは ADR-0044 の表。
 - **tzdb のバージョン**：大阪の AppConfig の `tzdata.active_version` が東京と同じことを 6.5 節の確認に入れる。違えば切り替え前に合わせる。
 - **Web Push**：VAPID の鍵は Secrets Manager の大阪のレプリカで同じものを使う。購読はそのまま使える。

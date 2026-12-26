@@ -209,8 +209,8 @@ DAU 1 人・1 か月の原価 = メディアの配信（CloudFront。1 日 100�
 
 | 層 | 選定 | 理由 | エージェントにとっての理由 |
 | --- | --- | --- | --- |
-| 言語 | TypeScript（サービス、Web、アプリ）。学習と評価だけ Python（オフライン） | 他の題材と同じ。学習のツールは Python が厚い。推論は ONNX の形で TypeScript のサービスに載せる（[ADR-0001](../decisions/0001-platform-and-stack.md)、[ADR-0006](../decisions/0006-ranking-boundary.md)） | — |
-| HTTP・検証 | Hono＋Zod | 他の題材と同じ | — |
+| 言語 | TypeScript（サービス、Web、アプリ）。学習と評価だけ Python（オフライン） | 他の題材と同じ。学習のツールは Python が厚い。推論は ONNX の形で TypeScript のサービスに載せる（[ADR-0001](../decisions/0001-platform-and-stack.md)、[ADR-0006](../decisions/0006-ranking-boundary.md)） | 文字数や見える範囲の規則を、言語ごとに書き直さずに済む。Python はサービスの経路に置かない（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
+| HTTP・検証 | Hono＋Zod | 他の題材と同じ | 題材をまたいで、エージェントと人が同じツールで検証できる（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
 | ID | 投稿・利用者・DM のメッセージは 64 ビットの `tid`（`packages/tid`）。その他は UUIDv7 | 共通の UUIDv7 から外れる。理由は [ADR-0002](../decisions/0002-post-ids-and-ordering.md) | — |
 | DB | Aurora PostgreSQL 18。テナントの RLS はなく、本人だけが読む表（DM、ブックマーク、下書き、通知、設定など。一覧は [data-model.md](data-model.md) の 3.2 節）に FORCE RLS と `SET LOCAL app.actor_id` | [ADR-0004](../decisions/0004-single-tenant-and-visibility.md) | — |
 | キャッシュ | ElastiCache（Valkey）の 4 クラスタ：`vk-timeline`（ホームのキャッシュ、作者の最近の投稿）、`vk-cache`（投稿の状態、閲覧者の集合、特徴）、`vk-counters`（数）、`vk-edge`（セッション、レート制限） | [ADR-0003](../decisions/0003-timeline-fanout-hybrid.md)、[ADR-0055](../decisions/0055-kinesis-consumers-and-valkey-clusters.md) | — |
@@ -219,11 +219,11 @@ DAU 1 人・1 か月の原価 = メディアの配信（CloudFront。1 日 100�
 | ランキング | 自前のパイプライン（`packages/ranking`）。S1 は規則と軽いスコア、S2 から学習済みのモデル（ONNX Runtime。学習は SageMaker と Step Functions）、S3 で埋め込みの取り出し | [ADR-0006](../decisions/0006-ranking-boundary.md)、[ADR-0019](../decisions/0019-ranking-features-and-training-platform.md) | — |
 | メディア | S3、CloudFront（KeyValueStore の拒否リストで配信を止める）、画像の変換は自前の Worker（`sharp`）、動画は AWS Elemental MediaConvert（HLS） | [ADR-0032](../decisions/0032-media-upload-and-processing.md)、[ADR-0033](../decisions/0033-media-delivery-and-takedown.md) | — |
 | リアルタイム | WebSocket（Realtime Gateway）、Valkey の pub/sub | Slack の題材の考え方を先例にする | — |
-| クライアント | Web は React（SPA、PWA）。iOS・Android は React Native（Expo） | [ADR-0001](../decisions/0001-platform-and-stack.md) | — |
+| クライアント | Web は React（SPA、PWA）。iOS・Android は React Native（Expo） | [ADR-0001](../decisions/0001-platform-and-stack.md) | 同じ画面を 3 つのコードベースで直さずに済む（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
 | データレイク | Kinesis Data Firehose → S3（Apache Iceberg の表）、Athena | 分析、学習、評価、法令の報告の集計 | — |
-| 実行基盤 | AWS（東京、DR は大阪）、ECS Fargate | 他の題材と同じ | — |
-| IaC | Terraform | 他の題材と同じ | — |
-| 可観測性 | OpenTelemetry（ADOT）→ AMP、X-Ray、CloudWatch Logs、Managed Grafana | 他の題材と同じ | — |
+| 実行基盤 | AWS（東京、DR は大阪）、ECS Fargate | 他の題材と同じ | 題材をまたいで、エージェントと人が同じツールで検証できる（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
+| IaC | Terraform | 他の題材と同じ | 題材をまたいで、エージェントと人が同じツールで検証できる（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
+| 可観測性 | OpenTelemetry（ADOT）→ AMP、X-Ray、CloudWatch Logs、Managed Grafana | 他の題材と同じ | 題材をまたいで、エージェントと人が同じツールで検証できる（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
 | フラグと設定 | AWS AppConfig。フラグは `release.*`・`ops.*`・`experiment.*`、決めた値は `policy.*`・`retention.*`・`legal.*`・`ts.*`（[delivery.md](delivery.md) の 3 節） | 他の題材と同じ。ランキングの A/B は `experiment.ranking.*` | — |
 | 認証 | Better Auth（`packages/auth` でラップする。電話番号・メールの OTP、パスキー、Google・Apple。パスワードは持たない） | Linear の題材と同じ考え方（[ADR-0043](../decisions/0043-auth-methods-and-sessions.md)） | — |
 | テスト | Vitest、fast-check、Testcontainers、Playwright、Maestro（アプリの E2E）、k6 | [quality.md](../quality.md) の 2.2 節 | — |

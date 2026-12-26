@@ -214,6 +214,7 @@ MVP は E1〜E9。
 | `synthetic-permission-monitoring` | 権限の合成監視（5 分ごと） |
 | `hot-repository-detection` | 上位のリポジトリの近似の計数とラベル |
 | `dr-osaka-pilot-light` | 大阪の Global Database、切り替えのワークフロー、`i8g` の在庫の確認 |
+| `dr-narrowing-journal` | 外した人・失効させたキー・切ったセッションの `narrowing_outbox` と、DynamoDB の `narrowing_journal`。大阪でのやり直し（[ADR-0039](decisions/0039-narrowing-journal-for-osaka.md)）。ADR の承認の後に始める |
 | `dr-drills` | 大阪への切り替えの訓練と NFR-009 の計測 |
 | `security-headers-csp` | CSP、Trusted Types、各種ヘッダー |
 | `usercontent-domains-psl` | ユーザーコンテンツのドメインと Public Suffix List の申請 |

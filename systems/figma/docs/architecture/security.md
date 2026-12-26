@@ -171,6 +171,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | S3 `<brand>-files-{env}`（チェックポイント・チャンク・大きな変更） | SSE-KMS＋バケットキー | `files` |
 | S3 assets（画像・フォント・書き出し・サムネイル・コメントの添付） | SSE-KMS＋バケットキー | `assets` |
 | Aurora | ストレージの暗号化 | `metadata` |
+| DynamoDB `narrowing_journal` | カスタマー管理キー | `metadata` |
 | Valkey | 保存時と通信の暗号化 | `metadata` |
 | CloudWatch Logs、log-archive の S3 | SSE-KMS | `logs` |
 | Secrets Manager | 既定の形 | `secrets` |

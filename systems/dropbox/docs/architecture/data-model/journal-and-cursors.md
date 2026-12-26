@@ -239,3 +239,21 @@ erDiagram
 - キー：PK `id`。CHECK：`id = 1`、`epoch >= 1`。トリガーで `epoch` を下げる更新を拒否する。
 - 変更はプラットフォームの監査（`platform_audit_events`）に書く。切り替えの記録の詳細もそちらに残す。
 - `api`・`notify` は 60 秒ごとに読み、ローカルに持つ。カーソルの `epoch` と違えば 409 `reset`（`epoch`）。commit の `epoch` は、このコピーでなく、commit のトランザクションで読んだ値と比べる（[metadata-and-journal.md](../metadata-and-journal.md) の 4.2 節）。
+
+### 2.6 `maint.narrowing_outbox`
+
+東京を失った時にやり直す操作の記録（[ADR-0055](../../decisions/0055-narrowing-journal-for-osaka.md)）。外した人・失効させたキー・切ったセッションの操作と同じトランザクションで書き、DynamoDB の `narrowing_journal`（[stores.md](stores.md) の 9 節）へ送る。他の表と関係を持たないので、図には入れていない。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `op_id` | `uuid` | NOT NULL | `uuidv7()` | 操作の ID。`narrowing_journal` と同じ値 |
+| `created_at` | `timestamptz` | NOT NULL | `now()` | 記録を古い順に読むための時刻 |
+| `kind` | `text` | NOT NULL | — | `member_remove`・`credential_revoke`・`session_revoke` |
+| `tenant_id` | `uuid` | NULL | — | アカウント全体の操作では NULL |
+| `target` | `jsonb` | NOT NULL | — | 対象の ID だけ。すべてのセッションを切る操作は、アカウントの ID |
+| `shipped_at` | `timestamptz` | NULL | — | `narrowing_journal` に書けた時刻 |
+
+- キー：PK `op_id`。CHECK：`kind` は上の 3 つだけ。索引：`(created_at) WHERE shipped_at IS NULL`（送っていない行を探す）。
+- 書き手は `auth` と `access`（`INSERT` だけ）。読み手は `relay`（`SELECT` と `shipped_at` の `UPDATE` だけ）。
+- やり直すジョブは、`ON CONFLICT DO NOTHING` で入れ、入った行の数で、届いていたかを判断する。衝突する列は書かない。書くと、`SELECT` の権限が必要になる。
+- 保持：35 日。S1 の量：1 日に数万行（ログアウトを含む見込み）。

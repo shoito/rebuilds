@@ -25,7 +25,7 @@ date: 2026-10-09
 
 1 を採用する。
 
-- **入口**：`files/export`（API）と、共有リンクのフォルダーのダウンロード（Link）。どちらも `can()` で読めるノードだけを対象にし、共有リンクはダウンロードの禁止・`scan_state`・帯域の上限（[ADR-0028](0028-shared-link-abuse-controls.md)）を確認する。1 ブロックのファイルは組み立てず、ブロックの URL をそのまま返す。
+- **入口**：`files/export`（API）と、共有リンクのフォルダーのダウンロード（Link）。どちらも `can()` で読めるノードだけを対象にし、共有リンクはダウンロードの禁止・`scan_state`・帯域の上限・止めている通報（[ADR-0028](0028-shared-link-abuse-controls.md)）を確認する。1 ブロックのファイルは組み立てず、ブロックの URL をそのまま返す。
 - **マニフェスト**：API・Link が、確認した後の対象（リビジョン、ブロックのアドレス、ZIP の中の相対の名前）をマニフェストにして `exports` の `x/<tenant_id>/<export_id>/manifest` に置き、SQS の `export-jobs` には `export_id` だけを入れる。名前をキューとログに出さない。
 - **組み立て**：`export-builder`（private のサブネットの Worker）が、ブロックを S3 から読み、ZIP（無圧縮の格納、ZIP64）か 1 つのファイルとして、S3 のマルチパートのアップロード（64 MiB の部品）で `x/<tenant_id>/<export_id>/data` に書く。中身を解釈しない（変換・展開をしない）。各ブロックの SHA-256 を確認し、合わなければ失敗にする。
 - **権限**：`export-builder` のロールは `blocks` の `GetObject`、`exports` の `PutObject`、`kms-blocks` の復号と暗号化だけ。DB には書かず、結果は `export-results` のキューで API へ返す。

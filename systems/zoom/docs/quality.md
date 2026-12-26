@@ -96,6 +96,7 @@ QA は Design 段階の承認者として、各変更の `spec.md` を次の観�
 | `loss-20-burst` | Gilbert-Elliott、平均 20% | ViSQOL の MOS 2.6 以上（QA が承認した値。E4 の実測を記録する）。FEC だけ・RED distance 1 ＋ FEC の値を並べて記録する（ブラウザは distance 1 しか送らない。ADR-0017 の注記） | 夜間 |
 | `jitter-30`・`jitter-100` | 揺らぎ 30ms・100ms | mouth-to-ear の p95 200ms 以内（30ms）。100ms は記録し、300ms を超えたら不合格 | 夜間 |
 | `bw-step-down` | 下り 3 Mbps → 500 kbps → 150 kbps → 3 Mbps（各 30 秒） | 5 秒以内に収まる。1 秒以上のフリーズ 0。150 kbps で音声が続く（ViSQOL 3.0 以上）。回復で 10 秒以内に元の層（NFR-009） | **必須** |
+| `bw-step-down-pli-loss` | 上と同じ変化で、下げる時に、送り手へのキーフレームの要求を続けて 3 回失わせる | 下げる前の層が流れるのは 1 秒まで。音声が続く（ViSQOL 3.0 以上）。止めた映像は、キーフレームが届いたら戻る | 夜間 |
 | `bw-half` | 下り 2 Mbps → 1 Mbps | 5 秒以内に収まる。1 秒以上のフリーズ 0 | 夜間 |
 | `rtt-200` | RTT 200ms（海外からの参加を模す） | glass-to-glass の p95 が、RTT 20ms の同じ条件より 200ms 増えるまでに収まる（RTT の分だけ伸びる）。ViSQOL 3.8 以上 | **必須** |
 | `uplink-20` | 送り手の上りだけ 20% | 他の参加者の受ける層が変わらない | 夜間 |

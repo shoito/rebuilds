@@ -118,18 +118,16 @@ S1 の判定（E14）で、次をすべて満たす。
 | L5 | 検体の取り扱い：不正指令電磁的記録に関する刑法の規定の下で、疑わしいファイルを隔離・取得・保管・解析すること。工程 2 で足した問い：取得したファイルを別のアカウントに 30 日置き、テナントへ渡すこと | [response-and-isolation.md](architecture/response-and-isolation.md)、[ADR-0061](decisions/0061-quarantined-files-stay-on-device.md) | E8 の隔離と取得 |
 | L6 | 輸出管理：暗号の機能を持つセンサーを海外の事務所の端末へ配ること。工程 2 で足した問い：東京の受け口だけで、海外の事務所の端末を受けること | [sensor-core-and-resilience.md](architecture/sensor-core-and-resilience.md)、[infrastructure.md](architecture/infrastructure.md) | 海外の事務所への配布 |
 | L7 | 通信の秘密：端末の通信の宛先と名前の記録が、電気通信事業法の規律に触れるか。工程 2 で足した問い：宛先を端末内の判定にだけ使い、外へ送らない場合も対象か、種類ごとに切れるようにすることで足りるか | [ADR-0010](decisions/0010-telemetry-minimization-and-retention.md) | E4 の通信の記録。人が使う端末の登録 |
-| L8 | 捜査機関等からの照会：テナントの記録の開示の求めへの対応、顧客への通知、保全。工程 2 で足した問い：範囲が決まる前に仮の保全をすること、検知の前後の記録を 1 年残すこと | [regulatory-and-privacy-japan.md](architecture/regulatory-and-privacy-japan.md)、[ADR-0064](decisions/0064-legal-request-case-and-scoped-hold.md) | 照会の手順 |
-| L9 | 障害の責任：センサーの更新や誤った隔離で顧客の業務が止まった時の、契約上の責任の範囲と、顧客への説明。工程 2 で足した問い：R2・R3 に先に選ばれることの説明、署名の境界の作り直しで約 6 時間新しい隔離ができないこと、誤った隔離の扱い | [ADR-0004](decisions/0004-ring-rollout-with-positive-health.md)、[ADR-0008](decisions/0008-response-automation-and-blast-limits.md) | GA の判定 |
+| L8 | 捜査機関等からの照会：テナントの記録の開示の求めへの対応、顧客への通知、保全。工程 2 で足した問い：範囲が決まる前に仮の保全をすること、検知の前後の記録を 1 年残すこと。2026-12-26 に追加した問い：元のファイルを期限どおりに消し、範囲の行だけのコピーを保全とすること | [regulatory-and-privacy-japan.md](architecture/regulatory-and-privacy-japan.md)、[ADR-0064](decisions/0064-legal-request-case-and-scoped-hold.md) | 照会の手順 |
+| L9 | 障害の責任：センサーの更新や誤った隔離で顧客の業務が止まった時の、契約上の責任の範囲と、顧客への説明。工程 2 で足した問い：R2・R3 に先に選ばれることの説明、署名の境界の作り直しで約 6 時間新しい隔離ができないこと、誤った隔離の扱い。2026-12-26 に追加した問い：端末ごとのハートビートの履歴を残さず、公開の席の結果と復旧の履歴だけを事故の証拠にすること | [ADR-0004](decisions/0004-ring-rollout-with-positive-health.md)、[ADR-0008](decisions/0008-response-automation-and-blast-limits.md) | GA の判定 |
 
 ### PM の判断待ち
 
-| # | 問い | 推奨 | 置き場所 |
-| --- | --- | --- | --- |
-| P37 | K10（1 台 月 0.8 USD）を見直すか | `sensor-cost-poc` の結果の後、GA の前に決める | [capacity.md](architecture/capacity.md) |
+今は、ない。
 
 ### PM の確認済みの決定
 
-2026-12-23 に、いったん推奨どおりに決めた。PoC、計測、法務の結論で前提が変われば、見直す。番号は判断待ちのときのまま使う。
+2026-12-23 に、いったん推奨どおりに決めた（P37 だけは 2026-12-26）。PoC、計測、法務の結論で前提が変われば、見直す。番号は判断待ちのときのまま使う。
 
 - L の番号が付いた決定は、その結論が出るまで本番で有効にしない（P8、P17、P24、P29、P34、P35、P40）。
 - 決めたのは製品の範囲と既定である。ADR は `proposed` のままで、承認は別に必要である。
@@ -172,6 +170,7 @@ S1 の判定（E14）で、次をすべて満たす。
 | P34 | 誰が誰の記録を検索したかを、テナントの監査の役割に表示するか（L1 も関わる） | 表示する。監査の役割だけ | [telemetry-pipeline-and-search.md](architecture/telemetry-pipeline-and-search.md) |
 | P35 | 検知の前後の記録を、30 日を超えて 1 年残すか（L2・L8 の結論が先） | 残す。検知 1 件に 1,000 件まで。社員向けの一覧に書く。結論までは切っておく | [ADR-0039](decisions/0039-event-storage-search-and-evidence.md) |
 | P36 | 1 つの AZ が朝の最大に止まった時、記録の遅れを認めるか（Ops と決める） | 認める。検知は守られる。認めないなら、受け口と処理を 1.5 倍にする | [capacity.md](architecture/capacity.md) |
+| P37 | K10（1 台 月 0.8 USD）を見直すか | 今は変えない。E4 の前の `sensor-cost-poc` の結果で原価を計算し直し、E14 の `cost-actuals` の実績と合わせて、GA の前に PM が見直す。見直すまで、GA の判定をしない | [capacity.md](architecture/capacity.md) |
 | P38 | テナントの管理者と連絡が取れない時も、運用者は隔離・解除をしない、でよいか | よい。緊急連絡先を 2 つ、契約時に求める | [ADR-0060](decisions/0060-operators-have-no-device-command-path.md) |
 | P39 | 署名の境界を作り直す約 6 時間、新しい隔離ができないことを顧客に説明するか | 説明する | [security.md](architecture/security.md) |
 | P40 | 自社の社員のリング（R1）も、顧客の試験運用と同じ法務のゲートで止めるか | 止める。社員の端末の記録という点で同じである | [ADR-0063](decisions/0063-legal-config-catalog-with-minimal-collection.md) |

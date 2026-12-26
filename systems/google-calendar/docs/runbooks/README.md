@@ -45,7 +45,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 変更ログの保持 | 30 日（法務の L5 の後に確定） | [ADR-0005](../decisions/0005-change-log-and-sync-tokens.md)、[ADR-0042](../decisions/0042-audit-log-and-data-lifecycle.md) | — |
 | 配送の並行 | 受け手ごとに並行、200 人を超える招待は `itip-bulk`（1 テナントの同時のバッチ 20） | [ADR-0006](../decisions/0006-organizer-and-attendee-copies.md)、[ADR-0016](../decisions/0016-group-invitation-expansion.md) | `ops.itip_delivery_concurrency` |
 | iMIP の送信の上限 | 主催者 24 時間で外部 2,000、作って 30 日以内の個人 200、組織 50,000 | [ADR-0015](../decisions/0015-imip-addressing-and-trust.md) | `ops.imip_outbound`（`.<tenant>`。止めるだけ） |
-| 外部へのメール（iMIP、予約者）を送る前の待ち | 元にした行が大阪の reader で読めるまで。複製が止まれば、Ops が決めるまで待つ | [ADR-0044](../decisions/0044-disaster-recovery-and-calendar-side-effects.md) | `ops.mail_waits_for_osaka`（既定 true） |
+| 外部へのメール（iMIP、予約者）を送る前の待ち | 元にした行が大阪の reader で読めるまで。最長 15 分で、その後は待たずに送る | [ADR-0044](../decisions/0044-disaster-recovery-and-calendar-side-effects.md) | `ops.mail_waits_for_osaka`（既定 true） |
 | 公開 API のレート制限 | （アプリ, 利用者）1 分 600、（アプリ, テナント）1 分 10,000、利用者の書き込み 1 分 120、テナント 1 分 30,000 | [ADR-0027](../decisions/0027-oauth-apps-scopes-and-rate-limits.md) | — |
 | CalDAV | 1 利用者 1 分 300、1 テナント 1 分 30,000。認証失敗の上限は [sync-and-caldav.md](../architecture/sync-and-caldav.md) の 6.7 節（アカウントの全体を止めない） | [sync-and-caldav.md](../architecture/sync-and-caldav.md) の 6.7・10 節 | — |
 | Webhook の通知の経路 | 期限 既定 7 日・最大 30 日、経路ごとに 1 秒 1 回にまとめる、24 時間失敗で停止 | [ADR-0028](../decisions/0028-push-channels-signed-webhooks.md) | `ops.webhooks_enabled` |
@@ -123,6 +123,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 検索の更新の遅れ | `search-index-lag.md` | `search-table-pg-bigm` |
 | デプロイ中の自動ロールバック、Web の段階の止める条件 | [deploy-and-rollback.md](deploy-and-rollback.md) | `ci-pipeline-baseline`、`web-cohort-rollout` |
 | DR のレプリケーション遅延（`AuroraGlobalDBRPOLag` 10 秒が 5 分。page）、リージョン障害、大阪の待機の構成の異常 | [disaster-recovery.md](disaster-recovery.md) | `osaka-warm-standby`、`dr-failover-workflow`、`dr-failover-drill` |
+| 大阪へ送る記録の遅れ（`narrowing_outbox` の送っていない行が 5 秒、`narrowing_journal` の `ReplicationLatency` が 10 秒を 5 分。page） | [disaster-recovery.md](disaster-recovery.md) の「対処（大阪へ送る記録の遅れ）」 | `dr-narrowing-journal` |
 | 東京の SES の受信の停止（大阪の受信への切り替わり） | `ses-inbound-failover.md` | `ses-inbound-dual-region` |
 | **SLI の集計の欠け**（`slo-aggregator` の出力が 5 分ない。page） | [incident-response.md](incident-response.md) | `slo-aggregator` |
 | **シークレットスキャンの通知**（本システムの接頭辞のシークレットの公開の検知。page）、ログのシークレットの出力の検出（page、SEV2） | `credential-compromise.md`（作るまでは [incident-response.md](incident-response.md)） | `secret-storage`、`otel-baseline` |

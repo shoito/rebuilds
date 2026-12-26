@@ -157,13 +157,13 @@ flowchart LR
 
 | 層 | 選定 | 理由 | エージェントにとっての理由 |
 | --- | --- | --- | --- |
-| Web・API・Worker | TypeScript（Hono、React）。Web は SSR をストリームで返し、画面の単位でハイドレーションする | Slack・Stripe と同じ（[ADR-0001](../decisions/0001-platform-and-stack.md)）。描画の方式は [ADR-0035](../decisions/0035-web-rendering-ssr-streaming.md) | — |
-| Git ストレージ・フロントエンド | Go と Git の本体（`git` のコマンド、必要に応じて libgit2 に相当するライブラリ） | Git の操作と長時間の I/O に向く。本家の Spokes・GitLab の Gitaly と同じ考え方 | — |
+| Web・API・Worker | TypeScript（Hono、React）。Web は SSR をストリームで返し、画面の単位でハイドレーションする | Slack・Stripe と同じ（[ADR-0001](../decisions/0001-platform-and-stack.md)）。描画の方式は [ADR-0035](../decisions/0035-web-rendering-ssr-streaming.md) | 題材をまたいで、エージェントと人が同じツールで検証できる。型を API と画面で共有する（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
+| Git ストレージ・フロントエンド | Go と Git の本体（`git` のコマンド、必要に応じて libgit2 に相当するライブラリ） | Git の操作と長時間の I/O に向く。本家の Spokes・GitLab の Gitaly と同じ考え方 | コンパイルとテストが速い。Git の動作を書き直さずに済み、ローカルの `git` の結果と比べられる（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
 | コード検索 | Zoekt（Go）をリポジトリの単位のシャードで独立したクラスタに。Issue・PR・リポジトリの検索は Amazon OpenSearch Service | [ADR-0014](../decisions/0014-code-search-engine.md) | — |
-| DB | Aurora PostgreSQL 18 | | — |
-| 非同期 | outbox → SQS | | — |
+| DB | Aurora PostgreSQL 18 | | 題材をまたいで、エージェントと人が同じツールで検証できる（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
+| 非同期 | outbox → SQS | | 題材をまたいで、エージェントと人が同じツールで検証できる（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
 | 実行基盤 | AWS（ECS、EC2 のストレージノード（ローカル NVMe）、Actions の実行環境は EC2 の metal の上の Firecracker の microVM） | [ADR-0031](../decisions/0031-storage-nodes-on-instance-store.md)、[ADR-0023](../decisions/0023-firecracker-microvm-runners.md) | — |
-| IaC・可観測性 | Terraform、OpenTelemetry | Slack と同じ | — |
+| IaC・可観測性 | Terraform、OpenTelemetry | Slack と同じ | 題材をまたいで、エージェントと人が同じツールで検証できる（[ADR-0001](../decisions/0001-platform-and-stack.md)） |
 
 ## 5. 主な決定
 
@@ -267,7 +267,7 @@ flowchart LR
 | [actions.md](actions.md) | CI：ワークフロー、ジョブのスケジューリング、実行環境の隔離、シークレット、ログ、成果物、キャッシュ | 0001、0002、0005、0023、0024、0025、0026、0027、0036 |
 | [security.md](security.md) | 脅威モデル、暗号化、監査ログ、濫用対策、データのライフサイクル | 0002、0003、0004、0005、0028、0029、0030、0037、0038 |
 | [data-model.md](data-model.md) | データモデルの正本：置き場所、テーブルの規則、ER 図、全テーブルの定義（[data-model/](data-model/identity.md) に領域ごと）、Git・Valkey・S3・索引・Event の形、横断的な不変条件 | 0002、0005 |
-| [infrastructure.md](infrastructure.md) | AWS の構成、ストレージノード、冗長化、災害復旧 | 0003、0004、0031、0032、0033、0034 |
+| [infrastructure.md](infrastructure.md) | AWS の構成、ストレージノード、冗長化、災害復旧 | 0003、0004、0031、0032、0033、0034、0039 |
 | [observability.md](observability.md) | ログ、メトリクス、トレース、SLO | — |
 | [capacity.md](capacity.md) | 負荷モデル、部品ごとの必要量、パラメーター | — |
 | [delivery.md](delivery.md) | CI/CD、リリース、フィーチャーフラグ | 0033 |

@@ -11,6 +11,7 @@
 erDiagram
     accounts ||--o{ key_wraps : "one per method"
     accounts ||--o{ identities : "live and sealed"
+    accounts ||--o{ web_store_key_wraps : "14 days"
     identities }o--|| public_identities : "fingerprint"
     sealed_vaults |o--o{ key_wraps : "old wraps"
     sealed_vaults |o--o{ identities : "old keypair"
@@ -32,6 +33,12 @@ erDiagram
         bytea fingerprint PK
         int ak_epoch
         bytea sealed_private_keys
+    }
+    web_store_key_wraps {
+        uuid account_id PK
+        uuid device_id PK
+        int store_epoch PK
+        bytea sealed_store_key
     }
     public_identities {
         bytea fingerprint PK
@@ -105,6 +112,17 @@ erDiagram
 - `account_rekey` の切り替えで、前の組も新しい AK で封印し直す。前の公開鍵にあてた箱がなくなり、名簿に新しい指紋が載ったら、前の行を消す。前の公開鍵は `public_identities` に残る。
 
 > 2026-12-24 の注記：前は、切り替えで前の行を消していた。本人だけが開けるコレクションが、開かなくなった（[crypto-core.md](../crypto-core.md) の 4.7 節）。
+
+**`web_store_key_wraps`**（2026-12-26 に追加）：閉じた Web の画面に残る、未送信の変更を開く鍵の封印。`account_rekey` の切り替えと同じトランザクションで、外していない Web の端末ごとに 1 行を書く。
+
+| 列 | 型 | 区分 | 意味と制約 |
+| --- | --- | --- | --- |
+| `account_id`、`device_id`、`store_epoch` | `uuid`、`uuid`、`integer` | 読める | 主キー。`store_epoch` は、その鍵を導いた AK の世代。続けて入れ替えた時に、前の行を上書きしない |
+| `ak_epoch` | `integer` | 読める | 封印している AK の世代。`accounts.ak_epoch` と同じ |
+| `sealed_store_key` | `bytea` | **暗号文** | `ak/local-store` の鍵の封 |
+| `expires_at` | `timestamptz` | 読める | 作ってから 14 日。封印し直しても延ばさない。過ぎたら `worker` が消す |
+
+- 渡すのは、ログインした Web にだけ。送り終えるか捨てたら、その端末の行を消す。作り直しでは残さない。
 
 ## 5. `public_identities`
 

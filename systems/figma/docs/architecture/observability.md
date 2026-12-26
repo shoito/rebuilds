@@ -186,6 +186,7 @@ ErrorReport {
 | チェックポイントの停滞 | `ds_checkpoint_stalled_files` が 0 でないのが 30 分 | ticket | `checkpoint-stalled.md`（同上） |
 | ドレインの停滞 | `router_drain_remaining_files` が 30 分減らない | ticket | [deploy-and-rollback.md](../runbooks/deploy-and-rollback.md) |
 | 大阪へのレプリケーション遅延 | `ReplicationLatency` が 10 秒で警告、30 秒で page。S3 の RTC の 15 分超え | page | [disaster-recovery.md](../runbooks/disaster-recovery.md) |
+| 大阪へ送る記録の遅れ | `narrowing_outbox` の送っていない行が 5 秒を超えて残る（[ADR-0056](../decisions/0056-narrowing-journal-for-osaka.md)） | page | [disaster-recovery.md](../runbooks/disaster-recovery.md) の C |
 | 大阪からの合成監視の連続の失敗 | 東京の入口への合成監視が 3 回続けて失敗 | page | [disaster-recovery.md](../runbooks/disaster-recovery.md) |
 | 作り直しの検証の不一致 | [file-storage-and-history.md](file-storage-and-history.md) の 14.3 節の不一致が 1 以上 | page | `journal-gap-or-corruption.md` |
 | 不変条件の破れ | サーバーの抜き取りの検査の違反が 1 以上 | ticket | `document-invariant-violation.md`（[document-model.md](document-model.md) の 17 節） |

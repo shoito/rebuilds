@@ -75,6 +75,7 @@ flowchart LR
 
 - `sensor-guard` は自動で起動するサービスである。`sensor` は、その子の守られたプロセスとして動く。だから、`sensor` は必ず `trial` の印を確認した後に起動する。
 - OS は `sensor-guard` を起動の必須の部品として扱わない（[ADR-0005](../decisions/0005-last-known-good-self-recovery.md)）。
+- `sensor-guard` の更新の途中だけ、前のものと新しいものの 2 つを、自動で起動するサービスとして登録する（[ADR-0021](../decisions/0021-guard-starts-sensor-with-plan.md)。守られたサービスでこの形が取れるかは**未検証**）。
 - 通知画面は、受け取って表示するだけで、センサーに指示を返せない。
 
 ## 5. イベントの対応表

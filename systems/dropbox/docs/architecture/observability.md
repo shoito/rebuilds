@@ -174,6 +174,7 @@ ADR-0050。範囲は法務の L1（外部送信規律の公表）の後に確定
 | 端末の健全さ、クライアントの異常終了、競合・大量削除の保留の急増 | [quality.md](../quality.md) の 4.1 節の基準 | ticket（配布の段階の間は page） | `client-regression.md` |
 | 一斉変更の検知の急増 | 1 時間の検知数が前の週の 5 倍 | ticket | `mass-change-response.md` |
 | CRR の遅れ、Aurora Global Database の遅れ | 15 分、`AuroraGlobalDBRPOLag` 10 秒が 5 分 | page | `disaster-recovery.md` |
+| 大阪へ送る記録の遅れ | `narrowing_outbox` の送っていない行が 5 秒、`narrowing_journal` の `ReplicationLatency` が 10 秒を 5 分 | page | `disaster-recovery.md` |
 | シークレット・名前の形式がログに出た | 1 件 | page | `incident-response.md` |
 | 人のロールの復号・`GetObject` の試行 | 1 件 | page | `access-leak-response.md` |
 

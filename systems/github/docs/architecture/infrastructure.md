@@ -140,7 +140,8 @@ staging は、ストレージノード 6 台（AZ ごとに 2）、その他は�
   - この範囲を NFR-009 の定義にした（2026-09-26、既定案。[README.md](README.md) の 3 節と [design-log.md](design-log.md)）。
 - **Git と DB の食い違いを直す。** DB（Global Database）の RPO は通常 1 秒未満、Git は最大 15 分なので、切り替え後、DB が、Git にないコミットを指すことがある（Pull Request の最新のコミットなど）。Git を正とし（ADR-0005）、合意の表（`repository_checksums`）と DB のコピーを合わせ、失ったマージの PR を `open` に戻す。push の Event の記録から、失った push（リポジトリ、ref、新しいコミット）を列挙し、影響を受けた利用者に、もう一度 push するよう通知する。
 - **大阪で落とすもの。** Actions（実行環境のアカウントは大阪に作らない。東京の回復を待つか、別の計画作業で作る）、検索（コードの索引も、Issue・Pull Request・リポジトリの索引も、大阪に複製を持たず、作り直す）。Webhook と通知は、DB の outbox から再開する。
-- 大阪に常に置くもの：Aurora のセカンダリクラスタ、Git のバックアップのバケット、S3 のレプリカ、ECR のレプリカ、Secrets Manager のレプリカ、KMS のマルチリージョンキー、空の VPC、ストレージノードの AMI のコピー。ストレージノードと ECS は、切り替えのときに Terraform で作る。
+- 大阪に常に置くもの：Aurora のセカンダリクラスタ、DynamoDB のレプリカ、Git のバックアップのバケット、S3 のレプリカ、ECR のレプリカ、Secrets Manager のレプリカ、KMS のマルチリージョンキー、空の VPC、ストレージノードの AMI のコピー。ストレージノードと ECS は、切り替えのときに Terraform で作る。
+- **外した人・失効させたキー・切ったセッションは、DynamoDB の `narrowing_journal` にも書く**（[ADR-0039](../decisions/0039-narrowing-journal-for-osaka.md)）。東京の表で、大阪をレプリカにする。DB の複製で失った分を、大阪で再開する前にやり直す。DynamoDB へは、ゲートウェイ型の VPC エンドポイントから接続する。形は [non-relational.md](data-model/non-relational.md) の 6 節。
 - 手順は [runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)。
 
 ### 5.3 AZ の障害（NFR-008）

@@ -104,7 +104,7 @@ Aurora のクラスタは 1 つ（東京の writer、reader 2、大阪の二次�
 | ハンドル | `text` | `[a-z0-9._-]` の 3〜30 文字、先頭と末尾は英数字 | チャンネルの URL `https://<brand>.<domain>/@{handle}`（ADR-0053） |
 | レンディションの名前 | `text` | 段の中身から：`h1080-c24`、`a1440-c30`、`a-aac128`、暗号化は `-cbcs` | `renditions.name`、URL（ADR-0019） |
 | `ref_seq` | `integer`（u32） | 最初に有効になった時に順に振る。再利用しない | 参照用索引の中の参照番号 |
-| `viewer_key` | 16 バイトのハッシュ | ログインなら利用者の ID、なければ端末の識別子を日の塩でハッシュ | 視聴イベント、Iceberg、`adcap:`。Aurora に持たない |
+| `viewer_key` | 16 バイトのハッシュ | ログインなら利用者の ID、なければ端末の識別子を、30 日ごとに替える塩でハッシュ | 視聴イベント、Iceberg、`adcap:`。Aurora に持たない |
 | 相手（`party`） | `text` | `creator:{channel_id}`・`owner:{rights_owner_id}`（分け方の重みは `escrow:{claim_id}` も） | 台帳・支払い・明細（3.5 節） |
 | シークレットのハッシュ | `bytea`（32） | SHA-256（256 ビット級の乱数なので塩なし） | ストリームキー、リフレッシュトークン、アクセストークンのシークレット |
 | HMAC の索引 | `bytea`（32） | HMAC-SHA256（`hmac-email-v1` など） | `email_hmac`、`phone_hmac`、`term_hmac` |

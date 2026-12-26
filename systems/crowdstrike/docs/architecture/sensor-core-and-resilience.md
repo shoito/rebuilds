@@ -76,7 +76,7 @@ flowchart LR
 | リソースと合図の監視 | 命令の確認 |
 
 - **センサーが OS に「待て」と言えるのは、起動の計画を受け取った後だけ**である。
-- `sensor-guard` は自分の更新の間も壊れうる。その時は `sensor` が前のものに戻す。2 つを同時に更新しない。
+- `sensor-guard` は自分の更新の間も壊れうる。その時は、前の `sensor-guard` が戻す。OS が新しいものを直接起動して 10 分動くまで、前のものの登録を残す（[ADR-0021](../decisions/0021-guard-starts-sensor-with-plan.md)）。`sensor` と `sensor-guard` を同時に更新しない。
 
 ## 5. 自力の復旧
 
@@ -387,7 +387,7 @@ Outcome = AllowAndRecheck(Skip) | Allow(Skip) | JudgeWith(LastGoodRules | LocalR
 | E4 | `sensor-resource-levels` | DT-FAIL-003 |
 | E4 | `on-device-spool` | 8 節（法務：L1・L7） |
 | E4 | `redaction-crate` | 保管の前にマスクする（法務：L1） |
-| E4 | `guard-self-update` | `sensor-guard` の更新とロールバック |
+| E4 | `guard-self-update` | `sensor-guard` の更新とロールバック。最初に、2 つの登録と入れ替えを OS が許すかを実機で確認する |
 | E4 | `sensor-self-protection` | 10 節（OS の層は E2・E3） |
 
 ## 15. 未解決の問い（intent へ）

@@ -9,7 +9,7 @@
 | [0034](../decisions/0034-cold-key-quorum-and-locations.md) | コールドの鍵を 3-of-5 にし、東京 2・大阪 2・その他 1 に置く。1 か所の侵害で署名できず、1 か所を失っても署名できる |
 | [0035](../decisions/0035-signing-policy-bundle-and-decision-table.md) | 署名の方針を表と値の 1 つのバンドルにし、上から最初に当たる行で決め、最後の行で拒否する。バンドルはセキュリティと財務の 2 人が署名し、緩める変更は 24 時間待ってから人の操作で有効にする |
 | [0036](../decisions/0036-approver-keys-and-approval-payload.md) | 承認者は会社が配る FIDO2 の鍵で、承認の内容（ID、資産、額、宛先、バンドルの ID、期限 30 分）に署名する。境界が取引の中身と照合する |
-| [0037](../decisions/0037-transfer-routes-and-warm-target.md) | 移し替えの経路を 6 本に固定し、宛先は本システムのウォレットの許可リストだけ。ウォームの目標は 2%、最小の移し替えは目標の 10% |
+| [0037](../decisions/0037-transfer-routes-and-warm-target.md) | 移し替えの経路を 7 本に固定し、宛先は本システムのウォレットの許可リストだけ。ウォームの目標は 2%、最小の移し替えは目標の 10% |
 | [0076](../decisions/0076-signature-on-record-in-both-regions-before-release.md) | 署名した取引は、東京と大阪の両方の記録に書けてから渡す。大阪への切り替えでは、東京を締め出し、記録から出金を戻してから動かす（2026-12-23） |
 
 0038 は空けておく（履行保証暗号資産の額の計算方式を、法務の L2 の結論の後に起票する）。
@@ -67,9 +67,9 @@ S1 の利用者の暗号資産を 1,500 億円として（[README.md](README.md)
 
 ### 4.1 移し替え
 
-`rebalancer` は 10 分ごとに、段階ごとのオンチェーンの残高（自前のノード）と目標を比べ、[ADR-0037](../decisions/0037-transfer-routes-and-warm-target.md) の 6 本の経路のどれかで依頼を作る。次の図は経路を示す。どの経路も宛先は本システムのウォレットの許可リストのアドレスだけである。
+`rebalancer` は 10 分ごとに、段階ごとのオンチェーンの残高（自前のノード）と目標を比べ、[ADR-0037](../decisions/0037-transfer-routes-and-warm-target.md) の 7 本の経路のどれかで依頼を作る。次の図は経路を示す。どの経路も宛先は本システムのウォレットの許可リストのアドレスだけである。
 
-暫定の扱い（2026-12-23）：販売所の精算の「本システムのウォレット → 利用者用ホット」は、経路にも DT-POL にも追加せず、P13 で拒否したままにする。経路が決まるまで販売所の買いを公開しない。レビューに出す案は [ADR-0037](../decisions/0037-transfer-routes-and-warm-target.md) の注記にある。確認：セキュリティ・財務・法務（L2・L3・L16）（DOC-026）。
+本システムのウォレットから利用者用ホットへ移せるのは、販売所の精算だけである（`house_to_hot`。2026-12-26 に決定）。経路は決めたが、販売所の買いを公開するのは、法務（L2・L3・L16）の結論と、セキュリティと財務のレビューの後である。
 
 ```mermaid
 flowchart LR
@@ -84,6 +84,7 @@ flowchart LR
     warm -->|"補充<br/>2 人"| hot
     cold -->|"セレモニー<br/>2 人"| warm
     hot -->|"手数料<br/>財務 2 人"| house
+    house -->|"販売所の精算<br/>財務 2 人"| hot
 ```
 
 - ホットが目標の 50% を下回ったら、ウォームから目標の 100% まで補充する（2 人の承認）。ウォームがその分を持たないときは、コールドのセレモニーを予定に入れる。セレモニーは営業日に 1 回（既定）と臨時（ADR-0006）。
@@ -173,6 +174,7 @@ sequenceDiagram
 | # | 依頼の種類 | 送金元 | 宛先の種類 | 額・累計 | 状態の条件 | 結果 |
 | --- | --- | --- | --- | --- | --- | --- |
 | P01 | すべて | ホット・ウォーム | `house_cold` 以外 | — | 割合が `legal.hot_ratio_max` を超えている | `deny` |
+| P15 | `house_settlement` | 本システムのウォレットのホット | `house_hot`（同じ資産） | — | 割合が `legal.hot_ratio_max` を超えている | `deny` |
 | P02 | `user_withdrawal` | すべて | `user_allowlisted` 以外 | — | — | `deny` |
 | P03 | `user_withdrawal` | ホット | `user_allowlisted` | 100 万円まで、口座の 24 時間の累計 300 万円まで、ホットの自動の累計がホットの目標の 50% まで | — | `auto` |
 | P04 | `user_withdrawal` | ホット・ウォーム | `user_allowlisted` | 1,000 万円まで | — | `approve(運用 1)` |
@@ -185,6 +187,7 @@ sequenceDiagram
 | P10 | `internal_transfer` | コールド | `house_warm` | — | — | `ceremony`（3-of-5）と `approve(運用 1、財務 1)` |
 | P11 | `deposit_sweep` | 入金アドレス | その資産の `house_hot`（利用者用ホット） | — | — | `auto` |
 | P12 | `house_transfer` | ホット | `house_wallet` | — | — | `approve(財務 2)` |
+| P16 | `house_settlement` | 本システムのウォレットのホット | `house_hot`（同じ資産） | 1 件 2,000 万円まで、24 時間の累計がその資産の在庫の目標まで | — | `approve(財務 2)` |
 | P13 | すべて | すべて | すべて | — | — | `deny` |
 
 - P03 の口座の 24 時間の累計 300 万円は本システムの値（新しい値。ADR-0008 は「口座の 24 時間の累計」の上限を置くと決め、値を領域に任せた）。超えた依頼は P04 に落ちる。
@@ -192,7 +195,7 @@ sequenceDiagram
 - 宛先の種類 `user_allowlisted` は、宛先の登録を境界が記録した時刻から待ち時間を過ぎたものである（[ADR-0045](../decisions/0045-allowlist-registration-recorded-in-boundary.md)）。
 - P14（作り直し）は 2026-12-23 に追加した。番号は追加した順で、適用する順は表の並びである。境界はノードへの経路を持たない（[ADR-0071](../decisions/0071-aws-accounts-network-and-egress.md)）ので、「前の取引が確定しえない」ことを自分では確認できない。承認する 2 人が、自前のノードと外部監視の両方で確認する（[ADR-0044](../decisions/0044-stuck-transaction-replacement.md)）。
 - 行の番号（`P01` など）は、署名の記録に残す。
-- 本システムのウォレットから利用者用ホットへの依頼は、P13 で拒否する（4.1 節の暫定の扱い。DOC-026）。
+- P15 と P16（販売所の精算）は 2026-12-26 に追加した（[ADR-0037](../decisions/0037-transfer-routes-and-warm-target.md)）。1 件の上限は、依頼を作る閾値（500 万円）と、販売所の 1 回の最大（1,000 万円）の和より大きい値にした。上限を超える依頼と、精算でない依頼は P13 で拒否する。
 
 ### 6.3 方針のバンドルの出し方
 

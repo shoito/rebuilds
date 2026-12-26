@@ -43,7 +43,7 @@ Design 段階で、QA は `spec.md` について次を確認する。満たさ�
 | 実装の後、受け入れの前 | `vault-core` と `login-keyservice` のコード、ライブラリの使い方 | 同上。直した所を同じ人が確認する |
 | 公開後 | 方式の組、形式、ログイン、回復の変更ごと | 変更範囲の再レビュー |
 
-**どのレビューも、まだ行っていない。** 表 CR の行は、見てもらう点であって、確認した点ではない。E4・E5・E6・E10 の機能のうち、表 CR の行に当たるもの（マニフェスト、復旧の世代、OS の鍵、`storage.session` の例外、書き出しの形など）は、その行のレビューが終わるまで出さない。E2・E3・E8・E9 は、表 CR の行（ADR-0002・0004・0005 の注記に関わる CR-02・03・13・33・36 を含む）のレビューが済むまで、受け入れない（暫定の扱い、DOC-077）。
+**どのレビューも、まだ行っていない。** 表 CR の行は、見てもらう点であって、確認した点ではない。E4・E5・E6・E10 の機能のうち、表 CR の行に当たるもの（マニフェスト、復旧の世代、OS の鍵、`storage.session` の例外、書き出しの形など）は、その行のレビューが終わるまで出さない。E2・E3・E8・E9 は、表 CR の行（ADR-0002・0004・0005 の注記に関わる CR-02・03・13・33・36 を含む）のレビューが済むまで、受け入れない（2026-12-26 に決定）。
 
 レビューする人は、この題材の設計と実装に関わっていない人にする。エージェントのレビューは、これに数えない。
 
@@ -114,6 +114,7 @@ Design 段階で、QA は `spec.md` について次を確認する。満たさ�
 2026-12-24 の見直しで、前の設計が壊れた順番である（[design-log.md](architecture/design-log.md)）。
 
 - 仕事用を持つメンバー、1 人だけの所有者、メンバーが `manage` を持つコレクションの所有者が、`account_rekey` をする。2 人の所有者が続けてする。
+- 閉じた Web の画面に未送信の変更がある間に、`account_rekey` を 1 回か 2 回する。入れ替えの途中で、別のブラウザがログインする。
 - `account_rekey` かマスターパスワードの変更直後に、DB だけが前に戻る。変えた端末がある時と、なくした時。登録をやり直した後に、再送が届く時。
 - 新しい回復コードを表示した後、切り替えの直前と直後で、アプリを止める。
 - 1 人を外し、世代の下書きの間に 2 人目を外す。Web と新しい端末でも開く。
@@ -128,7 +129,7 @@ Design 段階で、QA は `spec.md` について次を確認する。満たさ�
 | [crypto-core.md](architecture/crypto-core.md) | DT-CTX-001、DT-ERR-001、DT-SUITE-001 | PROP-KEY-001〜004、PROP-FMT-001〜005 |
 | [login-and-sessions.md](architecture/login-and-sessions.md) | DT-LOGIN-001・002、DT-KDF-001、DT-DEVICE-001 | PROP-LOGIN-001〜004 |
 | [sync-and-offline.md](architecture/sync-and-offline.md) | DT-SYNC-001〜004 | PROP-SYNC-001〜005 |
-| [organizations-and-sharing.md](architecture/organizations-and-sharing.md) | DT-SHARE-001〜004 | PROP-SHARE-001〜005 |
+| [organizations-and-sharing.md](architecture/organizations-and-sharing.md) | DT-SHARE-001〜004 | PROP-SHARE-001〜006 |
 | [recovery.md](architecture/recovery.md) | DT-REC-001〜004 | PROP-REC-001〜005 |
 | [autofill.md](architecture/autofill.md) | DT-FILL、DT-FILL-APP、DT-FILL-FIELD、DT-FILL-PII、DT-FILL-SAVE | PROP-FILL-001〜005 |
 | [passkeys.md](architecture/passkeys.md) | DT-PK-001・002 | PROP-PK-001〜003 |

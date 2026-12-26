@@ -233,7 +233,7 @@ flowchart TB
 
 ### 6.4 置き場所と外部のデータ
 
-- カウントは Valkey（`rep:{kind}:{key}`、専用クラスタ）に持つ。`reputation-service` は SQS のイベント（判定、報告、配送）を読んで集計を進める。
+- カウントは Valkey（`rep:{kind}:{key}`。上限やキャッシュと同じクラスタ）に持つ。`reputation-service` は SQS のイベント（判定、報告、配送）を読んで集計を進める。
 - 5 分ごとに集計のコピーを S3（`reputation/snapshots/<ts>`）に置く。Valkey を失ったら、最後のキャッシュから戻す（最大 5 分のカウントを失う）。イベントそのもの（C1・C2 だけ）は、1 時間ごとに S3 の `reputation/events/` に置き、学習と作り直しに使う（保持は 90 日。通信の構成の要素の保持として**法務の確認待ち**、L1・L6）。
 - 外部のブロックリストと脅威情報は、`ext_*` の特徴として追加する（寄与は +0.5〜+2.0、一覧の質で決める）。外部の照会に送るのは IP・ドメイン・ハッシュだけで、照会結果をキャッシュして照会の数を減らす（法務の L5・L10）。外部の一覧だけで `spam` 以上にしない（寄与の合計の上限 +2.0）。
 
@@ -439,7 +439,7 @@ flowchart LR
 | メールボックスのシャード `sender_affinity`（`account_id`、`key_kind`（`domain`・`address_hmac`）、`sender_key`、`not_spam`、`spam`、`contacted`、`updated_at`） | 利用者ごとの寄与 | 9.3 |
 | メールボックスのシャード `filter_settings`（`account_id`、`spam_filter_mode`（`on`・`off`）、`content_classifier`（`on`・`off`）、`training_consent`、`sample_consent_default`、`locked_by_org`） | 選別の範囲の設定 | 5.5 |
 | 特徴のストア：S3 `features/<yyyy>/<mm>/<dd>/<hh>/<partition>.parquet`（`feature_id`、`direction`、`ConnInfo` の要約、`MessageFeatures`、判定、スコア、`filter_version`）と、`feature_id` で引く索引（Valkey、30 日） | 特徴の記録（C1・C2） | 9.2 |
-| Valkey（レピュテーションの専用クラスタ）`rep:{kind}:{key}`（カウントの組と時刻） | レピュテーション | 6 |
+| Valkey `rep:{kind}:{key}`（カウントの組と時刻） | レピュテーション | 6 |
 | S3 `reputation/snapshots/<ts>`、`reputation/events/<yyyy>/<mm>/<dd>/<hh>/` | レピュテーションのコピーとイベント | 6.4 |
 | SQS `filter-events`、`rescan` | レピュテーションのイベント、事後の再選別 | 4.3、9.1 |
 | 学習のアカウントの S3 `training/labels/`（`feature_id`、ラベル、重み、時刻、アカウントの HMAC のバケット） | 学習の行 | 9.5 |

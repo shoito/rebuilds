@@ -326,7 +326,7 @@ OS の提供者の署名を求めた記録。毎日、承認の記録と照合�
 | `state` | `text` | — | `signed`・`ring_open`・`observing`・`paused`・`halted`・`reverting`・`reverted`・`complete`。`complete` も、次の公開が R5 を終えるまでは `halted` にできる |
 | `ring` | `text` | 可 | `R0`〜`R5` |
 | `base_rollout_id` | `uuid` | 可 | チェーンの 1 つ前。作る時に止まっている公開は飛ばす。後で止まれば、この公開も止める |
-| `halt_reason`・`resumed_by` | `text`・`text[]` | 可 | 当たった行（人が「止めて戻す」を選んだ時は、その 1 人も）と、再開を承認した 2 人 |
+| `halt_reason`・`resumed_by` | `text`・`text[]` | 可 | 当たった行（人が「止めて戻す」を選んだ時は、その 1 人も）と、再開を承認した 2 人。`withdrawn_for_urgent`（緊急公開のために取り下げた）の行は再開できない |
 
 ### 2.13 `rollout_rings`
 

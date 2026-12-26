@@ -156,12 +156,12 @@ erDiagram
 
 ロックは作るときに順位を引数に取る（`SpinLock::new(rank::PIPE, value)`）。表にない順位は作れない。定義元：[concurrency-and-smp.md](../concurrency-and-smp.md) の 4.3・4.4 節、ADR-0009。
 
-`lock_order` の行の形式（行そのものは [concurrency-and-smp.md](../concurrency-and-smp.md) の 4.4 節の 20 行）：
+`lock_order` の行の形式（行そのものは [concurrency-and-smp.md](../concurrency-and-smp.md) の 4.4 節の 22 行）：
 
 | 項目 | 型 | 意味 |
 | --- | --- | --- |
 | `rank` | `u16` | 順位。小さいものから大きいものへだけ取る。スリープロックはスピンロックより小さい |
-| `name` | 文字列 | `mount`・`rename`・`inode`・…・`klog` |
+| `name` | 文字列 | `open_file`・`begin_op`・`mount`・…・`klog` |
 | `kind` | 列挙 | 眠る・スピン |
 | `protects` | 文 | 守るもの |
 | `irq` | `bool` と注 | 割り込み処理で取るか |

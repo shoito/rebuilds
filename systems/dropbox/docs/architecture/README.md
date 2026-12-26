@@ -317,12 +317,12 @@ flowchart TB
 | [security.md](security.md) | 脅威モデル、利用者の中身のドメイン、暗号化と鍵、マルウェアと悪用の対策、違法なコンテンツの通報と開示請求の手順（法務の L1〜L3）、監査ログ、データのライフサイクル（削除、解約） | [0044](../decisions/0044-encryption-keys-and-secrets.md)、[0045](../decisions/0045-audit-log-and-data-lifecycle.md)、[0046](../decisions/0046-content-scanning-framework.md) | セキュリティ | E1、E12、E13 |
 | [data-model.md](data-model.md)、[data-model/](data-model/) | データモデルの正本：規約（ID、テナントと RLS、名前と `name_key`、ハッシュ、番号、分割、保持、暗号化、クラスタ）、ER 図、表の一覧（列・キー・索引・CHECK・RLS・保持・量）、DB の外の置き場所、端末の SQLite、横断的な不変条件 | なし（各領域の ADR を参照する） | QA | 全 Epic |
 | [design-log.md](design-log.md) | 設計工程ごとの「決定」の記録（経緯） | なし | — | — |
-| [infrastructure.md](infrastructure.md) | AWS のアカウントとネットワーク、サービスの分け方、エッジ（CloudFront の配信とエッジの所在）、egress の経路、DR（大阪、中身の再送依頼、`epoch`）、段階を上げる基準、S2 のシャード、S3 のセル | [0047](../decisions/0047-accounts-network-ingress-and-service-placement.md)、[0048](../decisions/0048-disaster-recovery-and-content-pending.md)、[0049](../decisions/0049-stage-up-criteria-sharding-and-cells.md) | Ops | E1、E13 |
+| [infrastructure.md](infrastructure.md) | AWS のアカウントとネットワーク、サービスの分け方、エッジ（CloudFront の配信とエッジの所在）、egress の経路、DR（大阪、中身の再送依頼、`epoch`）、段階を上げる基準、S2 のシャード、S3 のセル | [0047](../decisions/0047-accounts-network-ingress-and-service-placement.md)、[0048](../decisions/0048-disaster-recovery-and-content-pending.md)、[0049](../decisions/0049-stage-up-criteria-sharding-and-cells.md)、[0055](../decisions/0055-narrowing-journal-for-osaka.md) | Ops | E1、E13 |
 | [observability.md](observability.md) | ログ・メトリクス・トレース、クライアントの匿名の計測、伝播と同期の健全さの計測、ブロックの参照の監査、SLI | [0050](../decisions/0050-sli-from-ledgers-synthetics-and-client-telemetry.md) | Ops | E1、E13 |
 | [capacity.md](capacity.md) | 負荷モデル（commit、合図、ブロックの送受信、プレビュー、索引）、費用モデル（TB あたり）、部品ごとの必要量、負荷試験 | [0051](../decisions/0051-load-shaping-uploads-signals-and-reconnects.md) | Ops | E13 |
 | [delivery.md](delivery.md) | CI/CD、決定的なシミュレーターとファイルシステムの試験を CI に入れる、クライアントの配布（署名、公証、ストアの審査、段階的な配布、自動更新）、フラグ、スキーマ変更の順序 | [0052](../decisions/0052-client-signing-staged-rollout-and-minimum-version.md)、[0053](../decisions/0053-protocol-compatibility-and-schema-change-ordering.md) | QA、Ops | E1、E5、E13 |
 
-- 次に採番する ADR は 0055。
+- 次に採番する ADR は 0056。
 
 ## 8. Epic
 

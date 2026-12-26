@@ -90,7 +90,7 @@ flowchart LR
 | --- | --- | --- |
 | DC-1 | 根 2 つと信頼バンドルを、アプリと利用者から書けない場所に置く。信頼バンドルは、番号が大きいものだけに替わる | 古い番号のバンドル、ルートでない鍵のバンドルを拒否する |
 | DC-2 | 検証を通って入れたものだけを起動する。入れた後にファイルが変われば、起動しない | 入れた後に 1 バイト変え、起動しない |
-| DC-3 | 組み立ては別の場所で行い、1 回の操作で替える。替えるまで前のものが動く。替える直前に、`install-agent` がストアの API に 1 回聞ける（V10。2026-12-24 に追加した求め。**未検証**） | 全段で電源を切る。取得の途中で配るのをやめ、替わらない |
+| DC-3 | 組み立ては別の場所で行い、1 回の操作で替える。替えるまで前のものが動く。替える直前に、`install-agent` がストアの API に 1 回聞ける（V10。2026-12-24 に追加した求め。**未検証**。E8 の前に実機で測る。できなければ 6.1 節の代わりの形にする） | 全段で電源を切る。取得の途中で配るのをやめ、替わらない |
 | DC-4 | アプリごとに、入れたことのある最大の番号を持つ。消しても 400 日残す | 消して、小さい番号を入れる |
 | DC-5 | すべての起動（バックグラウンドの起動、ほかのアプリからの起動、部品の起動を含む）の前に `launch-guard` を通す | 起動経路の一覧のすべてで止まる |
 | DC-6 | 優先度の高い経路で合図を渡し、30 秒以内に 1 分の実行の枠を与える。省電力の時も。4 時間ごとの枠を必ず与える | 省電力・長い待ち受けの実機で、届くまでの時間を測る |
@@ -124,6 +124,9 @@ flowchart LR
 
 - V10 があるのは、大きなアプリの取得に何時間もかかり、その間に停止が出うるからである。A1〜A3 は停止リストに載らないので、一覧を見るだけでは分からない（[ADR-0038](../decisions/0038-release-pointer-and-manifest-access.md)）。
 - ほかのストアのアプリには A1〜A3 が効かないので、V10 でも一覧だけを見る。
+- **`install-agent` がストアの API に聞けないときの代わりの形**（2026-12-26 に追加）：クライアントが動いている時だけ入れ替える。クライアントが同じ問い合わせをし、答えのマニフェストのハッシュと受け取った時刻を `install-agent` に渡す。`install-agent` は、組み立てたものとハッシュが同じで、時刻が 4 分以内の時だけ替える。停止リスト（V7）は、これまでどおり自分で取って確認する。どちらの形にするかは、E8 の前に、契約の試験用の実機で `pre-swap-query-poc` を行って決める。
+  - 引き受けるもの：クライアントを開かない人の更新が遅れる。遅れの分布も同じ試験で測る。
+  - 改造したクライアントは、嘘の答えを渡せる。入るのは、その人の端末に、署名があり停止リストに載っていないビルドだけである。危険と分かったビルドは A4 で止まる。
 - 権利の確認（支払ったか、年齢）は、取得の前にサーバーとクライアントで行う。`install-agent` は安全だけを見る。
 
 ### 6.2 状態
@@ -278,7 +281,7 @@ DT-DVC-003：起動してよいか。DT-ENF-002（[ADR-0002](../decisions/0002-s
 
 | Epic | Story |
 | --- | --- |
-| E8 | `device-contract-suite`、`install-agent-verify-order`、`client-install-and-update`、`atomic-swap-and-recovery`、`client-stoplist-check`、`launch-paths-inventory`、`disabled-app-screen`、`contract-version-negotiation`、`client-accessibility` |
+| E8 | `pre-swap-query-poc`（最初に行う）、`device-contract-suite`、`install-agent-verify-order`、`client-install-and-update`、`atomic-swap-and-recovery`、`client-stoplist-check`、`launch-paths-inventory`、`disabled-app-screen`、`contract-version-negotiation`、`client-accessibility` |
 | E9 | `stop-propagation-poc`（DC-6 の経路を省電力の実機で測る） |
 
 ## 14. 未決の問い（intent へ）
@@ -288,7 +291,7 @@ DT-DVC-003：起動してよいか。DT-ENF-002（[ADR-0002](../decisions/0002-s
 1. `install-agent` と `launch-guard` を、`store-verify` の crate のまま取り込めるか。別の実装にするなら、テストベクトルの合否を契約に入れる。
 2. 優先度の高い経路の、1 日の回数と量の約束。
 3. 止めたアプリのデータを、OS の設定から書き出す経路。
-4. 入れ替えの直前に、`install-agent` がストアの API に聞けるか（V10）。聞けなければ、取得の途中だった端末には、A4 に載せるまで、配るのをやめたビルドが入りうる。
+4. 入れ替えの直前に、`install-agent` がストアの API に聞けるか（V10）。E8 の前に実機で測り、聞けなければ、クライアントが聞く形にする（6.1 節。2026-12-26 に決定）。
 
 ## 15. quality.md・runbooks・data-model への項目
 

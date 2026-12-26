@@ -366,7 +366,7 @@ sequenceDiagram
 | REC-TRADE | `journals`（`trade`）と出力の記録の `trade_seq` | 同上 | 1 分 |
 | REC-CHAIN-HOT・DEPOSIT（DOC-029）・COLD・HOUSE | `ledger_balances`（`wallet:*`・`house_wallet:*`）、ノードの残高、途中の項目（`deposits`、`withdrawal_transactions`、`internal_transfers`、`eth_sweeps`） | `reconciliation_runs`、`reconciliation_items`、説明のつかない差は `suspense_cases` | 1 時間・毎日 |
 | REC-BANK・TRUST | `ledger_balances`（`bank:*`・`trust:*`・`fiat_in_transit`）、銀行と信託の明細 | 同上、`trust_calculations` | 毎営業日 |
-| REC-SEG | 利用者の口座の和、置き場所の口座の和、`journal_lines.settlement_batch_id` の空の和 | `reconciliation_runs`、`segregation_reports` | 毎日（JST 0:00 の締め） |
+| REC-SEG | 利用者の口座の和、置き場所の口座の和、`journal_lines.settlement_batch_id` が空の行と、終わっていない `settlement_batches` の和 | `reconciliation_runs`、`segregation_reports` | 毎日（JST 0:00 の締め） |
 
 ## 6. 横断的な不変条件
 
@@ -428,12 +428,12 @@ sequenceDiagram
 
 ## 10. 領域の文書・ADR との食い違い
 
-データモデルで上のとおり揃えたが、元の文書は直していない。直すのは各文書の持ち主である。G1・G2・G7・G9・G10 だけは、2026-12-23 に元の文書も直した（G7・G9・G10 は決定、G1・G2 は暫定の扱い）。
+データモデルで上のとおり揃えたが、元の文書は直していない。直すのは各文書の持ち主である。G1・G2・G7・G9・G10 だけは、元の文書も直した（G7・G9・G10 は 2026-12-23、G1・G2 は 2026-12-26 に決定）。
 
 | # | 場所 | 食い違い | データモデルでの扱い |
 | --- | --- | --- | --- |
-| G1 | [ADR-0032](../decisions/0032-house-share-settlement.md) の 30 行、[segregation-and-reconciliation.md](segregation-and-reconciliation.md) の 138 行 と [ADR-0037](../decisions/0037-transfer-routes-and-warm-target.md) の 42 行、[custody-and-keys.md](custody-and-keys.md) の 180 行（DT-POL の P12） | 精算の `to_user` の向き（本システムのウォレット → 利用者用ホット）は 1 時間ごとの移し替えだが、ADR-0037 はこの経路を方針で拒否し、DT-POL にも行がない | `internal_transfers.route` に持たない。暫定の扱い（2026-12-23）：拒否したままにし、経路が決まるまで販売所の買いを公開しない。確認：セキュリティ・財務・法務（DOC-026） |
-| G2 | [order-entry-and-risk.md](order-entry-and-risk.md) の 188 行、[kyc-and-accounts.md](kyc-and-accounts.md) の 136 行（DT-KYC-001） | `trading_suspended` は売りも止め板の注文を取り消すが、DT-KYC-001 の `restricted` の行は売りを通す | `restriction_reasons` の列で違いを持つ。暫定の扱い（2026-12-23）：DT-KYC-001 に `trading_suspended` の行を追加し、売りも止める。確認：法務（L7）・コンプライアンス（DOC-027） |
+| G1 | [ADR-0032](../decisions/0032-house-share-settlement.md) の 30 行、[segregation-and-reconciliation.md](segregation-and-reconciliation.md) の 138 行 と [ADR-0037](../decisions/0037-transfer-routes-and-warm-target.md) の 42 行、[custody-and-keys.md](custody-and-keys.md) の 180 行（DT-POL の P12） | 精算の `to_user` の向き（本システムのウォレット → 利用者用ホット）は 1 時間ごとの移し替えだが、ADR-0037 はこの経路を方針で拒否し、DT-POL にも行がない | 決めた（2026-12-26、DOC-026）。`internal_transfers.route` に `house_to_hot` を持ち、精算のバッチがある時だけ作れる。DT-POL に P15 と P16 を追加した。販売所の買いを公開するのは、法務（L2・L3・L16）の結論と、セキュリティと財務のレビューの後 |
+| G2 | [order-entry-and-risk.md](order-entry-and-risk.md) の 188 行、[kyc-and-accounts.md](kyc-and-accounts.md) の 136 行（DT-KYC-001） | `trading_suspended` は売りも止め板の注文を取り消すが、DT-KYC-001 の `restricted` の行は売りを通す | `restriction_reasons` の列で違いを持つ。決めた（2026-12-26、DOC-027）。DT-KYC-001 に `trading_suspended` の行を追加し、売りも止める。法務の L7 の結論で見直す |
 | G3 | [order-entry-and-risk.md](order-entry-and-risk.md) の 187・189・191 行、[ADR-0019](../decisions/0019-account-trading-restrictions.md) の 26 行 | `kyc_incomplete`・`takeover_suspected`・`closing` の名前（N1） | `takeover_lock` に揃え、`kyc_incomplete`・`closing` は寿命の状態で表す |
 | G4 | [withdrawals.md](withdrawals.md) の 317・322 行 | `withdrawal_fee_tables` と `fee_table_version` は ADR-0027 の `fee_schedules` と重なる（N5） | `fee_schedules` にまとめた |
 | G5 | [fiat-and-banking.md](fiat-and-banking.md) の 224・226・227 行、[ledger-and-balances.md](ledger-and-balances.md) の 320 行 | `user_id` と `account_id` の 2 つの名前（N3） | `account_id` |

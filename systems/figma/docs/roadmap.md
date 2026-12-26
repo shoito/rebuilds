@@ -301,6 +301,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `osaka-warm-standby` | 大阪の構成 |
 | `journal-generations` | 世代のキーと、世代をまたぐ回復（ADR-0048） |
 | `dr-salvage-job` | 取り戻しのジョブと `dr_salvaged` のバージョン |
+| `dr-narrowing-journal` | 外した人・失効させたキー・切ったセッションの `narrowing_outbox` と、DynamoDB の `narrowing_journal`。大阪でのやり直し（[ADR-0056](decisions/0056-narrowing-journal-for-osaka.md)）。ADR の承認の後に始める |
 | `dr-drill` | DR の訓練（staging で四半期、file-storage の `dr-journal-failover-drill` と 1 つ） |
 | `synthetic-bots` | 合成のボット |
 | `alerts-and-dashboards` | アラートとダッシュボード、各領域のテレメトリーの警報（描画・エディタ・レイアウト・検索・通知） |

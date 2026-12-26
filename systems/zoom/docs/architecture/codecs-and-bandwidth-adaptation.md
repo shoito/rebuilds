@@ -181,7 +181,7 @@ Meeting Actor が、会議の参加者の端末の申告（`hello.client` と `m
 
 ### 5.4 キーフレーム
 
-- 受け手の空間の層を替えるには、移る先の層のキーフレームが必要である。上げる時も下げる時も、simulcast でも `_KEY` の SVC でも同じである（[SimulcastProducerStreamManager.cpp](https://github.com/versatica/mediasoup/blob/v3/worker/src/RTC/SimulcastProducerStreamManager.cpp)、[VP9.cpp](https://github.com/versatica/mediasoup/blob/v3/worker/src/RTC/RTP/Codecs/VP9.cpp)、2026-12-24 に確認）。Media Node が送り手に PLI を送り、届くまでは前の層を送り続ける。届かなければ、1 秒ごとに求め直す。求め直しと、送り手ごとの PLI の集約は [media-server-sfu.md](media-server-sfu.md) の 7 節（[ADR-0011](../decisions/0011-forwarding-and-layer-selection.md)。`keyFrameRequestDelay` をカメラ 1,000ms、画面共有 2,000ms）に従う。
+- 受け手の空間の層を替えるには、移る先の層のキーフレームが必要である。上げる時も下げる時も、simulcast でも `_KEY` の SVC でも同じである（[SimulcastProducerStreamManager.cpp](https://github.com/versatica/mediasoup/blob/v3/worker/src/RTC/SimulcastProducerStreamManager.cpp)、[VP9.cpp](https://github.com/versatica/mediasoup/blob/v3/worker/src/RTC/RTP/Codecs/VP9.cpp)、2026-12-24 に確認）。Media Node が送り手に PLI を送り、届くまでは前の層を送り続ける。届かなければ、1 秒ごとに求め直す。層を下げる時は、最初に求め直す時に、その人への映像を止める（6.3 節）。求め直しと、送り手ごとの PLI の集約は [media-server-sfu.md](media-server-sfu.md) の 7 節（[ADR-0011](../decisions/0011-forwarding-and-layer-selection.md)。`keyFrameRequestDelay` をカメラ 1,000ms、画面共有 2,000ms）に従う。
 - 定期的なキーフレームは送らない（ブラウザの既定に任せる）。
 
 ## 6. 帯域推定と層の選択（ADR-0019）
@@ -223,7 +223,8 @@ Media Node が決めるもの：
 - 下りの推定の中で、`priority` の高い順に、上限の層までを割り当てる。足りなければ、低い優先度の consumer から層を下げる。最も低い層も載らなければ、その consumer を止める（`paused` と同じ扱いで、受け手にはアバターを出させる）。
 - 層の上げ下げの規則：
   - **下げ**：推定が現在の割り当ての合計を下回ったら、すぐに下げる。まず時間の層を下げ、次に空間の層を下げる（時間の層の変更はキーフレームが不要）。
-  - **上げ**：推定が、上の層に必要なビットレートの 1.2 倍を 3 秒続けて超えたら、収まるいちばん上の層まで 1 回で上げる。上げた後 10 秒は、同じ consumer をもう一度上げない。1 段ずつ上げると、2 段戻すのに 13 秒以上かかり、回線が戻ってから 10 秒以内に元の層へ戻す試験（`bw-step-down`）を満たせない。推定がゆっくり伸びると、途中の層で 10 秒待ち、やはり間に合わない。推定の伸びの速さは**未検証**で、E4 の `downlink-allocation` で測る。
+  - **下げる先のキーフレームが 1 秒たっても届かなければ、その人への映像を止め、アバターを出させる**（2026-12-26 に決定）。低い層を指定して求め直し、キーフレームが届いたら再開する。止めなければ、届くまで太い映像が細い回線に流れ続け、同じ回線を通る音声も遅れるか欠けるおそれがある（程度は**未検証**。E4 で測る）。上げる時は、前の低い層を流したまま待つ。
+  - **上げ**：推定が、上の層に必要なビットレートの 1.2 倍を 3 秒続けて超えたら、収まるいちばん上の層まで 1 回で上げる。上げた後 10 秒は、同じ consumer をもう一度上げない。1 段ずつ上げると、2 段戻すのに 13 秒以上かかり、回線が戻ってから 10 秒以内に元の層へ戻す試験（`bw-step-down`）を満たせない。推定がゆっくり伸びると、途中の層で 10 秒待ち、やはり間に合わない。推定の伸びの速さは**未検証**なので、E4 の `downlink-allocation` で測る。`bw-step-down` を満たせなければ、10 秒の待ちを、上げてから 10 秒以内に下がった consumer だけに適用する（2026-12-26 に決定）。上げ下げの繰り返しを防ぐのが、この待ちの目的だからである。その時は、PROP-BWE-002 も同じ形に改める。
   - 上げる前に、mediasoup の probation のパケットで帯域を試す。
 - 目標（NFR-009）：下りが半分になったら、5 秒以内に層を落として収まり、1 秒以上の映像の停止を起こさない。
 - mediasoup の `priority` は 1〜255 で、推定が足りないときだけ効き、映像の consumer の間で配分を決める（[mediasoup の API](https://mediasoup.org/documentation/v3/mediasoup/api/)、2026-09-27 に確認）。配分は worker の `Transport::DistributeAvailableOutgoingBitrate` で、最初の周回は優先度の高い順に 1 層ずつ、次の周回からは 1 周に consumer ごとに `priority` の数まで層を上げる、重み付きの周回である（[Transport.cpp](https://github.com/versatica/mediasoup/blob/v3/worker/src/RTC/Transport.cpp)、2026-09-27 に確認）。「高い順に満たす」ではない。そこで、上の上げ下げの規則（1.2 倍、3 秒、10 秒）と優先度の順は、Media Node の制御（TypeScript）から `preferredLayers` と `priority` を動かして近づける。足りなければ worker に手を入れる。E4 の `downlink-allocation` で決める。
@@ -318,6 +319,7 @@ Media Node が決めるもの：
 | `loss-20-burst` | Gilbert-Elliott（平均のバースト 3 パケット、平均 20%） | 音声 MOS 2.6 以上（[quality.md](../quality.md) の 2.2.1 節の既定。E4 で見直す） |
 | `jitter-100` | 揺らぎ 100ms | mouth-to-ear の p95 を記録する |
 | `bw-step-down` | 下り 3 Mbps → 500 kbps → 150 kbps → 3 Mbps（各 30 秒） | 5 秒以内に収まる。1 秒以上のフリーズ 0。150 kbps で音声が続く（NFR-009） |
+| `bw-step-down-pli-loss` | `bw-step-down` と同じ変化で、下げる時に、送り手へのキーフレームの要求を続けて 3 回失わせる | 下げる前の層が流れるのは 1 秒まで。音声が途切れない。止めた映像は、キーフレームが届いたら戻る |
 | `bw-half` | 下り 2 Mbps → 1 Mbps | 5 秒以内に収まる。1 秒以上のフリーズ 0 |
 | `rtt-200` | RTT 200ms | glass-to-glass を記録する |
 | `uplink-20` | 送り手の上りだけ 20% | 他の参加者の受ける層が変わらない（送り手の層だけが下がる） |
@@ -346,6 +348,7 @@ Media Node が決めるもの：
 - **PROP-BWE-001**：任意の推定の時系列で、割り当てた層の合計のビットレートが推定を超えない（音声の枠を除く）。
 - **PROP-BWE-002**：任意の時系列で、同じ consumer の層を上げる間隔が 10 秒を下回らない。
 - **PROP-BWE-003**：任意の時系列で、音声の consumer が映像の consumer より先に止まることはない。
+- **PROP-BWE-004**：推定がどう動き、キーフレームの要求がいくつ失われても、下げると決めた空間の層が流れ続けるのは、要求を出してから 1 秒まで。
 - **PROP-RED-001**：任意の RED のパケットを剥がした結果は、主の符号と同じバイト列で、RTP の時刻と連番を変えない。
 
 ## 12. Story の候補

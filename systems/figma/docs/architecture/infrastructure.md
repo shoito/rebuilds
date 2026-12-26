@@ -195,6 +195,7 @@ ADR-0024 が求める「手放さずに落ちたファイルを 5 分以内に�
 | DynamoDB `journal` | ジャーナルとフェンス（ADR-0024） | オンデマンド、warm throughput（[ADR-0052](../decisions/0052-journal-throughput-and-hot-file-budget.md)）、TTL、PITR 35 日、グローバルテーブル（MREC、大阪） |
 | DynamoDB `file_leases` | 割り当て（5 節） | オンデマンド、GSI `by_owner`、TTL、PITR、グローバルテーブル |
 | DynamoDB `ds_liveness` | タスクの生存 | オンデマンド、TTL。リージョンごと |
+| DynamoDB `narrowing_journal` | 外した人・失効させたキー・切ったセッションの記録（[ADR-0056](../decisions/0056-narrowing-journal-for-osaka.md)） | オンデマンド、TTL、PITR、グローバルテーブル |
 | S3 `<brand>-files-{env}-{region}` | チェックポイント・チャンク・大きな変更 | バージョニング（古いバージョン 30 日）、SSE-KMS、東京 → 大阪のレプリケーション（RTC）、ライフサイクルを両方に置く |
 | S3 `<brand>-assets-{env}-{region}` | 画像・フォント・書き出し・サムネイル・コメントの添付 | 同上 |
 | CloudFront | 静的な資産、チャンク、画像 | 署名付き URL（鍵のグループ）、`files`・`assets` は Cookie を持たないドメイン |
@@ -226,19 +227,20 @@ ADR-0024 が求める「手放さずに落ちたファイルを 5 分以内に�
 
 | 大阪に常に置くもの | 切り替えのときに増やすもの |
 | --- | --- |
-| VPC、ALB、ECS のサービス（各 1 タスク）、DynamoDB のレプリカ（`journal`・`file_leases`）、`ds_liveness`（空）、S3 のレプリカのバケット、Aurora のセカンダリ（reader 1）、Valkey（小）、SQS、ECR のレプリカ、Secrets Manager のレプリカ、KMS のレプリカの鍵、CloudFront のオリジンの候補 | ECS のタスク数（東京と同じに）、Aurora の reader、Valkey の大きさ |
+| VPC、ALB、ECS のサービス（各 1 タスク）、DynamoDB のレプリカ（`journal`・`file_leases`・`narrowing_journal`）、`ds_liveness`（空）、S3 のレプリカのバケット、Aurora のセカンダリ（reader 1）、Valkey（小）、SQS、ECR のレプリカ、Secrets Manager のレプリカ、KMS のレプリカの鍵、CloudFront のオリジンの候補 | ECS のタスク数（東京と同じに）、Aurora の reader、Valkey の大きさ |
 
 - **世代**：切り替えのたびに世代を上げ、世代 2 以降のジャーナルは `{file_id}#g{g}`、マニフェストは `checkpoints/g{g}/` に書く。東京の遅れた書き込みが、大阪の確定を上書きしない（ADR-0048）。
 - **RPO**：ジャーナルの複製は通常 1 秒以内（MREC）。`ReplicationLatency` が 10 秒を超えたら警告、30 秒で呼び出し。大阪の最新のチェックポイントが遅れていても、古いチェックポイント＋ジャーナル（30 日）から回復できる。
 - **RTO の内訳（目安）**：判断 15 分、Aurora の切り替え 5 分、ECS を広げる 10〜15 分、入口の切り替え 5 分、回復ジョブが開いていたファイルを回復する 10〜20 分（1 万ファイルを 1 秒に 50 ファイルで回復すると約 3 分半。利用者が開けば先に回復する）。合計 45〜60 分。**未検証**（E12 の `dr-drill` で計る）。
 - **取り戻し**：東京が戻ったら、`dr-salvage` のジョブが、元の世代の `base_end_seq` より後の項目を探し、バージョンとして残す（ADR-0048）。
+- **外した人・失効させたキー・切ったセッション**：Aurora の複製で失った分を、`narrowing_journal` から、入口を切り替える前にやり直す（[ADR-0056](../decisions/0056-narrowing-journal-for-osaka.md)）。
 - **戻す**：大阪で全ファイルを `released` にし、複製の待ちが 0 になってから、東京で世代を上げる（RPO 0）。
 
 ### 7.3 バックアップ
 
 | 対象 | 方法 | 保持 |
 | --- | --- | --- |
-| DynamoDB `journal`・`file_leases` | PITR | 35 日 |
+| DynamoDB `journal`・`file_leases`・`narrowing_journal` | PITR | 35 日 |
 | S3 | バージョニング（古いバージョン） | 30 日 |
 | Aurora | 自動バックアップ（PITR）＋ AWS Backup の日次のスナップショット（大阪へコピー） | 35 日 |
 | 監査のアーカイブ | log-archive の S3（Object Lock） | 7 年（既定案。法務の確認待ち、L4） |

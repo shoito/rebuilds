@@ -43,6 +43,7 @@ GitHub の再構築に関する決定。リポジトリ共通の決定は [docs/
 | [0036](0036-own-runner-agent-and-no-original-components.md) | Actions のランナーのエージェントを自前で作り、本家の公開の部品を核に使わない | accepted |
 | [0037](0037-import-from-other-hosts.md) | 他のホスティングからのリポジトリと Issue の取り込み | accepted |
 | [0038](0038-operator-access.md) | 運用者の本番へのアクセスと、非公開リポジトリの参照 | accepted |
+| [0039](0039-narrowing-journal-for-osaka.md) | 外した人・失効させたキー・切ったセッションを、大阪にも記録する | proposed |
 <!-- adr-index:end -->
 
 この一覧は、各 ADR の frontmatter と見出しから生成したもの。ADR を追加・更新したら生成し直す。

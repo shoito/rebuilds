@@ -6,6 +6,7 @@
 | --- | --- | --- | --- |
 | `outbox` | `app` | 内（`relay` は全行） | `app` が書く、`relay` が読んで消す |
 | `global_outbox` | `global` | 外 | `auth`・`app`（関数）が書く、`relay` が読んで消す |
+| `narrowing_outbox` | `global` | 外 | `app`・`auth` が書く（INSERT だけ）、`relay` が読む |
 | `realtime_invalidations` | `realtime` | RLS の例外 | トリガーの関数が書く、`realtime_invalidator` が読む |
 | `audit_events` | `app` | 内（追記だけ。`audit_exporter` は全行） | `app` が書く |
 | `operator_audit_events` | `global` | 外（追記だけ） | 運用者の画面が書く |
@@ -131,6 +132,25 @@ Relay（relay ロール）：SELECT … ORDER BY id LIMIT 500 FOR UPDATE SKIP LO
 
 - 主キー：`(created_at, id)`。分割：`RANGE (created_at)`、1 日。
 - S1 の規模：1 日数万行。
+
+### narrowing_outbox
+
+東京を失った時にやり直す操作の記録（[ADR-0056](../../decisions/0056-narrowing-journal-for-osaka.md)）。外した人・失効させたキー・切ったセッションの操作と同じトランザクションで書き、DynamoDB の `narrowing_journal`（[file-storage.md](file-storage.md) の 3.4 節）へ送る。他の表と関係を持たないので、図には入れていない。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `op_id` | `uuid` | NO | `uuidv7()` | 操作の ID。`narrowing_journal` と同じ値 |
+| `created_at` | `timestamptz` | NO | `now()` | 記録を古い順に読むための時刻 |
+| `kind` | `text` | NO | | `member_remove`・`credential_revoke`・`session_revoke` |
+| `org_id` | `uuid` | YES | | アカウント全体の操作では NULL |
+| `target` | `jsonb` | NO | | 対象の ID だけ。すべてのセッションを切る操作は、アカウントの ID |
+| `shipped_at` | `timestamptz` | YES | | `narrowing_journal` に書けた時刻 |
+
+- 主キー：`(op_id)`。CHECK：`kind` は上の 3 つだけ。
+- 索引：`(created_at) WHERE shipped_at IS NULL`（送っていない行を探す）。
+- 権限：操作を行うロール（`app`・`auth`）は INSERT だけ。Relay は SELECT と `shipped_at` の UPDATE だけ。
+- やり直すジョブは、`ON CONFLICT DO NOTHING` で入れ、入った行の数で、届いていたかを判断する。衝突する列は書かない。書くと、SELECT の権限が必要になる。
+- 保持：35 日。S1 の規模：1 日に数万行（ログアウトを含む見込み）。
 
 ## 3. realtime_invalidations
 

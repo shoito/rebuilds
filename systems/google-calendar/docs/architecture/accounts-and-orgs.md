@@ -100,6 +100,7 @@ ADR-0035。
 - **入口**：`https://auth.<brand>.<domain>`。メールアドレスを入れると、`principal_directory` と `org_domains` で、SSO の組織か、個人かを決めて手段を示す。
 - **セッション**：HttpOnly・`Secure`・`SameSite=Lax` のクッキー（`calendar.<brand>.<domain>` と `api.<brand>.<domain>` で共有するため、親のドメインに付ける）。使わないまま 30 日で切れ、使うたびに延びる。組織は最長の長さを 1〜30 日で絞れる（10 節）。組織の長さは、行の `expiresAt` に入れず、リクエストのたびに、最後の利用の時刻から見る。最後の利用は 1 時間に 1 回書く（`updateAge`。既定の 1 日のままだと、期限が 1 日の組織では、使っている間に切れる）。Better Auth は、期限の過ぎた行を読むと消す（[session.ts](https://github.com/better-auth/better-auth/blob/main/packages/better-auth/src/api/routes/session.ts)、2026-12-25 に確認）。入れると、週明けに 1 回読んだだけで、リマインダーの宛先がなくなる。
 - **取り消し**：利用者は設定でセッションの一覧（端末、最後の利用）を見て取り消せる。取り消しと停止は Valkey の取り消しの一覧に 30 日置き、API・CalDAV・Realtime がリクエストごとに確認する。Realtime は合図を受けて 5 秒以内に接続を切る。**一覧にないことだけで通さない。** リクエストごとに、資格情報の行（セッションとアカウントの状態）か、その 60 秒のキャッシュ（`cred:`）も確認する。Valkey が空になると、一覧も空になり、取り消したセッションが載っていないように見えるからである。
+- **東京を失う場合に備える**：外す操作、失効、セッションの取り消しは、同じトランザクションで `ops.narrowing_outbox` にも書く（[ADR-0050](../decisions/0050-narrowing-journal-for-osaka.md)）。
 - **プッシュの前の問い合わせ**：`auth` は、内部の API（`POST /internal/session/alive`。セッションの ID を最大 500 件）で、今もあるものだけを返す。行があり、`expiresAt` の前なら「ある」とする。見つからない ID は、主で読み直してから「ない」と答える（[reminders-and-notifications.md](reminders-and-notifications.md) の 7.3 節）。
 - **個人アカウントの削除依頼と、メールアドレスの変更は、本人に通知する。** 削除は、依頼時と消す 1 日前に、登録のメールアドレスとブラウザの通知へ。メールアドレスの変更は、前のアドレスにも送る。通知の「自分ではない」を押すと、`auth.user.loginLockedAt` を書き、その後の文ですべての資格情報を取り消す。この時刻がある間は、猶予が過ぎても消さない（`tenant-purge` が、個人のテナントを消し始める前に見る）。戻す手順は [security.md](security.md) の 12 節（前は、誰にも通知していなかった。使い捨てのモデルで確認した）。
 - **1 日前の通知を送り、それから 24 時間たつまで、`tenant-purge` は消し始めない。** 通知するのは、個人なら本人、組織ならすべての管理者である。送った時刻を `ops.tenants.purge_reminded_at` に書く。取り消した時と、大阪へ切り替えた時は空に戻し、通知からやり直す（[disaster-recovery.md](../runbooks/disaster-recovery.md) の「対処（切り替え）」の 4）。取り消した直後に東京を失うと、取り消しが大阪に届かず、予定が何も知らせずに消えるからである（使い捨てのモデルで確認した）。
@@ -211,7 +212,7 @@ DT-ACCT-001。確認したドメインのメールアドレスでのログイン
 招待のメールは、notifier がリンクを作って送る（2026-12-26 に決定）。キューには招待の ID だけを入れる。
 
 - トークンの 32 文字は、乱数ではなく、招待の ID と鍵（`mail-key`）から HMAC-SHA-256 で作る。送り直しても同じリンクになる。形と鍵の入れ替え方は、Dropbox の [stores.md](../../../dropbox/docs/architecture/data-model/stores.md) の 5.2 節と [security.md](../../../dropbox/docs/architecture/security.md) の 5.3 節と同じである。
-- notifier は、予約のメールと同じく、行が大阪の reader で読めるまで待つ。待ちで期限内の招待だけを送る。取り消した招待は送らない。
+- notifier は、予約のメールと同じく、行が大阪の reader で読めるまで、最長 15 分待つ。待ちで期限内の招待だけを送る。取り消した招待は送らない。
 
 ## 9. アプリパスワードとトークンの形式
 

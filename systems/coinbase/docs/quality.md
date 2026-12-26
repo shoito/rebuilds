@@ -107,7 +107,7 @@ Design 段階で、QA は `spec.md` について次を確認する。満たさ�
   - 方針外の署名 0（承認の欠落、同じ人の 2 度の承認、要約と取引の中身の食い違い、24 時間の累計の超え）。
   - `signing` の後に `rejected` になる遷移 0。
   - 宛先・額の違う置き換えの取引の署名 0。
-- **方針の決定表**：`wallet-orchestrator` と `policy-verifier` に同じ表の全行（DT-POL の P01〜P14）を流し、判定が一致する。期待する値の持ち主はセキュリティと財務。
+- **方針の決定表**：`wallet-orchestrator` と `policy-verifier` に同じ表の全行（DT-POL の P01〜P16）を流し、判定が一致する。期待する値の持ち主はセキュリティと財務。
 - **追加する性質**（[custody-and-keys.md](architecture/custody-and-keys.md)、[withdrawals.md](architecture/withdrawals.md)）：
   - 依頼ごとに最初に当たる行が 1 つに決まる。最後の行（拒否）に当たる依頼の署名 0。承認の内容と取引の中身が違う依頼の署名 0。境界の記録から数えた累計が上限を超える自動署名 0。
   - 境界の時刻で、待ち時間内の宛先への署名 0。期限の切れた承認での受け付け 0。利用者のパスキー署名のない出金の署名 0。
@@ -122,7 +122,7 @@ Design 段階で、QA は `spec.md` について次を確認する。満たさ�
 
 - **場面**：閾値の手前・ちょうど・後の巻き戻り、2 台のノードの分かれ、片方の遅れ、外部の監視との差、同じ取引の重複の通知、ETH の確定の遅れ、ERC-20 のトークンの到着。
 - **性質**：閾値の前の記帳 0。2 台が食い違う間の記帳 0。記帳は入金ごとに 1 回。巻き戻りで消えた入金が出金に使われた件数 0。出金に使える閾値（BTC の 6 承認）の前の入金がある口座の、暗号資産と日本円の出金の `held` 0（PROP-DEP-004、PROP-FIAT-003）。
-- **追加する性質と場面**（[deposits.md](architecture/deposits.md)、[chain-nodes-and-confirmations.md](architecture/chain-nodes-and-confirmations.md)）：DT-DEP の全行、PROP-DEP-001〜007（ETH のアドレスの残高の等式、アドレスの導き直しの一致を含む）、DT-CHN-NODE、PROP-CHN-001〜004。`chain-sim` の場面に、ETH の内部の送金、trace に出ない受け取り、集約の詰まり、2 台がそろって外部の監視と違うチェーンにいる場面、ETH の確定の停止、ブロードキャストの時間切れと拒否を足す。
+- **追加する性質と場面**（[deposits.md](architecture/deposits.md)、[chain-nodes-and-confirmations.md](architecture/chain-nodes-and-confirmations.md)）：DT-DEP の全行（退会した口座と、凍結した口座への入金を含む）、PROP-DEP-001〜007（ETH のアドレスの残高の等式、アドレスの導き直しの一致を含む）、DT-CHN-NODE、PROP-CHN-001〜004。`chain-sim` の場面に、ETH の内部の送金、trace に出ない受け取り、集約の詰まり、2 台がそろって外部の監視と違うチェーンにいる場面、ETH の確定の停止、ブロードキャストの時間切れと拒否を足す。
 - **regtest**：bitcoind の regtest で、ブロックを捨てて別のチェーンを作り、記帳の規則と `reversed_suspense` の扱いを確認する。
 
 **G. 照合と分別管理**
@@ -130,7 +130,7 @@ Design 段階で、QA は `spec.md` について次を確認する。満たさ�
 - **場面**：`bank-sim` の着金の遅れ・名義の違い・組戻し、出金の結果不明、`chain-sim` の手数料の差、移し替えの途中、本システムのウォレットへの手数料の移動。
 - **性質**：照合の等式（[ADR-0005](decisions/0005-ledger-balances-and-trade-settlement.md)）が、移し替えと入出金の途中を含めて成り立つか、差が仮勘定に置かれる。説明のつく差が仮勘定に残らない。
 - **ウォレットの割合**：任意の入出金と価格の列で、`rebalancer` の依頼後に割合が `legal.hot_ratio_max` 以下に戻る。コールドへの移し替えの宛先は許可リストだけ。表にない経路の移し替えの署名 0。最小の移し替えの額（目標の 10%）で間引く（[ADR-0037](decisions/0037-transfer-routes-and-warm-target.md)）。
-- **追加する性質と場面**（[segregation-and-reconciliation.md](architecture/segregation-and-reconciliation.md)、[fiat-and-banking.md](architecture/fiat-and-banking.md)）：PROP-REC-001〜004 と DT-REC-001（途中の項目）。場面に「販売所の受け渡しの精算の待ち」を追加する（[ADR-0032](decisions/0032-house-share-settlement.md)、法務の L16）。名義の正規化の決定表 DT-FIAT-001（期待する値は QA の正解のファイル）、出金の遷移 DT-FIAT-002、PROP-FIAT-001〜004（出金の結果不明からの依頼のし直し 0 を含む）。
+- **追加する性質と場面**（[segregation-and-reconciliation.md](architecture/segregation-and-reconciliation.md)、[fiat-and-banking.md](architecture/fiat-and-banking.md)）：PROP-REC-001〜005 と DT-REC-001（途中の項目）。場面に「販売所の受け渡しの精算の待ち」を追加する（[ADR-0032](decisions/0032-house-share-settlement.md)、法務の L16）。名義の正規化の決定表 DT-FIAT-001（期待する値は QA の正解のファイル）、出金の遷移 DT-FIAT-002、PROP-FIAT-001〜004（出金の結果不明からの依頼のし直し 0 を含む）。
 
 **H. 相場の急変の負荷**
 
@@ -172,7 +172,7 @@ ID は工程 2 で、各領域の文書の「テスト」の節で付けた。�
 | 台帳と残高（E4） | PROP-LED-001〜004 | DT-LED-001・002 | [ledger-and-balances.md](architecture/ledger-and-balances.md) |
 | 分別管理と照合（E13） | PROP-REC-001〜004 | DT-REC-001 | [segregation-and-reconciliation.md](architecture/segregation-and-reconciliation.md) |
 | 日本円の入出金（E3） | PROP-FIAT-001〜004 | DT-FIAT-001・002 | [fiat-and-banking.md](architecture/fiat-and-banking.md) |
-| 保管と署名（E6） | PROP-CUS | DT-POL（P01〜P14） | [custody-and-keys.md](architecture/custody-and-keys.md) |
+| 保管と署名（E6） | PROP-CUS | DT-POL（P01〜P16） | [custody-and-keys.md](architecture/custody-and-keys.md) |
 | 出金（E7） | PROP-WD | DT-WD（W01〜W28） | [withdrawals.md](architecture/withdrawals.md) |
 | 入金（E5） | PROP-DEP-001〜007 | DT-DEP | [deposits.md](architecture/deposits.md) |
 | チェーンのノード（E5） | PROP-CHN-001〜004 | DT-CHN-NODE | [chain-nodes-and-confirmations.md](architecture/chain-nodes-and-confirmations.md) |

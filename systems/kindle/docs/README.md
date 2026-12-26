@@ -4,7 +4,7 @@
 
 | 文書 | 内容 | 持ち主 |
 | --- | --- | --- |
-| [intent.md](intent.md) | 問題、望む結果、MVP の範囲、守るべき振る舞い、成功基準、制約、やらないこと、法務の確認待ち（L1〜L15）、PM の判断待ち（P1〜P23）、PoC、出典 | PM |
+| [intent.md](intent.md) | 問題、望む結果、MVP の範囲、守るべき振る舞い、成功基準、制約、やらないこと、法務の確認待ち（L1〜L15）、PM の決定（P1〜P23）、PoC、出典 | PM |
 | [architecture/](architecture/README.md) | 全体像、主要な流れ、本家の仕様と意図した違い、規模の段階（S1〜S3）、費用モデル、非機能要件、技術スタック、主な決定、リスク、領域（18）と ADR の番号の範囲、Epic。領域の文書は下の表 | Dev |
 | [decisions/](decisions/README.md) | ADR の一覧（0001〜0083。空きの番号がある。どれも `proposed`） | Dev |
 | [quality.md](quality.md) | 品質の目標とリスク、テストの構成、領域ごとの重点、AI 自体の品質、本番での検証、Epic ごとの合否基準 | QA |

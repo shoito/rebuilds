@@ -37,7 +37,7 @@ AWS Organizations で、用途ごとにアカウントを分ける。本番の�
 
 - **入口は CloudFront → ALB だけ。** ALB のセキュリティグループは、CloudFront のマネージドプレフィックスリストからの接続だけを許可する。CloudFront には AWS WAF を付ける。
 - **CloudFront は WebSocket を扱える**（HTTP/1.1 のみ）。オリジンリクエストポリシーで `Sec-WebSocket-*` のヘッダーを転送する（[AWS のドキュメント](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/distribution-working-with.websockets.html)）。CloudFront は、オリジンからクライアントへ 10 分間 1 バイトも流れない WebSocket をアイドルとみなして切る（[CloudFront のクォータ](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html#limits-websockets)）。数えるのはオリジン → クライアントの向きだけなので、ハートビートはサーバー（Gateway）から送る。Gateway は 25 秒ごとにハートビートを送り、アイドル切断が起きないようにする。ALB のアイドルタイムアウトはハートビートより十分長くする（例：120 秒）。
-- **VPC エンドポイント**を使い、AWS のサービスへの通信を NAT に出さない：S3（ゲートウェイ型）、ECR、SQS、Secrets Manager、KMS、CloudWatch Logs、STS、X-Ray、AppConfig。
+- **VPC エンドポイント**を使い、AWS のサービスへの通信を NAT に出さない：S3・DynamoDB（ゲートウェイ型）、ECR、SQS、Secrets Manager、KMS、CloudWatch Logs、STS、X-Ray、AppConfig。
 - **外向きの通信を制限する。** private サブネットからの外向きの通信は、AWS Network Firewall のドメインの許可リスト（Web Push の送信先、外部の IdP など）に限る。DNS は Route 53 Resolver DNS Firewall でも絞る。
 - **リンクのプレビューの取得器（unfurler）は隔離する。** 任意の URL を取りに行くため、SSRF の踏み台になりうる（ADR-0016、[messaging.md](messaging.md)、[security.md](security.md)）。
   - unfurl の Worker（DB に書き込み側）は private サブネットに置き、外部の URL を取りに行く取得器だけを、**VPC に接続しない Lambda** にする（ADR-0016）。VPC の中のリソース、VPC エンドポイント、DB へそもそも経路がない。送信元 IP は AWS の共有のものになり、他のサービスと分かれる。
@@ -110,7 +110,8 @@ staging は同じ構成を最小の台数（Aurora は writer のみ、各サー
 - 計画外のフェイルオーバーでは、失った分だけチャンネルの `seq` も戻る。先の番号まで持つ端末は、同じ番号で新しく作られた投稿を「適用済み」とみなしてしまうので、書き込みを再開する前に DB の世代（`seq_epochs`）を追加し、端末にローカルコピーを捨てさせる（[realtime.md](realtime.md) の 6 節）。
 - headless のセカンダリクラスタは、インスタンスの料金がかからず、ストレージの料金だけになる。作成は CLI・API から行う（コンソールでは作れない）。切り替え前に、セカンダリクラスタへインスタンスを追加する必要がある（[AWS のドキュメント](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-attach.console.headless.html)）。
 - 大阪（ap-northeast-3）と東京は、Aurora PostgreSQL 18.3 以降の Global Database に対応している（2026-09 に確認。[対応リージョンとバージョン](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Concepts.Aurora_Fea_Regions_DB-eng.Feature.GlobalDatabase.html)）。headless 構成にリージョンの制限は書かれていない。
-- 大阪に常に置くもの：Aurora のセカンダリクラスタ、ECR のイメージ（レプリケーション）、S3 のレプリカ、Secrets Manager のレプリカ、KMS のマルチリージョンキー、VPC とサブネット（空のまま）。ECS・ALB・Valkey・SQS は、切り替え時に Terraform で作る（状態ファイルは大阪のバケットにある。ADR-0020）。
+- 大阪に常に置くもの：Aurora のセカンダリクラスタ、DynamoDB のレプリカ、ECR のイメージ（レプリケーション）、S3 のレプリカ、Secrets Manager のレプリカ、KMS のマルチリージョンキー、VPC とサブネット（空のまま）。ECS・ALB・Valkey・SQS は、切り替え時に Terraform で作る（状態ファイルは大阪のバケットにある。ADR-0020）。
+- **外した人・失効させたキー・切ったセッションは、DynamoDB の `narrowing_journal` にも書く**（[ADR-0036](../decisions/0036-narrowing-journal-for-osaka.md)）。東京の表で、大阪をレプリカにする。DB の複製で失った分を、大阪で再開する前にやり直す。形は [stores.md](data-model/stores.md) の 8 節。
 - Valkey と SQS の中身は大阪へ複製しない。切り替え後、Relay が未配信の outbox から配信を再開する。実行中だったジョブは失われうるので、検索インデックスは差分の再構築で補い、通知の一部の欠落は許容する。
 - 手順は [runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)。
 

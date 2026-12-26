@@ -70,6 +70,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | SLO の速いバーンレート、合成監視の連続失敗、合意なしの成功、権限の合成監視失敗 | [incident-response.md](incident-response.md) | 作成済み |
 | デプロイ中の自動ロールバック、ストレージのリリースの自動停止、デプロイ後の悪化 | [deploy-and-rollback.md](deploy-and-rollback.md) | 作成済み |
 | AZ・リージョン障害、複製が 1 つ以下のリポジトリ、DB の論理的な破損 | [disaster-recovery.md](disaster-recovery.md) | 作成済み |
+| 大阪へ送る記録の遅れ（`narrowing_outbox` の送っていない行が 5 秒、`narrowing_journal` の `ReplicationLatency` が 10 秒を 5 分） | [disaster-recovery.md](disaster-recovery.md) の F | 作成済み |
 | 修復の待ちの最古が 2 時間超、複製の不足、ストレージノードの喪失・退役の予定 | `replica-repair.md`（現在は [incident-response.md](incident-response.md) の該当の節） | E3 の `replica-repair` で作成 |
 | 1 つのリポジトリの負荷の偏り、上限への到達 | `hot-repository.md`（現在は [incident-response.md](incident-response.md) の該当の節） | E9 の `hot-repository-detection` で作成（E3 で暫定） |
 | バックアップの遅れ p99 が 12 分超、復元の確認の不一致 | `backup-lag.md`（現在は [incident-response.md](incident-response.md) の該当の節） | E3 の `git-backup-osaka` で作成 |

@@ -11,6 +11,7 @@
 | `ops.legal_holds` | 外 | 法的な保全 |
 | `ops.platform_state` | 外 | 全体の状態（`sync_epoch`、DR の記録、リマインダーの計画の端） |
 | `ops.reconciliation_findings` | 外 | 照合が見つけた不一致 |
+| `ops.narrowing_outbox` | 外 | 東京を失った時にやり直す操作の記録 |
 
 ## 1. ER 図
 
@@ -228,3 +229,22 @@ erDiagram
 - 索引：`(kind, found_at) WHERE fixed_at IS NULL`。
 - 分割：`RANGE (found_at)`、1 か月、90 日（本システムの値。L5 の確認待ち）。
 - RLS：なし（`ops`）。書くのは照合ジョブ、読むのは `slo_aggregator` と運用。S1 の量：平常は 1 日 数件。
+
+### 4.3 `ops.narrowing_outbox`
+
+東京を失った時にやり直す操作の記録（[ADR-0050](../../decisions/0050-narrowing-journal-for-osaka.md)）。外した人・失効させたキー・切ったセッションの操作と同じトランザクションで書き、DynamoDB の `narrowing_journal`（[stores.md](stores.md) の 11 節）へ送る。他の表と関係を持たないので、図には入れていない。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `op_id` | `uuid` | NOT NULL | `uuidv7()` | 操作の ID。`narrowing_journal` と同じ値 |
+| `created_at` | `timestamptz` | NOT NULL | `now()` | 記録を古い順に読むための時刻 |
+| `kind` | `text` | NOT NULL | — | `member_remove`・`credential_revoke`・`session_revoke` |
+| `tenant_id` | `uuid` | NULL | — | アカウント全体の操作では NULL |
+| `target` | `jsonb` | NOT NULL | — | 対象の ID だけ。すべてのセッションを切る操作は、アカウントの ID |
+| `shipped_at` | `timestamptz` | NULL | — | `narrowing_journal` に書けた時刻 |
+
+- キー：PK `op_id`。CHECK：`kind` は上の 3 つだけ。
+- 索引：`(created_at) WHERE shipped_at IS NULL`（送っていない行を探す）。
+- RLS：なし（`ops`）。書くのは `app` と `auth`（`INSERT` だけ）、読むのは `relay`（`SELECT` と `shipped_at` の `UPDATE` だけ）。
+- やり直すジョブは、`ON CONFLICT DO NOTHING` で入れ、入った行の数で、届いていたかを判断する。衝突する列は書かない。書くと、`SELECT` の権限が必要になる。
+- 保持：35 日。S1 の量：1 日に数万行（ログアウトを含む見込み）。
