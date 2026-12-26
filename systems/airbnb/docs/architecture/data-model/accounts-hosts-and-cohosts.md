@@ -470,10 +470,13 @@ WebAuthn の資格情報。定義元：同 5.1 節。
 | --- | --- | --- | --- | --- |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `host_account_id` | `uuid` | NOT NULL | — | |
+| `target_kind` | `text` | NOT NULL | — | `email`・`phone` |
 | `target_hmac` | `bytea` | NOT NULL | — | 宛先（メールか電話番号）の HMAC |
+| `target_ct` | `bytea` | NULL | — | 宛先の暗号文（`users.email_ct` と同じ形）。主体の鍵は、ホストのアカウントの `contact`。受け入れ、取り消し、期限切れで NULL |
 | `role` | `text` | NOT NULL | — | `owner` を除く 3 つ |
 | `listing_ids` | `uuid[]` | NULL | — | 絞るリスティング（NULL はすべて） |
-| `token_hash` | `bytea` | NOT NULL | — | 招待リンクのトークンの SHA-256 |
+| `token_hash` | `bytea` | NOT NULL | — | 招待リンクのトークンの SHA-256。トークンは、招待の ID と `mail-key` から作る |
+| `mail_key_id` | `text` | NOT NULL | — | トークンを作った鍵の ID |
 | `invited_by` | `uuid` | NOT NULL | — | `owner` |
 | `expires_at` | `timestamptz` | NOT NULL | — | 作成 + 7 日 |
 | `accepted_by` | `uuid` | NULL | — | |
@@ -482,8 +485,8 @@ WebAuthn の資格情報。定義元：同 5.1 節。
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(id)`。UK `(token_hash)`。索引：`(host_account_id, created_at)` — 1 日 20 件の上限。
-- CHECK：`role IN ('full','calendar_and_reservations','messages_only')`。
-- RLS：ホストのアカウント（`owner`）。区分：C。保持：期限から 90 日。
+- CHECK：`role IN ('full','calendar_and_reservations','messages_only')`。`target_kind IN ('email','phone')`。
+- RLS：ホストのアカウント（`owner`）。サービス：`notifier`（待ちの行の読み出し）。区分：C。保持：期限から 90 日。
 
 ### 3.18 `host_business_details`（vault）
 

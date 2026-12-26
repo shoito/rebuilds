@@ -374,10 +374,11 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `workspace_id` | `uuid` | NO | | |
 | `invitation_id` | `uuid` | NO | | |
-| `token_hash` | `bytea` | NO | | SHA-256 |
+| `token_hash` | `bytea` | NO | | SHA-256。トークンは、招待の ID と `mail-key` から作る |
+| `mail_key_id` | `text` | NO | | トークンを作った鍵の ID |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
-- 主キー：`(workspace_id, invitation_id)`（作り直しで置き換える。前のトークンは無効）。一意：`(token_hash)`。
+- 主キー：`(workspace_id, invitation_id)`（1 つの招待に 1 つ。作り直すと新しい招待になり、前のトークンは無効）。一意：`(token_hash)`。
 - 外部キー：`(workspace_id, invitation_id)` → `invitations`（`ON DELETE CASCADE`）。
 - 引き方：招待の URL は `/<workspace-slug>/join?t=…` の形にし、認証サービスは `resolve_workspace_slug` で決めたワークスペースのコンテキストの中で `token_hash` を引く（ワークスペースをまたいで引かない）。
 - S1 の規模：`invitations` の `pending` と同じ。

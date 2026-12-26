@@ -178,7 +178,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 
 - 鍵はすべて東京で作り、大阪にレプリカを置くマルチリージョンキー。年 1 回の自動の入れ替え。
 - 鍵のポリシーで、使えるサービスのロールを分ける（ADR-0044）。人は break-glass の役割だけ。
-- 権限チケットの署名鍵（Ed25519）は Secrets Manager。90 日ごとに入れ替え、`kid` で 24 時間並べる。再開トークンの鍵（HMAC-SHA256）は Gateway だけが読める別の秘密にし、同じ周期で入れ替える。Webhook の署名シークレットは [api-and-webhooks.md](api-and-webhooks.md) の 6.3 節。
+- 権限チケットの署名鍵（Ed25519）は Secrets Manager。90 日ごとに入れ替え、`kid` で 24 時間並べる。再開トークンの鍵（HMAC-SHA256）は Gateway だけが読める別の秘密にし、同じ周期で入れ替える。招待のトークンを作る鍵（`mail-key`）も Secrets Manager に置く。1 年ごとに入れ替え、古い鍵は 40 日残す。Webhook の署名シークレットは [api-and-webhooks.md](api-and-webhooks.md) の 6.3 節。
 - **組織ごとの鍵は MVP で持たない。** 企業の要望で、S2 の前に別の ADR で扱う。
 
 ### 5.3 端末のキャッシュ

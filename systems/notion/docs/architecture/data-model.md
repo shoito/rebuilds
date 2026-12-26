@@ -108,7 +108,7 @@ DB ロール：
 | `migrator` | マイグレーション | 所有者。`schema_migrations` を読み書きする |
 | `app` | API・Worker・MCP・公開の描画 | RLS の対象。`BYPASSRLS` を持たない。既定の `search_path` は空。`audit_events`・`platform_audit_events` には `INSERT` だけ |
 | `relay` | Relay | `outbox` の読み取りと削除、`cluster_local.relay_leases` の読み書きだけ。`outbox` のポリシーは `relay` に全行を許す |
-| `sweeper` | 期限で拾う Worker と運用ツール | 次の表と索引だけを、ワークスペースをまたいで読み、`state` を更新する：`reminders`、`notification_pending_emails`、`webhook_deliveries`、`deletion_jobs`、`abuse_reports`、期限切れの掃除（`page_acl_entries`・`idempotency_keys`・`sync_conflicts` など）。中身の処理は、拾った `workspace_id` でルーターを通し、`app` で行う |
+| `sweeper` | 期限で拾う Worker と運用ツール | 次の表と索引だけを、ワークスペースをまたいで読み、`state` を更新する：`reminders`、`notification_pending_emails`、`invitations`（送信待ちの行）、`webhook_deliveries`、`deletion_jobs`、`abuse_reports`、期限切れの掃除（`page_acl_entries`・`idempotency_keys`・`sync_conflicts` など）。中身の処理は、拾った `workspace_id` でルーターを通し、`app` で行う |
 | `replicator` | 再シャーディング、CDC | 論理レプリケーション |
 
 - `sweeper` のポリシーは、対象の表にだけ `USING (true)` を付ける。ブロック・コメントなどの中身の表には付けない。

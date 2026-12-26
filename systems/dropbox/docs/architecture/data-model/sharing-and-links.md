@@ -110,7 +110,7 @@ erDiagram
 | `download_allowed` | `boolean` | NOT NULL | `true` | |
 | `state` | `text` | NOT NULL | `'active'` | `active`・`expired`・`revoked`・`disabled_by_policy`。通報で止めることは、ここに書かず、`abuse_reports`（2.5 節）から読む |
 | `state_reason` | `text` | NULL | — | 理由コード |
-| `token_ciphertext` | `bytea` | NOT NULL | — | トークンの平文（`kms-secrets` のエンベロープ暗号化。持ち主の画面でコピーするため。D-24） |
+| `token_ciphertext` | `bytea` | NOT NULL | — | トークンを `column-key` で暗号化した値（持ち主の画面でコピーするため。D-24） |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, ns_id, link_id)`。UK `link_id`。FK `(tenant_id, ns_id, node_id)` → `nodes`。

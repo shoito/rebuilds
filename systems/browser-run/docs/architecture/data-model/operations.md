@@ -141,7 +141,7 @@ erDiagram
 | --- | --- | --- | --- |
 | `outbox_id` | `uuid` | NOT NULL | 主キー。UUIDv7。パーティションキー |
 | `tenant_id` | `uuid` | NULL | |
-| `topic` | `text` | NOT NULL | `session.closed`・`session.expiring`・`secret.registration_closed`・`crawl.finished` など |
+| `topic` | `text` | NOT NULL | `session.closed`・`session.expiring`・`secret.registration_closed`・`crawl.finished`・`invitation.created` など |
 | `ordering_key` | `text` | NOT NULL | `session_id` など。同じ鍵の中では順を守る |
 | `payload` | `jsonb` | NOT NULL | ID・状態・数・理由コードだけ |
 | `created_at` | `timestamptz` | NOT NULL | |

@@ -102,6 +102,8 @@ erDiagram
 
 - **まだ利用者でない人のメールアドレスが入る。** 終わってから 30 日で消す（[ADR-0081](../../decisions/0081-row-retention-where-undecided.md)）。
 - 鍵も、組織の中身も入れない。
+- リンクのトークンは、`org-api` が乱数で作る。招待の行と同じトランザクションで、リンクを `outbox.kms_sealed_params` に封印する。`worker` は送る直前に開き、送ったら消す（[operations.md](operations.md) の 2 節）。
+- 送り直す時は、新しいトークンで `token_hash` を置き換える。前に届いたリンクは使えなくなる（2026-12-26 に決定）。
 
 ## 6. `org_policy_documents`
 

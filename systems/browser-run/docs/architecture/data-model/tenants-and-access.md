@@ -105,7 +105,7 @@ erDiagram
 | `closed_at` | `timestamptz` | NULL | |
 | `terms_version` | `text` | NULL | 同意した規約（`legal.terms_version`） |
 | `idp_required` | `boolean` | NOT NULL | 自分の会社の IdP でのサインインを必須にしたか（P20）。既定 `false`。IdP の設定そのものは、Auth0 の題材側が持つ |
-| `keys_confirmed_epoch` | `integer` | NOT NULL | 所有者が確認した時の `region_authority.confirm_epoch`。作る時は、その時の値を入れる。小さければ、移る前のキーと許可を使えない（[tenancy-and-access.md](../tenancy-and-access.md) の 4.5 節） |
+| `keys_confirmed_epoch` | `integer` | NOT NULL | 所有者が確認した時の `region_authority.confirm_epoch`。作る時は、その時の値を入れる。小さければ、移る前のキーを使えない（[tenancy-and-access.md](../tenancy-and-access.md) の 4.5 節） |
 | `created_at` | `timestamptz` | NOT NULL | |
 
 - 措置（R1〜R5）は `tenant_restrictions` にだけ書き、`status` に混ぜない（[abuse-and-legal.md](abuse-and-legal.md)）。
@@ -181,11 +181,15 @@ erDiagram
 | `tenant_id` | `uuid` | NOT NULL | 主キー |
 | `invitation_id` | `uuid` | NOT NULL | 主キー |
 | `email_hash` | `bytea` | NOT NULL | 鍵付きのハッシュ |
-| `token_hash` | `bytea` | NOT NULL | トークンのハッシュ。トークンそのものは持たない |
+| `email_ciphertext` | `bytea` | NULL | 招待した相手のアドレス。列の暗号。使った時と切れた時に NULL にする |
+| `token_hash` | `bytea` | NOT NULL | トークンのハッシュ。トークンは、招待の ID と `mail-key` から作る。全体で一意 |
+| `mail_key_id` | `text` | NOT NULL | トークンを作った鍵の ID |
 | `role` | `text` | NOT NULL | |
 | `expires_at` | `timestamptz` | NOT NULL | `CHECK (expires_at <= created_at + interval '7 days')` |
 | `created_at` | `timestamptz` | NOT NULL | |
 | `used_at` | `timestamptz` | NULL | 1 つの `UPDATE` で使い切る |
+
+- 受け入れる時は、どのテナントの招待かがまだ分からない。`resolve_invitation()`（[data-model.md](../data-model.md) の 3.3 節）でテナントを決めてから、行を読む。
 
 ### 2.6 `console_sessions`
 
@@ -266,7 +270,7 @@ API キー。値は持たない（[ADR-0080](../../decisions/0080-restricted-key
 - 一意：`(tenant_id, user_id, client_id) WHERE revoked_at IS NULL`。
 - **取り消した行は、元に戻さない。** もう一度許可したら、新しい行を作る。取り消す前に渡したトークンは、前の `grant_id` を持つので通らない。
 - 有効な間に範囲や接続の設定だけを選び直したら、同じ行を書き換える。`grant_id` は変わらない。
-- 大阪へ移った後、所有者が確認する前にもう一度許可したら、移る前の行に `revoked_at` を入れ、新しい行を作る。移る直前に取り消したことが、大阪に届いていないことがあるためである。
+- `granted_at` が `region_authority.confirm_before` より前の行は、取り消した行と同じに扱う。もう一度許可したら、その行に `revoked_at` を入れ、新しい行を作る。移る直前に取り消したことが、大阪に届いていないことがあるためである。
 - `tenants.idp_required` なら、トークンの更新で、許した人の `members.idp_signed_in_at` が 7 日以内かを見る。古ければ拒否し、この行は残す。
 
 ### 2.10 `support_grants`

@@ -236,7 +236,7 @@ erDiagram
 | `factor_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `user_id` | `uuid` | NOT NULL | — | |
 | `kind` | `text` | NOT NULL | — | `totp`・`passkey` |
-| `totp_secret_ciphertext` | `bytea` | NULL | — | `kms-secrets` のエンベロープ暗号化 |
+| `totp_secret_ciphertext` | `bytea` | NULL | — | `kms-secrets` のエンベロープ暗号化（形は [data-model.md](../data-model.md) の 3.11 節） |
 | `credential_id` | `bytea` | NULL | — | パスキーの ID |
 | `public_key` | `bytea` | NULL | — | パスキーの公開鍵（COSE） |
 | `sign_count` | `bigint` | NOT NULL | `0` | |

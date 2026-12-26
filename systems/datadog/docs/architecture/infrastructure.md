@@ -233,6 +233,7 @@ sequenceDiagram
 | --- | --- |
 | CRR の遅れ（`ReplicationLatency`、`OperationsPendingReplication`） | 1 分（15 分を超えたら呼び出し） |
 | 大阪の Terraform の plan に差分がない | 日次 |
+| 東京で暗号化した見本の値を、大阪の `kms-secrets` で復号できる | 日次 |
 | 大阪の EC2 のグループを起こせる容量（On-Demand のキャパシティの予約の要否） | 月次。インスタンスの種類ごとの大阪での提供と、起こせる台数を確認する（**未検証**） |
 | 大阪の MSK を 12 台へ広げる時間 | 半年ごとの DR の訓練で測る |
 

@@ -254,6 +254,7 @@ Notion だけの決まりは、次のとおりである。
 | 書く所 | どれも `global` の表で、1 つのトランザクションに収まる。シャードの表は変えない。`members` は `account_id` で人を指し、アドレスを持たない |
 | ログイン手段 | `auth_identities` の `email` の行は、アドレスではなく `accounts.id` で人を指す（[data-model/global.md](data-model/global.md)）。アドレスを 2 か所に持つと、片方だけが変わり、前のアドレスで入れてしまう |
 | 通知を送るもの | 1 分ごとの Worker のジョブが、`previous_emails` の `notified_at` のない分を送る。バウンスなどで送信を止めた宛先（`email_suppressions`）にも送る |
+| 「これは私ではない」のリンク | `mail-key` で署名し、押された時に確認する。入れるものと確認の手順は、Slack の [identity-and-access.md](../../../slack/docs/architecture/identity-and-access.md) の 2.4 節と同じにする。削除の依頼の通知（7 節）にも使う（2026-12-26 に決定） |
 | 待っている削除の依頼 | アドレスを変えても、依頼は残る。前の日の通知は、今と前のアドレスのすべてへ送る（7 節） |
 | 前のアドレスあての招待 | 変えた後は受けられない。招待は、現在のアドレスが宛先と同じ時だけ受けられるためである（[permissions-and-sharing.md](permissions-and-sharing.md) の 2.2 節）。現在のアドレスあてに招待し直してもらうよう案内する |
 

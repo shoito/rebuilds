@@ -192,7 +192,7 @@ Gateway ── SLI の分子・分母（低い種類のラベル）──▶ AMP
 | --- | --- | --- | --- |
 | `webhook` | `webhook-delivery` | Webhook Worker | 許可した組織とスコープで宛先を決め、`webhook_deliveries` を作って送る |
 | `audit_forward` | `audit-forward` | 監査の転送 | 監査の行の範囲を log-archive へ |
-| `notification` | `notifications` | 通知 | 招待のメール（iCalendar）、録画の完成、Webhook の停止、SAML の証明書の期限 |
+| `notification` | `notifications` | 通知 | 会議の招待のメール（iCalendar）、組織への招待のメール、録画の完成、Webhook の停止、SAML の証明書の期限 |
 | `calendar` | `calendar-sync` | Calendar Sync | 予定の書き戻し、通知後の差分の取り込み |
 | `recording_compose` | `recording-compose` | Composer（`media-prod`） | `{org_id, recording_id, instance_id, manifest_key}`。Composer のないリージョン（S1 の大阪）の Worker は、読む条件からこの topic を外し、outbox に残す。読んでから飛ばすと、残った行が先頭にたまり、ほかの依頼が遅れる |
 | `chat_save` | `chat-save` | チャットの保存 | Valkey の Stream から `meeting_chat_messages` と録画の `chat.txt` の元へ |
@@ -278,7 +278,7 @@ Gateway ── SLI の分子・分母（低い種類のラベル）──▶ AMP
 | 置き場所 | 中身 |
 | --- | --- |
 | KMS の鍵 6 つ | `<brand>-join-signing`、`-meeting-secrets`、`-content`、`-e2ee-as`、`-e2ee-external-sender`、`-data`（[ADR-0047](../../decisions/0047-keys-and-operator-access-to-media.md)） |
-| Secrets Manager | `turn/static-auth-secret`（今と次）、パスコードの HMAC の pepper（バージョン付き）、`ip_prefix_hash`・`device_key_hash`・`caller_id_hash`・`ip_hash` の pepper（今と前）、カレンダーの OAuth のクライアント、メール送信の資格情報、TURN の TLS の証明書（ACM から書き出したもの）、DB の認証情報 |
+| Secrets Manager | `turn/static-auth-secret`（今と次）、パスコードの HMAC の pepper（バージョン付き）、`ip_prefix_hash`・`device_key_hash`・`caller_id_hash`・`ip_hash` の pepper（今と前）、カレンダーの OAuth のクライアント、メール送信の資格情報、招待のトークンを作る `mail-key`（今と前）、TURN の TLS の証明書（ACM から書き出したもの）、DB の認証情報 |
 | AWS Private CA | Actor Host と Node Agent の相互 TLS の証明書（7 日） |
 | 保存しない | Media Node の DTLS の証明書、PlainTransport の SRTP の鍵、E2EE の端末の鍵と MLS のシークレット、会議ごとのチャットのデータキーの平文（暗号文をスナップショットと同じく Valkey に置き、Actor がメモリで使う） |
 

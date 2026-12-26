@@ -318,7 +318,10 @@ model("Invitation", {
 ```
 
 - トークンは同期する行に入れない。サーバーだけの表 `invitation_tokens(workspace_id, invitation_id, token_hash)` に SHA-256 だけを置く。
-- 期限は 7 日（本システムの値。本家は**未検証**）。作り直すと前のトークンは無効。
+- 期限は 7 日（本システムの値。本家は**未検証**）。作り直すと新しい招待になり、前のトークンは無効。
+- **招待のメールは、通知係が送る**（2026-12-26 に決定）。`sync_actions` に `Invitation` の作成があれば、行を writer で読み直し、`pending` で期限内の時だけ、リンクを作って送る。インポートで作った招待も送る。
+  - トークンは乱数にせず、招待の ID と鍵（`mail-key`）から HMAC-SHA-256 で作る。通知係はキューから ID しか受け取らないので、乱数ではリンクを作れない。形と鍵の入れ替え方は、Dropbox の [stores.md](../../../dropbox/docs/architecture/data-model/stores.md) の 5.2 節と [security.md](../../../dropbox/docs/architecture/security.md) の 5.3 節と同じである。
+  - 同じ招待のメールが 2 通届くことがある。リンクはどちらも同じである。
 - `role = guest` は、フラグの裏（[permissions-and-teams.md](permissions-and-teams.md) の 6.4 節）。
 - グループは `role:admin`。`members_can_invite` を真にしたワークスペース（既定は偽）では、メンバーが招待を作れるが、招待の一覧は管理者にだけ届く（メンバーには自分が作った招待の結果だけを通知で知らせる）。
 

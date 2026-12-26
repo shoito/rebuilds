@@ -163,7 +163,7 @@
 | `pod-<pod>-search-index` | SQS | ポッド | `products/*`・`collections/membership_changed`・`products/published` | [search-and-recommendations.md](../search-and-recommendations.md) の 4.4 節 |
 | `pod-<pod>-webhook-fanout` | SQS | ポッド | Webhook のトピックのすべて | [webhooks.md](../webhooks.md) の 6.1 節 |
 | `pod-<pod>-cache-invalidator` | SQS | ポッド | 世代を上げるイベント | [storefront-api-and-caching.md](../storefront-api-and-caching.md) の 5.1 節 |
-| `pod-<pod>-notifier` | SQS | ポッド | 通知のイベント（注文、発送、取り消し） | [orders-and-fulfillment.md](../orders-and-fulfillment.md) の 9 節 |
+| `pod-<pod>-notifier` | SQS | ポッド | 通知のイベント（注文、発送、取り消し、`staff/invited`） | [orders-and-fulfillment.md](../orders-and-fulfillment.md) の 9 節、[merchant-admin-and-staff.md](../merchant-admin-and-staff.md) の 4.1 節 |
 | `pod-<pod>-jobs.fifo` | SQS FIFO | ポッド | 確定、返金、文書の作成、CSV、一括操作。メッセージ グループは `shop_id`（ショップの公平） | [ADR-0003](../../decisions/0003-tenancy-and-rls.md) |
 | `pod-<pod>-payment-inbox-signal` | SQS | ポッド | inbox の処理の合図（outbox を経ない。失っても 1 秒ごとの読み出しで拾う） | [ADR-0036](../../decisions/0036-payment-webhook-inbox-and-inquiry-schedule.md) |
 | `pod-<pod>-webhook-results` | SQS | ポッド | `webhook-dispatcher` の結果（`delivery_id`、状態のコード、時間、誤りの種類） | [ADR-0062](../../decisions/0062-webhook-egress-and-payload-custody.md) |

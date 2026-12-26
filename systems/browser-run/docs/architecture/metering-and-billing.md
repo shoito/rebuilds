@@ -207,7 +207,7 @@ stateDiagram-v2
 | 順 | 確認すること | 数える場所 | 応答 | コード | `Retry-After` |
 | --- | --- | --- | --- | --- | --- |
 | 1 | テナントが止められている | Aurora | 403 | `<brand>.tenant_suspended` | なし |
-| 1a | 大阪へ移る前のキーか MCP の許可で、所有者がまだ確認していない（[tenancy-and-access.md](tenancy-and-access.md) の 4.5 節） | Aurora | 403 | `<brand>.keys_unconfirmed` | なし。本文に、確認する画面の場所を入れる |
+| 1a | 大阪へ移る前のキーで、所有者がまだ確認していない（[tenancy-and-access.md](tenancy-and-access.md) の 4.5 節） | Aurora | 403 | `<brand>.keys_unconfirmed` | なし。本文に、確認する画面の場所を入れる |
 | 2 | 運用のフラグで止めている（`ops.session_create_enabled` など） | AppConfig | 503 | `<brand>.paused` | 60 秒 |
 | 3 | 月の費用上限に達した | 速報のコピー | 429 | `<brand>.spend_limit` | なし。本文に、上限が戻る日を入れる |
 | 4 | 作る速さ | Valkey（GCRA） | 429 | `<brand>.create_rate_limit` | 計算した秒 |

@@ -147,7 +147,8 @@ erDiagram
 | `email_normalized` | `text` | NO | | 小文字にしたメールアドレス |
 | `level` | `text` | NO | | `view`・`edit` |
 | `role_on_accept` | `text` | NO | | 受け入れで作る組織の行の役割（`member`・`guest`。確認済みのドメインで決める） |
-| `token_hash` | `bytea` | NO | | 256 ビットの乱数のトークンの SHA-256 |
+| `token_hash` | `bytea` | NO | | トークンの SHA-256。トークンは、招待の ID と `mail-key` から作る |
+| `mail_key_id` | `text` | NO | | トークンを作った鍵の ID |
 | `invited_by` | `uuid` | NO | | |
 | `expires_at` | `timestamptz` | NO | | 作成から 30 日 |
 | `accepted_at`・`accepted_account_id` | `timestamptz`・`uuid` | YES | | 1 回だけ |

@@ -187,7 +187,7 @@ erDiagram
 | `singleton` | `boolean` | NOT NULL | 主キー。`CHECK (singleton)` |
 | `region_epoch` | `integer` | NOT NULL | 主を替えるたびに 1 増える。`fleet-api` の命令に付ける |
 | `confirm_epoch` | `integer` | NOT NULL | コピーが欠けたまま主を替えた、最後の `region_epoch`。なければ 0。戻す時と訓練では変えない |
-| `confirm_before` | `timestamptz` | NULL | その時刻。これより前に作ったキーと許可は、所有者が確認するまで使えない |
+| `confirm_before` | `timestamptz` | NULL | その時刻。これより前に作ったキーは、所有者が確認するまで使えない。これより前の MCP の許可は、本人が許可し直すまで使えない |
 | `primary_region` | `text` | NOT NULL | `ap-northeast-1`・`ap-northeast-3` |
 | `changed_by` | `text[]` | NOT NULL | |
 | `changed_at` | `timestamptz` | NOT NULL | |

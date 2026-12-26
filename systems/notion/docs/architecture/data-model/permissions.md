@@ -258,7 +258,7 @@ erDiagram
 
 - 目的：まだメンバーでない人への招待（ワークスペースへの招待と、ページの共有によるゲストの招待）。受け入れで `members` の行を作る。無効化したメンバーの行があれば、作らずに拒否する。2026-09-28 に最小の定義を置いた。
 - 正：[permissions-and-sharing.md](../permissions-and-sharing.md) の 2.2・4.6 節
-- トークン：`{workspace_id}` を埋め込んだ不透明なトークン。受け入れのリンクからシャードへ振り分ける（公開 API のトークンと同じ考え方。`global` に索引を持たない）。
+- トークン：`{workspace_id}` を埋め込んだ不透明なトークン。受け入れのリンクからシャードへ振り分ける（公開 API のトークンと同じ考え方。`global` に索引を持たない）。残りは、招待の ID と `mail-key` から作る（同 2.2 節）。
 - 保持・削除：受け入れ・取り消し・期限（7 日）の 30 日後に消す。
 - 規模（S1）：数万行
 
@@ -273,7 +273,9 @@ erDiagram
 | `level` | text | YES | | `kind = page` のときの水準 |
 | `invited_by` | uuid | NO | | |
 | `token_hash` | text | NO | | SHA-256 |
+| `mail_key_id` | text | NO | | トークンを作った鍵の ID |
 | `created_at` | timestamptz | NO | `now()` | |
+| `mailed_at` | timestamptz | YES | | SES が受け付けた時刻。NULL なら、まだ送っていない |
 | `expires_at` | timestamptz | NO | | |
 | `accepted_at` | timestamptz | YES | | |
 | `accepted_member_id` | uuid | YES | | |
@@ -281,6 +283,7 @@ erDiagram
 
 - PK `(workspace_id, id)`。UK `(token_hash)`。CHECK `kind IN ('workspace','page')`、`(kind = 'page') = (page_id IS NOT NULL AND level IS NOT NULL)`。
 - 索引 `(workspace_id, email) WHERE accepted_at IS NULL AND revoked_at IS NULL`：同じ宛先への重複の招待と、1 日あたりの招待の上限（[security.md](../security.md) の 8 節）。
+- 索引 `(created_at) WHERE mailed_at IS NULL AND accepted_at IS NULL AND revoked_at IS NULL`：送信待ちの招待。`sweeper` が 1 分ごとに読む。
 - ページの招待は、受け入れたときに `page_acl_entries` へ `user:{member_id}` を入れ、`acl_version` を上げる。
 
 ## guest_requests

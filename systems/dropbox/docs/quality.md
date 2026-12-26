@@ -162,7 +162,7 @@ Design 段階で、QA は `spec.md` について次を確認する。満たさ�
 | 中身の検査結果 | `malicious`・`hash_match`・`integrity_mismatch` のリビジョンを共有リンクとプレビューで配らないこと。検査の範囲の `pending` を `anyone` のリンクで配らないこと（[ADR-0046](decisions/0046-content-scanning-framework.md)） |
 | 切り離した端末の資格情報、停止した主体 | 60 秒後に、どの経路（API、同期、Notify、Link、SCIM）でも 401・拒否になること（PROP-DESK-002、[accounts-and-teams.md](architecture/accounts-and-teams.md) の 15 節） |
 | アプリのフォルダーのトークン | その名前空間の外を返さないこと（PROP-API-003） |
-| 止めたアプリのトークン | 無効にする処理の後は、1 つも使えないこと。途中だった認可と更新からも、新しく出ないこと（PROP-API-004） |
+| 止めたアプリのトークン | 無効にする処理の後は、1 つも使えないこと。途中だった認可と更新からも、新しく出ないこと（PROP-API-004）。アプリ全体を止めた時は、解除した後も、止める前のトークンが使えないこと（PROP-API-005） |
 
 **G. 重複排除の 2 つの世界の比べ**
 

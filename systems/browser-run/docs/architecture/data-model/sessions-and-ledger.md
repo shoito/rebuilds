@@ -59,7 +59,7 @@ erDiagram
 | `policy_seq` | `integer` | NOT NULL | 現在の方針の番号 |
 | `host_pending_since` | `timestamptz` | NULL | 終わり・方針・`connect_epoch` を変え、ホストの応答を待ち始めた時刻。変えるのと同じトランザクションで書く。応答が現在の行と同じときだけ NULL に戻す。5 秒を過ぎたら拒否リストに載せる（[session-lifecycle.md](../session-lifecycle.md) の 4.4 節） |
 | `created_by_kind` | `text` | NOT NULL | `api_key`・`mcp_client`・`user`・`system` |
-| `created_by_id` | `text` | NOT NULL | `api_key` はキーの ID、`mcp_client` は `mcp_grants.grant_id`。枠を返す先と、失効した時に閉じるセッションを、この値で引く |
+| `created_by_id` | `text` | NOT NULL | `api_key` はキーの ID、`mcp_client` は `mcp_grants.grant_id`。枠を返す先と、失効した時に閉じるセッションを、この値で引く。MCP のツールは、この値がトークンの `grant_id` と同じ時だけ動く |
 | `access_profile_id` | `uuid` | NULL | 使った接続の設定 |
 | `crawl_job_id` | `uuid` | NULL | `kind = 'crawl'` のとき NOT NULL |
 | `secret_names` | `text[]` | NOT NULL | 宣言したシークレットの名前。10 まで |

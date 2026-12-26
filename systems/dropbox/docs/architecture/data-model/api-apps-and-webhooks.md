@@ -5,6 +5,7 @@
 | 表 | 置き場所 | 書く |
 | --- | --- | --- |
 | `oauth_apps` | `public`、RLS の外 | 開発者の画面（`auth`）、`webhook-fanout`（`webhook_state` と `webhook_failing_since`） |
+| `oauth_app_stops` | `public`、RLS の外 | `abuse_ops`（関数だけ） |
 | `oauth_grants`・`oauth_tokens`・`oauth_codes` | `public`、RLS の外 | `auth`（OAuth の認可サーバー）。`oauth_grants` の `hook_*` の 4 列だけは `webhook-fanout` |
 | `team_app_policies` | テナントの表 | 管理の API |
 | `webhook_deliveries` | `public`、RLS の外 | `webhook-fanout`、`auth`（`challenge` の依頼と、URL を変えた時に閉じる） |
@@ -17,6 +18,7 @@
 ```mermaid
 erDiagram
     accounts ||--o{ oauth_apps : "develops"
+    oauth_apps ||--o{ oauth_app_stops : "stopped by"
     oauth_apps ||--o{ oauth_grants : "granted"
     accounts ||--o{ oauth_grants : "authorizes"
     oauth_grants ||--o{ oauth_tokens : "issues"
@@ -49,8 +51,14 @@ erDiagram
         text webhook_url
         text webhook_state "none pending enabled retrying disabled_failing disabled_by_developer"
         bytea webhook_secret_ciphertext
-        text status "active suspended"
         boolean first_party
+    }
+    oauth_app_stops {
+        uuid stop_id PK
+        uuid app_id FK
+        text reason "abuse secret_leaked legal other"
+        timestamptz stopped_at
+        timestamptz lifted_at
     }
     oauth_grants {
         uuid account_id PK
@@ -116,7 +124,7 @@ erDiagram
 
 ## 2. 表
 
-### 2.1 `oauth_apps`
+### 2.1 `oauth_apps`・`oauth_app_stops`
 
 公開 API のアプリ（自社のクライアントも 1 つのアプリとして登録する。`first_party`）。定義元：[api-and-webhooks.md](../api-and-webhooks.md) の 7・9 節。
 
@@ -133,17 +141,35 @@ erDiagram
 | `webhook_url` | `text` | NULL | — | `https`、私的なアドレスに解決しないもの |
 | `webhook_state` | `text` | NOT NULL | `'none'` | `none`・`pending`（`challenge` の待ち）・`enabled`・`retrying`・`disabled_failing`・`disabled_by_developer` |
 | `webhook_failing_since` | `timestamptz` | NULL | — | 24 時間で `disabled_failing` |
-| `webhook_secret_ciphertext` | `bytea` | NULL | — | `<brand>_whsec_…`（`kms-secrets` のエンベロープ暗号化） |
+| `webhook_secret_ciphertext` | `bytea` | NULL | — | `<brand>_whsec_…` を `column-key` で暗号化した値（[security.md](../security.md) の 5.3 節） |
 | `webhook_secret_prev_ciphertext` | `bytea` | NULL | — | 入れ替えの間の古いシークレット |
 | `webhook_secret_prev_until` | `timestamptz` | NULL | — | 新旧を並べて署名する期限（24 時間） |
-| `status` | `text` | NOT NULL | `'active'` | `active`・`suspended` |
 | `first_party` | `boolean` | NOT NULL | `false` | 自社のクライアント（レート制限のアカウントのバケットを共有） |
 | `created_at`・`updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `app_id`。
 - 索引：`(developer_account_id)` — 開発者の画面。`(webhook_state) WHERE webhook_state IN ('enabled','retrying')` — 送信の対象。
 - CHECK：`kind IN (…)`、`client_type IN (…)`、`client_type = 'public' OR client_secret_hash IS NOT NULL`、`webhook_state = 'none' OR webhook_url IS NOT NULL`、`webhook_url IS NULL OR webhook_url LIKE 'https://%'`、`(webhook_secret_prev_ciphertext IS NULL) = (webhook_secret_prev_until IS NULL)`。
+- アプリ全体を止めているかは、ここに書かず、`oauth_app_stops` の行から読む。
 - 保持：削除まで（削除で認可とトークンを無効にする）。S1 の量：約 1 万行。
+
+`oauth_app_stops` は、アプリ全体を止める理由を 1 件 1 行で持つ（[api-and-webhooks.md](../api-and-webhooks.md) の 7.4 節）。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `stop_id` | `uuid` | NOT NULL | `uuidv7()` | |
+| `app_id` | `uuid` | NOT NULL | — | |
+| `reason` | `text` | NOT NULL | — | `abuse`・`secret_leaked`・`legal`・`other` |
+| `stopped_by` | `text` | NOT NULL | — | 止めた担当（運用の人の ID） |
+| `stopped_at` | `timestamptz` | NOT NULL | `now()` | |
+| `lifted_by` | `text` | NULL | — | 解除した担当 |
+| `lifted_at` | `timestamptz` | NULL | — | 解除した時刻 |
+
+- キー：PK `stop_id`。FK `app_id` → `oauth_apps`。索引：`(app_id) WHERE lifted_at IS NULL` — 止めているか。
+- CHECK：`reason IN (…)`、`(lifted_at IS NULL) = (lifted_by IS NULL)`。
+- RLS：なし。書くのは、`abuse_ops` が呼ぶ `stop_app(app_id, reason)` と `lift_app_stop(stop_id)` だけである（[data-model.md](../data-model.md) の 3.3 節）。前者は、自社のクライアントを拒否し、開発者への `mail` を、開発者のアカウントのテナントの outbox に、同じトランザクションで書く。後者は、取り消していない認可が残っていれば 409 を返す。
+- 読むのは、`auth`、`webhook`、`auth_verify_token()` である。
+- 保持：アプリの行がある間は残す。S1 の量：数十行。
 
 ### 2.2 `oauth_grants`
 

@@ -12,7 +12,7 @@
 
 | ファイル | 領域 | 表の数 |
 | --- | --- | --- |
-| [data-model/tenants-accounts-and-teams.md](data-model/tenants-accounts-and-teams.md) | テナント、アカウント（`auth` スキーマ）、メンバー、グループ、ドメイン、SSO、SCIM、招待、管理の役割、管理者のアクセス、プランと容量、チームの方針 | 20 |
+| [data-model/tenants-accounts-and-teams.md](data-model/tenants-accounts-and-teams.md) | テナント、アカウント（`auth` スキーマ）、削除の通知、メンバー、グループ、ドメイン、SSO、SCIM、招待、管理の役割、管理者のアクセス、プランと容量、チームの方針 | 21 |
 | [data-model/devices-and-sessions.md](data-model/devices-and-sessions.md) | Web のセッション、端末、端末の資格情報、消去の報告、通知のトークン | 5 |
 | [data-model/namespaces-and-membership.md](data-model/namespaces-and-membership.md) | 名前空間、名前空間の登録簿、主体 → 名前空間、付与、共有の招待、マウントのビュー、外したときのコピー | 6＋ビュー 1 |
 | [data-model/nodes-and-revisions.md](data-model/nodes-and-revisions.md) | ノード（マウントを含む）、中身のリビジョンとブロックの一覧、置き場所のバージョン | 3 |
@@ -22,12 +22,12 @@
 | [data-model/versions-and-recovery.md](data-model/versions-and-recovery.md) | 巻き戻しと復元の作業、飛ばした記録、一斉変更の検知、プランの保持期間、完全な削除の予約 | 5 |
 | [data-model/previews-and-search.md](data-model/previews-and-search.md) | プレビューのキャッシュの行、抽出したテキスト、索引の追いつき | 3 |
 | [data-model/mobile-and-camera.md](data-model/mobile-and-camera.md) | カメラのアップロードの重複の防止、設定、通知 | 3 |
-| [data-model/api-apps-and-webhooks.md](data-model/api-apps-and-webhooks.md) | OAuth のアプリ・認可・トークン・コード、チームのアプリの方針、Webhook の送信の記録、サーバーで組み立てるダウンロード | 7 |
+| [data-model/api-apps-and-webhooks.md](data-model/api-apps-and-webhooks.md) | OAuth のアプリ・全体の停止・認可・トークン・コード、チームのアプリの方針、Webhook の送信の記録、サーバーで組み立てるダウンロード | 8 |
 | [data-model/security-audit-and-lifecycle.md](data-model/security-audit-and-lifecycle.md) | 監査ログ、連鎖の値、保持の方針、法的な保全、テナントの消去、SLI の記録、テナントの登録簿（S2） | 9 |
 | [data-model/client-local-db.md](data-model/client-local-db.md) | 端末の SQLite：3 つのツリー、意図の記録、送った commit、止めた削除、カーソル、ローカルのブロックの索引、カメラの項目、オフライン保存 | 13（端末） |
 | [data-model/stores.md](data-model/stores.md) | DB の外：S3 のキー、Valkey のキー、SQS・SNS と outbox のトピック、WebSocket の合図、カーソルとトークンの形式、Webhook、OpenSearch、AppConfig、OS の鍵の保管庫 | — |
 
-合計：サーバー 81 表とビュー 1（うち S2 で使うもの 2：`block_packs`・`tenant_directory`）、端末 13 表。ER 図は領域ごとに 13 個（`stores.md` を除く）、4 節の全体図 1 個、5 節の中身の概念図 3 個（流れ図 2、ER 図 1）。
+合計：サーバー 83 表とビュー 1（うち S2 で使うもの 2：`block_packs`・`tenant_directory`）、端末 13 表。ER 図は領域ごとに 13 個（`stores.md` を除く）、4 節の全体図 1 個、5 節の中身の概念図 3 個（流れ図 2、ER 図 1）。
 
 ## 2. 置き場所
 
@@ -116,9 +116,9 @@ CREATE POLICY ns_scope ON <t>
 
 | 種類 | 表 | 読むロール |
 | --- | --- | --- |
-| アカウントとログイン（`auth`） | `accounts`、`account_emails`、`previous_emails`、`web_sessions`、`external_identities`、`verifications`、`passkeys`、`devices`、`device_credentials`、`device_wipe_reports`、`push_tokens` | `auth`（`api`・`notify`・`link` はトークンの検証の関数だけ、`mailer`・`mobile_push` は宛先の関数だけ） |
+| アカウントとログイン（`auth`） | `accounts`、`account_emails`、`previous_emails`、`deletion_notices`、`web_sessions`、`external_identities`、`verifications`、`passkeys`、`devices`、`device_credentials`、`device_wipe_reports`、`push_tokens` | `auth`（`api`・`notify`・`link` はトークンの検証の関数だけ、`mailer`・`mobile_push`・`purge` は 3.3 節の関数だけ） |
 | 登録簿 | `tenants`、`ns_directory`、`ns_access`、`link_tokens` | `auth`・`access`・`link`・`relay`、`webhook`（`ns_directory`・`ns_access` だけ） |
-| 公開 API | `oauth_apps`、`oauth_grants`、`oauth_tokens`、`oauth_codes`、`webhook_deliveries` | `auth`（OAuth）、`webhook` |
+| 公開 API | `oauth_apps`、`oauth_app_stops`、`oauth_grants`、`oauth_tokens`、`oauth_codes`、`webhook_deliveries` | `auth`（OAuth）、`webhook` |
 | 運用 | `abuse_reports`、`plan_features`、`retention_policies` | `abuse_ops`、全ロール（`plan_features`・`retention_policies` は読むだけ） |
 | 保守（`maint`） | `platform_state`、`platform_audit_events`、`audit_chain_heads`、`tenant_purge_jobs`、`delivery_samples`、`slo_minutely`、`integrity_audit_runs`、`tenant_directory`（S2） | `maint`・`slo`・`auditor` |
 
@@ -137,12 +137,14 @@ CREATE POLICY ns_scope ON <t>
 - **上の関数の所有者は、どれも専用ロール `tenant_resolver` にする**（3.4 節）。前は、所有者を決めていなかった。`migrator` のまま作ると、表の所有者でもあるので、`FORCE` のために、関数の中でも RLS が効く。テナントを決める前に RLS のある表を引く `auth_resolve_domain()`（`team_domains`・`team_sso_configs`）と、招いた側の表を引く `ns_invite_resolve()`（`ns_invites`・`nodes`）は、エラーになるか、0 行になる（ローカルの PostgreSQL 17 で確認した）。形は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
 - CI は、上の関数を、`app.tenant_id` も `app.ns_ids` もない接続から 1 つずつ呼び、決まった列の行が返ることを確認する。所有者が `tenant_resolver` で、`BYPASSRLS` を持たず、どの表の所有者でもないことも見る。
 - **関数の作り方**：`SECURITY DEFINER` の関数には `SET search_path = <スキーマ>, pg_temp` を付け、`EXECUTE` を `PUBLIC` から外し、使うロールだけに与える。付けないと、呼び出した側の一時表を関数が読むことがある。外さないと、どのロールからも呼べる。作成と同じトランザクションで行い、CI は `pg_proc` の `SECURITY DEFINER` の関数をすべて下の一覧と比べる。書き方は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
-  - `link_resolve()`・`node_link_stopped()` は `link`、`ns_invite_resolve()` は `access`、`auth_resolve_domain()` は `auth`、`begin_tenant_purge()` は `purge`、`auth_verify_token()` は `api` と `link`、`set_scan_result()` は `preview`、`webhook_accounts()` は `webhook`、`auth_mail_address()`・`auth_previous_email()`・`team_invitation_mail()`・`ns_invite_mail()` は `mailer`、`auth_push_targets()` は `mobile_push`、`set_content_state()` は `dr_check`。
+  - `link_resolve()`・`node_link_stopped()` は `link`、`ns_invite_resolve()`・`auth_email_hashes()` は `access`、`auth_resolve_domain()` は `auth`、`begin_tenant_purge()`・`plan_deletion_notices()` は `purge`、`auth_verify_token()` は `api` と `link`、`stop_app()`・`lift_app_stop()` は `abuse_ops`、`set_scan_result()` は `preview`、`webhook_accounts()` は `webhook`、`auth_mail_address()`・`auth_previous_email()`・`team_invitation_mail()`・`ns_invite_mail()`・`deletion_notice_result()` は `mailer`、`auth_push_targets()` は `mobile_push`、`set_content_state()` は `dr_check`。
   - 宛先の 5 つの関数は、1 回に 1 件だけを返す。所有者は、`ns_invite_mail()` が `access`、ほかは `auth` である。
     - `auth_mail_address(account_id)`：現在のメールアドレスと言語。消したアカウントでは何も返さない。
     - `auth_previous_email(change_id)`：変更前のメールアドレスの暗号文、`mail-key` の ID、言語。30 日を過ぎたら何も返さない。
-    - `team_invitation_mail(invitation_id)`・`ns_invite_mail(invite_id)`：招待した相手のメールアドレス（`ns_invite_mail()` は暗号文）、`mail-key` の ID、期限。待ちで期限内の招待だけを返す。`mailer` は、先に `app.tenant_id` を、共有フォルダーの招待では `app.ns_ids` も設定する。設定したテナントと名前空間の外の行は返らない。
+    - `team_invitation_mail(invitation_id)`・`ns_invite_mail(invite_id)`：招待した相手のメールアドレス（`ns_invite_mail()` は暗号文）、`mail-key` の ID、期限、招待した人の `account_id`。待ちで期限内の招待だけを返す。`mailer` は、先に `app.tenant_id` を、共有フォルダーの招待では `app.ns_ids` も設定する。設定したテナントと名前空間の外の行は返らない。
     - `auth_push_targets(account_id)`：切り離していない端末の ID、配信サービスの種類、暗号化した通知トークン。
+  - `auth_email_hashes(account_id)` は、確認済みのアドレスの SHA-256 だけを返す。共有フォルダーの招待を、宛先の本人が受けているかの確認に使う。
+  - `auth_email_hashes()`・`plan_deletion_notices()`・`deletion_notice_result()`・`stop_app()`・`lift_app_stop()` の所有者は `auth` である。
   - `set_content_state()` の所有者は、`set_scan_result()` と同じ `committer` である。どちらも、呼び出した側の `app.ns_ids` の中の行だけを変える。
 - 一覧にない経路を追加するときは、先に ADR-0004 を直す。
 
@@ -163,15 +165,15 @@ CREATE POLICY ns_scope ON <t>
 | `link` | `link` | `link_tokens`・`shared_links` の読み出し、`link_bandwidth_daily`、`link_resolve()`、`node_link_stopped()` |
 | `auth` | `auth` | `auth` スキーマ、`tenants`、`members`・`team_*`・`scim_tokens`・`admin_*`・`tenant_plans`・`oauth_*`（`hook_*` の列を除く）・`webhook_deliveries` の書き込み、`auth_resolve_domain()` |
 | `tenant_resolver` | なし（NOLOGIN。3.3 節の関数の所有者） | 関数が読み書きする表だけ。RLS のある表には、`TO tenant_resolver USING (true)` のポリシーも持つ。GRANT は、関数が使う列だけ。`BYPASSRLS` なし |
-| `webhook` | `webhook-fanout`（`webhook-sender` は DB に届かない） | `oauth_apps` の読み出しと、`webhook_state`・`webhook_failing_since` の `UPDATE`。`oauth_grants` の読み出しと、`hook_*` の `UPDATE`。`webhook_deliveries`。`ns_access`・`ns_directory`、名前空間の持ち主のテナントの `members`・`group_members` の読み出し。`webhook_accounts()`。`outbox` の `INSERT`（送信を止めた時の `mail`） |
-| `mailer`・`mobile_push` | 順に `mailer`、`mobile-push` | 順に宛先の 4 つの関数だけ（3.3 節）、`auth_push_targets()` と `notification_events.pushed_at` の `UPDATE` だけ |
+| `webhook` | `webhook-fanout`（`webhook-sender` は DB に届かない） | `oauth_app_stops` の読み出し。`oauth_apps` の読み出しと、`webhook_state`・`webhook_failing_since` の `UPDATE`。`oauth_grants` の読み出しと、`hook_*` の `UPDATE`。`webhook_deliveries`。`ns_access`・`ns_directory`、名前空間の持ち主のテナントの `members`・`group_members` の読み出し。`webhook_accounts()`。`outbox` の `INSERT`（送信を止めた時の `mail`） |
+| `mailer`・`mobile_push` | 順に `mailer`、`mobile-push` | 順に宛先の 4 つの関数と `deletion_notice_result()` だけ（3.3 節）、`auth_push_targets()` と `notification_events.pushed_at` の `UPDATE` だけ |
 | `activity` | `activity-exporter` | `ns_journal` の読み出し（`name` の列を除く）、`tenant_plans.plan` の読み出し（チームのプランだけを書き出すため）、`link_access_events` の `INSERT` |
 | `relay` | `relay` | 3.3 節の X4 |
 | `preview`・`indexer`・`mass_change` | 順に `preview-orchestrator`、`indexer`、`mass-change-detector` | 名前空間の表の `SELECT`。書けるのは、順に `preview_entries`・`extracted_texts`、`index_checkpoints`、`mass_change_events` だけ |
-| `lifecycle`・`quota`・`scrubber`・`purge`・`notifier`・`dr_check` | X3 の Worker | X3。`dr_check`（`dr-content-check`）は、`revisions`・`blocks`・`uploads`・`upload_blocks`・`upload_session_entries`・`block_grants`・`ns_block_refs`・`ns_batches` の読み出し、`content_pending_blocks`、`set_content_state()`。`purge` は `tenant_purge_jobs` と `begin_tenant_purge()`、`notifier` は `notification_events`、`scrubber` は `blocks` の `orphaned` の行の `INSERT` |
+| `lifecycle`・`quota`・`scrubber`・`purge`・`notifier`・`dr_check` | X3 の Worker | X3。`dr_check`（`dr-content-check`）は、`revisions`・`blocks`・`uploads`・`upload_blocks`・`upload_session_entries`・`block_grants`・`ns_block_refs`・`ns_batches` の読み出し、`content_pending_blocks`、`set_content_state()`。`purge` は `tenant_purge_jobs` と、`plan_deletion_notices()`・`begin_tenant_purge()`、`notifier` は `notification_events`、`scrubber` は `blocks` の `orphaned` の行の `INSERT` |
 | `audit_writer` | すべての書き込みのサービス | `tenant_audit_events` の `INSERT` だけ |
 | `auditor` | 監査の画面と書き出し | `tenant_audit_events` の `SELECT`（RLS の中）、名前の列を持たないビュー |
-| `abuse_ops` | 通報の受付 | `abuse_reports` |
+| `abuse_ops` | 通報の受付 | `abuse_reports`、`stop_app()`・`lift_app_stop()` |
 | `maint`・`slo` | 保守、`slo-aggregator`、照合 | `maint` スキーマ |
 | `investigator` | 運用者の JIT | 名前の列（`nodes.name`、`node_versions.name`）を除いたビューだけ（[security.md](security.md) の 9 節） |
 
@@ -279,10 +281,11 @@ CREATE POLICY ns_scope ON <t>
 | `kms-previews` | S3 `previews` |
 | `kms-audit` | S3 `audit`、活動のイベント |
 | `kms-search`・`kms-cache` | OpenSearch、Valkey |
-| `kms-secrets` | Secrets Manager、Aurora のエンベロープ暗号化の列（`oauth_apps.webhook_secret_ciphertext`・`webhook_secret_prev_ciphertext`、`shared_links.token_ciphertext`。D-24） |
+| `kms-secrets` | Secrets Manager |
 | `kms-logs` | CloudWatch Logs、Firehose |
 
 - 招待した相手と変更前のメールアドレス（`ns_invites.invitee_email_ciphertext`・`previous_emails.email_ciphertext`）は、KMS ではなく、Secrets Manager の `mail-key` で暗号化する。大阪へ移った後も、同じ値を開く必要があるからである（[security.md](security.md) の 5.3 節）。
+- 後で元の値が必要な列（`oauth_apps.webhook_secret_ciphertext`・`webhook_secret_prev_ciphertext`、`shared_links.token_ciphertext`、`auth.push_tokens.token_ciphertext`）も、同じ理由で、Secrets Manager の `column-key` で暗号化する（D-24）。
 - **テナントごとの鍵を持たない。** 消去は行とオブジェクトを本当に消すことで行う。
 - **ハッシュだけを持つシークレット**：アクセストークン・リフレッシュトークン（`device_credentials`、`oauth_tokens`）、認可コード、アプリシークレット、共有リンクのトークン（`link_tokens`）、招待・SCIM・ドメインの確認トークンは SHA-256。共有リンクのパスワードは Argon2id。端末とアプリのリフレッシュトークンは、再送に同じ応答を返すために、1 つ前のトークンでしか開けない暗号文（`device_credentials.token_ciphertext`・`oauth_tokens.token_ciphertext`）も持つ。鍵は、1 つ前のトークンから HKDF-SHA-256 で導き、保存しない。
 - 人のロールは名前の列と中身を読めない（`investigator` のビュー、バケットと鍵の方針）。
@@ -656,10 +659,10 @@ erDiagram
 | D-18 | 共有フォルダーの招待トークンも `<brand>_inv_` の形にする | チームの招待と同じ形で、シークレットの走査に 1 つで登録する |
 | D-19 | 端末のクライアントのバージョンの列は `devices.client_version`（desktop-client の `app_version` を直した） | accounts-and-teams の項目名に揃える |
 | D-20 | ログインの入口のドメイン → テナントの解決は `auth_resolve_domain(domain)`（`SECURITY DEFINER`、`verified` の行からテナントの ID と SSO の必須だけを返す）で行う | ADR-0004 の「メールアドレスからアカウントの解決」に含める。テナントのコンテキストがない時点で `team_domains` を引く |
-| D-21 | 共有の招待の受け入れの読み出しは `ns_invite_resolve(token_hash | invite_id, account_id)` で行い、X5 に含める | 招かれた人は招いた側の名前空間を読めない |
+| D-21 | 共有の招待の受け入れの読み出しは `ns_invite_resolve(token_hash | invite_id, account_id, email_hashes)` で行い、X5 に含める（2026-12-26 に、確認済みのアドレスのハッシュを追加） | 招かれた人は招いた側の名前空間を読めない |
 | D-22 | `notification_events` は、受け手のテナントのコンテキストで `notifier` の Worker が outbox から書く（X3） | 招待の通知は招いた側のテナントの操作から生まれる |
 | D-23 | S2 のディレクトリのクラスタに、`oauth_*`・`webhook_deliveries`・`abuse_reports`・`plan_features`・`retention_policies`・`tenants` も置く | どれもアカウントかアプリで引き、テナントのクラスタに属さない |
-| D-24 | エンベロープ暗号化の列は `*_ciphertext`。`shared_links.token_ciphertext` の鍵は `kms-secrets` | ADR-0044 の Webhook のシークレットと同じ扱い |
+| D-24 | 暗号化した列は `*_ciphertext`。後で元の値が必要な列の鍵は `column-key`（2026-12-26 に `kms-secrets` から変更） | 大阪でも復号できるようにする（ADR-0044） |
 | D-25 | `blocks.block_id` は UUIDv7 で一意 | ログと照合でハッシュを出さない（observability の 2.1 節） |
 | D-26 | `ns_block_refs.ref_count` は、そのハッシュを、中身か一覧のブロックとして使うリビジョンの数（1 つのリビジョンに同じハッシュが 2 回あっても 1。一覧のブロックは 2026-12-24 に足した） | 増減をリビジョンの作成と消去に 1 対 1 で結ぶ |
 | D-27 | `preview_entries`・`extracted_texts` の行は、S3 の 90 日のライフサイクルより前（89 日）に消す | 行があるのにオブジェクトがない状態を作らない |

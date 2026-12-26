@@ -172,7 +172,7 @@ Better Auth の `session` のモデル。Web のクッキーのセッション�
 | --- | --- | --- | --- | --- |
 | `device_id` | `uuid` | NOT NULL | — | |
 | `provider` | `text` | NOT NULL | — | `apns`・`fcm` |
-| `token_ciphertext` | `bytea` | NOT NULL | — | 通知のトークン（`kms-secrets` のエンベロープ暗号化） |
+| `token_ciphertext` | `bytea` | NOT NULL | — | 通知のトークンを `column-key` で暗号化した値（[security.md](../security.md) の 5.3 節） |
 | `token_hash` | `bytea` | NOT NULL | — | 重複の検出（同じトークンが別の端末の行に移ったとき古い行を消す） |
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 

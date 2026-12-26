@@ -750,6 +750,11 @@
 <td>承認に結び付けた端末への命令を、別のアカウントが確かめ直してから署名する</td>
 <td><a href="../../systems/crowdstrike/docs/primer/index.html#commands">資料</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0009-typed-signed-remote-commands.md" class="gh">ADR-0009</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/crowdstrike/docs/decisions/0051-approval-request-shows-what-is-signed.md" class="gh">ADR-0051</a></td>
 </tr>
+<tr>
+<td>Dropbox</td>
+<td>ハッシュしか保存しない招待のトークンを、メールを送る処理が作れるようにする（招待の ID と鍵から作る）</td>
+<td><a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/data-model/stores.md" class="gh">stores.md の 5.2 節</a>・<a href="https://github.com/shoito/rebuilds/blob/main/systems/dropbox/docs/architecture/security.md" class="gh">security.md の 5.3 節</a></td>
+</tr>
 </tbody></table>
 <h3>Webhook の署名と配信</h3>
 <p>外へ送るイベントを署名し、再送し、相手の遅さや悪意から本体を守る。</p>

@@ -237,11 +237,12 @@ CREATE POLICY tenant_scope ON <t>
 | `kms-archive` | S3 のアーカイブ（リハイドレートの読み出しの権限を別のロールに絞る） |
 | `kms-msk` | MSK の保存時 |
 | `kms-aurora` | Aurora（大阪の二次は大阪の鍵） |
-| `kms-secrets` | Aurora のエンベロープ暗号化の列（`integration_secrets`、`user_mfa_factors.totp_secret_ciphertext`、`deletion_requests.query_ciphertext`） |
+| `kms-secrets`（RSA の鍵。列ごとに、東京と大阪に 1 つずつ） | Aurora のエンベロープ暗号化の列（`integration_secrets`、`user_mfa_factors.totp_secret_ciphertext`、`deletion_requests.query_ciphertext`） |
 | `kms-cache` | Valkey |
 | `kms-audit` | log-archive の監査 |
 | `kms-selfmon` | 自己監視のアカウント |
 
+- `kms-secrets` を使う 3 つの列は、値の形をそろえる：形のバージョン、鍵の組の番号、東京の公開鍵で暗号化したデータキー、大阪の公開鍵で暗号化したデータキー、nonce、暗号文。どちらのリージョンでも復号できる（[security.md](security.md) の 4.3 節）。
 - ハッシュだけを持つシークレット：取り込みのキー、アプリケーションキー、SCIM のトークン、セッション（SHA-256）。パスワードは Argon2id。
 - 消去は鍵の破棄ではなく、行とオブジェクトを本当に消すことで行う（[ADR-0057](../decisions/0057-data-lifecycle-and-deletion-framework.md)）。
 

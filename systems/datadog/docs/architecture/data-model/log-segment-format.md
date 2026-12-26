@@ -210,8 +210,7 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id`・`request_id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `query_ciphertext` | `bytea` | NULL | — | 検索条件（個人データを含む）。`kms-secrets` のエンベロープ暗号化。完了の 30 日後に NULL にする |
-| `query_kms_key_id` | `text` | NULL | — | |
+| `query_ciphertext` | `bytea` | NULL | — | 検索条件（個人データを含む）。`kms-secrets` のエンベロープ暗号化（形は [data-model.md](../data-model.md) の 3.11 節）。完了の 30 日後に NULL にする |
 | `from_ts`・`to_ts` | `timestamptz` | NOT NULL | — | |
 | `scopes` | `text[]` | NOT NULL | — | `index`・`archive`・`rehydrated`・`traces` |
 | `reason_code` | `text` | NOT NULL | — | |

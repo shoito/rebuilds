@@ -165,7 +165,7 @@ ADR-0075。詳しい保持の値は 7 節。
 | --- | --- | --- | --- | --- |
 | S シークレット | KMS でラップした鍵、提供者の API の鍵、Webhook のシークレット、HMAC の鍵、ずらすシークレットの値 | Secrets Manager、ラップした形で DB | KMS | 出さない |
 | V 保管庫 | 正確な住所と位置、名簿の項目、旅券番号と画像、送金口座番号、本人確認の結果、事業者のホストの所在地 | vault、S3 の `registry` | エンベロープ暗号化（5.3 節）＋保存時の暗号化 | 出さない（ID だけ） |
-| C 連絡先 | メールアドレス、電話番号 | core（`users` の `*_ct`） | エンベロープ暗号化（`kms-contact-pii`） | 出さない（ID だけ） |
+| C 連絡先 | メールアドレス、電話番号 | core（`users` の `*_ct`、`host_invitations.target_ct`） | エンベロープ暗号化（`kms-contact-pii`） | 出さない（ID だけ） |
 | P 2 者 | 予約、メッセージ、チェックインの案内（住所の参照を除く）、損害請求、レビューの下書き | core、content | 保存時の暗号化 | ID・状態・理由コードだけ |
 | O 本人 | 保存した検索、閲覧履歴、通知、セッション、端末、設定 | core、content | 保存時の暗号化 | ID と数だけ。検索語は出さない |
 | U 公開 | 公開のリスティング（ずらした位置）、写真、公開したレビュー、公開のプロフィール | core、content、S3、OpenSearch | 保存時の暗号化 | ID だけ |
@@ -248,6 +248,7 @@ sequenceDiagram
 ### 5.5 シークレット
 
 - 提供者・銀行・SMS・APNs・FCM の鍵は Secrets Manager。提供者が許す範囲で 90 日で回す。
+- 共同ホストの招待のトークンを作る鍵（`mail-key`）も Secrets Manager に置く。1 年ごとに入れ替え、古い鍵は 40 日残す（[host-tools-and-api.md](host-tools-and-api.md) の 4.3 節）。
 - アプリの中にシークレットを置かない。決済プロバイダーの公開の鍵だけを置く。
 
 ## 6. 運用者のアクセスと監査（ADR-0074）
@@ -302,6 +303,7 @@ sequenceDiagram
 | 送金口座番号 | V | 口座の削除・退会まで。変更前の口座は 1 年（「これは私ではない」と照合のため） | 鍵の破棄 |
 | 本人確認の結果と確認した属性 | V | **法務の確認待ち：L3・L8**。結論まで消さない。書類と顔の画像の扱いは [identity-verification.md](identity-verification.md) | `legal.kyc_*` の期間の後 |
 | メールアドレス・電話番号の平文 | C | 退会まで | 鍵の破棄 |
+| 招待した相手のメールアドレス・電話番号 | C | 受け入れ、取り消し、期限切れまで（最長 7 日） | 列を消す |
 | 連絡先の HMAC（退会後） | C | 1 年（停止の措置が残ったまま退会した時は T&S の規則の期間） | 行の削除 |
 | 予約のメッセージ | P | チェックアウト（予約のないものは最後のメッセージ）から 3 年 | 月の区切りで落とす |
 | 予約、予約のイベント、損害請求 | P | 10 年（お金の記録と同じ） | 仮名にして残す |
@@ -374,7 +376,7 @@ sequenceDiagram
 | 各クラスタ：`legal_holds` | 保全フラグ：対象、理由、付けた人、期限 | `(target_type, target_id)` | 7.2 |
 | 各クラスタ：`audit_chain_heads` | 監査ログのハッシュチェーンの先頭 | `stream` | 6.4 |
 | S3（log-archive） | `audit/<stream>/<yyyy>/<mm>/<dd>/` のチェーン付きのまとまり（Object Lock） | — | 6.4 |
-| Secrets Manager | HMAC の鍵（`email`、`phone`、`bank_account`、`passport_number`）、ずらすシークレットの値、レイクの鍵 | — | 3.3、5.4 |
+| Secrets Manager | HMAC の鍵（`email`、`phone`、`bank_account`、`passport_number`）、ずらすシークレットの値、レイクの鍵、招待の `mail-key` | — | 3.3、5.4、5.5 |
 | AppConfig | `legal.registry_auto_delete_enabled`、`legal.guest_registry_retention_days`、`legal.kyc_*`、`legal.pms_cross_border_guest_data` | — | 7 |
 
 ## 12. テストと性質

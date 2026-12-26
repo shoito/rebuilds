@@ -64,7 +64,7 @@ ADR-0027。
 - `link_tokens(token_hash, link_id, ns_id, tenant_id)`。RLS の外の表で、Link のロールだけが読む（[ADR-0004](../decisions/0004-tenancy-namespaces-and-rls.md)）。
 - トークン：`<brand>_sl_` ＋ 32 文字の base62 の乱数（約 190 ビット）＋ 6 文字の base62 の CRC32。CRC32 で、打ち間違いと、シークレットの走査での誤検知を DB を引かずに弾く（リポジトリ共通の [ADR-0006](../../../../docs/decisions/0006-brand-neutral-identifiers.md) の接頭辞とチェックサムの形式）。
 - URL：`https://www.<brand>.<domain>/s/<token>`。ファイル名を URL に入れない（リンクを渡された先のログに名前を残さない）。
-- 解決の索引に持つのは `SHA-256(token)` だけ。持ち主の画面でリンクを何度でもコピーできるよう、トークンを KMS で暗号化した列（`token_ciphertext`）を `shared_links` に持つ。復号は持ち主か管理者のリクエスト時だけ、`can(actor, manage_link)` の後に行う。
+- 解決の索引に持つのは `SHA-256(token)` だけ。持ち主の画面でリンクを何度でもコピーできるよう、トークンを `column-key`（[security.md](security.md) の 5.3 節）で暗号化した列（`token_ciphertext`）を `shared_links` に持つ。復号は持ち主か管理者のリクエスト時だけ、`can(actor, manage_link)` の後に行う。
 - 1 つのノードに、作った人ごとに有効なリンクは 1 つ（同じ人がもう一度作ると、現在のリンクを返す）。ノードあたりの有効なリンクは 50 まで。
 
 ### 4.2 設定とプラン

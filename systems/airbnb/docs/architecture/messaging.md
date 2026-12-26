@@ -227,7 +227,9 @@ Mercari の題材の正規化の手順（[messaging-and-comments.md](../../../me
 | `safety.*`（安全の案件の連絡） | 当事者 | `critical` | プッシュ、SMS |
 | `ts.action_notice`（措置の通知） | 本人 | `transactional` | メール、アプリの中のお知らせ |
 | `claim.*`（損害請求） | 相手 | `transactional` | プッシュ、メール |
+| `host.invited`（共同ホストの招待） | 招待した相手 | `transactional` | メール。電話番号で招待した時は SMS |
 
+- `host.invited` の相手は、アカウントを持たないことがある。設定と、控える時間帯の判定は通さない。言語は、招いたホストのものにする。
 - 種類の一覧はバージョンの付いた設定で、種類を追加する変更は QA の漏れの経路の表（[quality.md](../quality.md) の 2.2.1 節 H）に行を追加する。
 - アカウントの安全の通知（ログイン、送金口座変更）は accounts・security の各領域の種類で、級は `critical`。
 

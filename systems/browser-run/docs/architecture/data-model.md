@@ -174,17 +174,18 @@ CREATE POLICY tenant_isolation ON <t>
 - トランザクションごとに `SET LOCAL app.tenant_id` を置く。1 つのリクエストの間に、テナントを替えない。
 - アプリの役割は、表の持ち主でなく、`BYPASSRLS` を持たない。
 - テナントの値は、認証した主体から決める。リクエスト本文、VM、ホストの申告から決めない。
-- **テナントをまたぐ関数は、次の 5 つだけ**である（`SECURITY DEFINER`。返す列を固定する）。
+- **テナントをまたぐ関数は、次の 6 つだけ**である（`SECURITY DEFINER`。返す列を固定する）。
 
 | 関数 | 返すもの | 使う者 |
 | --- | --- | --- |
 | `tenant_directory()` | `tenant_id`、`status` | 締め、消去などの仕事 |
 | `resolve_api_key(key_id)` | `tenant_id`、`secret_hash`、期限、失効 | `api` の認証 |
 | `resolve_ticket(ticket_hash)` | `tenant_id`、`ticket_id` | リンクと再生の引き換え |
+| `resolve_invitation(token_hash)` | `tenant_id`、`invitation_id` | 招待の受け入れ（2026-12-26 に追加） |
 | `sessions_on_host(host_id)` | `tenant_id`、`session_id`、`status` | `fleet-api`、ホストの喪失 |
 | `next_tenant_for_host(host)` | `tenant_id` | クロールの順番を選ぶ役 |
 
-- **5 つの関数の持ち主は、専用ロール `tenant_resolver`（ログインなし）にする**。関数が読む表（`tenants`、`api_keys`、`live_tickets`、`replay_tickets`、`sessions`、`crawl_host_turns`）だけに、`TO tenant_resolver USING (true)` の方針と、使う列だけの GRANT を持つ。`BYPASSRLS` はない。前は、持ち主を決めていなかった。表の持ち主のままだと、`FORCE` のために、関数の中でも RLS が効く。テナントを決める前で設定がないから、エラーになる（ローカルの PostgreSQL 17 で確認した）。そのままなら、API キーの照合も、ホストの喪失の後始末もできない。形は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
+- **6 つの関数の持ち主は、専用ロール `tenant_resolver`（ログインなし）にする**。関数が読む表（`tenants`、`api_keys`、`live_tickets`、`replay_tickets`、`invitations`、`sessions`、`crawl_host_turns`）だけに、`TO tenant_resolver USING (true)` の方針と、使う列だけの GRANT を持つ。`BYPASSRLS` はない。前は、持ち主を決めていなかった。表の持ち主のままだと、`FORCE` のために、関数の中でも RLS が効く。テナントを決める前で設定がないから、エラーになる（ローカルの PostgreSQL 17 で確認した）。そのままなら、API キーの照合も、ホストの喪失の後始末もできない。形は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
 - CI は、上の関数を、`app.tenant_id` のない接続から 1 つずつ呼び、決めた列の行が返ることを確認する。持ち主が `tenant_resolver` で、`BYPASSRLS` を持たず、どの表の持ち主でもないことも見る。
 - **関数の作り方**：上の関数には `SET search_path = <スキーマ>, pg_temp` を付け、`EXECUTE` を `PUBLIC` から外し、表の「使う者」の役割だけに与える。付けないと、呼び出した側の一時表を関数が読むことがある。外さないと、どのロールからも呼べる。作成と同じトランザクションで行い、CI は `pg_proc` の `SECURITY DEFINER` の関数をすべてこの節の一覧と比べる。書き方は、Slack の題材の [data-model.md](../../../slack/docs/architecture/data-model.md) の 2.3 節と同じである。
 

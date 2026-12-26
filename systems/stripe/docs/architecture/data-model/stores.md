@@ -74,7 +74,7 @@ Valkey のキー、S3 の配置、outbox の topic と SQS のメッセージ、
 | `vault.publishable_key_synced` | `{ api_key_id, status, expires_at }` | `vault-sync` | 同上 |
 | `search.index` | `{ object_type, object_id }` | `search-index`（E11） | 索引の更新 |
 | `shadow.compare` | `{ flag_name, subject_type, subject_id }` | `shadow` | シャドー実行 |
-| `email.send` | `{ template, to_user_ids, params }` | `emails` | 通知メール（宛先は ID で渡す） |
+| `email.send` | `{ template, to_user_ids, params }`。招待は `{ template, account_id, invitation_id }` | `emails` | 通知メール（宛先は ID で渡す）。招待のメール |
 
 ### 3.2 CDE → 本体の `connector-results`
 

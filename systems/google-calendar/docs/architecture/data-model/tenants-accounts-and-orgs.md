@@ -562,6 +562,7 @@ Web の画面の表示設定（[clients.md](../clients.md) の 6・8 節）。�
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `email_norm` | `text` | NOT NULL | — | 送信先 |
 | `token_hash` | `bytea` | NOT NULL | — | `<brand>_inv_…` の SHA-256 |
+| `mail_key_id` | `text` | NOT NULL | — | トークンを作った鍵の ID |
 | `invited_by` | `uuid` | NOT NULL | — | 招いた管理者の `users.id` |
 | `expires_at` | `timestamptz` | NOT NULL | `now() + 7 days` | |
 | `accepted_at`・`revoked_at` | `timestamptz` | NULL | — | |

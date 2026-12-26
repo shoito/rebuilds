@@ -86,6 +86,9 @@ Slack の [ADR-0010](../../../slack/docs/decisions/0010-accounts-and-workspace-m
   - 受け入れる時に、ログインしているアカウントの現在のメールアドレスが、招待の宛先と同じかを確認する。違えば 403（`invitation_email_mismatch`）を返し、宛先のアドレスでログインし直すよう案内する。アカウントがなければ、宛先のアドレスで登録してもらう。形は [Slack の identity-and-access.md](../../../slack/docs/architecture/identity-and-access.md) の 8.1 節と同じである。
   - 宛先が、本人が変更する前のアドレスなら、現在のアドレスあてに招待し直してもらうよう案内する（[security.md](security.md) の 7.2 節）。
   - 本家が宛先を確認するかは、文書では分からなかった（未検証）。
+- **招待のリンクは、メールを送る Worker が作る**（2026-12-26 に決定）。招待を作るリクエストは、行を書くだけで送らない。ワークスペースへの招待と、ゲストの招待の両方に当てはまる。
+  - トークンの `{workspace_id}` より後ろは、招待の ID と鍵（`mail-key`）から HMAC-SHA-256 で作る。DB にはハッシュだけを残す。鍵は Secrets Manager に置く。形と鍵の入れ替え方は、Dropbox の [stores.md](../../../dropbox/docs/architecture/data-model/stores.md) の 5.2 節と [security.md](../../../dropbox/docs/architecture/security.md) の 5.3 節と同じである。
+  - Worker は 1 分ごとに、`mailed_at` が空で、まだ待ちの招待を取り出して送る。SES が受け付けたら `mailed_at` を書く。もう一度送ってもリンクは変わらない。
 
 ### 2.3 ゲストの上限
 

@@ -63,6 +63,7 @@ Relay が `outbox` の行を読み、`topic` ごとに送る。メッセージ�
 | `push.fanout` | SQS `push-fanout`（すべての変更。経路があるかは振り分けが DB で見る） | `{tenant_id, calendar_id, seq, kind}` | `worker-push` | 経路ごとのまとめ |
 | `notify.event` | SQS `notify-events` | `{kind, recipient_tenant_id, user_id, event_object_id, recurrence_id?, change_codes[]}` | notifier | `notifications.merge_key` |
 | `booking.mail` | SQS `booking-mail` | `{tenant_id, booking_id, kind: code\|confirmed\|changed\|cancelled}` | notifier | 予約の状態 |
+| `org_invite.mail` | SQS `booking-mail`（予約のメールと同じキュー） | `{tenant_id, invitation_id}` | notifier | 招待の状態 |
 | `ics.export`・`ics.import` | SQS `ics-jobs` | `{tenant_id, job_id}` | `worker-ics-apply` | ジョブの状態 |
 | `audit.archive` | SQS `audit-archive`（1 時間ごと） | `{tenant_id, hour}` | `auditor` | S3 の鍵 |
 
@@ -79,7 +80,7 @@ Relay を通らないキュー：
 | `notify-send` | notifier（2 分遅らせて受ける） | `{tenant_id, user_id, notification_id}` | notifier（予定のイベントの通知を締めて送る） |
 
 - どのキューも DLQ を持ち、最大の受信回数は 5（`notify` は 3）。DLQ の深さを監視する。
-- `imip.send` と `booking.mail` は本文を持たない。Worker が現在の行から本文を作り、その予定オブジェクトの `version` が大阪の reader で読めてから送る（[ADR-0044](../../decisions/0044-disaster-recovery-and-calendar-side-effects.md)）。まだ読めなければ、同じメッセージを遅らせて入れ直してから、元のメッセージを消す。受信の回数が増えないので、複製が長く止まっても DLQ に落ちない。
+- `imip.send` と `booking.mail` は本文を持たない。Worker が現在の行から本文を作り、その予定オブジェクトの `version` が大阪の reader で読めてから送る（[ADR-0044](../../decisions/0044-disaster-recovery-and-calendar-side-effects.md)）。まだ読めなければ、同じメッセージを遅らせて入れ直してから、元のメッセージを消す。受信の回数が増えないので、複製が長く止まっても DLQ に落ちない。`org_invite.mail` も、招待の行が大阪で読めるまで同じように待つ。
 - 大阪のキューは空で待つ。DR の後は outbox と各表から作り直す（[infrastructure.md](../infrastructure.md) の 4 節）。
 
 ## 4. Webhook の通知

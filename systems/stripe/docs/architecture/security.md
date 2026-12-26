@@ -193,6 +193,7 @@ CDE は [ADR-0020](../decisions/0020-cde-access-model.md)、CDE の外は [ADR-0
 | 加盟店の本番のシークレットキー・制限付きキー | ハッシュだけ。表示は作成時の 1 回（[ADR-0008](../decisions/0008-api-keys-and-dashboard-access.md)） | 加盟店が行う。旧いキーを最大 7 日動かして入れ替える（ADR-0008） |
 | Webhook の署名シークレット | 署名に使うので可逆。KMS で暗号化して DB に置き、webhook-sender だけが復号できる（ADR-0025） | 加盟店が行う。旧いシークレットを最大 24 時間残し、その間は署名を 2 つ付ける（ADR-0025） |
 | DB の認証情報、内部の署名鍵 | Secrets Manager | Slack の ADR-0017 と同じ |
+| 招待のトークンを作る鍵（`mail-key`） | Secrets Manager。読めるのは `dashboard` と `workers` だけ | 1 年。新しい鍵は、大阪のレプリカに届いてから使う。古い鍵は 40 日残す |
 | 外部の提供者の API キー（eKYC、照合、不正検知、3DS Server） | Secrets Manager（3DS Server の鍵は CDE の Secrets Manager） | 90 日または提供者の上限 |
 | mTLS の証明書 | AWS Private CA、ACM | 90 日 |
 

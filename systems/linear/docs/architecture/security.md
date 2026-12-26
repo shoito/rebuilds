@@ -215,6 +215,7 @@ ADR-0047。
 | Webhook のシークレット、連携のトークン、インポートの認証 | 暗号文（5.2 節） | 利用者・管理者の操作、Slack は 12 時間 |
 | GitHub App の秘密鍵、Slack の署名シークレット、メールの送信事業者の鍵、DB の認証情報 | Secrets Manager | GitHub App の鍵は年 1 回と漏えいの疑いで。DB は自動ローテーション |
 | 添付のアップロードの `upload_ref` の HMAC の鍵 | Secrets Manager | 90 日。新旧の 2 つを受ける |
+| 招待のトークンを作る鍵（`mail-key`） | Secrets Manager | 1 年。新しい鍵は、大阪のレプリカに届いてから使う。古い鍵は 40 日残す |
 | CloudFront の署名付きの URL の鍵（添付） | Secrets Manager（秘密鍵）、CloudFront の鍵グループ（公開鍵） | 90 日。新旧の 2 つを鍵グループに置く |
 | CloudFront → ALB のシークレットのヘッダー | Secrets Manager | 90 日 |
 | Electron・Windows・macOS のコード署名鍵 | クラウドの HSM（delivery の領域で選ぶ） | 証明書の期限 |

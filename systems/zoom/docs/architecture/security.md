@@ -180,6 +180,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | カレンダーの OAuth のクライアントシークレット | Secrets Manager | 提供者の上限か 1 年（[scheduling-and-calendar.md](scheduling-and-calendar.md)） |
 | Webhook の署名シークレット | `<brand>-meeting-secrets` で暗号化（`webhook_endpoints.secret_ciphertext`） | 持ち主の操作。入れ替えの間は 2 つ（[api-and-webhooks.md](api-and-webhooks.md)） |
 | 公開 API の OAuth のトークン、クライアントシークレット | ハッシュ（`oauth_tokens.token_hash`、`client_secret_hash`）。リフレッシュトークンは、1 つ前のトークンでしか開けない暗号文も持つ | アクセストークン 1 時間（[api-and-webhooks.md](api-and-webhooks.md)） |
+| 組織への招待のトークンを作る鍵（`mail-key`） | Secrets Manager | 1 年ごと。新しい鍵は、大阪のレプリカに届いてから使う。古い鍵は 40 日残す（[accounts-and-admin.md](accounts-and-admin.md) の 3.3 節） |
 | DB の認証情報、内部の API キー | Secrets Manager | 自動ローテーション（他の題材と同じ） |
 
 - 本システムのトークンの接頭辞（参加トークン、録画の共有のトークン、API のトークン）は `<brand>` の独自の形にし、GitHub のシークレットスキャンのパートナープログラムに登録する（[リポジトリ共通の ADR-0006](../../../../docs/decisions/0006-brand-neutral-identifiers.md)）。

@@ -97,7 +97,7 @@ DB ロール（ADR-0009 の表に、各 ADR と領域の文書で追加したも
 | `app_console_list_collaborators(app_id)` | 開発者コンソールのコラボレーター | [apps.md](apps.md) の 3.2 節 |
 | `hooks_resolve_webhook(webhook_id)` | Incoming Webhook の URL から、ワークスペースとインストールを引く | [apps.md](apps.md) の 11 節 |
 | `app_list_active_installations(app_id)` | 運用者がアプリを止めた時に、各ワークスペースの管理者へ通知するジョブ | [apps.md](apps.md) の 14.2 節 |
-| `scheduler_due_items(kind, until, limit)` | 期限の来た行の `workspace_id` と主キーだけを返す。予約送信、リマインダー、保存のリマインド、メールの予定、アプリの配送の再試行、ファイルの GC と再スキャン。Worker は受け取った `workspace_id` でコンテキストを設定してから、行を RLS の下で読み直す | 各表の索引の節 |
+| `scheduler_due_items(kind, until, limit)` | 期限の来た行の `workspace_id` と主キーだけを返す。予約送信、リマインダー、保存のリマインド、メールの予定、送信待ちの招待、アプリの配送の再試行、ファイルの GC と再スキャン。Worker は受け取った `workspace_id` でコンテキストを設定してから、行を RLS の下で読み直す | 各表の索引の節 |
 
 **`SECURITY DEFINER` の関数の作り方**。この種の関数は、呼び出した側ではなく所有者の権限で動く。次の 3 つを守る。
 

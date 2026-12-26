@@ -194,7 +194,12 @@ stateDiagram-v2
     accepted --> [*]
 ```
 
-- アカウントのないメールアドレスへの招待は、招待のトークン（`<brand>_inv_` の形、ハッシュで持つ。[data-model.md](data-model.md) の D-18）をメールで送り、アカウントを作って受けたときに有効にする。相手のアドレスは、メールを送り直せるように、招待が `pending` の間だけ暗号化して持つ。その後はハッシュだけを残す（[data-model/namespaces-and-membership.md](data-model/namespaces-and-membership.md) の 2.5 節）。
+- アカウントのないメールアドレスへの招待は、招待のトークン（`<brand>_inv_` の形、ハッシュで持つ。[data-model.md](data-model.md) の D-18）をメールで送り、アカウントを作って受けたときに有効にする。トークンは招待の ID から作るので、メールを送り直しても同じリンクになる。相手のアドレスは、メールを送り直せるように、招待が `pending` の間だけ暗号化して持つ。その後はハッシュだけを残す（[data-model/namespaces-and-membership.md](data-model/namespaces-and-membership.md) の 2.5 節）。
+- **招待を受けられるのは、宛先の本人だけである**（2026-12-26 に決定）。リンクを転送された人が、本人の代わりに参加するのを防ぐ。
+  - メールの招待は、ログインしているアカウントの確認済みのアドレスが、招待の宛先と同じ時だけ受けられる。違えば 403（`invitation_email_mismatch`）を返し、宛先のアドレスでログインするか、アカウントを作るよう案内する。
+  - アカウントのある相手への招待は、そのアカウント（`invitee_account_id`）だけが受けられる。
+  - 宛先が、本人が変更する前のアドレスなら、現在のアドレスあてに招待し直してもらうよう案内する（[accounts-and-teams.md](accounts-and-teams.md) の 5.6 節）。
+  - 招待した人の名前とフォルダー名は、宛先の本人がログインした後にだけ表示する。招待のメールには、招待した人のメールアドレスだけを載せる（[data-model/stores.md](data-model/stores.md) の 3 節）。
 - チームのフォルダーは招待を経ない。グループに付与すれば、メンバーのチームスペースに載る。
 - 受け入れは、招かれた人のテナントのコンテキストで、本人のルートにマウントのノードを `mount` として書く（[ADR-0004](../decisions/0004-tenancy-namespaces-and-rls.md) の X5）。
 

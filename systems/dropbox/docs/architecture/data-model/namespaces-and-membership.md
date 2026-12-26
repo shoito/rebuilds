@@ -260,7 +260,7 @@ erDiagram
 - CHECK：`(invitee_account_id IS NULL) <> (invitee_email_hash IS NULL)`、`invitee_email_hash IS NULL OR token_hash IS NOT NULL`、`(token_hash IS NULL) = (mail_key_id IS NULL)`、`(invitee_email_ciphertext IS NOT NULL) = (state = 'pending' AND invitee_email_hash IS NOT NULL)`、`role IN ('editor','viewer')`。
 - **招待が `pending` でなくなったら、アドレスの暗号文を同じ `UPDATE` で消す。** 受け入れ、辞退、取り消し、期限切れ、`blocked` のどれでも同じである。暗号文を残す `UPDATE` は、上の CHECK が拒否する。ハッシュは、下の保持期間まで残す。
 - トークンを ID から作るので、`invite_id` は行を書く前に決める（[stores.md](stores.md) の 5.2 節）。
-- RLS：名前空間の表。招かれた人の読み出しは `ns_invite_resolve()`（`SECURITY DEFINER`、X5）だけで、招待の状態・役割・共有フォルダーの最上位のノードの名前を返す。招待のメールの宛先は、`ns_invite_mail()` が返す。呼べるのは `mailer` だけである（[data-model.md](../data-model.md) の 3.3 節）。
+- RLS：名前空間の表。招かれた人の読み出しは `ns_invite_resolve()`（`SECURITY DEFINER`、X5）だけで、招待の状態・役割・共有フォルダーの最上位のノードの名前を返す。呼び出す側は、ログインしているアカウントの ID と、確認済みのアドレスのハッシュを渡す。どちらも招待の宛先と合わなければ、「宛先が違う」とだけ返し、名前と役割は返さない。招待のメールの宛先は、`ns_invite_mail()` が返す。呼べるのは `mailer` だけである（[data-model.md](../data-model.md) の 3.3 節）。
 - 保持：決まってから 90 日で消す（この文書で決めた）。S1 の量：数十万行。
 
 ### 2.6 `ns_mounts`（ビュー）

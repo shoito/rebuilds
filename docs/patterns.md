@@ -211,6 +211,7 @@ PM・Dev・QA・Ops のそれぞれが、特に手本にできる題材。各題
 | Bitwarden | パスワードの推測に必要な秘密を別のアカウントに離す | [資料](https://shoito.github.io/rebuilds/systems/bitwarden/docs/primer/index.html#theft-one)・[ADR-0003](../systems/bitwarden/docs/decisions/0003-login-with-opaque-and-kdf.md)・[ADR-0075](../systems/bitwarden/docs/decisions/0075-operator-access-and-split-of-secrets.md) |
 | Kindle | 本の鍵を端末の鍵でラップし、買った本の許可に期限を付けない | [資料](https://shoito.github.io/rebuilds/systems/kindle/docs/primer/index.html#licence)・[ADR-0006](../systems/kindle/docs/decisions/0006-licence-and-rights-protection.md) |
 | CrowdStrike | 承認に結び付けた端末への命令を、別のアカウントが確かめ直してから署名する | [資料](https://shoito.github.io/rebuilds/systems/crowdstrike/docs/primer/index.html#commands)・[ADR-0009](../systems/crowdstrike/docs/decisions/0009-typed-signed-remote-commands.md)・[ADR-0051](../systems/crowdstrike/docs/decisions/0051-approval-request-shows-what-is-signed.md) |
+| Dropbox | ハッシュしか保存しない招待のトークンを、メールを送る処理が作れるようにする（招待の ID と鍵から作る） | [stores.md の 5.2 節](../systems/dropbox/docs/architecture/data-model/stores.md)・[security.md の 5.3 節](../systems/dropbox/docs/architecture/security.md) |
 
 ### Webhook の署名と配信
 

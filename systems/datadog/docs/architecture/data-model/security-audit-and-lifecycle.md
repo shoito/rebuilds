@@ -48,8 +48,6 @@ erDiagram
         uuid secret_id PK
         text kind
         bytea ciphertext
-        bytea wrapped_dek
-        text kms_key_id
         bytea prev_ciphertext
         timestamptz prev_expires_at
     }
@@ -124,16 +122,14 @@ erDiagram
 
 ### 2.2 `integration_secrets`
 
-アプリシークレット（[security.md](../security.md) の 4.3 節、[ADR-0056](../../decisions/0056-encryption-keys-and-secrets.md)）。`kms-secrets` のエンベロープ暗号化。新旧を 24 時間並べる。
+アプリシークレット（[security.md](../security.md) の 4.3 節、[ADR-0056](../../decisions/0056-encryption-keys-and-secrets.md)）。`kms-secrets` のエンベロープ暗号化で、東京と大阪のどちらでも復号できる。新旧を 24 時間並べる。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `tenant_id`・`secret_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `kind` | `text` | NOT NULL | — | `webhook_signing`・`chat_webhook_url`・`oncall_routing_key`・`webhook_headers`・`scrub_hmac` |
-| `ciphertext` | `bytea` | NOT NULL | — | データキーで暗号化した値 |
-| `wrapped_dek` | `bytea` | NOT NULL | — | `kms-secrets` でラップしたデータキー |
-| `kms_key_id` | `text` | NOT NULL | — | 鍵の ID（東京と大阪で別） |
-| `prev_ciphertext`・`prev_wrapped_dek` | `bytea` | NULL | — | 回す前の値（Webhook の署名を 2 つ並べる） |
+| `ciphertext` | `bytea` | NOT NULL | — | 暗号化した値。データキーと鍵の組の番号も含む（形は [data-model.md](../data-model.md) の 3.11 節） |
+| `prev_ciphertext` | `bytea` | NULL | — | 回す前の値（Webhook の署名を 2 つ並べる） |
 | `prev_expires_at` | `timestamptz` | NULL | — | 作り直しから 24 時間 |
 | `created_by`・`created_at`・`rotated_at` | — | — | — | |
 

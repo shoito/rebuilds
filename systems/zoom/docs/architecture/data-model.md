@@ -167,7 +167,7 @@ ADR-0058 の「組織に属さない表」。新しい表を `global` に置く�
 
 | 接尾辞 | 中身 | 型 |
 | --- | --- | --- |
-| `_hash` | SHA-256（照合だけに使う乱数のシークレット：参加キー、共有のトークン、招待のトークン、OAuth のトークン） | `bytea` |
+| `_hash` | SHA-256（照合だけに使うシークレット：参加キー、共有のトークン、招待のトークン、OAuth のトークン） | `bytea` |
 | `_hmac` | HMAC-SHA256（pepper 付き。推測できる短い値：パスコード） | `bytea`。pepper のバージョンを `_pepper_version` に持つ |
 | `device_key_hash`、`ip_prefix_hash`、`ip_hash`、`caller_id_hash` | HMAC-SHA256（pepper 付き）。名前は領域の文書の呼び方に合わせた | `bytea` |
 | `_ciphertext` | KMS のデータキーでエンベロープ暗号化した値（2.7 節） | `bytea` |

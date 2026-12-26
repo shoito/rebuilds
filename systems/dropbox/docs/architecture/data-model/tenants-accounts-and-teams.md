@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | `tenants` | `public`、RLS の外 | `auth`（作成）、`purge`（状態） |
 | `accounts`・`account_emails`・`previous_emails`・`external_identities`・`verifications`・`passkeys` | `auth` | `auth`（Better Auth）。`accounts.access_version` は `access` |
+| `deletion_notices` | `auth` | `tenant-purge` と `mailer`（どちらも関数だけ） |
 | `members`・`groups`・`group_members` | テナントの表 | `auth`（作成、SCIM）、管理の API |
 | `team_domains`・`team_sso_configs`・`scim_tokens`・`team_invitations` | テナントの表 | `auth` |
 | `admin_role_assignments`・`admin_member_access_grants` | テナントの表 | `auth`（管理の API） |
@@ -21,6 +22,7 @@ erDiagram
     tenants ||--o{ accounts : "home tenant"
     accounts ||--|{ account_emails : "addresses"
     accounts ||--o{ previous_emails : "changed from"
+    tenants ||--o{ deletion_notices : "last notice"
     accounts ||--o{ external_identities : "links"
     accounts ||--o{ passkeys : "registers"
     members ||--o| namespaces : "root namespace"
@@ -47,7 +49,6 @@ erDiagram
         text status "active suspended purging"
         timestamptz deletion_requested_at
         uuid deletion_requested_by
-        timestamptz deletion_reminded_at
         text data_region "jp"
         timestamptz created_at
     }
@@ -72,9 +73,19 @@ erDiagram
     previous_emails {
         uuid change_id PK
         uuid account_id FK
+        bytea email_hash
         bytea email_ciphertext
         text mail_key_id
         timestamptz expires_at "30 days"
+    }
+    deletion_notices {
+        uuid notice_id PK
+        uuid tenant_id FK
+        timestamptz requested_at
+        text to_kind "account previous_email"
+        uuid to_id
+        timestamptz sent_at
+        timestamptz skipped_at
     }
     external_identities {
         uuid id PK
@@ -180,7 +191,7 @@ erDiagram
 
 ## 2. 表
 
-### 2.1 `tenants`
+### 2.1 `tenants`・`auth.deletion_notices`
 
 テナント。個人は 1 人 1 つ（`personal`）、チームは 1 つ（`team`）。RLS の外（[ADR-0004](../../decisions/0004-tenancy-namespaces-and-rls.md)）。定義元：[accounts-and-teams.md](../accounts-and-teams.md) の 4 節。
 
@@ -193,16 +204,34 @@ erDiagram
 | `status` | `text` | NOT NULL | `'active'` | `active`・`suspended`・`purging`。`purging` になるまでは、`deletion_requested_at` があれば `suspended`、なければ `active`（トリガーが求める） |
 | `deletion_requested_at` | `timestamptz` | NULL | — | 削除の依頼。猶予（個人 7 日、チーム 30 日）の起点。取り消したら NULL |
 | `deletion_requested_by` | `uuid` | NULL | — | 依頼した `account_id` |
-| `deletion_reminded_at` | `timestamptz` | NULL | — | 消す 1 日前の通知を、メールの事業者へ渡せた時刻。取り消した時と、大阪へ切り替えた時は NULL に戻す |
 | `data_region` | `text` | NOT NULL | `'jp'` | S1 は `jp` だけ |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `tenant_id`。
-- 索引：`(status, deletion_requested_at) WHERE status IN ('suspended','purging')` — 猶予の過ぎたテナントを `tenant-purge` が拾う。`purging` に進めるのは、関数 `begin_tenant_purge(tenant_id)` だけにする。依頼した人の `accounts` の行を `FOR SHARE` で取ってから、猶予が過ぎていて、`login_locked_at` が NULL で、`deletion_reminded_at` から 24 時間たった時だけ進める。`ops.writes_enabled` が偽の間は動かない。
+- 索引：`(status, deletion_requested_at) WHERE status IN ('suspended','purging')` — 猶予の過ぎたテナントを `tenant-purge` が拾う。`purging` に進めるのは、関数 `begin_tenant_purge(tenant_id)` だけにする。依頼した人の `accounts` の行を `FOR SHARE` で取ってから、猶予が過ぎていて、`login_locked_at` が NULL で、1 日前の通知の条件（下の `auth.deletion_notices`）がそろった時だけ進める。`ops.writes_enabled` が偽の間は動かない。
 - CHECK：`kind IN ('personal','team')`、`status IN (…)`、`kind = 'team' OR name IS NULL`。
 - RLS：なし。`auth`・`access`・`purge` のロール。
 - 保持：消去後も行を残す（`purged_at` は `maint.tenant_purge_jobs`）。名前は消去で NULL にする。
 - S1 の量：約 40.2 万行（個人 40 万、チーム 2,000）。
+
+`auth.deletion_notices` は、消す 1 日前の通知を、宛先ごとに 1 行で持つ（[accounts-and-teams.md](../accounts-and-teams.md) の 6 節）。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `notice_id` | `uuid` | NOT NULL | `uuidv7()` | メールのメッセージにも入れる |
+| `tenant_id` | `uuid` | NOT NULL | — | |
+| `requested_at` | `timestamptz` | NOT NULL | — | 行を作った時の `tenants.deletion_requested_at`。どの依頼の通知かを表す |
+| `to_kind`・`to_id` | `text`・`uuid` | NOT NULL | — | `account` と `account_id`、または `previous_email` と `change_id`。アドレスは持たない |
+| `sent_at` | `timestamptz` | NULL | — | メールの事業者が受け付けた時刻 |
+| `skipped_at` | `timestamptz` | NULL | — | 宛先がなく、送らなかった時刻 |
+| `created_at` | `timestamptz` | NOT NULL | `now()` | |
+
+- キー：PK `notice_id`。UK `(tenant_id, requested_at, to_kind, to_id) WHERE skipped_at IS NULL`。
+- CHECK：`to_kind IN ('account','previous_email')`、`sent_at IS NULL OR skipped_at IS NULL`。
+- 行を作るのは `plan_deletion_notices(tenant_id)`、結果を書くのは `deletion_notice_result(notice_id, sent)` だけである（[data-model.md](../data-model.md) の 3.3 節）。前者は `tenants` の行をロックし、同じトランザクションで outbox に `mail` を書く。結果は、`notice_id` の行に 1 回だけ書く。
+- `begin_tenant_purge()` は、`requested_at` が今の依頼と同じ行だけを見る。結果のない行がなく、`sent_at` のある行が 1 件以上あり、最後の `sent_at` から 24 時間たっていれば進める。
+- 大阪へ切り替えたら、行をすべて消す。前のメールが遅れて送られても、`notice_id` の行がないので、結果は書かれない（使い捨てのモデルで確認した）。
+- RLS：なし。保持：作ってから 90 日で消す（この文書で決めた）。S1 の量：数千行。
 
 ### 2.2 `auth.accounts`
 
@@ -255,11 +284,13 @@ erDiagram
 | `account_id` | `uuid` | NOT NULL | — | |
 | `email_ciphertext` | `bytea` | NOT NULL | — | 変更前のアドレス（正規化）を `mail-key` で暗号化した値（[security.md](../security.md) の 5.3 節） |
 | `mail_key_id` | `text` | NOT NULL | — | 使った `mail-key` の ID |
+| `email_hash` | `bytea` | NOT NULL | — | 変更前のアドレス（正規化）の SHA-256。30 日間、ほかのアカウントに使わせない判定に使う |
 | `changed_at` | `timestamptz` | NOT NULL | `now()` | |
 | `expires_at` | `timestamptz` | NOT NULL | `now() + 30 days` | |
 
 - キー：PK `change_id`。FK `account_id` → `auth.accounts`（`ON DELETE CASCADE`）。
-- 索引：`(account_id)` — 通知の宛先と、リンクの確認。`(expires_at)` — 掃除。
+- 索引：`(account_id)` — 通知の宛先と、リンクの確認。`(email_hash)` — アドレスが空いているかの判定。`(expires_at)` — 掃除。
+- アドレスが空いているかは、`account_emails` とこの表を、1 つの文でまとめて調べる。別々に調べると、その間に変えられたアドレスを、空いていると読む（Slack の題材のモデルで確認した）。
 - 行は、アドレスを変えるのと同じトランザクションで書く。`accounts` に「前のアドレス」の列を 1 つ持つ形にはしない。続けて 2 回変えられると、最初のアドレスに通知が届かないからである（使い捨てのモデルで確認した）。
 - RLS：なし。読むのは `auth` だけで、`mailer` は `auth_previous_email()` を通して 1 件ずつ引く。
 - 保持：30 日で消す。乗っ取りの後の見直しでは、本人のものではないアドレスをその場で消す。S1 の量：数千行。

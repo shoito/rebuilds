@@ -366,7 +366,7 @@ Better Auth の `verification`。メールの OTP（6 桁、10 分、5 回まで
 
 ### invitations
 
-`admin` のメールアドレスでの招待。トークンは 128 ビットの乱数、7 日で失効。
+`admin` のメールアドレスでの招待。トークンは招待の ID と `mail-key` から作り、7 日で失効。
 
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
@@ -374,6 +374,7 @@ Better Auth の `verification`。メールの OTP（6 桁、10 分、5 回まで
 | `email` | `text` | NO | | 正規化した小文字 |
 | `role` | `text` | NO | `'member'` | `admin` / `member` |
 | `token_hash` | `bytea` | NO | | トークンの SHA-256 |
+| `mail_key_id` | `text` | NO | | トークンを作った鍵の ID |
 | `invited_by` | `uuid` | NO | | → `users` |
 | `expires_at` | `timestamptz` | NO | | 作成から 7 日 |
 | `accepted_at`、`revoked_at` | `timestamptz` | YES | | |

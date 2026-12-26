@@ -217,6 +217,7 @@ E1〜E13 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | --- | --- |
 | `public-api-v1` | REST API の形、エラー、ページング、条件付きの書き込み |
 | `oauth-apps-and-scopes` | OAuth 2.0 のアプリ、スコープ、チームのアプリの許可 |
+| `app-wide-stop` | アプリ全体の停止と解除、認可の取り消しのジョブ。法務：L9 |
 | `rate-limits` | レート制限 |
 | `api-longpoll` | long-poll |
 | `webhooks` | Webhook の登録の確認、`<Brand>-Signature`、再試行、停止 |
@@ -238,6 +239,7 @@ E1〜E13 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `data-lifecycle` | 解約・アカウントの削除後のデータとブロックの消去。保持は法務：L6 |
 | `session-revocation` | 取り消しの伝わり方と Notify の切断（ADR-0041） |
 | `step-up-auth` | 危ない操作の再認証 |
+| `account-email-change` | メールアドレスの変更、変更前のアドレスへの通知と 30 日の保留 |
 | `remote-unlink-and-wipe` | 切り離しと消去のステートマシン（ADR-0043） |
 | `activity-events-pipeline` | ファイルの活動のイベント（Firehose、Athena、欠落の照合） |
 | `content-scanner-framework` | 中身の検査の枠、`content_scan_policy`、`scan_state`、`verified_sha256`（ADR-0046）。法務：L1・L2 |

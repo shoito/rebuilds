@@ -237,6 +237,7 @@ sequenceDiagram
 | CRR の遅れ（`ReplicationLatency`、`OperationsPendingReplication`） | 1 分（15 分を超えたら呼び出し） |
 | 大阪の Terraform の plan に差分がない | 日次 |
 | ECR・Secrets Manager のレプリカ、大阪の KMS の鍵の方針 | 日次 |
+| 東京で暗号化した見本の値を、大阪のレプリカの `column-key` と `mail-key` で復号できる | 日次 |
 | 大阪の AppConfig（`ops.*`、クライアントの最低バージョン）が東京と同じ | 5 分 |
 | Fargate の vCPU のクォータが大阪でも東京と同じ | 月次 |
 | 大阪の `blocks` の抜き取りの読み出し（CloudFront の第 2 のオリジン経由） | 1 時間 |

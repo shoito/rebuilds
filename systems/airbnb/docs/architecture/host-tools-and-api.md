@@ -96,6 +96,9 @@
 ### 4.3 招待
 
 - `owner` が、メールアドレスか電話番号で招待する。招待は 7 日で失効する 1 回だけのリンク（トークンはハッシュで持つ）。受ける人は本システムのアカウントでログインし、確認済みの電話番号を持つことを求める。
+- **招待のメールと SMS は、`notifier-send` がリンクを作って送る**（2026-12-26 に決定）。イベント（`host.invited`）には招待の ID だけを入れる。`notifier-send` は行を writer で読み、待ちで期限内の時だけ送る。
+  - 以前の表は、宛先の HMAC しか持たず、だれも送れなかった。宛先は、招いたホストのアカウントの鍵（`contact`）で暗号化して持つ。受け入れ、取り消し、期限切れで消す。
+  - トークンは乱数にせず、招待の ID と鍵（`mail-key`）から HMAC-SHA-256 で作る。送り直しても同じリンクになる。形と鍵の入れ替え方は、Dropbox の [stores.md](../../../dropbox/docs/architecture/data-model/stores.md) の 5.2 節と [security.md](../../../dropbox/docs/architecture/security.md) の 5.3 節と同じである。
 - 1 ホストのアカウントの成員は 50 人まで。招待の送信は 1 日 20 件まで（乗っ取りの後の大量の招待を絞る）。
 - 成員を外すと、その人のセッションのホストの権限は 5 秒以内に失効する（[accounts.md](accounts.md) のセッションの取り消しと同じ経路）。
 - **外した成員は、外す前に送った招待では戻れない。** 招待は、1 人に 2 通出ていることがある（メールアドレスあてと、電話番号あて）。受けるトランザクションは、`host_members` の行を書いた後の文で、同じ人のいちばん新しい `removed_at` を見て、招待を作った時刻より後なら取り消す。先に見るだけだと、見た後に外された人が戻る（使い捨てのモデルで確認した）。
@@ -345,7 +348,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | core：`host_member_listings` | 成員の役割を絞るリスティングの集合（`member_id`、`listing_id`）。ホストのアカウントの RLS | 主キー（2 列） | 4.2 |
 | core：`host_members` に追加する列 | `registry_access`（名簿の権限の印。`owner` が与える） | — | 4.2 |
-| core：`host_invitations` | 招待（宛先の HMAC、役割、リスティングの集合、トークンのハッシュ、期限、受けた人） | `token_hash` の一意、`(host_account_id, created_at)` | 4.3 |
+| core：`host_invitations` | 招待（宛先の HMAC と暗号文、役割、リスティングの集合、トークンのハッシュ、期限、受けた人） | `token_hash` の一意、`(host_account_id, created_at)` | 4.3 |
 | core：`partner_developers`、`pms_apps` | 開発者の組織、アプリ（`client_id`、`client_secret_hash`、戻り先 URL、範囲、状態、データの置き場所の国） | `client_id` の一意 | 5.1 |
 | core：`pms_grants`、`pms_grant_listings` | 同意（アプリ、ホストのアカウント、範囲、承認した人、作成・取り消し）、許したリスティング | `(app_id, host_account_id)` の部分一意（有効な行） | 5.2 |
 | core：`pms_tokens` | トークンのハッシュ、種類、一式の ID、期限、取り消し | `token_hash` の一意 | 5.2 |

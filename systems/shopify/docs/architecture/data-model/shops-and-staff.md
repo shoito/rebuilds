@@ -173,7 +173,8 @@ erDiagram
 | `email_ciphertext` | `text` | NOT NULL | — | 招待した宛先（列の暗号。スタッフの連絡先だが、ポッドの表なので暗号化する） |
 | `email_hmac` | `bytea` | NOT NULL | — | 重複の招待の検出 |
 | `role_ids` | `uuid[]` | NOT NULL | — | 受けたときに付ける役割 |
-| `token_hash` | `bytea` | NOT NULL | — | リンクの乱数の SHA-256 |
+| `token_hash` | `bytea` | NOT NULL | — | リンクのトークンの SHA-256。トークンは、招待の ID と `mail-key` から作る |
+| `mail_key_id` | `text` | NOT NULL | — | トークンを作った鍵の ID |
 | `invited_by` | `uuid` | NOT NULL | — | |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `expires_at` | `timestamptz` | NOT NULL | `now() + interval '72 hours'` | |

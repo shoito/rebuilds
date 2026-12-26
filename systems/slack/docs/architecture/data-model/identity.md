@@ -610,15 +610,17 @@ OAuth の postLogin の画面で選んだワークスペースと、同意の参
 | `role` | `text` | NO | | 招待のロール（`owner` は不可） |
 | `channel_ids` | `uuid[]` | NO | `'{}'` | 参加させるチャンネル。受諾の関数が読めるかを確認する |
 | `invited_by_member_id` | `uuid` | NO | | → `members` |
-| `token_hash` | `bytea` | NO | | SHA-256 |
+| `token_hash` | `bytea` | NO | | SHA-256。`email` のトークンは、招待の ID と `mail-key` から作る |
+| `mail_key_id` | `text` | YES | | トークンを作った鍵の ID。`link` は NULL |
+| `mailed_at` | `timestamptz` | YES | | SES が受け付けた時刻。NULL なら、まだ送っていない |
 | `max_uses` / `use_count` | `integer` | NO | `1` / `0` | `link` の上限 |
 | `expires_at` | `timestamptz` | NO | | 7 日（`link` は最大 30 日） |
 | `accepted_at` / `revoked_at` | `timestamptz` | YES | | |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 一意：`UNIQUE (token_hash)`（全体。受諾の関数がトークンから引く）。
-- CHECK：`kind = 'email'` なら `email IS NOT NULL`。`role <> 'owner'`。
-- 索引：`(workspace_id, email) WHERE accepted_at IS NULL AND revoked_at IS NULL`（未処理の招待一覧）。
+- CHECK：`kind = 'email'` なら `email IS NOT NULL` かつ `mail_key_id IS NOT NULL`。`role <> 'owner'`。
+- 索引：`(workspace_id, email) WHERE accepted_at IS NULL AND revoked_at IS NULL`（未処理の招待一覧）。`(created_at) WHERE kind = 'email' AND mailed_at IS NULL AND accepted_at IS NULL AND revoked_at IS NULL`（送信待ちの招待。`scheduler_due_items` が読む）。
 - 保持：期限切れから 90 日で消す。
 - S1 の規模：数十万行。
 

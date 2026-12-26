@@ -230,6 +230,7 @@ ADR-0066。
 | アクセストークン・リフレッシュトークン・Storefront のトークン（256 ビットの乱数） | SHA-256 のハッシュ（遅いハッシュは不要）。リフレッシュトークンは、1 つ前のトークンでしか開けない暗号文も持つ（[app-platform-and-apis.md](app-platform-and-apis.md) の 4.3 節） |
 | スタッフのパスワード | Argon2id |
 | TOTP のシークレット | `kms-identity` で包む |
+| スタッフの招待のトークンを作る鍵（`mail-key`） | Secrets Manager。ポッドごとに分ける。1 年ごとに入れ替え、古い鍵は 40 日残す |
 | 許可証の HMAC の鍵（[ADR-0025](../decisions/0025-queue-pass-tokens.md)） | Secrets Manager。CloudFront Functions へは KeyValueStore の鍵の値で配る（7 日で入れ替え、前の鍵を 15 分残す） |
 | Webhook の署名シークレット（[ADR-0061](../decisions/0061-webhook-delivery-and-signing.md)） | `app-registry` が KMS でラップする |
 
