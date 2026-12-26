@@ -101,7 +101,7 @@ erDiagram
 | `purpose` | `text` | NOT NULL | — | `from_aligned`・`platform`・`arc` |
 | `public_key` | `bytea` | NOT NULL | — | DER |
 | `wrapped_private_key` | `bytea` | NOT NULL | — | KMS の `dkim` の鍵でラップした秘密鍵 |
-| `kms_key_arn` | `text` | NOT NULL | — | |
+| `kms_key_id` | `text` | NOT NULL | — | 秘密鍵を復号する KMS の鍵の ID。東京と大阪で同じ値である |
 | `state` | `text` | NOT NULL | `'generated'` | `generated`・`published`・`active`・`retired`・`revoked`・`deleted` |
 | `delegation` | `text` | NULL | — | 組織のドメインの委任の形（`cname`・`txt`） |
 | `published_checked_at` | `timestamptz` | NULL | — | 公開を 48 時間確認した |

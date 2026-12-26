@@ -112,6 +112,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | ログの走査での中身の検出 | 計画：`content-in-logs.md`（法務の L1 の後に確定） | `observability-and-mail-canary` |
 | 乗っ取りの大規模な発生（サインイン失敗の急増、転送規則の大量の作成。page） | [account-takeover.md](account-takeover.md) | `ato-detection-and-response` |
 | CRR の遅れ（15 分を超える。page）、Aurora Global Database の遅延（`AuroraGlobalDBRPOLag` 10 秒が 5 分。page）、リージョン障害 | [disaster-recovery.md](disaster-recovery.md) | `osaka-warm-standby`、`dr-failover-drill` |
+| 大阪の鍵の確認の失敗（毎日。page） | [disaster-recovery.md](disaster-recovery.md) | `osaka-warm-standby`、`kms-and-key-hierarchy` |
 | 開示請求・捜査機関からの照会 | 計画：`legal-request.md`（法務の L4 の後に確定） | `lawful-access-framework` |
 | デプロイ中の自動ロールバック | [deploy-and-rollback.md](deploy-and-rollback.md) | `ci-pipeline-baseline` |
 

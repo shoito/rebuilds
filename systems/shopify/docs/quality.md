@@ -236,7 +236,7 @@ Design 段階で、QA は `spec.md` について次を確認する。満たさ�
 | [app-platform-and-apis.md](architecture/app-platform-and-apis.md) | PROP-APP-001〜004、DT-APP-001・002 | G、K |
 | [functions-sandbox.md](architecture/functions-sandbox.md) | PROP-FN-001〜004、DT-FN-001 | F |
 | [webhooks.md](architecture/webhooks.md) | PROP-HOOK-001〜005、DT-HOOK-001 | G、L |
-| [merchant-admin-and-staff.md](architecture/merchant-admin-and-staff.md) | PROP-STAFF-001〜003、PROP-AUDIT-001・002、PROP-BILL-001、DT-PERM-001 | G、N |
+| [merchant-admin-and-staff.md](architecture/merchant-admin-and-staff.md) | PROP-STAFF-001〜005、PROP-AUDIT-001・002、PROP-BILL-001、DT-PERM-001 | G、N |
 | [security.md](architecture/security.md) | PROP-SEC-001〜005 | F、G、O |
 | [observability.md](architecture/observability.md) | PROP-OBS-001・002 | — |
 | [delivery.md](architecture/delivery.md) | PROP-DLV-001〜003 | E、P |

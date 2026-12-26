@@ -267,7 +267,8 @@ ADR-0066。
 | MSK | `express.m7g.large` × 3（空） |
 | メディアプレーンのグループ | エンコード・GPU・`match-engine` は 0 台（起動の設定だけ） |
 | S3 | 元のファイルのコピー、ホットセットのレンディションのコピー、指紋の参照用索引のコピー |
-| ECR、Secrets Manager、AppConfig、KMS | コピー・大阪の鍵 |
+| ECR、Secrets Manager、AppConfig | コピー |
+| KMS | `drm-content`・`kms-secrets`・`kms-pii` のレプリカ、ほかの用途の大阪の鍵（[security.md](security.md) の 4.2 節） |
 
 ### 7.2 S3 のコピー
 
@@ -348,6 +349,7 @@ sequenceDiagram
 | CRR の遅れ（`ReplicationLatency`、`OperationsPendingReplication`、`OperationMissedThreshold` のイベント） | 1 分。15 分を超えたら呼び出し |
 | ホットセットのコピーの割合（`dr-hot-set` の対象のうち大阪にある割合） | 日次。98% 未満でチケット |
 | 大阪の Terraform の plan に差分がない | 日次 |
+| 大阪で鍵を使えること。監視用のメンバー限定の動画の内容の鍵、監視用アカウントの TOTP のシークレットとメールアドレスを、使う部品のロールで復号する | 日次。失敗したら呼び出し |
 | 大阪で起こせる EC2 の在庫（`c7i`、`g6`、`r7g`、`im4gn`） | 月次（**未検証**） |
 | オリジングループの二次への切り替え（監視用動画を東京の 503 で試す） | 週次（staging） |
 

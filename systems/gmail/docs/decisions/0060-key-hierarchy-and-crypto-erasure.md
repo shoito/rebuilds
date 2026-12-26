@@ -24,7 +24,7 @@ date: 2026-10-10
 
 1 を採用する。
 
-- 段階：KMS の `tenant-root` の鍵（用途・リージョンごと）→ TRK（テナントごと、`GenerateDataKey`、`tenant_keys`）→ 日ごとの KEK（テナント × 書き込みのあった日、TRK で AES-KW、`tenant_keks`）→ blob の鍵・アカウントの索引の鍵（KEK で AES-KW）。列の暗号化の鍵は TRK から HKDF で導く。
+- 段階：KMS の `tenant-root` の鍵（東京と大阪で同じマルチリージョンの鍵）→ TRK（テナントごと、`GenerateDataKey`、`tenant_keys`）→ 日ごとの KEK（テナント × 書き込みのあった日、TRK で AES-KW、`tenant_keks`）→ blob の鍵・アカウントの索引の鍵（KEK で AES-KW）。列の暗号化の鍵は TRK から HKDF で導く。
 - KMS の `Decrypt` は TRK の解きだけで、テナントごとに 1 時間キャッシュする。`Decrypt` を許すのは `mailstore`・`search-indexer`・`search-node`・`ediscovery-exporter`・`accounts` のタスクのロールだけ。人のロールは鍵の方針で拒否する。
 - 鍵を扱うタスク：コアダンプの禁止、`mlock` と `zeroize`、ECS Exec の無効、EC2 の SSM のセッションの禁止、解析・描画の処理と同じプロセスにしない。
 - 破棄：blob の鍵は参照 0 から 1 時間（[ADR-0031](0031-blob-references-gc-and-quota.md)）。日ごとの KEK はラップした鍵の数が 0 で、日が過ぎたとき。TRK はテナントの消去（解約の 30 日、個人アカウントの消去の 7 日後）で、`holds`・`preserved_messages`・`archived` のアカウントがあれば `erasure_blocked` にして止める。毎日数え直し、1 つもなくなったら破棄する（2026-12-24 に追加）。
@@ -32,6 +32,8 @@ date: 2026-10-10
 - BYOK は MVP の後。その組織の TRK を組織の KMS の鍵でラップする形で追加する。
 
 > 2026-10-10 の注記：データモデル工程で、アドレスの鍵を追加した。`mx-edge` は RCPT のたびに、テナントの鍵の HMAC で `address_index` を引く（[ADR-0013](0013-recipient-validation-and-transaction-splitting.md)）が、上の一覧は `mx-edge` に TRK の `Decrypt` を許さない。そこで、テナントごとのアドレスの鍵（256 ビット。`address_index`・`addr_hmac`・`msgid_hmac` などのアドレスの HMAC に使う）を作り、KMS の専用の `address-index` の鍵でラップして directory の `tenant_keys.addr_key_wrapped` に置く。`address-index` の `Decrypt` を許すのは `mx-edge`・`inbound-pipeline`・`accounts`・`admin-api`・`report-ingest` のタスクのロールで、`mx-edge` が持つ KMS の `Decrypt` はこの鍵だけ（`tenant-root` には与えない）。平文の鍵はテナントごとに 1 時間キャッシュする。アドレスの鍵は TRK の破棄と同時に消す。HMAC の値は中身に戻せないので、TRK の段階の下に置かなくても消去の約束は変わらない（[data-model.md](../architecture/data-model.md) の D-21）。
+
+> 2026-12-26 の注記：KMS の `tenant-root`・`address-index`・`dkim` の鍵を、東京と大阪で同じマルチリージョンの鍵に変えた。リージョンごとに分けたままだと、大阪の DB に届いた TRK、アドレスの鍵、DKIM の秘密鍵を、大阪で復号できない。切り替えても本文を読めず、外へも送れない。受信は、切り替える前から影響を受ける。大阪の `mx-edge` は平常時も動いていて、宛先の確認にアドレスの鍵を使うためである。スプール・隔離・書き出し・監査・シークレットの鍵と、S3・Aurora の保存時の暗号化の鍵は、これまでどおりリージョンごとに分ける（[security.md](../architecture/security.md) の 5.2 節）。
 
 ### 他の案を選ばなかった理由
 
@@ -47,11 +49,13 @@ date: 2026-10-10
 - 引き受けるコスト：
   - 平文の TRK が鍵を扱う部品のメモリに 1 時間ある。KMS だけで守る形より、部品の侵害の影響が大きい。
   - `tenant_keys` を失うと全テナントが読めない。Aurora の耐久性とバックアップ、大阪へのコピーに頼る。
+  - マルチリージョンの鍵は、東京と大阪のどちらかで権限を誤ると、全体の値が復号されうる。鍵の方針はリージョンごとに別なので、2 つを同じに保つ必要がある。
   - ADR-0030 の文の読み替え（「KMS のテナントの鍵」＝ TRK）を、読む人が知る必要がある。
 
 ## Confirmation
 
 - プロパティベーステスト：PROP-SEC-001（保留のあるテナントの TRK を破棄しない）、PROP-SEC-002（KEK の破棄の条件）。
-- IAM の静的な検査：PROP-SEC-004（人のロールに `tenant-root` の `Decrypt` がない）。
+- IAM の静的な検査：PROP-SEC-004（人のロールに `tenant-root` の `Decrypt` がない。大阪のレプリカの鍵も調べる）。
+- 大阪での復号：TRK、アドレスの鍵、DKIM の鍵を大阪で復号できることを、毎日確認する（[infrastructure.md](../architecture/infrastructure.md) の 7.5 節）。
 - 設定の検査：鍵を扱うタスクの `enableExecuteCommand=false` とコアダンプの禁止。
 - 監視：KMS の呼び出しの数（テナント数に比例し、配送の数に比例しないこと）。

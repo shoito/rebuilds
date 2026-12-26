@@ -167,7 +167,7 @@ ADR-0058 の「組織に属さない表」。新しい表を `global` に置く�
 
 | 接尾辞 | 中身 | 型 |
 | --- | --- | --- |
-| `_hash` | SHA-256（照合だけに使うシークレット：参加キー、共有のトークン、招待のトークン、OAuth のトークン） | `bytea` |
+| `_hash` | SHA-256（シークレットの照合用：参加キー、共有のトークン、招待のトークン、OAuth のトークン）。参加キーは、URL を作るための暗号文も別の列に持つ | `bytea` |
 | `_hmac` | HMAC-SHA256（pepper 付き。推測できる短い値：パスコード） | `bytea`。pepper のバージョンを `_pepper_version` に持つ |
 | `device_key_hash`、`ip_prefix_hash`、`ip_hash`、`caller_id_hash` | HMAC-SHA256（pepper 付き）。名前は領域の文書の呼び方に合わせた | `bytea` |
 | `_ciphertext` | KMS のデータキーでエンベロープ暗号化した値（2.7 節） | `bytea` |
@@ -218,7 +218,8 @@ ADR-0058 の「組織に属さない表」。新しい表を `global` に置く�
 
 | 列 | 理由 |
 | --- | --- |
-| `meetings.passcode_ciphertext`・`phone_passcode_ciphertext` | 主催者が招待のために見る |
+| `meetings.passcode_ciphertext`・`phone_passcode_ciphertext` | 主催者が招待のために見る。招待のメールに書く |
+| `meetings.join_key_ciphertext` | 参加の URL を後から作る（招待のメール、カレンダーの予定、主催者と管理者への表示） |
 | `meeting_chat_messages.text_ciphertext` | `save_chat` の会議の後のチャット（[ADR-0036](../decisions/0036-in-meeting-chat-ordering-and-retention.md)） |
 | `calendar_connections.refresh_token_ciphertext` | カレンダーの API を呼ぶ |
 | `auth_identities.access_token_ciphertext`・`refresh_token_ciphertext` | Better Auth の `encryptOAuthTokens`（IdP のトークン） |

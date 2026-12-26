@@ -318,7 +318,7 @@ document  := {
 | Admin API のアクセストークン | `<brand>_at_<base62 で 43 文字>` | SHA-256（`app_tokens`） | [ADR-0054](../../decisions/0054-oauth-install-and-expiring-tokens.md) |
 | リフレッシュトークン | `<brand>_rt_<…>` | 同上 | 同上 |
 | Storefront のトークン | `<brand>_sf_<…>`・`<brand>_sfp_<…>` | SHA-256（`storefront_tokens`） | [ADR-0049](../../decisions/0049-storefront-api-tokens-and-limits.md) |
-| 入場の主張 | JWT ES256、60 秒。`sub`（アカウント）、`aud`（ショップ）、`amr`、`auth_time`、`sid` | 持たない | [ADR-0063](../../decisions/0063-staff-identity-2fa-sso-and-collaborators.md) |
+| 入場の主張 | JWT ES256、60 秒。`sub`（アカウント）、`aud`（ショップ）、`amr`、`auth_time`、`sid`。招待を受け入れる時だけ `email`（確認済みのアドレス） | 持たない | [ADR-0063](../../decisions/0063-staff-identity-2fa-sso-and-collaborators.md) |
 | 導入のリクエスト・戻り | JWT ES256。`shop`、`iat`、`exp`（5 分）、`nonce` | 持たない | [ADR-0054](../../decisions/0054-oauth-install-and-expiring-tokens.md) |
 | 埋め込みのセッショントークン | JWT ES256、60 秒。`iss`、`dest`、`aud`（`client_id`）、`sub`、`exp`、`nbf`、`iat`、`jti`、`sid` | 持たない | [ADR-0056](../../decisions/0056-admin-embedding-and-session-tokens.md) |
 | 文書・注文状況のリンク | HMAC の署名付きの URL（期限 90 日） | 持たない | [taxes-and-invoices.md](../taxes-and-invoices.md) の 7.4 節 |

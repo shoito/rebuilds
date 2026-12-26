@@ -123,7 +123,7 @@ QA は Design 段階の承認者として、各変更の `spec.md` を次の観�
 | **E2EE で動かない機能の 3 層の試験**（[ADR-0027](decisions/0027-capture-consent-and-indicators.md)、[ADR-0030](decisions/0030-security-code-and-e2ee-feature-limits.md)） | E2EE の会議で、録画・字幕・電話・チャットの保存・ファイルの開始を、**API（設定の組み合わせ）・Actor（命令）・Media Node（`rec_`・`asr_` の受け手の `subscriptions.apply`）** のそれぞれに直接送り、すべて拒否される。**1 層ずつ無効にした構成でも、残りの 2 層で拒否される**ことを確認する（PROP-REC-003、PROP-TEL-001）。E2EE の会議の Valkey の Stream に暗号文だけがある |
 | **録画と同意**（[recording-and-transcription.md](architecture/recording-and-transcription.md) の 11 節） | PROP-REC-001〜005（表示、同意、E2EE、マニフェスト、録る間の表示）。列には「一時停止を受けた直後に Actor Host が止まる」「1 人の接続だけが切れている間に、録画を再開する」「録画の部品がないリージョンで、録画を始める」を必ず入れる。4.2 節・7.3 節の決定表。同意のない参加者が改造したクライアントで送り続けても、他の参加者と録画に届かない。Recorder を止めても失うのは 15 秒以内。合成の時間 ÷ 録画の長さ 0.5 以下（NFR-010） |
 | **チャット**（[chat-and-reactions.md](architecture/chat-and-reactions.md) の 9 節） | PROP-CHAT-001〜004（順序と収束、宛先、冪等、保持）。3.3 節の決定表。EICAR が配られない。HTML・SVG が別のドメインからダウンロードとして配られる |
-| **予定と設定**（[scheduling-and-calendar.md](architecture/scheduling-and-calendar.md)、[accounts-and-admin.md](architecture/accounts-and-admin.md)） | PROP-SCH-001〜004（回の計算、現地時刻、同期の収束、保護）、PROP-ADM-001〜004（鍵、下限、単調、集計）。解決の表（`DT-ADM-SET-*`）。tzdata のバージョンの更新の洗い出し |
+| **予定と設定**（[scheduling-and-calendar.md](architecture/scheduling-and-calendar.md)、[accounts-and-admin.md](architecture/accounts-and-admin.md)） | PROP-SCH-001〜004（回の計算、現地時刻、同期の収束、保護）、PROP-ADM-001〜006（鍵、下限、単調、集計、外した人、招待の宛先）。解決の表（`DT-ADM-SET-*`）。tzdata のバージョンの更新の洗い出し |
 | **障害注入**（[signaling-and-meetings.md](architecture/signaling-and-meetings.md) の 14.3 節、[media-server-sfu.md](architecture/media-server-sfu.md) の 12.2 節） | Actor Host の `SIGKILL`（メディアの途切れ 0、10 秒以内に `host.mute` が効く。退出・ミュート・終わりの差分を配った直後でも、その結果が残る）、Actor Host と Valkey の分断（4.5 秒で止まり、古い `epoch` の指示が拒否される）、同じ会議に 2 つの Actor、Valkey の failover、Gateway の半分の停止（再接続の成功 99%）、Media Node の停止（全参加者の音声が p95 5 秒以内）、worker の `SIGKILL`（他の参加者の途切れ 0）、Node と Assignment の分断（付け替えない）、1 人だけ・同じ会社の 2 人だけの回線の断（その人だけ再接続、付け替えない）、Assignment Service を止めた後の Media Node の停止（5 秒以内）、TURN の停止（5 秒を目標に記録）、drain の make-before-break（途切れ 500ms 以下） |
 | **負荷試験 L0〜L5（と L6）**（[capacity.md](architecture/capacity.md) の 7.2 節） | Pion のボット（送り手はエンコード済みの VP8 simulcast と Opus を流し、受け手は復号せず RTCP を返す）を主にし、**会議の 2% に Playwright の実ブラウザ**を入れて `mos_est`・フリーズ・glass-to-glass を測る。L0 worker（遅れ p99 10ms、CPU 85% の consumer の数）、L1 1 台（ENA の `*_allowance_exceeded` 0、転送の遅れ p99 10ms、実ブラウザの `mos_est` 4.0 以上。c8gn と c8g）、L2 付け替え（2,500 人を載せて止め、p95 5 秒）、L3 グループ（S1 のピークの 1.2 倍の 36,000 人・6,000 会議を 2 時間、[runbooks/README.md](runbooks/README.md) の SLO を満たす）、L4 立ち上がり（60 分で 0 からピーク、参加の成功 99.5%、p95 3 秒）、L5 長時間（ピークの 50% で 24 時間、メモリ・記述子の増加なし）、L6 攻撃（参加者でない送信元の洪水で、既存の参加者の途切れなし）。見積もりと実測を並べて capacity.md を置き換える |
 | **DR と AZ の訓練** | 4.3 節の合格基準 |
@@ -230,7 +230,7 @@ SLI・SLO・アラート・リリースとロールバックは、Ops の [runbo
 | Actor の障害注入 | 週次、`media-staging` | 2.2.1 節の障害注入の期待を満たす |
 | make-before-break の移動 | 四半期、`media-staging` | 音声の途切れ 500ms 以下 |
 | DDoS の防御モード | 四半期と Media Node の変更時、`media-lab` | 既存の参加者の途切れなし。Shield の保護を加えて外すまで 30 分以内（手順の訓練は半年ごと） |
-| PITR からの復元 | 四半期 | 暗号文（パスコード、チャット）が復号できる |
+| PITR からの復元 | 四半期 | 暗号文（パスコード、参加キー、チャット）が復号できる |
 
 ### 4.4 異常から intent へ
 
@@ -247,7 +247,7 @@ SLI・SLO・アラート・リリースとロールバックは、Ops の [runbo
 | E3 会議の安全と主催者の操作 | 0 件の保護、ban、推測、主催者の操作 | PROP-SEC-001〜005 が通り、本番の監査で待合室もパスコードもない会議 0。主催者の操作の決定表の全行。応答時間の差 p99 10ms 以内。攻撃の試験（CAPTCHA、総当たり）。`host.mute`・`host.suspend` から音声が止まるまで p95 500ms。報告の添付は法務の L2 の後 |
 | E4 メディアの品質と帯域の適応 | 回線の劣化の行列のすべて、RED、`mos_est` | **2.2.1 節の行列の全条件が 4 ブラウザで合格**。RED の FEC だけ・distance 1 ＋ FEC の比較が記録されている。RED のベクトルと PROP-RED-001、PROP-BWE-001〜003、PROP-SFU-007 が通る。`mos_est` と ViSQOL の差 0.3 以下 |
 | E5 画面共有・チャット・端末の処理 | 共有の文字、チャットの宛先、仮想背景 | 共有の OCR の一致率、PROP-CHAT-001〜004、仮想背景の性能と IoU、処理しない映像を送らない、axe の違反 0 と手動の確認。モデルのファイルの利用の条件を法務が確認している |
-| E6 予定・カレンダー・組織と管理 | 設定の解決、カレンダーの同期 | PROP-SCH-001〜004、PROP-ADM-001〜004、解決の表。Google と Microsoft の試験のテナントでの作成・変更・取り消し。SAML・OIDC の試験のテナント |
+| E6 予定・カレンダー・組織と管理 | 設定の解決、カレンダーの同期 | PROP-SCH-001〜004、PROP-ADM-001〜006、解決の表。Google と Microsoft の試験のテナントでの作成・変更・取り消し。SAML・OIDC の試験のテナント |
 | E7 規模と耐障害 | 1 台の上限、付け替え、Actor の障害、DDoS | **L0〜L2 と L6 に合格**し、capacity.md の上限の表を実測で埋めた。障害注入の期待を満たす（Media Node の停止で p95 5 秒、Actor の停止でメディアの途切れ 0）。**音声の枠の PoC の結果が記録されている**（ADR-0057）。合成監視の会議が動いている |
 | E8 録画と字幕 | 同意、表示、録画の成功、CER | PROP-REC-001〜005、決定表。Recorder の障害で 15 秒以内。合成の速さ 0.5 以下。**ASR の eval で K7（CER 15% 以下、p95 2 秒）**。法務の L2・L3・L6 が済むまで、録画・字幕の Story は受け入れない |
 | E9 E2EE | 鍵、3 層の拒否、ブラウザ | **PROP-E2EE-001〜006、SFrame（RFC 9605 付録 C）と MLS のベクトル、3 層の拒否（1 層ずつ無効でも拒否）**。100 人で鍵の更新 p95 1 秒・最大 2 秒。E2EE の会議の劣化の行列の結果を非 E2EE と並べる（MOS の差 0.2 以内を目安）。`e2ee-poc-transform` の結果が記録されている。一般への提供は法務の L4 の後 |

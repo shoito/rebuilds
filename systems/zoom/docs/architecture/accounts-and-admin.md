@@ -61,6 +61,7 @@ organizations ─┬─ org_domains（DNS TXT で確認したドメイン）
 ### 3.3 招待とドメイン
 
 - `admin` がメールアドレスで招待する。招待は 7 日で失効する。受けた人がログインすると、組織の `member` になる。
+- **招待を受け入れられるのは、宛先の本人だけである**（2026-12-26 に決定）。ログインしているアカウントの確認済みのメールアドレスが、招待の宛先と同じかを確認する。違えば 403（`invitation_email_mismatch`）を返し、宛先のアドレスでログインし直すよう案内する。アカウントがなければ、宛先のアドレスで登録してもらう。リンクが転送されても、招待していない人は組織に入れない。
 - **招待のメールは、通知の Worker がリンクを作って送る**（2026-12-26 に決定）。キューには招待の ID だけを入れる。Worker は行を writer で読み、待ちで期限内の時だけ送る。
   - トークンは乱数にせず、招待の ID と鍵（`mail-key`）から HMAC-SHA-256 で作る。送り直しても同じリンクになる。形と鍵の入れ替え方は、Dropbox の [stores.md](../../../dropbox/docs/architecture/data-model/stores.md) の 5.2 節と [security.md](../../../dropbox/docs/architecture/security.md) の 5.3 節と同じである。
 - すでに別の組織に属する人を招待したときは、本人の承諾（元の組織から移ること）を画面で求める。元の組織の会議と録画は、元の組織に残る（持ち主は元の組織の `owner` に移す）。
@@ -254,6 +255,7 @@ ADR-0040。
 - **PROP-ADM-003（単調）**：鍵のない階層の値を変えても、それより上で鍵のかかった項目の解決の値は変わらない。
 - **PROP-ADM-004（集計）**：任意の参加記録の列で、`usage_daily` の会議の分の合計は、`meeting_participations` から直接計算した値と一致する（冪等な集計）。
 - **PROP-ADM-005（削除した人）**：`admin` の停止と削除、SSO のログイン、確認したドメインでの登録、招待の任意の列で、`admin` が削除した人は、その後に `admin` が送った招待を受けるまで、組織に戻らない。
+- **PROP-ADM-006（招待の宛先）**：任意の招待と、ログイン中のアカウントの組で、確認済みのメールアドレスが宛先と違う人は、組織に入れない。
 
 ### 9.2 決定表
 
@@ -270,7 +272,7 @@ ADR-0040。
 | --- | --- | --- |
 | E2 | `org-user-model` | 3.1・3.2 節。組織、ユーザー、ロール、`authorize`（E2 のベータの主催者のログインに必要なので、E6 から前に出した） |
 | E2 | `identity-better-auth` | 4.1 節。OTP、Google、Microsoft、パスキー、セッション（同上） |
-| E6 | `invitations-and-domain-capture` | 3.3 節。招待、ドメインの確認、`domain_capture`（PROP-ADM-005） |
+| E6 | `invitations-and-domain-capture` | 3.3 節。招待、ドメインの確認、`domain_capture`（PROP-ADM-005・006） |
 | E6 | `org-sso-oidc` | 4.2 節。OIDC、JIT（PROP-ADM-005）、`required`、例外 |
 | E6 | `org-sso-saml` | 4.2 節。SAML、`InResponseTo`、証明書の期限の通知 |
 | E6 | `settings-registry-and-resolver` | 5.1〜5.3 節。解決の関数、プロパティベーステスト |

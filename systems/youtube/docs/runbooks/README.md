@@ -88,7 +88,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | --- | --- | --- | --- |
 | 個別の手順のないアラート、SEV の判断と連絡 | [incident-response.md](incident-response.md) | 作成済み | `slo-dashboards-alerts` |
 | デプロイ中の自動ロールバック | [deploy-and-rollback.md](deploy-and-rollback.md) | 作成済み | `ci-pipeline-baseline`、`deploy-and-rollback` |
-| CRR の遅れ（15 分を超える）、Aurora Global Database の遅延、リージョン障害（page） | [disaster-recovery.md](disaster-recovery.md) | 作成済み | `osaka-warm-standby`、`dr-failover-drill` |
+| CRR の遅れ（15 分を超える）、Aurora Global Database の遅延、大阪の鍵の確認の失敗（毎日）、リージョン障害（page） | [disaster-recovery.md](disaster-recovery.md) | 作成済み | `osaka-warm-standby`、`dr-failover-drill` |
 | 配信の可用性のバーンレート、CDN のエッジの 5xx の急増（page） | [cdn-incident.md](cdn-incident.md) | 作成済み | `cloudfront-and-shield`、`slo-dashboards-alerts` |
 | 人気の急上昇（1 つの動画の同時の視聴の急増、暫定の数の急増） | [viral-spike.md](viral-spike.md) | 作成済み | `viral-prewarm`、`viral-spike-tests` |
 | 措置の停止の遅れ（page、SEV2 から） | [takedown-propagation.md](takedown-propagation.md) | 作成済み | `delivery-block-list` |

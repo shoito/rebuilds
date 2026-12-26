@@ -287,6 +287,7 @@ erDiagram
 | `account_id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `email` | `text` | NOT NULL | — | 受けたままの表記 |
 | `email_normalized` | `text` | NOT NULL | — | 小文字・NFKC。ログインの参照 |
+| `email_verified_at` | `timestamptz` | NULL | — | アドレスを確認した時刻。アドレスを変えたら、新しいアドレスを確認した時刻にする。NULL の間は、招待を受け入れられない |
 | `display_name` | `text` | NULL | — | |
 | `password_hash` | `text` | NULL | — | Argon2id。パスキーと SSO だけの人は NULL |
 | `status` | `text` | NOT NULL | `'active'` | `active`・`locked`（乗っ取りの疑い）・`disabled`。`active` でない間は、管理のセッションを作らない |

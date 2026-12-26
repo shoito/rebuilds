@@ -264,7 +264,7 @@ frame[i] = AES-256-GCM(key = blob_key,
 
 ```mermaid
 flowchart LR
-    kms["KMS の tenant-root の鍵<br/>（用途・リージョンごと）"] -->|"Decrypt（テナントごとに 1 時間キャッシュ）"| trk["TRK<br/>（テナントごと。tenant_keys）"]
+    kms["KMS の tenant-root の鍵<br/>（東京と大阪で同じ鍵）"] -->|"Decrypt（テナントごとに 1 時間キャッシュ）"| trk["TRK<br/>（テナントごと。tenant_keys）"]
     trk -->|"AES-KW（日に 1 回）"| kek["テナントの KEK<br/>（日ごと、256 ビット。tenant_keks）"]
     kek -->|"AES-KW（手元）"| wk["ラップした blob の鍵<br/>（カタログの行）"]
     wk --> bk["blob の鍵<br/>（blob ごと、256 ビット）"]

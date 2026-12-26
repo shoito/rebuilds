@@ -6,7 +6,7 @@
 
 | ADR | 決定 |
 | --- | --- |
-| [0062](../decisions/0062-threat-mitigations-and-key-layout.md) | 信頼しない入力（アップロード、ライブの流れ、イベント、チャット）を扱う部品は、すべて「信頼しないメディア」の実行形式（外への経路なし、IMDS なし、読み取り専用ルート、seccomp、デコーダーの許可リスト）で動かす。鍵はデータの種類ごと・リージョンごとの KMS の鍵にし、署名鍵（再生トークン、エッジのトークン、Webhook）は 2 つを並べて 30 日で回す。悪用の分かったエッジのトークンは KeyValueStore の `t:` で個別に拒否する |
+| [0062](../decisions/0062-threat-mitigations-and-key-layout.md) | 信頼しない入力（アップロード、ライブの流れ、イベント、チャット）を扱う部品は、すべて「信頼しないメディア」の実行形式（外への経路なし、IMDS なし、読み取り専用ルート、seccomp、デコーダーの許可リスト）で動かす。鍵はデータの種類ごとの KMS の鍵にし、署名鍵（再生トークン、エッジのトークン、Webhook）は 2 つを並べて 30 日で回す。悪用の分かったエッジのトークンは KeyValueStore の `t:` で個別に拒否する |
 | [0063](../decisions/0063-operator-access-audit-retention-and-legal-hold.md) | 運用者は日常の権限で元のファイル・隔離のファイル・生の IP アドレス・チャットの本文を読めない。読むときは JIT と 2 人の承認と監査の 3 つを要する。監査の記録は outbox から log-archive の Object Lock へ書く。保持期間は `retention_policies` の 1 つの表に持ち、法的な保全（`legal_holds`）はすべての消去の経路より先に効く。開示請求と捜査機関の照会は法務と Ops だけが扱う |
 
 前提：単一のテナントと RLS と `playable()`（[ADR-0009](../decisions/0009-single-tenant-and-playable.md)）、検査の隔離（[ADR-0012](../decisions/0012-media-probe-and-admission-checks.md)）、元のファイルの消去経路（[ADR-0013](../decisions/0013-original-retention-and-deletion-paths.md)）、DRM の鍵（[ADR-0021](../decisions/0021-drm-key-hierarchy-and-license-proxy.md)）、トークン（[ADR-0023](../decisions/0023-playback-token-and-qoe-metrics.md)、[ADR-0025](../decisions/0025-edge-token-signing-and-cache-keys.md)）、配信停止（[ADR-0027](../decisions/0027-takedown-deny-list-within-60s.md)）、ストリームキー（[ADR-0028](../decisions/0028-live-ingest-keys-backup-and-source-recording.md)）。アカウントと認証は [accounts-and-safety.md](accounts-and-safety.md)、アカウントとネットワークは [infrastructure.md](infrastructure.md) にある。
@@ -94,7 +94,7 @@ flowchart LR
 | 総当たり | 認証の失敗は IP あたり 1 分 10 回（同じ節）。キーは約 190 ビットで、総当たりは成り立たない |
 | アカウントの乗っ取りの後のキーの持ち出し | アカウントの回復・パスワード再設定・乗っ取りの疑いの判定で、チャンネルのすべてのキーを失効する（[accounts-and-safety.md](accounts-and-safety.md) の 5.4 節） |
 | キーのログへの混入 | キーを URL のパスに含む RTMPS のリクエストを、NLB・`live-ingest` のログに書かない。`live-ingest` はキーを SHA-256 にしてから扱う（AGENTS.md） |
-| SRT のパスフレーズ | キーごとに 32 文字。`kms-live` で包んで `stream_keys` に持つ（[live-streaming.md](live-streaming.md) の 12 節） |
+| SRT のパスフレーズ | キーごとに 32 文字。`kms-secrets` で包んで `stream_keys` に持つ（[live-streaming.md](live-streaming.md) の 12 節） |
 
 ### 3.2 悪意のあるアップロードと流れ（デコーダーの脆弱性）
 
@@ -170,7 +170,7 @@ ADR-0062 で、次の部品をすべて「信頼しないメディア」の実�
 
 | 脅威 | 対策 |
 | --- | --- |
-| 内容の鍵の持ち出し | `drm-content` の KMS の鍵の復号を許すのは `packager` と `license-proxy` のタスクのロールだけ。人のロールに与えない。KMS の鍵の方針で、呼び出し元のロールを 2 つに絞る |
+| 内容の鍵の持ち出し | `drm-content` の KMS の鍵の復号を許すのは `packager` と `license-proxy` のタスクのロールだけ。人のロールに与えない。KMS の鍵の方針で、呼び出し元のロールを 2 つに絞る（大阪のレプリカの鍵も同じ） |
 | `license-proxy` のメモリ | 復号した鍵は 10 分だけメモリに持つ（[packaging-and-drm.md](packaging-and-drm.md) の 9 節）。コアダンプを無効にし、ログに鍵・KID を書かない |
 | DRM の事業者 | 鍵をリクエストごとに渡すので、事業者は鍵を見る。事業者を信頼境界の内側として契約で扱う（保存しない約束、監査）。契約の文言は調達と法務 |
 | 鍵の漏えい | 新しい KID で作り直し（世代を上げる）、古い KID のライセンスを止める（同じ ADR） |
@@ -198,7 +198,7 @@ ADR-0062。
 
 ### 4.2 保存時
 
-| データ | 保存先 | 鍵（東京・大阪で別） |
+| データ | 保存先 | 鍵 |
 | --- | --- | --- |
 | 元のファイル、レンディション、DVR、ライブの元のストリーム | `<media-bucket>` | `kms-media`（バケットキー） |
 | 隔離のファイル | `<quarantine-bucket>` | `kms-quarantine`（media-quarantine のアカウント） |
@@ -207,13 +207,18 @@ ADR-0062。
 | 生の IP アドレス（1 時間） | `event-collector` のメモリと `watch-events` の `ip_raw_enc` | 1 時間ごとのデータキー（`kms-events` で作り、1 時間で捨てる。[view-counting-and-analytics.md](view-counting-and-analytics.md) の 4.2 節） |
 | 管理の正本 | Aurora | `kms-aurora` |
 | キャッシュ | Valkey | `kms-cache` |
-| DRM の内容の鍵 | Aurora の `drm_keys` | `drm-content`（エンベロープ暗号化） |
-| SRT のパスフレーズ、TOTP のシークレット、外部事業者の資格情報 | Aurora・Secrets Manager | `kms-secrets` |
-| 本人確認の結果、電話番号 | Aurora | `kms-pii`（エンベロープ暗号化。電話番号は照合用の HMAC と暗号文） |
+| DRM の内容の鍵 | Aurora の `drm_keys` | `drm-content`（マルチリージョン。エンベロープ暗号化） |
+| SRT のパスフレーズ、TOTP のシークレット、外部事業者の資格情報 | Aurora・Secrets Manager | `kms-secrets`（マルチリージョン） |
+| 本人確認の結果、電話番号 | Aurora | `kms-pii`（マルチリージョン。エンベロープ暗号化。電話番号は照合用の HMAC と暗号文） |
 | 監査の記録、CDN のログ | `<logs-bucket>` | `kms-audit` |
 | NVMe（`origin-cache`） | インスタンスストア | ハードウェアの暗号化（Nitro の NVMe の暗号化。仕様の確認は**未検証**）。再起動で中身を捨てる |
 
-- 大阪へのレプリケーションは、大阪の鍵で暗号化し直す（複製のロールに両方の鍵の権限）。
+- 鍵は東京と大阪で分け、S3 と Aurora のコピーは大阪の鍵で暗号化し直す（複製のロールに両方の鍵の権限）。次の 3 つだけは例外である。
+- **DB に置く値を暗号化する鍵は、東京と大阪で同じ鍵にする**（2026-12-26 に決定）。`drm-content`・`kms-secrets`・`kms-pii` の 3 つを、東京を主とするマルチリージョンの鍵で作る。東京で暗号化した値を、大阪でもそのまま復号できる（[Multi-Region keys in AWS KMS](https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html)、2026-12-26 に確認）。
+  - Aurora の保存領域は大阪の鍵で暗号化し直されるが、列に入れた暗号文は、東京の鍵で作ったまま届く。リージョンごとの鍵では、切り替えた後に、メンバー限定の動画を再生できない。TOTP でサインインできず、メールもプッシュも送れない。
+  - リージョンごとに作った鍵を、後からマルチリージョンの鍵に変えることはできない（同じ出典）。E1 で、最初からこの形で作る。
+  - 鍵の方針と、有効・無効の状態は、東京と大阪で別に持つ（同じ出典）。同じ Terraform のモジュールから、両方に同じ方針を適用する。違いがあれば CI で止める。鍵を無効にする時は、両方で行う。
+- **列を暗号化するデータキーは、KMS で暗号化したものを、値と一緒に持つ**（2026-12-26 に決定）。以前は、値に鍵の ID だけを付け、暗号化したデータキーの置き場所がなかった。データキーはタスクごとに作り、1 時間で作り直す。平文は、タスクのメモリにだけ置く。
 - 利用者ごとの鍵（BYOK）は持たない。
 
 ### 4.3 署名鍵とアプリシークレット
@@ -347,7 +352,7 @@ ADR-0063。
 
 | Epic | Story | 中身 |
 | --- | --- | --- |
-| E1 | `kms-and-secrets-baseline` | 4 節の鍵、署名鍵の回し |
+| E1 | `kms-and-secrets-baseline` | 4 節の鍵（DB の値に使う 3 つはマルチリージョン）、署名鍵の回し |
 | E1 | `untrusted-media-runtime` | 3.2 節の実行形式と構成の検査 |
 | E1 | `audit-trail` | 5 節（ADR-0063） |
 | E1 | `retention-and-legal-hold` | 6 節、PROP-SEC-001 |
@@ -362,7 +367,7 @@ ADR-0063。
 ### 決定（2026-10-10、既定案）
 
 - **信頼しないメディアの実行の形**を、検査だけでなく復号するすべての部品に適用する（ADR-0062）。
-- **鍵**：データの種類ごと・リージョンごとの KMS の鍵（ADR-0062）。
+- **鍵**：データの種類ごと・リージョンごとの KMS の鍵（ADR-0062）。DB の値に使う 3 つは、東京と大阪で同じ鍵にする（2026-12-26 に変更）。
 - **トークンの個別の拒否**：KeyValueStore の `t:`（ADR-0062）。
 - **運用者**：日常の権限で復号できない。JIT と 2 人と監査（ADR-0063）。
 - **保持**：`retention_policies` の 1 つの表、保全が先（ADR-0063）。

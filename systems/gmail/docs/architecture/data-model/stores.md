@@ -87,12 +87,12 @@ flowchart LR
 
 | 段階 | 鍵 | 包む | 置き場所 |
 | --- | --- | --- | --- |
-| 1 | KMS の `tenant-root`（用途・リージョンごと） | — | KMS |
+| 1 | KMS の `tenant-root`（マルチリージョン。東京と大阪で同じ鍵） | — | KMS |
 | 2 | TRK（テナントごと、256 ビット） | KMS（`GenerateDataKey`） | `tenant_keys.trk_wrapped` |
 | 3 | 日ごとの KEK（テナント × 書き込みのあった日） | TRK で AES-KW（RFC 3394、40 バイト） | `tenant_keks.kek_wrapped` |
 | 4 | blob の鍵・アカウントの索引の鍵 | KEK で AES-KW（40 バイト） | `blob_wrapped_keys.wrapped_key`、`account_index_keys.key_wrapped` |
 | — | 列の暗号化の鍵（`*_enc`） | TRK から HKDF-SHA256（`info = "col:v1:<表>.<列>"`） | 持たない |
-| — | アドレスの鍵（HMAC） | KMS の `address-index` の鍵（D-21） | `tenant_keys.addr_key_wrapped` |
+| — | アドレスの鍵（HMAC） | KMS の `address-index` の鍵（同じくマルチリージョン。D-21） | `tenant_keys.addr_key_wrapped` |
 
 - 列の暗号化の形：`v1 ‖ trk_version u32 ‖ nonce 12 ‖ 暗号文 ‖ タグ 16`（AES-256-GCM、AAD = `tenant_id ‖ 表 ‖ 列 ‖ 行の主キー`）。
 

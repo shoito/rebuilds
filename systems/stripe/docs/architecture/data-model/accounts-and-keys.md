@@ -285,7 +285,7 @@ TOTP とバックアップコード。Better Auth の `twoFactor` モデル。
 | --- | --- | --- | --- | --- |
 | `account_id` | `uuid` | NOT NULL | — | |
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
-| `email` | `text` | NOT NULL | — | 招待先。PII |
+| `email` | `text` | NOT NULL | — | 招待先。小文字に正規化する。受け入れる利用者の、確認済みの `auth.users.email` と比べる。PII |
 | `roles` | `text[]` | NOT NULL | — | 付与するロール（招待者より強いロールは付与できない） |
 | `token_hash` | `text` | NOT NULL | — | 招待リンクのトークンの SHA-256。トークンは、招待の ID と `mail-key` から作る |
 | `mail_key_id` | `text` | NOT NULL | — | トークンを作った鍵の ID |

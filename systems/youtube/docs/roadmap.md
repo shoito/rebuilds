@@ -64,9 +64,9 @@ E1〜E15 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `flags-appconfig` | `release.*`・`ops.*` のフラグ |
 | `self-monitoring-baseline` | 自己監視の別のアカウント、`canary` の骨格（監視用動画の再生） |
 | `cost-metering` | 配信 1 GB・保存 1 時間・変換 1 時間の原価の計測とダッシュボード |
-| `osaka-warm-standby` | 大阪の最小構成、Aurora Global Database、CRR の遅れの監視 |
+| `osaka-warm-standby` | 大阪の最小構成、Aurora Global Database、CRR の遅れの監視、大阪の鍵の毎日の確認 |
 | `logging-policy` | ログの欄の型の lint と本番のログの抜き取りの走査（[observability.md](architecture/observability.md) の 5 節） |
-| `kms-and-secrets-baseline` | データの種類ごと・リージョンごとの KMS の鍵、署名鍵の 30 日の回し（ADR-0062） |
+| `kms-and-secrets-baseline` | データの種類ごと・リージョンごとの KMS の鍵（DB の値に使う 3 つはマルチリージョン）、署名鍵の 30 日の回し（ADR-0062） |
 | `untrusted-media-runtime` | 復号する部品の「信頼しないメディア」の実行形式と構成の検査（ADR-0062） |
 | `audit-trail` | `audit_events` と Object Lock へのコピー（ADR-0063） |
 | `retention-and-legal-hold` | `retention_policies` と `legal_holds`、保全を消去より先に適用する（ADR-0063）。値は法務：L5・L10 |

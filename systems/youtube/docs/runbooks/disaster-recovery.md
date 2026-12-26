@@ -21,7 +21,7 @@
 ## 確認
 
 1. 東京の障害の範囲：AZ 1 つなら切り替えない（残りの 2 AZ で受ける。[infrastructure.md](../architecture/infrastructure.md) の 4.3 節）。
-2. 大阪の待機の状態：CRR の遅れ（`ReplicationLatency`）、ホットセットのコピーの割合（98% 以上か）、Aurora のセカンダリの遅れ、大阪の Terraform の差分。
+2. 大阪の待機の状態：CRR の遅れ（`ReplicationLatency`）、ホットセットのコピーの割合（98% 以上か）、Aurora のセカンダリの遅れ、大阪の Terraform の差分、大阪で鍵を使えるか（毎日の確認の最後の結果）。鍵を使えなければ、`app` を大阪へ向ける前に、レプリカの鍵の状態と鍵の方針を直す。
 3. 失う範囲の見込み：Aurora の最後のコピーの時刻、RTC の届いた位置、視聴イベントの最後にそろった回。
 
 ## 対処

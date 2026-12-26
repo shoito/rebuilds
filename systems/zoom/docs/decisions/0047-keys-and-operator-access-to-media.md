@@ -14,6 +14,7 @@ date: 2026-09-27
 | 参加トークンの署名鍵（Ed25519） | [signaling-and-meetings.md](../architecture/signaling-and-meetings.md) の 13 節 |
 | TURN の静的なシークレット（HMAC） | [ADR-0015](0015-turn-coturn-and-ephemeral-credentials.md) |
 | パスコードの暗号文と HMAC の pepper | [ADR-0031](0031-waiting-room-and-passcode-rules.md) |
+| 参加キーの暗号文 | [ADR-0006](0006-meeting-id-and-join-url.md) |
 | E2EE の AS の中間 CA の鍵 | [e2ee.md](../architecture/e2ee.md) |
 | 録画・文字起こし・チャットの保存の暗号化 | [recording-and-transcription.md](../architecture/recording-and-transcription.md)、[chat-and-reactions.md](../architecture/chat-and-reactions.md) |
 | カレンダーのリフレッシュトークン | [scheduling-and-calendar.md](../architecture/scheduling-and-calendar.md) |
@@ -44,7 +45,7 @@ date: 2026-09-27
 | 鍵 | 守るもの | 使える主体 |
 | --- | --- | --- |
 | `<brand>-join-signing` | 参加トークンの署名（非対称、Ed25519。KMS は `ECC_NIST_EDWARDS25519` の鍵と `ED25519_SHA_512` の署名に対応する。[AWS KMS now supports EdDSA](https://aws.amazon.com/about-aws/whats-new/2025/11/aws-kms-edwards-curve-digital-signature-algorithm/)、2025-11、2026-09-27 に確認） | API のタスクのロール（`Sign`）。検証は公開鍵を配る |
-| `<brand>-meeting-secrets` | パスコードの暗号文、HMAC の pepper、チャットの暗号文、カレンダーのリフレッシュトークン（エンベロープ暗号化。暗号化コンテキストに `org_id`） | API、Actor Host、Worker |
+| `<brand>-meeting-secrets` | パスコードと参加キーの暗号文、HMAC の pepper、チャットの暗号文、カレンダーのリフレッシュトークン（エンベロープ暗号化。暗号化コンテキストに `org_id`） | API、Actor Host、Worker |
 | `<brand>-content` | 録画、文字起こし、チャットのファイルの S3 の SSE-KMS。暗号化コンテキストに `org_id` と `recording_id` | `media-prod` の Recorder・Transcriber・Composer、署名付き URL を出す API の読み取りのロール |
 | `<brand>-e2ee-as` | E2EE の AS の中間 CA の署名 | Actor Host（`Sign` だけ） |
 | `<brand>-e2ee-external-sender` | E2EE の MLS の外部の送り手（Actor）の署名（Ed25519。[e2ee.md](../architecture/e2ee.md) の 6.5 節） | Actor Host（`Sign` だけ） |

@@ -206,6 +206,7 @@ sequenceDiagram
 | スプールと配送の依頼 | `spool-tyo`、SQS（東京） | `spool-osa`、SQS（大阪）。平常は東京の `inbound-pipeline` がリージョンをまたいで読む |
 | Aurora | 書き手 | Global Database のセカンダリ（読みだけ）。`mx2` の宛先の確認はここを読む |
 | blob | `blobs-tyo` | `blobs-osa`（コピー） |
+| KMS の鍵と Secrets Manager | `tenant-root`・`address-index`・`dkim` の主の鍵、ほかの用途の鍵、Secrets Manager の主 | 3 つの鍵のレプリカ、ほかの用途の大阪の鍵、Secrets Manager のレプリカ（[security.md](security.md) の 5.2 節） |
 | 他の部品 | すべて | 最小の台数で起動しておく（warm standby）：`inbound-pipeline` 2、`mailstore` 2、`jmap-api` 2、`imap-server` 2、`accounts` 2、`mta-out` は IP なしで 0 |
 
 ### 7.2 失われうるものの表
@@ -258,6 +259,7 @@ sequenceDiagram
 ### 7.5 訓練
 
 - 半年ごと（[runbooks/README.md](../runbooks/README.md) の 6 節）。検証環境で全体を、本番では「東京の `mx1` を `ops.inbound_accept_enabled` で止めて `mx2` が受ける」と「大阪の warm standby で監視用アカウントを読む」を行う。監視用メールの欠落 0、受け付けの RTO 0、閲覧の再開 1 時間を確認する（[quality.md](../quality.md) の 2.2.1 節 F）。
+- 毎日、大阪で鍵を使えることを確認する。監視用アカウントの TRK とアドレスの鍵、本システムのドメインの DKIM の鍵を、使う部品のロールで復号する。レプリカの鍵の方針や状態を誤っていても、切り替えるまで気づけないためである。
 
 ## 8. 段階を上げる基準（ADR-0065）
 

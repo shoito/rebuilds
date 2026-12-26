@@ -218,7 +218,7 @@ Express の `express.m7g.large` × 3（ADR-0065）。メッセージは Protobuf
 | 外への通知の署名（HMAC） | Secrets Manager | `outbound-signing/{kid}` | 2 つ |
 | HMAC の索引の鍵（メール・電話・ブロックの語） | Secrets Manager（`kms-pii`） | `hmac-email-v1`・`hmac-phone-v1`・`hmac-term-v1` | 回さない（回すときは列を作り直す） |
 | DRM の内容の鍵 | Aurora `drm_keys`（`drm-content`） | — | 回さない（漏れたら新しい KID） |
-| 列の暗号のデータキー | KMS（`kms-pii`・`kms-secrets`）から作り、行の暗号文の先頭に鍵の ID | — | KMS の自動の回し |
+| 列の暗号のデータキー | KMS（`kms-pii`・`kms-secrets`）で作り、KMS で暗号化したものを値の先頭に持つ。平文はタスクのメモリだけ | — | 1 時間で作り直す。KMS の鍵は自動の回し |
 
 ## 7. OpenSearch
 

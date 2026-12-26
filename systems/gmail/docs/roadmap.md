@@ -69,12 +69,12 @@ E1〜E17 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `flags-appconfig` | `release.*`・`ops.*` のフラグ |
 | `observability-and-mail-canary` | 観測の経路、外部の監視用アカウントとの送受の骨格（quality.md の 2.2.1 節 K） |
 | `audit-log-table-and-archive` | 監査ログの表と、S3 の Object Lock へのコピー |
-| `osaka-warm-standby` | 大阪の最小構成、Aurora Global Database、CRR の遅れの監視 |
+| `osaka-warm-standby` | 大阪の最小構成、Aurora Global Database、CRR の遅れの監視、大阪の鍵の毎日の確認 |
 | `deploy-pipeline` | ゲート、カナリア、自動ロールバック、大阪のバージョンの揃え（4.1、4.3 節）（[delivery.md](architecture/delivery.md)） |
 | `format-registry` | 形式の登録簿、テストベクトル、読み取り側の行き渡りのゲート（5.2 節）（[delivery.md](architecture/delivery.md)） |
 | `shard-migrator` | 波、バージョンの記録、オンラインの DDL、埋め戻し（5.3 節）（[delivery.md](architecture/delivery.md)） |
 | `telemetry-content-guard` | 属性の許可リスト、ビルドの検査、ログの走査（2.1、2.4 節）（[observability.md](architecture/observability.md)） |
-| `kms-and-key-hierarchy` | KMS の用途ごとの鍵、TRK、日ごとの KEK、索引の鍵、鍵を扱うタスクの保護（5 節）（[security.md](architecture/security.md)） |
+| `kms-and-key-hierarchy` | KMS の用途ごとの鍵（DB の値に使う 3 つはマルチリージョン）、TRK、日ごとの KEK、索引の鍵、鍵を扱うタスクの保護（5 節）（[security.md](architecture/security.md)） |
 | `iam-and-operator-access` | 人のロール、昇格の手順、DB のロールの一覧と CI の照合（6、7 節）（[security.md](architecture/security.md)） |
 | `supply-chain-baseline` | 依存の許可リスト、SBOM、署名（10 節）（[security.md](architecture/security.md)） |
 

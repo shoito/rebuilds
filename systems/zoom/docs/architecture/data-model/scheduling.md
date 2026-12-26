@@ -38,6 +38,7 @@ erDiagram
         int duration_min
         text recurrence
         bytea join_key_hash
+        bytea join_key_ciphertext
         bool waiting_room
         bytea passcode_ciphertext
         bytea passcode_hmac
@@ -154,7 +155,8 @@ erDiagram
 | `timezone` | `text` | YES | | IANA の名前。`start_local` と組 |
 | `duration_min` | `integer` | YES | | 予定の長さ |
 | `recurrence` | `text` | YES | | RRULE の文字列。受ける項目は [scheduling-and-calendar.md](../scheduling-and-calendar.md) の 4.2 節。`UNTIL` は UTC |
-| `join_key_hash` | `bytea` | NO | | 参加キー（128 ビット）の SHA-256 |
+| `join_key_hash` | `bytea` | NO | | 参加キー（128 ビット）の SHA-256。照合に使う |
+| `join_key_ciphertext` | `bytea` | NO | | 参加キーの暗号文。参加の URL を作る時だけ復号する（招待のメール、カレンダーの予定、主催者と管理者への表示）。作り直す時は、`join_key_hash` と `join_key_rotated_at` も同じ `UPDATE` で書き換える |
 | `join_key_rotated_at` | `timestamptz` | NO | `now()` | 主催者が「URL を作り直す」を行った時刻 |
 | `waiting_room` | `boolean` | NO | `true` | 解決した値（会議の階層） |
 | `passcode_ciphertext` | `bytea` | YES | | パスコードの暗号文（主催者と管理者の表示用） |

@@ -113,10 +113,10 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `tenant_id` | `uuid` | NOT NULL | — | |
 | `trk_wrapped` | `bytea` | NULL | — | TRK（256 ビット）を KMS の `tenant-root` の鍵でラップした暗号文（`GenerateDataKey`）。破棄で NULL |
-| `kms_key_arn` | `text` | NOT NULL | — | |
+| `kms_key_id` | `text` | NOT NULL | — | `trk_wrapped` を復号する KMS の鍵の ID。東京と大阪で同じ値である。ARN はリージョンの名前を含むので使わない |
 | `trk_version` | `integer` | NOT NULL | `1` | 漏えいの疑いで新しくしたら 1 上げ、KEK をラップし直す（blob を書き直さない） |
 | `addr_key_wrapped` | `bytea` | NULL | — | アドレスの鍵（256 ビット。`address_index`・`addr_hmac`・`msgid_hmac` の HMAC）を KMS の `address-index` の鍵でラップした暗号文（D-21） |
-| `addr_kms_key_arn` | `text` | NOT NULL | — | |
+| `addr_kms_key_id` | `text` | NOT NULL | — | `addr_key_wrapped` を復号する KMS の鍵の ID。同上 |
 | `state` | `text` | NOT NULL | `'active'` | `active`・`erasure_blocked`・`destroyed` |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `destroyed_at` | `timestamptz` | NULL | — | |

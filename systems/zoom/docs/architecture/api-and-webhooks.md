@@ -124,7 +124,7 @@ ADR-0043。
 | `GET /v1/orgs/me/settings` ・ `PATCH` | medium | `settings:*:admin` |
 
 - 会議の作成と更新は、Web の画面と同じく `resolveSettings` と `assertJoinGuard` を通す。待合室もパスコードもない会議は 422 `waiting_room_or_passcode_required`。E2EE と `auto_recording` の組み合わせも 422（[ADR-0027](../decisions/0027-capture-consent-and-indicators.md)）。
-- 会議の応答に、パスコードを含めるのは `meeting:read` を持つ主催者（か `:admin`）のリクエストだけ。参加の URL（参加キー付き）も同じ。
+- 会議の応答に、パスコードを含めるのは `meeting:read` を持つ主催者（か `:admin`）のリクエストだけ。参加の URL（参加キー付き）も同じで、`join_key_ciphertext` を復号して作る。
 - 録画のファイルは、API の本文で返さない。10 分の署名付きの URL を返す。
 
 ### 5.2 レート制限

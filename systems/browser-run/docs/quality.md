@@ -73,7 +73,7 @@ Design 段階で、QA は `spec.md` について次を確認する。満たさ�
 | [live-view-and-handoff.md](architecture/live-view-and-handoff.md) | DT-CTL-001〜003 | PROP-CTL-001〜004、PROP-LV-001 |
 | [recording.md](architecture/recording.md) | DT-REC-001・002 | PROP-REC-001〜003 |
 | [crawler.md](architecture/crawler.md) | DT-CRL-001〜005 | PROP-CRL-001〜004 |
-| [tenancy-and-access.md](architecture/tenancy-and-access.md) | DT-TEN-001〜003 | PROP-TEN-001〜009 |
+| [tenancy-and-access.md](architecture/tenancy-and-access.md) | DT-TEN-001〜003 | PROP-TEN-001〜010 |
 | [metering-and-billing.md](architecture/metering-and-billing.md) | DT-MTR-001、DT-QTA-001・002 | PROP-MTR-001〜003、PROP-QTA-001・002 |
 | [abuse-and-legal.md](architecture/abuse-and-legal.md) | DT-ABU-001・002、DT-LEG-001 | PROP-ABU-001〜003 |
 | [infrastructure.md](architecture/infrastructure.md) | DT-INF-001 | PROP-INF-001・002 |
@@ -205,7 +205,7 @@ pnpm test:integration --changed
 | E10 MCP と承認 | 最悪の命令で被害が絞られる | `injection-suite`、DT-MCP-001、DT-APR-001・002、PROP-APR-001〜003、PROP-MCP-001〜003 |
 | E11 クロール | 合計の速さ、robots.txt | PROP-CRL-001〜003、DT-CRL-001〜005、DT-ABU-002 |
 | E12 計測と課金 | 重複と欠落 | DT-MTR-001、PROP-MTR-001〜003、DT-QTA-001・002、PROP-QTA-001・002 |
-| E13 本番の準備 | 全体 | K1〜K11、外部のペンテスト、DR の訓練、DT-TEN-001・003、PROP-TEN-001〜009、DT-ABU-001、PROP-ABU-001〜003 |
+| E13 本番の準備 | 全体 | K1〜K11、外部のペンテスト、DR の訓練、DT-TEN-001・003、PROP-TEN-001〜010、DT-ABU-001、PROP-ABU-001〜003 |
 
 ## 6. 責任分担
 

@@ -471,7 +471,7 @@ WebAuthn の資格情報。定義元：同 5.1 節。
 | `id` | `uuid` | NOT NULL | `uuidv7()` | |
 | `host_account_id` | `uuid` | NOT NULL | — | |
 | `target_kind` | `text` | NOT NULL | — | `email`・`phone` |
-| `target_hmac` | `bytea` | NOT NULL | — | 宛先（メールか電話番号）の HMAC |
+| `target_hmac` | `bytea` | NOT NULL | — | 宛先（メールか電話番号）の HMAC。`users.email_hmac`・`phone_hmac` と同じ `identity` の鍵で作り、受け入れる時に比べる |
 | `target_ct` | `bytea` | NULL | — | 宛先の暗号文（`users.email_ct` と同じ形）。主体の鍵は、ホストのアカウントの `contact`。受け入れ、取り消し、期限切れで NULL |
 | `role` | `text` | NOT NULL | — | `owner` を除く 3 つ |
 | `listing_ids` | `uuid[]` | NULL | — | 絞るリスティング（NULL はすべて） |

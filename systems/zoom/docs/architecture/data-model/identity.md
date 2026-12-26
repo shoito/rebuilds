@@ -384,7 +384,7 @@ Better Auth の `verification`。メールの OTP（6 桁、10 分、5 回まで
 - 一意：`UNIQUE (token_hash)`、`UNIQUE (org_id, email) WHERE accepted_at IS NULL AND revoked_at IS NULL`。
 - 外部キー：`(org_id, invited_by)` → `users`。
 - CHECK：`role IN ('admin', 'member')`（`owner` は招待で作らない）。
-- 受諾：受けた人の組織が分からないので、`resolve_invitation(token_hash)`（[data-model.md](../data-model.md) の 2.3.2 節）で引く。
+- 受諾：受けた人の組織が分からないので、`resolve_invitation(token_hash)`（[data-model.md](../data-model.md) の 2.3.2 節）で引く。受け入れるのは、ログインしている人の `auth_users.email` が確認済みで、`email` と同じ時だけ（[accounts-and-admin.md](../accounts-and-admin.md) の 3.3 節）。
 - 保持：失効・受諾・取り消しから 30 日で物理削除（既定案）。
 - S1 の規模：約 10 万行。
 

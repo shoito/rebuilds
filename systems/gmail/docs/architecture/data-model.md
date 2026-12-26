@@ -223,13 +223,14 @@ X4 の作業は「どのアカウントに期限の来た行があるか」を�
 
 | 鍵 | 使う場所 |
 | --- | --- |
-| KMS `tenant-root`（用途・リージョンごと） | TRK を包む。`Decrypt` は `mailstore`・`search-indexer`・`search-node`・`ediscovery-exporter`・`accounts` のタスクのロールだけ |
+| KMS `tenant-root`（マルチリージョン。東京と大阪で同じ鍵） | TRK を包む。`Decrypt` は `mailstore`・`search-indexer`・`search-node`・`ediscovery-exporter`・`accounts` のタスクのロールだけ |
 | TRK（テナントごと） | 日ごとの KEK をラップする、列の暗号化の鍵を導く |
 | 日ごとの KEK | blob の鍵、アカウントの索引の鍵をラップする |
 | blob の鍵（blob ごと） | blob v1 のフレーム |
 | アカウントの索引の鍵（四半期ごと） | セグメントの鍵を導く（D-28） |
-| KMS `address-index` → アドレスの鍵（テナントごと） | アドレスの HMAC（D-21。`mx-edge` が `Decrypt` を要する） |
-| KMS `spool`・`quarantine`・`exports`・`audit`・`dkim`・`secrets` | スプール、隔離、書き出し、監査の署名、DKIM の秘密鍵、その他のシークレット |
+| KMS `address-index`（マルチリージョン）→ アドレスの鍵（テナントごと） | アドレスの HMAC（D-21。`mx-edge` が `Decrypt` を要する） |
+| KMS `dkim`（マルチリージョン） | DKIM の秘密鍵 |
+| KMS `spool`・`quarantine`・`exports`・`audit`・`secrets`（リージョンごと） | スプール、隔離、書き出し、監査の署名、その他のシークレット |
 
 **列の暗号化**（`*_enc`。TRK から HKDF で導いた鍵、AES-256-GCM、AAD は `tenant_id`・表・列・行の主キー）：
 

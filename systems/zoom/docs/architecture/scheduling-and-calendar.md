@@ -109,6 +109,8 @@ RFC 5545 の RRULE のうち、次だけを受ける。受けない項目は 422
 ### 4.5 招待
 
 - 招待のメールは Worker が送る。iCalendar（RFC 5545）を添える。`UID` は `meeting_id@<brand>.<domain>` で固定し、`SEQUENCE` を変更のたびに 1 つ上げる。取り消しは `METHOD:CANCEL`。
+- **参加の URL とパスコードは、送る直前に Worker が作る**（2026-12-26 に決定）。キューには ID だけを入れる（[data-model/stores.md](data-model/stores.md) の 6.1 節）。Worker は `meetings` の行を writer で読み、`join_key_ciphertext` と `passcode_ciphertext` を復号する。会議が取り消されていれば、招待は送らず、取り消しを送る。カレンダーに予定を書く時（6 節）も、同じように作る。
+- **URL を作り直した時と、パスコードを変えた時は、予定の変更として扱う。** 招待した人に届いている URL やパスコードが使えなくなるためである。`ics_sequence` を 1 つ上げ、招待のメールを送り直す。カレンダーの予定の本文も書き換える。
 - 本文と `LOCATION` に参加の URL（参加キー付き）を、`DESCRIPTION` に会議番号とパスコードを書く。参加キーはメールに残るので、漏れたときの防御は待合室に頼る（ADR-0006 の Consequences）。
 - 招待の一覧（`meeting_invitees`）は、待合室を省く条件（「招待したアカウント」。[meeting-security.md](meeting-security.md) の 3.3 節）にも使う。
 

@@ -45,5 +45,5 @@ date: 2026-10-10
 ## Confirmation
 
 - PROP-SEC-001（保全のある対象は消されない）、DT-SEC-001（役割 × 操作）。
-- Terraform の plan の検査：人のロールに `kms-media`・`kms-quarantine`・`kms-events`・`drm-content`・`kms-pii` の復号がない。
+- Terraform の plan の検査：人のロールに `kms-media`・`kms-quarantine`・`kms-events`・`drm-content`・`kms-pii` の復号がない（大阪のレプリカの鍵を含む）。
 - 漏れの経路の表（[quality.md](../quality.md) の 2.2.1 節 G）の「運用者の審査画面」の行で、役割と監査のない取得が 0。

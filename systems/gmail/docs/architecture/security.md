@@ -142,8 +142,8 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    kms_tr["KMS：tenant-root の鍵（用途ごと、リージョンごと）"]
-    kms_sp["KMS：spool、quarantine、exports、audit、dkim、secrets、address-index の鍵"]
+    kms_tr["KMS：tenant-root の鍵<br/>（東京と大阪で同じ鍵）"]
+    kms_sp["KMS：address-index、dkim の鍵（東京と大阪で同じ鍵）<br/>spool、quarantine、exports、audit、secrets の鍵（リージョンごと）"]
     trk["テナントのルート鍵 TRK（256 ビット、テナントごと）<br/>KMS でラップして directory の tenant_keys に"]
     kek["日ごとの KEK（テナント × 日）<br/>TRK で AES-KW にラップして tenant_keks に"]
     bk["blob の鍵（blob ごと）<br/>KEK で AES-KW にラップして blob_wrapped_keys に"]
@@ -158,6 +158,11 @@ flowchart TD
 
 - **ADR-0030 の「KMS のテナントの鍵」は TRK を指す。** KMS の鍵をテナントごとに作らない。S1 で 100 万のテナント（個人を含む）があり、KMS の鍵は 1 つ月 1 USD（ap-northeast-1、[AWS Price List](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/using-the-aws-price-list-bulk-api.html) の `awskms`、2026-09-11 の公開分、2026-10-10 に確認）で、月 100 万 USD になるためである。TRK は KMS の `GenerateDataKey` で作り、ラップした形を directory に置く。
 - KMS の呼び出しは TRK の解き（テナントごと、1 時間のキャッシュ）だけで、配送の数に比例しない。S1 で 1 時間に動くテナントを 50 万と見て、1 日 1,200 万回（1 万回 0.03 USD で 1 日 36 USD）。
+- **DB に置く値を暗号化する KMS の鍵は、東京と大阪で同じ鍵にする**（2026-12-26 に決定）。`tenant-root`・`address-index`・`dkim` の 3 つを、東京を主とするマルチリージョンの鍵で作る。東京で暗号化した値を、大阪でもそのまま復号できる（[Multi-Region keys in AWS KMS](https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html)、2026-12-26 に確認）。
+  - リージョンごとの鍵では、DB が大阪に届いても、TRK と DKIM の秘密鍵を復号できない。切り替えた後に、本文を読めず、外へも送れない。
+  - 受信は、切り替える前から影響を受ける。大阪の `mx-edge` は常に動いていて、宛先の確認にアドレスの鍵を使う。東京の KMS を呼ぶ形では、東京が止まってキャッシュ（1 時間）が切れると、宛先を確認できない。
+  - リージョンごとに作った鍵を、後からマルチリージョンの鍵に変えることはできない（同じ出典）。E1 で、最初からこの形で作る。
+  - `spool`・`quarantine`・`exports`・`audit`・`secrets` と、S3・Aurora の保存時の暗号化の鍵は、リージョンごとに分けたままにする。S3 と Aurora のコピーは、大阪の鍵で暗号化し直されるためである。Secrets Manager の値は大阪へ複製し、大阪の `secrets` の鍵で暗号化する。
 - **日ごとの KEK**：テナントの最初の書き込みの日に作る（書かない日は作らない）。KEK の ID は blob のカタログに持つ。
 - **アカウントの索引の鍵**：[ADR-0037](../decisions/0037-segment-format-and-query-execution.md) の「アカウントの索引の鍵」。作った日の KEK でラップする。四半期ごとに新しい鍵にし、新しいセグメントから使う（古いセグメントは合わせで書き直される）。
 - **BYOK**（組織が KMS の鍵を持ち込む）は MVP の後（[roadmap.md](../roadmap.md) の延期リスト）。その組織の TRK を、組織の KMS の鍵でラップする形で追加できる。
@@ -180,6 +185,7 @@ flowchart TD
 ### 5.4 鍵を扱う部品の保護
 
 - KMS の `Decrypt` を許すのは、`tenant-root` の鍵に対して `mailstore`・`search-indexer`・`search-node`・`ediscovery-exporter`・`accounts`（列の暗号化）のタスクのロールだけ。鍵の方針に条件（`aws:PrincipalArn` と VPC エンドポイント）を書く。
+- マルチリージョンの鍵でも、鍵の方針と、有効・無効の状態は、東京と大阪で別に持つ（5.2 節の出典）。同じ Terraform のモジュールから、両方に同じ方針を適用する。違いがあれば CI で止める。鍵を無効にする時は、両方で行う。
 - **アドレスの鍵**（[ADR-0060](../decisions/0060-key-hierarchy-and-crypto-erasure.md) の 2026-10-10 の注記）：テナントごとのアドレスの HMAC の鍵を KMS の `address-index` の鍵でラップし、`tenant_keys.addr_key_wrapped` に置く。`address-index` の `Decrypt` を許すのは `mx-edge`・`inbound-pipeline`・`accounts`・`admin-api`・`report-ingest` だけで、`mx-edge` が持つ `Decrypt` はこの鍵だけ（`tenant-root` には与えない）。平文の鍵はテナントごとに 1 時間キャッシュし、TRK の破棄と同時に消す。
 - 鍵を扱うタスクは：
   - コアダンプを禁じる（`RLIMIT_CORE=0`、`PR_SET_DUMPABLE=0`）。鍵の領域は `mlock` し、使い終わったら 0 で消す（`zeroize`）。
@@ -319,7 +325,7 @@ flowchart TD
 
 | 置き場所 | 中身 | 節 |
 | --- | --- | --- |
-| directory `tenant_keys` | `tenant_id`、`trk_wrapped`（KMS の暗号文）、`kms_key_arn`、`trk_version`、`addr_key_wrapped`（アドレスの HMAC の鍵。KMS の `address-index` の鍵でラップする。[data-model.md](data-model.md) の D-21、[ADR-0060](../decisions/0060-key-hierarchy-and-crypto-erasure.md) の注記）、`created_at`、`state`（`active`・`erasure_blocked`・`destroyed`）、`destroyed_at` | 5.2、5.3 |
+| directory `tenant_keys` | `tenant_id`、`trk_wrapped`（KMS の暗号文）、`kms_key_id`、`trk_version`、`addr_key_wrapped`（アドレスの HMAC の鍵。KMS の `address-index` の鍵でラップする。[data-model.md](data-model.md) の D-21、[ADR-0060](../decisions/0060-key-hierarchy-and-crypto-erasure.md) の注記）、`created_at`、`state`（`active`・`erasure_blocked`・`destroyed`）、`destroyed_at` | 5.2、5.3 |
 | directory `tenant_keks` | `tenant_id`、`kek_id`、`day`、`kek_wrapped`（TRK で AES-KW）、`wrapped_key_count`、`destroyed_at` | 5.2、5.3 |
 | directory `account_index_keys` | `tenant_id`、`account_id`、`key_id`、`kek_id`、`key_wrapped`、`created_at` | 5.2 |
 | directory `audit_events` | 8.2 節の列。`(stream, tenant_id, seq)` で一意、`tenant_id` で FORCE RLS | 8 |
@@ -335,7 +341,7 @@ flowchart TD
 | PROP-SEC-001 | 任意の鍵の操作の列（作成、ラップ、アンラップ、破棄、TRK の破棄の依頼、保留の作成と削除）で、保留・保全のあるテナントの TRK は破棄されず、参照のある blob の鍵は解ける |
 | PROP-SEC-002 | 任意の blob の鍵の破棄の列で、日ごとの KEK はラップした鍵が 0 になるまで破棄されない |
 | PROP-SEC-003 | 監査ログのハッシュチェーンの任意の 1 行の変更・削除・入れ替えを毎日の突き合わせが見つける |
-| PROP-SEC-004 | 人の IAM のロールのどれも、メールボックスのシャードの表、blob・スプールの `GetObject`、`tenant-root` の `Decrypt` を許されない（IAM の方針の静的な検査） |
+| PROP-SEC-004 | 人の IAM のロールのどれも、メールボックスのシャードの表、blob・スプールの `GetObject`、`tenant-root` の `Decrypt` を許されない（IAM の方針の静的な検査。大阪のレプリカの鍵を含む） |
 | PROP-SEC-005 | DB のロールの一覧と権限が、6 節の表と一致する（スキーマの検査） |
 | 試験 | 鍵を扱うタスクのコアダンプの禁止と ECS Exec の無効（設定の検査） |
 | 試験 | SAML の署名の包み替え、XXE、`alg=none` の JWT、WebAuthn の偽の表明を拒否する |
@@ -347,7 +353,7 @@ flowchart TD
 
 | Epic | Story | 中身 |
 | --- | --- | --- |
-| E1 | `kms-and-key-hierarchy` | KMS の用途ごとの鍵、TRK、日ごとの KEK、索引の鍵、鍵を扱うタスクの保護（5 節） |
+| E1 | `kms-and-key-hierarchy` | KMS の用途ごとの鍵（DB の値に使う 3 つはマルチリージョン）、TRK、日ごとの KEK、索引の鍵、鍵を扱うタスクの保護（5 節） |
 | E1 | `audit-log-table-and-archive` | 監査ログの表、チェーン、監査のアカウントへのコピー、毎日の突き合わせ（8 節） |
 | E1 | `iam-and-operator-access` | 人のロール、昇格の手順、DB のロールの一覧と CI の照合（6、7 節） |
 | E1 | `supply-chain-baseline` | 依存の許可リスト、SBOM、署名（10 節） |
@@ -360,7 +366,7 @@ flowchart TD
 
 ### 決定（2026-10-10、既定案）
 
-- **鍵**：4 段。KMS の鍵をテナントごとに作らない。ADR-0030 の「KMS のテナントの鍵」は TRK（ADR-0060）。
+- **鍵**：4 段。KMS の鍵をテナントごとに作らない。ADR-0030 の「KMS のテナントの鍵」は TRK（ADR-0060）。DB の値に使う KMS の鍵は、東京と大阪で同じ鍵にする（2026-12-26 に追加）。
 - **保留と消去**：保留・保全・`archived` のある間は TRK を破棄しない。KEK はラップした鍵が 0 になってから。
 - **時刻の仕事**：X4 に含める（group B の持ち越しの決定）。X9（`fbl_trace` の参照）と X10（法務の手順）を追加する（ADR-0061）。
 - **運用者**：中身の読み取り権限を人に与えない。昇格は 2 人の承認で 1 時間（ADR-0061）。

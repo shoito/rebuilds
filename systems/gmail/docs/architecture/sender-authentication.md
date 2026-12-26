@@ -248,7 +248,7 @@ Authentication-Results: mx.<brand>.<domain>;
 
 ### 6.3 鍵の置き場所
 
-- 鍵は `outbound-gate` の鍵の部品（`dkim-keyring`）が作る。秘密鍵は KMS の専用の鍵（`dkim-signing`）でラップし、directory の `dkim_keys` に置く。`outbound-gate` は起動のときにラップ済みの鍵を解いてメモリに持ち、署名はメモリの中で行う。メモリは使い終わりで消す。
+- 鍵は `outbound-gate` の鍵の部品（`dkim-keyring`）が作る。秘密鍵は KMS の専用の鍵（`dkim`。東京と大阪で同じ鍵）でラップし、directory の `dkim_keys` に置く。`outbound-gate` は起動のときにラップ済みの鍵を解いてメモリに持ち、署名はメモリの中で行う。メモリは使い終わりで消す。
 - 1 通ごとに KMS で署名しない。S1 のピーク（送信 150 通/秒 × 4 署名）で、KMS のリクエストの速さと遅れ（1 回あたり数十 ms。**未検証**）を送信の遅れに足したくないためと、Ed25519 の扱いを KMS によらないため。
 - 鍵を解ける IAM のロールは `outbound-gate` と `dkim-keyring` だけ（security.md）。
 
@@ -387,7 +387,7 @@ stateDiagram-v2
 | --- | --- | --- |
 | スプールの `SpoolEnvelope.auth_results`（[inbound-smtp.md](inbound-smtp.md) の 10 節） | `spf`（結果、ドメイン、HELO の結果）、`dkim[]`（結果、`d`、`s`、`a`、`l_partial`、`b` の先頭 8 文字）、`arc`（`cv`、組の数、シーラーと記録された結果）、`dmarc`（結果、方針のドメイン、組織ドメイン、適用した方針、`t`、救いの有無）、`psl_shadow_org_domain` | 4、5 |
 | メールボックスのシャードのプレフィックス（message-parsing-and-storage.md） | 受け手ごとの `Authentication-Results`、`ARC-*`（シールを付けたとき） | 5.5、7 |
-| directory `dkim_keys`（`key_id`（UUIDv7）、`tenant_id`、`domain`、`selector`、`algorithm`（`rsa2048`・`ed25519`）、`purpose`（`from_aligned`・`platform`・`arc`）、`public_key`、`wrapped_private_key`、`kms_key_arn`、`state`（`generated`・`published`・`active`・`retired`・`revoked`・`deleted`）、`delegation`（`cname`・`txt`）、`published_checked_at`、`activated_at`、`retired_at`、`revoked_at`）。`tenant_id` で FORCE RLS | 鍵の正本 | 6 |
+| directory `dkim_keys`（`key_id`（UUIDv7）、`tenant_id`、`domain`、`selector`、`algorithm`（`rsa2048`・`ed25519`）、`purpose`（`from_aligned`・`platform`・`arc`）、`public_key`、`wrapped_private_key`、`kms_key_id`、`state`（`generated`・`published`・`active`・`retired`・`revoked`・`deleted`）、`delegation`（`cname`・`txt`）、`published_checked_at`、`activated_at`、`retired_at`、`revoked_at`）。`tenant_id` で FORCE RLS | 鍵の正本 | 6 |
 | directory `dkim_key_events`（`key_id`、`event`、`actor`、`reason_code`、`created_at`） | 鍵の状態の変化の監査 | 6.4 |
 | directory `arc_trusted_sealers`（`sealer_domain`、`scope`（`global`・`tenant`）、`tenant_id`、`added_by`、`reason`、`created_at`、`disabled_at`） | 信頼するシーラー | 5.3 |
 | レピュテーションのストア（[spam-and-abuse-filtering.md](spam-and-abuse-filtering.md) の 6 節）の `arc_sealer` のカウント | シーラーごとの救いと後の報告数 | 5.3 |

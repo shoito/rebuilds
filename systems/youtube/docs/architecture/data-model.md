@@ -241,7 +241,7 @@ CREATE POLICY sys_pipeline ON <t> FOR ALL TO svc_pipeline USING (true) WITH CHEC
 
 ### 3.9 暗号化
 
-[ADR-0062](../decisions/0062-threat-mitigations-and-key-layout.md)、[security.md](security.md) の 4 節。東京と大阪で別の鍵、人のロールに復号の権限を与えない。
+[ADR-0062](../decisions/0062-threat-mitigations-and-key-layout.md)、[security.md](security.md) の 4 節。人のロールに復号の権限を与えない。鍵は東京と大阪で分けるが、DB の値に使う `drm-content`・`kms-secrets`・`kms-pii` だけは、同じマルチリージョンの鍵にする。
 
 | 鍵 | 使う場所 |
 | --- | --- |
@@ -252,7 +252,7 @@ CREATE POLICY sys_pipeline ON <t> FOR ALL TO svc_pipeline USING (true) WITH CHEC
 | `kms-pii` | 下の列の暗号、HMAC の索引の鍵、`<records-bucket>` |
 | 1 時間ごとのデータキー（`kms-events` で作る） | `WatchEvent.ip_raw_enc`（1 時間で捨てる） |
 
-**列の暗号**（`*_enc`。`v1|<key_id>|<nonce>|<ciphertext>` を `bytea` に、AES-256-GCM、AAD はスキーマ・表・列・行の ID）：`accounts.email_enc`、`phone_verifications.phone_enc`、`standing_appeals.statement_enc`、`claim_disputes.statement_enc`、`copyright_cases.requester_enc`・`details_enc`、`counter_notices.statement_enc`、`moderation_appeals.statement_enc`、`channel_blocked_terms.term_enc`、`tax_profiles.registration_no_enc`・`address_enc`、`login_records.ip_enc`、`post_records.ip_enc`、`push_devices.token_enc`（`kms-secrets`）。
+**列の暗号**（`*_enc`。`v1|<wrapped_dek>|<nonce>|<ciphertext>` を `bytea` に、AES-256-GCM、AAD はスキーマ・表・列・行の ID。`wrapped_dek` は、KMS で暗号化したデータキー）：`accounts.email_enc`、`phone_verifications.phone_enc`、`standing_appeals.statement_enc`、`claim_disputes.statement_enc`、`copyright_cases.requester_enc`・`details_enc`、`counter_notices.statement_enc`、`moderation_appeals.statement_enc`、`channel_blocked_terms.term_enc`、`tax_profiles.registration_no_enc`・`address_enc`、`login_records.ip_enc`、`post_records.ip_enc`、`push_devices.token_enc`（`kms-secrets`）。
 
 - **ラップした鍵**（`*_wrapped`、KMS の暗号文）：`drm_keys.wrapped_key`、`totp_secrets.secret_wrapped`、`stream_keys.srt_passphrase_wrapped`。
 - **HMAC の索引**（`*_hmac`）：`accounts.email_hmac`、`phone_verifications.phone_hmac`、`channel_blocked_terms.term_hmac`。完全一致の照合だけに使う。

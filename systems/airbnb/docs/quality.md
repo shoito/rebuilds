@@ -226,7 +226,7 @@ Design 段階で、QA は `spec.md` について次を確認する。満たさ�
 | [regulatory-compliance-japan.md](architecture/regulatory-compliance-japan.md) | PROP-REG-001〜009 | — |
 | [listings-and-content.md](architecture/listings-and-content.md) | PROP-LST-001〜007 | DT-LST-VIS-001（12 行。行 3a を含む） |
 | [location-and-geo.md](architecture/location-and-geo.md) | PROP-GEO-001〜006 | — |
-| [host-tools-and-api.md](architecture/host-tools-and-api.md) | PROP-HST-001〜005 | DT-HST-001（15 行） |
+| [host-tools-and-api.md](architecture/host-tools-and-api.md) | PROP-HST-001〜006 | DT-HST-001（15 行） |
 | [accounts.md](architecture/accounts.md) | PROP-ACC-001〜008 | DT-ACC-001（11 行） |
 | [security.md](architecture/security.md) | PROP-SEC-001〜004 | — |
 | [infrastructure.md](architecture/infrastructure.md) | PROP-INF-001 | — |

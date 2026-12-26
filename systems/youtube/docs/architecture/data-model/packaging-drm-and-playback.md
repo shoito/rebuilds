@@ -84,7 +84,7 @@ erDiagram
 | `key_group` | `text` | NOT NULL | — | `av`（音声と 1080p まで）・`uhd`（1440p 以上） |
 | `wrapped_key` | `bytea` | NOT NULL | — | 16 バイトの内容の鍵を `drm-content` でラップした値（KMS の暗号文） |
 | `iv` | `bytea` | NOT NULL | — | `cbcs` の固定の IV（KID ごと 16 バイト） |
-| `kms_key_id` | `text` | NOT NULL | — | ラップした KMS の鍵（東京・大阪で別） |
+| `kms_key_id` | `text` | NOT NULL | — | ラップした KMS の鍵の ID。東京と大阪で同じ値である |
 | `gen` | `integer` | NOT NULL | — | この鍵で暗号化した世代 |
 | `created_at` | `timestamptz` | NOT NULL | `now()` | |
 | `revoked_at` | `timestamptz` | NULL | — | 漏えいで止めた時刻。ライセンスを出さない |

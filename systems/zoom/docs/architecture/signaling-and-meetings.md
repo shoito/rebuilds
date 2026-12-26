@@ -68,11 +68,11 @@ ADR-0006。
 - **会議の ID**：11 桁の 10 進の数字。先頭は 1〜9。CSPRNG から一様に選ぶ。連番にしない。空間は 9×10^10。
 - Aurora の `meetings.meeting_number` に一意索引を置く。衝突したら選び直す。終わった会議の ID は、最後の開催から 2 年は再び使わない（古い招待の URL で別の会議に入るのを防ぐ）。
 - **ID はシークレットではない。** 画面に出し、電話からの参加（MVP の後）でも読み上げる。推測で有効な ID に当たる確率は、S3 の見込み（予定を含めて有効な ID が 1,000 万）で 1 回あたり約 1/9,000 である。したがって、ID だけでは会議に入れない形にする（待合室かパスコードを必ず使う。meeting-security.md）。
-- **参加キー（join key）**：会議ごとに 128 ビットの乱数を作り、base64url（22 文字）で URL に入れる。Aurora には SHA-256 だけを置く。
+- **参加キー（join key）**：会議ごとに 128 ビットの乱数を作り、base64url（22 文字）で URL に入れる。Aurora には、照合に使う SHA-256 と、URL をもう一度作るための暗号文を置く（2026-12-26 に変更）。暗号文は、パスコードと同じ `<brand>-meeting-secrets` の鍵で作る。
 - **URL**：`https://<brand>.<domain>/j/<meeting-id>#k=<join-key>`
   - フラグメントは HTTP のリクエストに含まれないので、CDN・ALB のアクセスログと `Referer` に残らない。Web クライアントが読み、参加のリクエスト本文で送る。
   - 鍵があれば、パスコードの入力を省ける。待合室は省けない。
-  - 主催者は「URL を作り直す」で鍵を替えられる。古い鍵は、その時点から使えない。
+  - 主催者は「URL を作り直す」で鍵を替えられる。古い鍵は、その時点から使えない。ハッシュと暗号文は、同じ `UPDATE` で書き換える。招待した人には、新しい URL を送る（[scheduling-and-calendar.md](scheduling-and-calendar.md) の 4.5 節）。
   - 鍵のない URL（`/j/<meeting-id>`）も有効で、パスコードの入力を求める。
 
 ### 4.2 すぐの会議の作成
@@ -640,7 +640,7 @@ Epic の番号と名前は [roadmap.md](../roadmap.md) に従う。
 
 | 置き場所 | 中身 |
 | --- | --- |
-| Aurora `meetings` | `meeting_id`（ULID）、`org_id`、`meeting_number`（11 桁、一意）、`host_user_id`、`join_key_hash`、`settings`、`type`、`created_at` |
+| Aurora `meetings` | `meeting_id`（ULID）、`org_id`、`meeting_number`（11 桁、一意）、`host_user_id`、`join_key_hash`、`join_key_ciphertext`、`settings`、`type`、`created_at` |
 | Aurora `meeting_instances` | `instance_id`、`meeting_id`、`status`、`actor_epoch`、`started_at`、`ended_at`、`media_region`（部分一意：`meeting_id WHERE ended_at IS NULL`） |
 | Aurora `meeting_participations` | `instance_id`、`participant_id`、`user_id`（ゲストは空）、`role`、`joined_at`、`left_at`、`leave_reason` |
 | Aurora `meeting_removals` | `meeting_id`、`user_id` か端末の鍵のハッシュ、`removed_by`、`removed_at`、`readmitted_at` |
