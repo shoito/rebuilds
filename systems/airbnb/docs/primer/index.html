@@ -993,7 +993,7 @@
         <li>地図と検索には、秘密の鍵から HMAC で決めたずらした位置だけを出し、正確な住所は確定した予約のゲストにだけ出します（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/decisions/0014-approximate-location-offset.md">ADR-0014</a>）</li>
       </ul></div>
       <div class="card"><h3>QA</h3><ul>
-        <li>締め切りの 17:59:59 と 18:00:00、夏時間の切り替え、年度をまたぐ 3 月 31 日の 2 泊を、仮想時計と tz の試験ベクトルで確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/quality.md">quality.md</a>）</li>
+        <li>締め切りの 17:59:59 と 18:00:00、夏時間の切り替え、年度をまたぐ 3 月 31 日の 2 泊を、仮想時計と tz のテストベクトルで確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/quality.md">quality.md</a>）</li>
         <li>180 日の上限を、2 室の同じ夜を 1 日と数える参照実装と比べ、上限の後の予約が 409 になり既存の予約を取り消さないことを確かめます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/quality.md">quality.md</a>）</li>
         <li>「返金 + ホストの取り分 + 本システムの収益 = 払った額」を、ポリシーの文をそのまま書いた参照実装と比べます（<a href="https://github.com/shoito/rebuilds/blob/main/systems/airbnb/docs/quality.md">quality.md</a>）</li>
       </ul></div>

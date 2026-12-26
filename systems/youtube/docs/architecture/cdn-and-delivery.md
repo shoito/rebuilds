@@ -55,7 +55,7 @@
 
 | 項目 | 内容 | 出典 |
 | --- | --- | --- |
-| Origin Shield | エッジとリージョンのエッジキャッシュの外れを 1 つの層にまとめ、同じオブジェクトのリクエストを合わせて、オリジンへのリクエストを 1 つにまで減らす。東京（ap-northeast-1）で使える。オリジンと同じリージョンのリージョンのエッジキャッシュからのリクエストは Origin Shield を通らない | [Use Amazon CloudFront Origin Shield](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html) |
+| Origin Shield | エッジとリージョンのエッジキャッシュの外れを 1 つの層にまとめ、同じオブジェクトのリクエストを合わせて、オリジンへのリクエストを 1 つにまで減らす。東京（ap-northeast-1）で使える。オリジンと同じリージョンにある、リージョンのエッジキャッシュからのリクエストは Origin Shield を通らない | [Use Amazon CloudFront Origin Shield](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html) |
 | KeyValueStore | エッジ関数から読める鍵と値の保存先。鍵 512 バイト、値 1 KB、1 つの保存先 5 MB、1 回の更新 50 鍵か 3 MB、関数あたり保存先 1 つ | [Quotas](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html)、[KeyValueStore](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/kvs-with-functions.html) |
 | KeyValueStore の伝わる速さ | 公式文書に数値はない。AWS のブログは数秒で全エッジに広がると書く（数値は**未検証**。`delivery-block-list` で測る） | [AWS のブログ](https://aws.amazon.com/blogs/aws/introducing-amazon-cloudfront-keyvaluestore-a-low-latency-datastore-for-cloudfront-functions/) |
 | CloudFront Functions | 関数の大きさ 10 KB、メモリ 2 MB | [Quotas](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html) |

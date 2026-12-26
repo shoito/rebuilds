@@ -48,7 +48,7 @@ rebuilds の他の題材（Slack、Stripe など）で、次の基盤を決め�
 | JWS・JWE・JWK | `jose`（panva） | 依存がなく、Node.js と Web Crypto の両方で動く。node-oidc-provider でも使われている |
 | WebAuthn・パスキー | 保守されているサーバーのライブラリ（候補は `@simplewebauthn/server`） | 構成証明（attestation）と CBOR の解析を自前で書かない。選定は mfa-and-passkeys の領域で行う |
 | パスワードのハッシュ | Argon2id のネイティブのバインディング（`argon2` か `@node-rs/argon2`）、取り込み用の bcrypt | [ADR-0004](0004-credential-storage.md) |
-| TOTP | `node:crypto` の HMAC と、RFC 6238 の試験ベクトル | 仕様が小さい。ライブラリを使うかは実装の Story で決める |
+| TOTP | `node:crypto` の HMAC と、RFC 6238 のテストベクトル | 仕様が小さい。ライブラリを使うかは実装の Story で決める |
 | SAML（MVP の後） | 保守されているライブラリを、エンタープライズ接続の Epic で選ぶ | XML 署名を自前で書かない |
 
 - **署名は Signer のサービスだけで行う。** 認可サーバーは秘密鍵を持たない（[ADR-0003](0003-token-formats-and-signing-keys.md)）。

@@ -1,6 +1,6 @@
 # Infrastructure: Dropbox
 
-AWS のアカウントとネットワーク、入口（Web・API・認証・合図・共有リンク・利用者の中身・クライアントの配布）、S3 への直接の送受信、外への送信、サービスの分け方と配置、データの置き場所、バックアップと災害復旧（大阪、`epoch`、中身の待ちと再送の依頼）、段階を上げる基準、S2 のシャード、S3 のセル、Terraform、保存 1 TB と配信 1 TB の費用を決める。他の題材（Google Calendar・Linear の [infrastructure.md](infrastructure.md)）を土台にし、この題材に固有の事情だけを変える（[ADR-0001](../decisions/0001-platform-and-stack.md)）。
+AWS のアカウントとネットワーク、入口（Web・API・認証・合図・共有リンク・利用者の中身・クライアントの配布）、S3 への直接の送受信、外への送信、サービスの分け方と配置、データの置き場所、バックアップと災害復旧（大阪、`epoch`、中身の待ちと再送の依頼）、段階を上げる基準、S2 のシャード、S3 のセル、Terraform、保存 1 TB と配信 1 TB の費用を決める。他の題材（Google Calendar・Linear の [infrastructure.md](../../../linear/docs/architecture/infrastructure.md)）を土台にし、この題材に固有の事情だけを変える（[ADR-0001](../decisions/0001-platform-and-stack.md)）。
 
 | ADR | 決定 |
 | --- | --- |
@@ -62,7 +62,7 @@ ADR-0047。
 | `<brand>-incoming-apne1.s3.ap-northeast-1.amazonaws.com` | S3 のリージョンのエンドポイント（直接） | 署名付きの PUT（`incoming` だけ） | — |
 
 - **アップロードは CloudFront を通さない。** クライアントは署名付きの PUT で S3 の東京のエンドポイントへ直接送る（[ADR-0007](../decisions/0007-block-storage-layout-on-s3.md)）。利用者は日本にいて、Transfer Acceleration の利得は小さいと見込む（E2 の `presigned-upload-poc` で測る）。バケットの方針で `aws:SecureTransport` を必須にする。
-- **WebSocket**（`notify`）：CloudFront → `alb-notify` → `notify`。CloudFront の WebSocket の扱い（流れない接続を切る時間など）は、Linear の [infrastructure.md](infrastructure.md) の 2.2 節で 2026-09-28 に確認した事実を、Google Calendar の題材を通じて引き継ぐ。`notify` は 30 秒ごとに ping を送る。ALB のアイドルの時間切れは 120 秒。
+- **WebSocket**（`notify`）：CloudFront → `alb-notify` → `notify`。CloudFront の WebSocket の扱い（流れない接続を切る時間など）は、Linear の [infrastructure.md](../../../linear/docs/architecture/infrastructure.md) の 2.2 節で 2026-09-28 に確認した事実を、Google Calendar の題材を通じて引き継ぐ。`notify` は 30 秒ごとに ping を送る。ALB のアイドルの時間切れは 120 秒。
 - **WAF**（CloudFront）：共通のルール、IP の評判、IP ごとのレート制限。会社の NAT の後ろに 1,000 台の端末がいる前提で、IP ごとの上限は粗くし、細かい上限はアプリでトークンごとに数える。
 
 | 入口 | IP ごとの上限（5 分） |
@@ -188,7 +188,7 @@ sequenceDiagram
   OS-->>IC: 合成監視の結果
 ```
 
-- **Aurora**：Global Database の計画外のフェイルオーバーで、レプリケーション遅延の分を失いうる。古い一次の書き込みを止める仕組みは最善努力である。これらの事実は Linear の [infrastructure.md](infrastructure.md) の 6.3 節で 2026-09-28 に確認したもの（[Using switchover or failover in Amazon Aurora Global Database](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html)）を、Google Calendar の題材を通じて引き継ぐ。`AuroraGlobalDBRPOLag` が 10 秒を 5 分超えたら呼び出す（[runbooks/README.md](../runbooks/README.md) の 4 節）。
+- **Aurora**：Global Database の計画外のフェイルオーバーで、レプリケーション遅延の分を失いうる。古い一次の書き込みを止める仕組みは最善努力である。これらの事実は Linear の [infrastructure.md](../../../linear/docs/architecture/infrastructure.md) の 6.3 節で 2026-09-28 に確認したもの（[Using switchover or failover in Amazon Aurora Global Database](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html)）を、Google Calendar の題材を通じて引き継ぐ。`AuroraGlobalDBRPOLag` が 10 秒を 5 分超えたら呼び出す（[runbooks/README.md](../runbooks/README.md) の 4 節）。
 - **`epoch` を必ず上げる**（[ADR-0005](../decisions/0005-namespace-journal-and-cursors.md)）。失った commit の番号が、大阪で別の操作に振り直されるため。古い `epoch` のカーソルはすべて 409 `reset` になり、端末はツリーを読み直す。応答は `lost_since`（失ったかもしれない書き込みの始まり。切り替えの 60 分前）を持つ。端末は、その後に確定したはずのものをサーバーに聞き、失われたものを再アップロードする（[sync-engine.md](sync-engine.md) の 7.4 節）。取り直しの殺到の広げ方は [capacity.md](capacity.md) の 3.3 節。
 
 > 2026-12-23 の注記：これまでは「Synced と比べるので、ローカルの変更は失わない」としていた。まだ上げていない変更はそのとおりだが、失った commit で確定していた変更は、端末が自分で古い中身に置き換えて消した。
@@ -419,4 +419,4 @@ main へのマージ ─▶ ビルド ─▶ shared の ECR ─▶ dev ─▶ st
 - AWS Price List API（[Using the bulk API](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/using-the-aws-price-list-bulk-api.html)）の `AmazonS3`（ap-northeast-1・ap-northeast-3）、`AWSDataTransfer`（ap-northeast-1）、`AmazonCloudFront`、`AmazonRDS`（ap-northeast-1）、`AmazonECS`（ap-northeast-1）の公開の価格
 - AWS, [Quotas and constraints for Amazon Aurora](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/CHAP_Limits.html)：Aurora PostgreSQL 17.5 以降のクラスタの上限 256 TiB、PostgreSQL の表の上限 32 TiB
 - AWS, [Best practices design patterns: optimizing Amazon S3 performance](https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html)：接頭辞ごとに 1 秒 3,500 の PUT・COPY・POST・DELETE、5,500 の GET・HEAD。広がる間は 503 が出る
-- AWS, [Using switchover or failover in Amazon Aurora Global Database](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html)（Linear の [infrastructure.md](infrastructure.md) で 2026-09-28 に確認）
+- AWS, [Using switchover or failover in Amazon Aurora Global Database](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html)（Linear の [infrastructure.md](../../../linear/docs/architecture/infrastructure.md) で 2026-09-28 に確認）

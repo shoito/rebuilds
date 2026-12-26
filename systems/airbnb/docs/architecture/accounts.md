@@ -220,7 +220,7 @@ sequenceDiagram
 - **それ以外の変更**（メールアドレス・電話番号の変更、回復、最後のパスキーの削除）の 72 時間は、`identity` が core の `payout_waits` に、変更と同じトランザクションで書く。`payouts` の `payout-batcher` はバッチを作る前に `identity.payoutWaitUntil(host_account)` を読み、待ちのホストを外す。重なったら、最も遅い終わりを使う。
 - どちらも、本人の操作に結び付く決まった待ちで、ルールエンジンや ML の判定による措置の保留（[ADR-0009](../decisions/0009-trust-and-safety-and-ml-boundary.md) の人の審査を要するもの）ではない。`payout_waits` は仕訳を動かさない（release は `host_payable` にたまり、待ちの後のバッチで送る）。
 - ホストのアカウントにロック（`locked_at`）がある間は、`payoutWaitUntil(host_account)` は終わりのない待ちを返す。状態ではなく、ロックを見る。措置が重なると、状態は `suspended` に見えるからである。`payouts` は、バッチを作る時と、銀行に依頼する直前の両方で読む（[ledger-and-payouts.md](ledger-and-payouts.md) の 7.2 節）。
-- **計画外のリージョンの切り替え後は、待ちを知らせからやり直す。** 直近 30 日の変更と回復が対象で、もう終わった待ちも含める。直前に押された「これは私ではない」が、大阪に届いていないことがあるためである（[disaster-recovery.md](../runbooks/disaster-recovery.md) の対処 8）。
+- **計画外のリージョンの切り替え後は、待ちを、通知の送信からやり直す。** 直近 30 日の変更と回復が対象で、もう終わった待ちも含める。直前に押された「これは私ではない」が、大阪に届いていないことがあるためである（[disaster-recovery.md](../runbooks/disaster-recovery.md) の対処 8）。
 - 待ちの間も、release（`guest_funds_held` → `host_payable`）は時刻どおりに行う（NFR-008 は release の時刻の目標で、送金の実行はバッチの規則）。
 - 新しい口座への最初の送金は、口座名義とホストの本人確認の名前照合（銀行の API で確認できるか**未検証**。[ledger-and-payouts.md](ledger-and-payouts.md)）を通す。
 - 本家の待ちの値は確認できなかった（**未検証**）。72 時間は [ADR-0007](../decisions/0007-tenancy-host-accounts-and-rls.md) の値。

@@ -11,7 +11,7 @@
 - **規則は 1 つのコードに。** 空室と滞在の規則は `packages/availability`、時刻は `packages/stay-time`、予約の遷移は `packages/booking`、キャンセルの精算は `packages/cancellation`、料金は `packages/pricing`、税は `packages/tax`、為替は `packages/fx`、仕訳は `packages/ledger`、180 日と名簿は `packages/compliance-jp`、見える範囲は `packages/visibility`、検索の組み立ては `packages/search`、措置は `packages/trust-safety` にだけ書く。
 - **契約を先に固定する。** 予約の状態と遷移の決定表、滞在の規則の決定表、キャンセルの精算の決定表とポリシーの表、台帳の勘定科目と仕訳の型、`legal.*` の値の一覧、180 日の数え方、自治体の規則表の構造、`listingVisible()` の決定表、PMS の API の形、提供者のアダプターの契約は、人間がレビューして確定する。エージェントは勝手に変えない。
 - **法務の確認待ちの Story は、spec を承認しない。** 設計と、法務によらない Story は進めてよい（[intent.md](intent.md) の「法務の確認待ち」L1〜L14）。下の表で「法務：L*」と書いた Story が当たる。
-- **時刻と並行を早く試す。** 仮想時計と tz の試験ベクトルを E5 で、並行のプロパティベーステストと負荷の生成器を E9 で作り、縮めた規模のホットな日付の場面を E9 から夜間に流し続ける。
+- **時刻と並行を早く試す。** 仮想時計と tz のテストベクトルを E5 で、並行のプロパティベーステストと負荷の生成器を E9 で作り、縮めた規模のホットな日付の場面を E9 から夜間に流し続ける。
 
 ## Epic
 
@@ -102,7 +102,7 @@ E1〜E20 が MVP（S1）。領域の文書の「Story の候補」は、この�
 
 | Story | 内容 |
 | --- | --- |
-| `stay-time-package` | `packages/stay-time`、物件のタイムゾーン、tz データベースの固定、tz の試験ベクトル（quality.md の 2.2.1 節 D） |
+| `stay-time-package` | `packages/stay-time`、物件のタイムゾーン、tz データベースの固定、tz のテストベクトル（quality.md の 2.2.1 節 D） |
 | `stay-claims-and-exclusion` | `stay_claims`、`claim_group`、排他制約、期限の切れた行の外し方（ADR-0002） |
 | `stay-rules` | 滞在の規則の決定表、`checkStayRules` |
 | `calendar-settings-and-blocks` | 泊ごとの設定（料金、規則の上書き）、ブロック、準備日 |

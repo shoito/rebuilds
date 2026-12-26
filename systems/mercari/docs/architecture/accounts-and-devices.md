@@ -193,7 +193,7 @@ flowchart LR
 - 「ステップアップ認証」は、パスキーがあればパスキー、なければ SMS のコード（2 の行はメールのコードも）。
 - 72 時間の待ちは、本人の操作に結び付く決まった待ちで、ルールエンジンや ML の判定による売上金の保留（[ADR-0009](../decisions/0009-trust-and-safety-pipeline-boundary.md) で人の審査が必要とした措置）ではない。`identity` は `account_holds`（理由、終わりの時刻）を書き、`payouts` は振込の実行前に `payoutHoldUntil(user)` を読む（[payouts-and-points.md](payouts-and-points.md)）。ロック（`accounts.locked_at`）がある間は、`status` が何であっても、終わりのない待ちを返す。最後にロックを解いた時刻も一緒に返す（7.3 節）。
 - 待ちの始まりで、`security` の通知を全経路に送る（「振込の口座が変わりました。心当たりがなければ…」）。
-- **計画外のリージョンの切り替え後は、待ちを知らせからやり直す。** 直近 30 日の待ちが対象で、もう終わったものも含める。直前に押された「これは私ではない」が、大阪に届いていないことがあるためである（[disaster-recovery.md](../runbooks/disaster-recovery.md) の切り替えの 10）。
+- **計画外のリージョンの切り替え後は、待ちを、通知の送信からやり直す。** 直近 30 日の待ちが対象で、もう終わったものも含める。直前に押された「これは私ではない」が、大阪に届いていないことがあるためである（[disaster-recovery.md](../runbooks/disaster-recovery.md) の切り替えの 10）。
 
 ### 7.3 回復と「これは私ではない」
 

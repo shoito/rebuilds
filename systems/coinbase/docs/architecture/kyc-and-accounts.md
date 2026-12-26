@@ -207,7 +207,7 @@ stateDiagram-v2
 - 待ちの終わりの時刻は `cooldowns` の行（口座、理由、終わり）で持ち、出金の依頼のたびに `identity.withdrawalAllowedAt(account_id)` で確認する。
 - 通知から「これは私ではない」を押すと、`frozen`（`takeover_lock`）を立て、全セッションを消す。口座を本人に返す手順は 5.4 節。
 - **メールの「これは私ではない」は、ログインせずに押せる。リンクは署名で確認する**（2026-12-26 に決定）。口座の ID、何の通知か、期限（30 日）、鍵の ID と、その全体の HMAC-SHA-256 を入れる。リンクを開いただけでは止めず、開いた画面のボタンで止める。メールを調べる仕組みが、リンクを先に開くことがあるためである。鍵（`mail-key`）は Secrets Manager に置く。形と鍵の入れ替え方は、Dropbox の [stores.md](../../../dropbox/docs/architecture/data-model/stores.md) の 5.2 節と [security.md](../../../dropbox/docs/architecture/security.md) の 5.3 節と同じである。
-- **計画外のリージョンの切り替え後は、待ちを知らせからやり直す。** 直近 30 日の待ちが対象で、もう終わったものも含める。直前に押された「これは私ではない」が、大阪に届いていないことがあるためである（[disaster-recovery.md](../runbooks/disaster-recovery.md) の 8）。
+- **計画外のリージョンの切り替え後は、待ちを、通知の送信からやり直す。** 直近 30 日の待ちが対象で、もう終わったものも含める。直前に押された「これは私ではない」が、大阪に届いていないことがあるためである（[disaster-recovery.md](../runbooks/disaster-recovery.md) の 8）。
 - **手段や宛先を追加する時も、見直す。** パスキー、TOTP、連絡先、API キー、出金の宛先、出金の口座、出金の依頼を書くトランザクションは、口座の行、使っているセッションの行の順に `FOR SHARE` で取り、`frozen` でないことと、セッションが生きていることを見てから書く。`frozen` だけを見ると、外れた後に届いた書き込みを通す。
 - 形は Mercari の題材の [ADR-0067](../../../mercari/docs/decisions/0067-account-takeover-step-up-and-payout-holds.md) を引き継ぎ、待ちの値と契機をこの題材の値にする。
 

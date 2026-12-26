@@ -70,7 +70,7 @@
 | --- | --- |
 | プロパティベース | 各 20 万試行。二重予約は並行度 500（[quality.md](../quality.md) の 2.2.1 節 A） |
 | 180 日、台帳、返金 | 100 万の場面と `cap-ref`・`ledger-ref`・`refund-ref`（同 B・C） |
-| 仮想時計と tz | 全期限、tz の試験ベクトル（同 D） |
+| 仮想時計と tz | 全期限、tz のテストベクトル（同 D） |
 | 障害注入 | 提供者の時間切れ・重複・入れ替え、DB のフェイルオーバー、Valkey の停止、OpenSearch の遅れ、outbox の遅れ、iCal の相手の障害、ledger の停止 |
 | E2E | すべての流れ（Playwright、Maestro） |
 | 負荷（縮めた規模） | ホットな日付、繁忙期、PMS の一斉の書き込み（[capacity.md](capacity.md) の 7 節） |
