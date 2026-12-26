@@ -328,7 +328,7 @@ DT-IMP-001（成り代わりの開始）：
 
 | 表 | 列 |
 | --- | --- |
-| `idp_config` | `tenant_id`、`id`、`protocol`（`saml2` / `oidc`）、`name`、メタデータ（SAML：エンティティ ID、SSO の URL、署名の証明書（複数。切り替えのため）。OIDC：発行者、クライアントの ID、シークレット（KMS で暗号化）、JWKS の URL）、`email_domains`、`jit`（自動作成）、`attribute_map`、`group_map`、`enabled` |
+| `idp_config` | `tenant_id`、`id`、`protocol`（`saml2` / `oidc`）、`name`、メタデータ（SAML：エンティティ ID、SSO の URL、署名の証明書（複数。切り替えのため）。OIDC：発行者、クライアントの ID、シークレット（KMS で暗号化）、認可・トークン・JWKS の URL）、`email_domains`、`jit`（自動作成）、`attribute_map`、`group_map`、`enabled` |
 | `user_identity` | `tenant_id`、`user_id`、`idp_id`、`subject`（SAML の NameID か、OIDC の `sub`）。`(tenant_id, idp_id, subject)` 一意 |
 | `tenant_auth_policy` | `sso_required`、`password_allowed`、`mfa_required`、`session_idle_minutes`、`session_max_hours`、`impersonation_in_production` |
 
@@ -336,6 +336,8 @@ DT-IMP-001（成り代わりの開始）：
 - **SP 起点のログインを既定にする。** IdP 起点（SAML の要求を伴わない応答）は、テナントが明示的に有効にしたときだけ受ける。要求の ID と `InResponseTo` の照合ができず、応答の横取りの影響が大きいためである。
 - SAML：応答とアサーションの署名を検証し、署名対象の要素を明示して取り出す（署名の包み替えの攻撃に備える）。`Audience`、`Recipient`、`NotOnOrAfter`（時計のずれは 3 分まで）、アサーションの ID の再利用を確認する（ID は有効期間まで Valkey と DB に持つ）。XML の外部実体を読まない。SAML・OIDC の部品は第三者の汎用ライブラリを使ってよい（[リポジトリ共通の ADR-0007](../../../../docs/decisions/0007-no-reuse-of-original-implementation.md)）が、E3 でセキュリティのレビューを通す。
 - OIDC：認可コードのフローと PKCE、`state` と `nonce`、ID トークンの署名・`iss`・`aud`・`exp` の検証。
+- App は、テナントの IdP に直接つながない（2026-12-26 に追加）。設定の文書の取得（接続の登録・更新の時）、認可コードの交換、公開鍵の取得は、内部への経路を持たない `notifier-egress` に渡す。IdP の URL は、テナントの管理者が登録する値だからである。失敗しても同じコードで送り直さず、もう一度ログインするよう表示する（[infrastructure.md](infrastructure.md) の 2.4 節）。
+- 認可コードを交換する直前に、`idp_config` を読み直す。ログインを始めた後に IdP が無効にされていたら、そのログインを終わらせる。
 - セッション・Cookie・MFA の仕組みは Slack の [identity-and-access.md](../../../slack/docs/architecture/identity-and-access.md) の 3・4 節を先例にする。違いは、Cookie をテナントのホスト名だけに付ける（`Domain` を付けない）ことである。
 
 ### 9.2 利用者の対応付け（DT-SSO-001）
@@ -370,6 +372,7 @@ DT-IMP-001（成り代わりの開始）：
 | Valkey が落ちる | 主体と規則を DB から作る。遅くなるが正しい |
 | `acl_version` の読み取りの失敗 | 要求を 503 にする。古いキャッシュで判定しない |
 | IdP が落ちる | SSO の利用者はログインできない。既存のセッションは有効期間まで続く。`break_glass` で設定を直せる |
+| `notifier-egress` の IdP の関数が止まる | OIDC を使うテナントの人が、新しくログインできない。ログイン済みの人と、SAML・パスワードでログインする人は使える |
 | IdP の証明書の切り替え | 複数の証明書を持てるので、新旧を並べて登録してから古いものを外す |
 
 - 判定のログ：拒否の判定を、要求の ID、主体、対象、規則の ID でサンプリング（1%。拒否が多いときに上限）して残す。値は残さない。`acl_admin` が「なぜ見えないか」を調べるツール（Story `acl-explain`）はこのログではなく、同じ `decide` を説明の形で動かす。
@@ -406,6 +409,13 @@ DT-IMP-001（成り代わりの開始）：
 - 読めないフィールドに特徴的な値（漏洩検知用目印）を入れたデータを作り、6.2 節の 16 の出口すべてで、応答・メール・CSV・Webhook・検索結果・ログに印が出ないことを確認する。
 - 並べ替え・絞り込みの推測の試験：読めない値の大小で並べ替えた結果と、NULL として並べ替えた結果が同じ。
 
+### 12.4 テナントの IdP との通信
+
+- 認可コードの交換で応答がない時、同じコードで送り直さない。
+- IdP の応答が遅いテナントがあっても、別のテナントのログインが通る。
+- ログインの途中で IdP を無効にすると、セッションができない。
+- IdP の URL に内部のアドレスを登録しても、接続しない。
+
 ## 13. Story の候補
 
 | Epic | Story | 中身 |
@@ -419,7 +429,7 @@ DT-IMP-001（成り代わりの開始）：
 | E3 | `builtin-acl-rules` | 組み込みのロールと規則の集合（インシデント・変更・要求・ナレッジ・CMDB の既定） |
 | E3 | `acl-explain` | 「なぜ見えないか」を説明する管理画面と API |
 | E3 | `impersonation` | 8 節（DT-IMP-001、PROP-ACL-006） |
-| E3 | `tenant-sso-saml-oidc` | 9 節（DT-SSO-001）、ドメインの確認、IdP の証明書の切り替え |
+| E3 | `tenant-sso-saml-oidc` | 9 節（DT-SSO-001）、ドメインの確認、IdP の証明書の切り替え、`notifier-egress` の IdP の関数（[infrastructure.md](infrastructure.md) の 2.4 節） |
 | E3 | `break-glass-admins` | 9.3 節 |
 | E3 | `hr-import-principals` | 人事のシステムからの利用者・部署・上長・グループの取り込み、無効の重なり（PROP-ACL-007。L1 の確認待ち） |
 | E6 | `incident-acl-defaults` | インシデント・問題の既定の規則（担当のグループ、依頼者本人） |
@@ -468,7 +478,7 @@ DT-IMP-001（成り代わりの開始）：
 ### runbooks
 
 - `acl-lockout.md`：ACL の変更の誤りで管理者も読めなくなったときの戻し方（`meta_change` からの前のバージョンの適用。`break_glass` の使い方）。
-- `idp-outage.md`：テナントの IdP の障害のときの案内と `break_glass` の手順。
+- `idp-outage.md`：テナントの IdP の障害のときの案内と `break_glass` の手順。`notifier-egress` の障害との見分け方。
 - `idp-certificate-rotation.md`：IdP の証明書の切り替えの手順。
 - `suspected-acl-leak.md`：漏れの疑いの報告の受け方、判定のログと `acl-explain` での調べ方、セキュリティの事案への引き上げ。
 - `acl-compile-failure.md`：規則のコンパイル失敗でテーブルが拒否になったときの対応。

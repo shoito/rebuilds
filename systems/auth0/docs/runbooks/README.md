@@ -96,6 +96,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | JWKS の確認の失敗（S3 と CloudFront の食い違い） | `jwks-publication-stale.md` | E3 で作成 | E3 `jwks-and-discovery-publishing` |
 | Signer 全体の侵害の疑い | `signer-compromise.md`（全テナントの緊急ローテーションの順序） | E3 で作成 | E3 `emergency-key-rotation` |
 | メールの送信失敗・遅れ、SES のアカウントの審査・停止、コードが届かない問い合わせ | `email-delivery-failure.md`（予備のアカウント・大阪への切り替えを含む） | E4 で作成 | E4 `email-outbox-and-sender` |
+| `worker-egress` の SMTP の関数の失敗（自分の SMTP サーバーを使うテナントのメールが届かない） | `email-delivery-failure.md` | E11 で追記 | E11 `tenant-email-providers` |
 | バウンス率・苦情率の警報、特定のメールの事業者での迷惑メール | `email-reputation.md` | E4 で作成 | E4 `email-deliverability-monitoring` |
 | CSP の違反の急増、`invalid_transaction` の急増 | `login-page-anomaly.md`（リリースの誤りか攻撃か、Cookie の属性、エッジキャッシュ） | E4 で作成 | E4 `identifier-and-password-screens` |
 | テナントのテーマ・文言の誤りで画面が使えない、規約の新しいバージョンで再同意が大量に出た | `tenant-branding-rollback.md` | E4 で作成 | E4 `branding-and-locales` |

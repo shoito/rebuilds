@@ -61,7 +61,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 
 - **デプロイとリリースを分ける。** デプロイは Ops が承認し、リリース（フラグを広げる）は PM が判断する。すべての新しい振る舞いは release フラグの裏に置く。
 - **フラグは 4 種類**（[ADR-0063](../decisions/0063-payroll-flags-pinning-and-freeze-windows.md)）：release（PM）、payroll（PM と QA。シャドー比較の後、テナントの給与の期間の境目で）、ops（縮退。`ops.read_only_mode`・`ops.payroll_finalize_hold`・`ops.payroll_first`・`ops.bank_file_confirm`。給与の確定の保留は IC）、permission（契約の機能の有効化）。**給与に効くフラグとエンジンのイメージは、入力の固定のときに実行に固定する。**
-- **デプロイの順**：マイグレーション（expand）→ relay・worker・loader・egress-worker・audit-archiver → bp-worker → api（blue/green のカナリア 10% → 100%）→ Payroll Compute のイメージの登録（次に入力を固定する実行から）。直後に合成の給与計算の実行。
+- **デプロイの順**：マイグレーション（expand）→ egress-worker（Lambda）→ relay・worker・loader・audit-archiver → bp-worker → api（blue/green のカナリア 10% → 100%）→ Payroll Compute のイメージの登録（次に入力を固定する実行から）。直後に合成の給与計算の実行。
 - **ロールバック**：まずフラグで戻す（給与に効くフラグは次の実行から）。次に 1 つ前のイメージ。Payroll Compute は「現在のエンジンのダイジェスト」を前に戻す。**マイグレーションは戻さない。確定した給与の結果と公開した規則表は戻さない**（訂正のバージョンと遡及で直す）。
 - **保管庫**は別のパイプライン・別の承認者（セキュリティ担当と Ops の責任者）で、人事側と別の日に出す（[ADR-0057](../decisions/0057-vault-delivery-separation.md)）。
 - 本番へのデプロイは Ops が承認する（作成者と別の人）。`security:sensitive` は Dev のテックリードとセキュリティ担当の 2 人。
@@ -129,6 +129,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 打刻の受付の遅れ・端末からの集中（p99 300ms を 10 分。始業の時間帯は page） | `clock-ingest-backlog.md`（[time-and-attendance.md](../architecture/time-and-attendance.md) の 14 節。self-service-ui の `clock-offline-backlog` を含む） | E6 で作成 | `clock-events-ingest`、`clock-sli-and-scheduled-scaling` |
 | 36 協定の日次判定の遅れ（2 時までに終わらない。1 時間で page） | `overtime-alert-job-delay.md`（同上） | E6 で作成 | `overtime-alerts` |
 | 打刻機からの受信が 1 時間ない（チケット） | `clock-terminal-silent.md`（[integrations-and-bulk.md](../architecture/integrations-and-bulk.md) の 15 節） | E6 で作成 | `clock-terminal-integration` |
+| `egress-worker` の失敗（1 つの関数で `egress_*` が 1%（仮）を 5 分超える。IdP の関数は page、Webhook の関数はチケット） | `idp-outage.md`、`webhook-endpoint-disabled.md`（[integrations-and-bulk.md](../architecture/integrations-and-bulk.md) の 15 節） | E5・E12 で作成 | `sso-saml-oidc`、`webhooks` |
 | 客観的な記録の取り込みの停止（チケット） | `objective-log-import-failure.md`（[time-and-attendance.md](../architecture/time-and-attendance.md) の 14 節） | E6 で作成 | `objective-records-divergence` |
 | 年休の残りの集計と台帳の食い違い（SEV3）、付与・失効の実行の遅れ | `leave-balance-rebuild.md`、`leave-grant-job-catchup.md`（[absence-and-leave.md](../architecture/absence-and-leave.md) の 16 節） | E7 で作成 | `annual-leave-ledger`、`annual-leave-grant-rules` |
 | 給与計算の実行の里程標の遅れ（`system`。支給日の 3 営業日前以降は page）、バッチの失敗率（1% 超。page） | `payroll-run-stuck.md`（[payroll-engine.md](../architecture/payroll-engine.md) の 18 節） | E8 で作成 | `payroll-compute-chunks`、`payroll-milestones-and-synthetic-run` |
@@ -158,7 +159,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | `april-mass-transfer.md` | 4 月 1 日付の定期の異動の前の準備 | E3 で作成 | `april-mass-transfer-readiness` |
 | `duplicate-worker-merge.md` | 二重に登録した人の扱い（MVP の運用の手順） | E3 で作成 | `worker-employment-model` |
 | `ui-asset-release-rollback.md` | 静的な資産の配布のロールバック | E5 で作成 | `ui-shell-and-design-system` |
-| `idp-outage.md` | テナントの IdP の障害と非常用管理者のログイン | E5 で作成 | `sso-saml-oidc` |
+| `idp-outage.md` | テナントの IdP の障害と非常用管理者のログイン、`egress-worker` の障害との見分け方 | E5 で作成 | `sso-saml-oidc` |
 | `time-period-reopen.md` | 締めた月の開き直し | E6 で作成 | `monthly-close` |
 | `uniform-grant-cutover.md` | 斉一的付与への切り替え | E7 で作成 | `uniform-grant-policy` |
 | `payroll-cancel-and-rerun.md` | 確定後、支払の前の取り消しと作り直し | E8 で作成 | `payroll-run-state-machine` |

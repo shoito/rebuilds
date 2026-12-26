@@ -261,7 +261,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `custom-domain-constraints` | ドメインの制約と、IDN の混在の拒否 |
 | `custom-domain-login-and-links` | カスタムドメインでの画面の表示（ホスト名ごとのトランザクションと Cookie）、確認・再設定のリンク |
 | `tenant-sending-domains` | テナントの独自の送信ドメイン（状態、DNS の案内、日次の確認、`degraded`） |
-| `tenant-email-providers` | テナントの送信事業者（SMTP、SES のクロスアカウント、接続の試験、SSRF の検査） |
+| `tenant-email-providers` | テナントの送信事業者（SMTP、SES のクロスアカウント、接続の試験、SSRF の検査）、専用のキューと `worker-egress` の SMTP の関数（[email-delivery.md](architecture/email-delivery.md) の 7.1 節） |
 
 ### E12 本番の準備
 

@@ -1,6 +1,6 @@
 # Data model: 投稿
 
-投稿の行、冪等の記録、抜き出した要素、短縮 URL、メディアの付け先、下書き、投稿時の IP の記録、`tid` の生成器の貸し出し、S2 の索引の表と対応表。振る舞いは [posts-and-ids.md](../posts-and-ids.md)、決定は [ADR-0002](../../decisions/0002-post-ids-and-ordering.md)（`tid`）、[ADR-0008](../../decisions/0008-post-write-path-and-idempotency.md)（書き込みと冪等）、[ADR-0009](../../decisions/0009-post-state-tombstones-and-state-cache.md)（トゥームストーンと状態のバージョン）、[ADR-0010](../../decisions/0010-post-table-partitioning-s2.md)（S2 の分割）にある。規約は [data-model.md](../data-model.md) の 3 節。
+投稿の行、冪等の記録、抜き出した要素、短縮 URL、メディアの付け先、リンクのカード、下書き、投稿時の IP の記録、`tid` の生成器の貸し出し、S2 の索引の表と対応表。振る舞いは [posts-and-ids.md](../posts-and-ids.md)、決定は [ADR-0002](../../decisions/0002-post-ids-and-ordering.md)（`tid`）、[ADR-0008](../../decisions/0008-post-write-path-and-idempotency.md)（書き込みと冪等）、[ADR-0009](../../decisions/0009-post-state-tombstones-and-state-cache.md)（トゥームストーンと状態のバージョン）、[ADR-0010](../../decisions/0010-post-table-partitioning-s2.md)（S2 の分割）にある。規約は [data-model.md](../data-model.md) の 3 節。
 
 ## 1. ER 図
 
@@ -18,6 +18,9 @@ erDiagram
     short_links ||--|{ post_urls : "shortens"
     posts ||--o{ post_media : "attaches"
     media ||--o| post_media : "attached as"
+    posts ||--o| link_cards : "shows"
+    short_links ||--o| link_cards : "made from"
+    media |o--o| link_cards : "image of"
     posts ||--o| post_origin_logs : "origin of"
     users ||--o{ drafts : "drafts"
     posts ||--o| author_posts : "indexed by author S2"
@@ -76,6 +79,12 @@ erDiagram
     }
     media {
         bigint media_id PK "tid"
+    }
+    link_cards {
+        bigint post_id PK, FK
+        text short_code FK
+        text title
+        bigint image_media_id FK
     }
     post_origin_logs {
         bigint post_id PK
@@ -255,6 +264,25 @@ erDiagram
 - CHECK：`ord BETWEEN 0 AND 3`。組み合わせ（画像 4 枚まで、GIF・動画は 1 つ）は書き込みの検証で守る。
 - 分割・保持：`posts` と同じ。S1 の量：1 日 約 20 万行。
 
+### 2.8 `link_cards`
+
+リンクのカード（[posts-and-ids.md](../posts-and-ids.md) の 4.7 節）。1 件の投稿に 1 枚。作った後は変えない。
+
+| 列 | 型 | NULL | 既定 | 説明 |
+| --- | --- | --- | --- | --- |
+| `post_id` | `bigint` | NOT NULL | — | |
+| `short_code` | `text` | NOT NULL | — | → `short_links.code`（本文の最初の URL） |
+| `title` | `text` | NOT NULL | — | HTML を除いた文字。200 文字まで |
+| `description` | `text` | NULL | — | 同上。300 文字まで |
+| `site_name` | `text` | NULL | — | 同上。100 文字まで |
+| `image_media_id` | `bigint` | NULL | — | → `media`（`purpose = 'card'`）。画像がなければ NULL |
+| `fetched_at` | `timestamptz` | NOT NULL | `now()` | |
+
+- キー：PK `post_id`。UK `image_media_id`。FK `post_id` → `posts`、`short_code` → `short_links(code)`、`image_media_id` → `media`（S1。S2 は論理参照）。
+- CHECK：上の文字数の上限。
+- 書く：`link-card-worker`（`ON CONFLICT DO NOTHING`）。表示してよいかは持たない。表示するたびに、投稿・作者・`short_links` から判断する。
+- 分割・保持：`posts` と同じ。S1 の量：1 日 約 7 万行（`post_urls` の 7 割の見込み）。
+
 ## 3. 本人だけの表
 
 ### 3.1 `drafts`
@@ -370,4 +398,5 @@ S2 で `posts` を投稿の ID のハッシュで分けた後に足す（[ADR-00
 | 投稿 | `post_requests`、`posts`、`post_mentions`、`post_hashtags`、`post_urls`、`short_links`、`post_media`、`media`（`ready` → `attached`）、`post_origin_logs`、`outbox`（`posts`：`post.created`。返信・引用は `engagement`：`reply.added`・`quote.added`） |
 | リポスト（S1） | `reposts`、`posts`（`kind = repost`）、`post_origin_logs`、`outbox`（`post.created`、`repost.created`）。[engagement.md](engagement.md) |
 | 削除 | `posts`（`state`・`deleted_at`・`state_version`）、`outbox`（`post.deleted`。返信・引用は `reply.removed`・`quote.removed`） |
+| リンクのカード | `link_cards`、`media`（`purpose = 'card'`、`initiated`） |
 | 措置 | [trust-and-safety.md](trust-and-safety.md) の 7 節 |

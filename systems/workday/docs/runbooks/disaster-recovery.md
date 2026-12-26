@@ -70,9 +70,9 @@
    3. 大阪の reader を追加する（一般用、支給日前なら給与の用）。
 5. **アプリを広げる（順序を守る。[infrastructure.md](../architecture/infrastructure.md) の 6.3 節）。**
    1. 経路を開く前に、ワークフローが次を行ったことを確認する：ops フラグ `ops.bank_file_confirm` に切り替えの時刻を入れる（E の 4）。Relay を起動し、東京で中継済みの行も再送する（[infrastructure.md](../architecture/infrastructure.md) の 6.3 節の「キューの作り直し」）。
-   2. api と、振込ファイル・明細の worker を、東京と同じ台数にする。人事・給与担当の経路を先に開く（ops フラグ `ops.payroll_first`：セルフサービスの経路を 503 にしたまま、給与・人事の担当の画面だけを受ける）。
+   2. 大阪の `egress-worker` の IdP の関数が応答することを確認する（担当者の OIDC のログインに使う）。api と、振込ファイル・明細の worker を、東京と同じ台数にする。人事・給与担当の経路を先に開く（ops フラグ `ops.payroll_first`：セルフサービスの経路を 503 にしたまま、給与・人事の担当の画面だけを受ける）。
    3. 次に、セルフサービスの画面と打刻の受付を開く。**端末と打刻機に貯まった打刻が一度に届く**ので、api の台数とテナントごとのレート制限（200 件/秒）を見ながら開く。
-   4. 次に、bp-worker（タイマーと発効を `fire_at` の順に追いつく）、レポート、egress-worker、audit-archiver。
+   4. 次に、bp-worker（タイマーと発効を `fire_at` の順に追いつく）、レポート、Webhook の worker、audit-archiver。
 6. **入口を切り替える。** `global/edge` の変数 `active_region` を大阪にして apply する（CloudFront のオリジンを大阪の ALB に）。
    - **切り替える前に、失った時間に担当が決めた停止と解除（テナント、1 人のログイン）を入れ直す。** 決めた担当に聞き、1 つの対象につき、最後の決定だけを適用する。順にすべてやり直すと、解いたものをまた止める。
    - **ただし、乗っ取りの疑いで止めたログインは、解いた後でも、もう一度止めて見直す。** 見直しで外したパスキーが、大阪では戻っているためである（[integrations-and-bulk.md](../architecture/integrations-and-bulk.md) の 7.3 節）。

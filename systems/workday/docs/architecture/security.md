@@ -35,7 +35,7 @@
   │ Payroll Compute（DB に経路なし）         │── B3 ────┼──▶│   ＋操作者の主張（署名）             │
   │ ══ B2：テナント（ホスト名＋セッション → tenant_id、SET LOCAL、FORCE RLS）══ │   │ vault-docgen、Aurora、S3、KMS       │
   │ Aurora、Valkey、SQS、S3                   │          │   └──────────────────────────────────┘
-  │ egress Worker ── B5 ──▶ Webhook の URL、テナントの IdP の JWKS・メタデータ │
+  │ egress-worker ── B5 ──▶ Webhook の URL、テナントの IdP の JWKS・メタデータ │
   └──────────────────────────────────────────┘
   ═══ B4：管理プレーン ═══ CI/CD（OIDC）、運用者（SSO＋MFA、JIT）、log-archive（Object Lock）
   ─ ─ ─ B6：開発環境（AI コーディングエージェント）… 本番への経路なし。合成のデータだけ ─ ─ ─
@@ -47,7 +47,7 @@
 | B2 テナント | サービスから DB | ホスト名とセッションのテナントの一致、`SET LOCAL app.tenant_id`、FORCE RLS（[ADR-0005](../decisions/0005-security-and-my-number.md)） |
 | B3 保管庫 | 人事側から保管庫 | 別のアカウント、PrivateLink、相互 TLS、署名した操作者の主張、保管庫の担当者の表（[ADR-0046](../decisions/0046-purpose-bound-vault-api-and-access-log.md)） |
 | B4 管理プレーン | デプロイ、鍵、運用者の操作 | OIDC の短命な認証情報、JIT（[ADR-0053](../decisions/0053-operator-access-and-vault-break-glass.md)）、`security:sensitive` の 2 人の承認（[delivery.md](delivery.md) の 3 節） |
-| B5 外向きの送信 | Webhook、IdP のメタデータ | 専用の egress、名前解決後の IP の検査、リダイレクトを追わない |
+| B5 外向きの送信 | Webhook、IdP との通信（認可コードの交換、JWKS、メタデータ） | 内部への経路を持たない `egress-worker` だけが送る（[infrastructure.md](infrastructure.md) の 2.3 節）。名前解決後の IP の検査、リダイレクトを追わない |
 | B6 開発環境 | コード（PR としてのみ） | 本番の資格情報とデータを置かない。テストは合成の人だけ（[AGENTS.md](../../AGENTS.md)） |
 
 ## 3. 脅威モデル（STRIDE）
@@ -104,7 +104,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | --- | --- | --- | --- |
 | THR-040 | E | 一括取り込みで業務プロセスと承認を迂回する | 行ごとの子の案件、親の承認は別の人（[ADR-0042](../decisions/0042-bulk-import-through-business-processes.md)） |
 | THR-041 | I | 一括取り込みのファイルに番号を入れて人事側に置く | 番号の形式の列を含むファイルを拒否する（[integrations-and-bulk.md](integrations-and-bulk.md) の 11 節） |
-| THR-042 | I | Webhook の URL に内部のアドレスを指定する（SSRF） | 専用の egress、名前解決後の IP の検査、リダイレクトを追わない |
+| THR-042 | I | Webhook の URL や IdP の接続に内部のアドレスを指定する（SSRF） | 通信だけを行う `egress-worker` への分離、名前解決後の IP の検査、リダイレクトを追わない |
 | THR-043 | S | 打刻機の鍵を盗んで打刻を偽る | 端末ごとの鍵、取り消し、送信元の IP の許可リスト、打刻の端末の記録。客観的な記録との乖離の検知（[ADR-0021](../decisions/0021-clock-events-corrections-and-objective-records.md)） |
 | THR-044 | S | SAML の応答の偽造・再送 | 署名、`InResponseTo`、IdP 起点の拒否、時刻（[ADR-0044](../decisions/0044-sso-api-clients-and-clock-terminals.md)） |
 | THR-045 | E | API の利用者に承認をさせる | 連携用利用者に `approve` を与えない（[integrations-and-bulk.md](integrations-and-bulk.md) の 6.2 節） |
@@ -241,7 +241,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | --- | --- |
 | E1 | アカウントと境界（prod、vault、log-archive）、KMS の鍵とキーポリシー、`THR-` の追跡の CI、個人情報の区分の宣言と CI、番号の形式の走査（CI と本番）、監査ログの表、THR-050〜053（RLS、監査、本番のデータ、CI/CD） |
 | E4 | THR-010〜016 の異常系のテスト |
-| E5 | THR-001〜005、THR-044（SSO） |
+| E5 | THR-001〜005、THR-044（SSO）、THR-042（IdP の接続） |
 | E6 | THR-043（打刻機） |
 | E8 | THR-024・025（規則表の改ざん、エンジンのサプライチェーン） |
 | E10 | THR-020〜023（口座と振込ファイル） |

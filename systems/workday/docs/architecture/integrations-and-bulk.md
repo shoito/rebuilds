@@ -154,7 +154,9 @@
 - 業務プロセスの完了、発効、給与計算の実行の段の変化、一括取り込みの完了を、テナントが登録した URL に送る。
 - 本文はイベントの種類と ID だけ（例：`{"type":"bp.case_completed","case_id":"...","process_type":"job_change"}`）。個人情報を入れない。受け手は API で中身を取りに来る（権限判定が効く）。
 - 署名は `<Brand>-Signature: t=<unix>,v1=<HMAC-SHA256>`。シークレットは登録ごと。受け手は 5 分より古い署名を拒否する。
-- 送信は outbox → SQS → 専用の egress の Worker（名前解決後の IP の検査、リダイレクトを追わない。[security.md](security.md) の 3 節）。少なくとも 1 回の配信で、イベントの ID で受け手が重複を捨てる。失敗は指数バックオフで 24 時間まで再送し、止めた登録は管理者に通知する。
+- 送信は outbox → SQS → `worker`。`worker` がシークレットを復号して署名し、送信だけを `egress-worker` に任せる（[infrastructure.md](infrastructure.md) の 2.3 節）。名前解決後の IP を検査し、リダイレクトを追わない。
+- 送る直前に、配信が終わっていないことと、登録が止まっていないことを確認する。再送を待つ間に、管理者が登録を止めることがある。
+- 少なくとも 1 回の配信で、イベントの ID で受け手が重複を捨てる。失敗は指数バックオフで 24 時間まで再送し、止めた登録は管理者に通知する。`egress-worker` の失敗は本システムの障害なので、これを理由に登録を止めない。
 
 ## 7. ログインと SSO（[ADR-0044](../decisions/0044-sso-api-clients-and-clock-terminals.md)）
 
@@ -162,6 +164,7 @@
 
 - 利用者の認証は、Slack の題材の [ADR-0012](../../../slack/docs/decisions/0012-self-hosted-auth-with-better-auth.md) と同じく、Better Auth を API のプロセスの中で使う。本システムは SP（SAML）・RP（OIDC）で、IdP にはならない。
 - テナントの SSO の接続（SAML 2.0・OIDC）は、本システムの管理 API で `security.admin` の権限を確認してから、サーバー側で Better Auth の登録の関数を呼ぶ。Better Auth の管理の経路は外に出さない（Slack の ADR-0012 の CVE-2026-53515 の教訓）。
+- OIDC のログインでは、`api` がテナントの IdP と通信する（認可コードの交換、公開鍵の取得）。宛先はテナントの管理者が登録した URL なので、`api` から直接つながず、`egress-worker` を通す。失敗しても送り直さない（[infrastructure.md](infrastructure.md) の 2.3 節）。
 - 企業の IdP を持たない利用者（工場・店舗の従業員など）は、メールの OTP かパスキーでログインする。メールを持たない従業員には、人事の担当が発行する初回の登録コード（1 回限り、72 時間）で、パスキーを登録させる。パスワードは使わない。
 - テナントは、ロールごとに SSO を必須にできる（人事・給与・管理者は既定で必須の設定を勧める）。
 
@@ -227,6 +230,7 @@
 | 移行の検証で差 | 取り込みを本番のテナントに進めない。差のある種類のファイルを直して試しの移行からやり直す |
 | Webhook の受け手の失敗 | 24 時間まで再送。止めた登録を管理者に通知する |
 | IdP の障害 | SSO が必須のロールはログインできない。テナントが事前に決めた非常用の管理者（パスキー）だけがログインできる。打刻は端末にためる（[self-service-ui.md](self-service-ui.md) の 4 節） |
+| `egress-worker` の障害 | OIDC を使う会社の人が、新しくログインできない。ログイン済みの人と、SAML・パスキー・メールの OTP の人は使える。Webhook は遅れるが、登録は止めない |
 | 打刻機の送信停止 | 打刻機側でためる。受信が 1 時間ないテナントの端末を管理者に通知する |
 
 ## 11. セキュリティとプライバシー
@@ -263,14 +267,16 @@
 
 - 移行の試験：合成の 3 万人のテナントを、合成の「現行の出力」から取り込み、検証の報告の差が 0 件。
 - SAML・OIDC：テストの IdP（コンテナ）で、署名の誤り、古い応答、IdP 起点、属性の欠落を拒否する。
-- Webhook：署名の検証、古い署名の拒否、内部のアドレスへの送信の拒否。
+- OIDC：認可コードの交換で応答がない時、同じコードで送り直さない。IdP の応答が遅いテナントがあっても、別のテナントのログインが通る。
+- Webhook：署名の検証、古い署名の拒否、内部のアドレスへの送信の拒否。`egress-worker` の失敗が 24 時間続いても、登録が止まらない。
+- 経路の試験（staging）：`egress-worker` から、Aurora・Valkey・VPC エンドポイント・内部のサービスのどれにもつながらない。決めた呼び出し元のほかは、関数を呼び出せない。時間切れを返した後に、前の要求が宛先へ届かない。
 
 ## 13. Story の候補
 
 | Epic | Story | 中身 |
 | --- | --- | --- |
 | E5 | `auth-better-auth-and-sessions` | 7.1・7.3 節（PROP-INT-005・006）。ログイン、パスキー、メールの OTP、セッションとそのコピー、再認証 |
-| E5 | `sso-saml-oidc` | 7.1・7.2 節（DT-INT-004）。接続の登録、属性の結び |
+| E5 | `sso-saml-oidc` | 7.1・7.2 節（DT-INT-004）。接続の登録、属性の結び、`egress-worker` の IdP の関数 |
 | E5 | `account-lifecycle-timers` | 7.2 節。入社・退職の発効でのアカウントの有効化・無効化 |
 | E6 | `clock-terminal-integration` | 8 節（PROP-INT-003）。直接の送信、ファイルの取り込み、カードの結び |
 | E9 | `parallel-run-imports` | 5 節。現行の結果と勤怠の集計の取り込み（L11 の確認後） |
@@ -279,7 +285,7 @@
 | E12 | `bulk-export` | 3.5 節 |
 | E12 | `migration-loads` | 4 節（DT-INT-003）。期首の値の台帳、検証の報告 |
 | E12 | `public-api-and-clients` | 6.1・6.2 節（PROP-INT-004） |
-| E12 | `webhooks` | 6.3 節 |
+| E12 | `webhooks` | 6.3 節。`egress-worker` の Webhook の関数 |
 
 ## 14. 未解決の問い
 
@@ -318,7 +324,7 @@
 - 一括取り込みの行の拒否率と理由の分布、`partially_applied` の件数。
 - 移行の検証の報告の差の件数（目標 0 で本番へ）。
 - 並行稼働の差のうち `input_diff` の件数（入力の元を変えた 2 回の比較）。
-- SSO のログインの失敗率（接続別）、結べない初回のログイン件数。
+- SSO のログインの失敗率（接続別。`egress-worker` の失敗は別に数える）、結べない初回のログイン件数。
 - Webhook の配信の遅れと、止めた登録の件数。
 - 結べない打刻（`unmatched_clock_events`）の件数と、結ぶまでの時間。
 
@@ -326,8 +332,8 @@
 
 - 一括取り込みの `partially_applied` の確認方法と出し直し：[business-process-engine.md](business-process-engine.md) の `bp-partial-bulk.md` にまとめた（統合工程で決めた。[runbooks/README.md](../runbooks/README.md) の 4 節）。
 - `migration-cutover.md`：テナントの切り替えの日の手順（現行の入力の停止、最後の差分の移行、`go_live_on` の設定）。
-- `idp-outage.md`：テナントの IdP の障害と、非常用管理者のログイン。
-- `webhook-endpoint-disabled.md`：止めた Webhook の登録の再開。
+- `idp-outage.md`：テナントの IdP の障害と、非常用管理者のログイン。`egress-worker` の障害との見分け方。
+- `webhook-endpoint-disabled.md`：止めた Webhook の登録の再開。`egress-worker` の失敗で遅れた配信の確認方法。
 - `clock-terminal-silent.md`：打刻機からの受信が止まったとき。
 
 ### data-model（索引への追加の提案）

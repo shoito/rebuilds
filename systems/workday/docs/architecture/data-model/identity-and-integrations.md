@@ -194,7 +194,7 @@ Webhook の登録と配信。本文はイベントの種類と ID だけ（[stor
 | `event_types` | `text[]` | NOT NULL | — | `bp.case_completed`・`temporal.activated`・`payroll.run_state_changed`・`bulk_import.completed` |
 | `secret_ct` | `bytea` | NOT NULL | — | 署名シークレット（テナントの鍵のエンベロープ暗号化。1 回だけ表示） |
 | `created_by`・`created_at` | `uuid`・`timestamptz` | NOT NULL | — | |
-| `disabled_at` | `timestamptz` | NULL | — | 24 時間の再送で止めた、または管理者が止めた |
+| `disabled_at` | `timestamptz` | NULL | — | 24 時間の再送で止めた、または管理者が止めた。`egress-worker` の失敗では止めない |
 | `disabled_reason` | `text` | NULL | — | |
 
 `webhook_deliveries`：
@@ -208,10 +208,10 @@ Webhook の登録と配信。本文はイベントの種類と ID だけ（[stor
 | `event_id` | `uuid` | NOT NULL | — | outbox のイベントの ID（受け手の重複除去） |
 | `event_type` | `text` | NOT NULL | — | |
 | `state` | `text` | NOT NULL | `'pending'` | `pending`・`succeeded`・`retrying`・`failed` |
-| `attempts` | `smallint` | NOT NULL | `0` | |
-| `next_attempt_at` | `timestamptz` | NULL | — | 指数バックオフ。24 時間まで |
+| `attempts` | `smallint` | NOT NULL | `0` | `egress_refused` は数えない |
+| `next_attempt_at` | `timestamptz` | NULL | — | 指数バックオフ。24 時間まで。`egress_refused` の後は 1 分後 |
 | `last_status` | `smallint` | NULL | — | |
-| `last_error` | `text` | NULL | — | |
+| `last_error` | `text` | NULL | — | 失敗の種類。`egress_refused`・`egress_no_answer` は本システムの障害 |
 
 - キー：endpoints は PK `(tenant_id, id)`。deliveries は PK `(tenant_id, id, created_at)`、UK `(tenant_id, endpoint_id, event_id, created_at)`。
 - 索引：`(next_attempt_at) WHERE state IN ('pending','retrying')` — 送信の取り出し（`scheduler`）。

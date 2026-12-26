@@ -1,6 +1,6 @@
 # Posts and IDs: X
 
-投稿の書き込みの経路。検証（重み付きの文字数、URL の短縮、メンション・ハッシュタグの抜き出し）、返信とスレッド、引用、リポスト、返信の制限、削除と後始末、`tid` の生成器と貸し出し、投稿状態のキャッシュ、S2 での投稿の表の分割、会話の ID を決める。
+投稿の書き込みの経路。検証（重み付きの文字数、URL の短縮、メンション・ハッシュタグの抜き出し）、返信とスレッド、引用、リポスト、返信の制限、リンクのカード、削除と後始末、`tid` の生成器と貸し出し、投稿状態のキャッシュ、S2 での投稿の表の分割、会話の ID を決める。
 
 前提となる決定は、基盤と自前のコア（[ADR-0001](../decisions/0001-platform-and-stack.md)）、64 ビットの `tid`（[ADR-0002](../decisions/0002-post-ids-and-ordering.md)）、fan-out の組み合わせ（[ADR-0003](../decisions/0003-timeline-fanout-hybrid.md)）、`visible()`（[ADR-0004](../decisions/0004-single-tenant-and-visibility.md)）、outbox と Kinesis（[ADR-0005](../decisions/0005-event-log-and-outbox.md)）。この文書で決めたことは次の ADR にある。
 
@@ -9,6 +9,7 @@
 | [0008](../decisions/0008-post-write-path-and-idempotency.md) | 投稿の書き込みは、検証 → `tid` → 1 つの DB のトランザクション（`posts`・抜き出した要素・冪等の記録・outbox）で確定する。再送は `(author_id, client_request_id)` で同じ投稿を返す。リポストも `posts` の行で、関係の正本は `reposts` |
 | [0009](../decisions/0009-post-state-tombstones-and-state-cache.md) | 削除と措置は行を消さず、状態と `state_version` を変える。投稿状態のキャッシュ（`ps:`）はバージョンの新しいものだけを書き、削除の確定の直後に書き換える。キャッシュの寿命は 45 秒で、イベントの取りこぼしがあっても 60 秒（NFR-009）の中で正本に戻る |
 | [0010](../decisions/0010-post-table-partitioning-s2.md) | S2 で投稿の表を投稿の ID のハッシュで分割し、作者・会話ごとの一覧は別の索引の表（`author_posts`・`conversation_posts`）を、それぞれ作者・会話の ID で分割してイベントから作る |
+| [0065](../decisions/0065-link-cards.md)（proposed） | リンクのカードは投稿ごとに 1 枚を保存し、画像は投稿に付くメディアの 1 種類として扱う。取り出しだけを egress の `worker-egress` に渡す |
 
 ## 1. 目的と範囲
 
@@ -17,6 +18,7 @@
   - 書き込みの経路、検証、冪等性、`tid` の採番
   - 文字数の数え方（`packages/text`）、URL の短縮、メンション・ハッシュタグの抜き出し
   - 返信とスレッド、会話の ID、返信の制限
+  - リンクのカードを作る条件と、表示する条件
   - 削除と措置の状態、投稿状態のキャッシュ、後始末のイベント
   - `tid` の生成器の貸し出しと時計の監視（ADR-0002 の実装の細部）
   - S2 での投稿の表の分割
@@ -104,7 +106,7 @@
 
 - 短縮の URL は `https://<brand>.<short-tld>/<code>`。`code` は短縮の行の `tid` を base62 にしたもの（11 文字以下）。
 - 同じ投稿の同じ URL は同じ `code`。投稿をまたいでは使い回さない（クリックの計測と、措置での無効化を投稿ごとに行うため）。
-- リンクの安全の確認（既知の悪いドメイン、フィッシング）は T&S が非同期に行い、`short_links.safety_state` を書く（[trust-and-safety.md](trust-and-safety.md)）。転送の時に `blocked` なら警告の画面を出す。
+- リンクの安全の確認（既知の悪いドメイン、フィッシング）は T&S が非同期に行い、`short_links.safety_state` を書く（[trust-and-safety.md](trust-and-safety.md)）。転送の時に `blocked` なら警告の画面を出す。判定が `safe` なら、リンクのカードを作る仕事を入れる（4.7 節）。
 - 転送の処理は App API の外の小さな入口で行い、`visible()` で元の投稿を確認しない（URL は投稿の外でも共有されるため）。投稿が削除・措置されたら、その投稿の短縮の行を `disabled` にする（後始末、7.3 節）。
 
 ### 4.5 返信の制限
@@ -144,6 +146,77 @@
 | ブロックの関係にある作者の投稿 | できない | できない |
 
 - 同じ人が同じ投稿を 2 回リポストできない。正本は `reposts(post_id, user_id)` の主キー（[engagement-and-counters.md](engagement-and-counters.md)）。リポストの取り消しは、`reposts` の行を消し、リポストの `posts` の行を `deleted` にする。
+
+### 4.7 リンクのカード
+
+投稿に URL があれば、リンク先の題名・説明・画像を、カードとして表示する（[ADR-0065](../decisions/0065-link-cards.md)）。投稿の書き込みは、カードを待たない。カードは数秒後にできる。先に投稿を表示した画面には、次に読み直した時に出る。
+
+- カードは 1 件の投稿に 1 枚で、本文の最初の URL から作る。画像・GIF・動画を付けた投稿には作らない。
+- DM のカードはサーバーで作らない（[ADR-0037](../decisions/0037-dm-e2ee-readiness.md)）。
+- カードには、投稿に書かれた URL のホスト名を必ず表示する。転送をたどった先のホスト名は使わない。利用者が開いた時の行き先と、同じとは限らないためである。
+
+**カードの条件**（spec の `DT-POST-003` の元）。1 つでも満たさなければ、作らないし、表示しない。
+
+| 条件 | 取り出す直前 | 表示するたび |
+| --- | --- | --- |
+| 投稿が見える（削除・措置がない） | 確認する | 確認する（閲覧者ごとの `visible()`） |
+| 作者が鍵アカウントではない | 確認する | 確認する（`as:`） |
+| リンクの判定が `safe` で、短縮の行が `disabled` ではない | 確認する | 確認する（`lc:` を作る時。45 秒ごと） |
+| ホスト名が `policy.link_cards.denied_domains` にない | 確認する | 同上 |
+| `ops.link_cards.enabled` が有効 | 確認する | 同上 |
+
+- 取り出す直前の確認は、writer で行う。判定を書いた直後は、reader がまだ古いことがある。
+- 取り出しの間に条件が変わっても、表示するたびの確認で、カードは出なくなる。
+- 止めていた間の投稿や、鍵アカウントだった間の投稿には、後からカードを作らない。
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant T as ts-stream
+    participant W as link-card-worker
+    participant E as worker-egress
+    participant S as リンク先
+    participant DB as Aurora writer
+    participant M as media-worker
+    T->>DB: safety_state を safe にする
+    T->>W: SQS link-cards に post_id を入れる
+    W->>DB: カードの条件を確認する
+    W->>E: URL を渡す（同期）
+    E->>S: ページと画像を取り出す
+    E-->>W: 題名, 説明, 画像
+    W->>DB: link_cards と media の行を書く
+    W->>M: 画像を S3 に置き, SQS media-jobs に入れる
+    M->>M: 照合と変換
+    M->>DB: 画像を attached にする
+```
+
+- `ts-stream` は、仕事を入れた後に、読み終わりの位置を進める。間で止まると同じ仕事が 2 回入ることがあるが、`link_cards` の主キーが `post_id` なので、カードは 1 枚しかできない。
+- 仕事をやり直した時に `link_cards` の行があれば、取り直さず、画像の処理の仕事だけを入れ直す。途中で止まった時の最悪の場合は、画像のないカードが残ることである。
+- 画像の処理が終わるまでは、画像のないカードを表示する。画像の扱いは [media.md](media.md) の 4.4 節に、`worker-egress` の役割と上限は [infrastructure.md](infrastructure.md) の 2.4 節に書く。
+- カードができた時に、`lc:` は書き換えない。それまでの「カードなし」が切れるまで、最長 45 秒は表示されないことがある。
+
+**結果の扱い**
+
+| 起きたこと | 扱い |
+| --- | --- |
+| リンク先の失敗（エラー、時間切れ、題名がない、宛先の検査で拒否） | カードを作らない。結果を `lu:` に置き、24 時間は取り直さない |
+| `worker-egress` の呼び出しが拒否された（`egress_refused`） | `link-card-worker` は、仕事の受け取りを 1 分止める。1 分たったら 1 件だけ試し、通ったら元に戻す |
+| `worker-egress` から応答がない（`egress_no_answer`） | 1 分後に入れ直す。3 回続いたら、カードを作らずに終える |
+| 仕事を最初に入れてから 1 時間たった | カードを作らずに終える。古い投稿のために、新しい投稿のカードを待たせない |
+
+- 仕事を入れ直す時は、遅延を付けた新しい仕事を入れてから、元の仕事を消す。最初に入れた時刻と回数は、仕事に書いておく。
+
+**同じ URL と同じホスト**
+
+- 取り出しの結果を、Valkey の `lu:{url_hash}` に 24 時間置く。同じ URL の投稿には、この結果からカードを作る。画像は元のファイルをコピーし、投稿ごとに別のメディアにする。元の投稿が削除された時などでコピーできなければ、画像のないカードにする。
+- 同時に取り出すのは、同じ URL なら 1 件、同じホストなら 2 件までにする。超えた仕事は 10 秒後に入れ直す。Valkey が使えない間は、取り出しを始めない。
+- 取り出しでは専用の User-Agent を名乗り、投稿者と閲覧者の情報を送らない。画像は本システムの CDN から配信するので、閲覧者の IP アドレスはリンク先に渡らない。
+- リンク先の持ち主からカードをやめるよう求められたら、ホスト名を `policy.link_cards.denied_domains` に追加する。新しいカードを作らなくなり、今あるカードも表示しなくなる。求めの受け方と、著作権の扱いは法務の L6 の確認待ちである。
+
+**安全の判定が変わった時**
+
+- T&S が `safety_state` を `warn` か `blocked` に変えたら、確定の直後に、`lc:{post_id}` を「カードなし」で上書きする。書けなくても、45 秒の寿命で切れる。
+- 読み出しの経路は、キーがない時だけ `lc:` を書く（`SET NX`）。遅れた reader から読んだ古い判定で、「カードなし」を上書きしないためである。
 
 ## 5. 書き込みの経路
 
@@ -238,6 +311,7 @@ stateDiagram-v2
 | --- | --- | --- |
 | `ps:{post_id}` | `PostState`（作者、作者の鍵の状態、`state`、`mod_flags`、センシティブフラグ、返信の制限、`kind`、`repost_of_id`・`quoted_post_id`）と `state_version` | 45 秒 |
 | `pb:{post_id}` | 表示の本体（本文、抜き出し、メディアの参照、作成時刻） | 1 時間。状態の判定に使わない |
+| `lc:{post_id}` | リンクのカード（題名、説明、ホスト名、画像の参照）。カードがなければ「カードなし」の値を置く。URL のない投稿には置かない | 45 秒 |
 
 - **バージョンの新しいものだけを書く。** 書き込みは Valkey Functions の `ps_put(key, version, value, ttl)` で行い、現在のバージョン以上のときだけ書く。Aurora の reader から読んだ古い状態が、削除後の状態を上書きしない。
 - **削除・措置の確定の直後に、新しい状態を書く**（消すのではなく `deleted` の状態を書く）。書けなかったら（Valkey の障害）、`posts` の流れのコンシューマー（状態のキャッシュの更新役）がイベントから書く。それも遅れたら、45 秒の寿命で切れ、次の読み出しで正本から入る。
@@ -291,7 +365,7 @@ sequenceDiagram
 | Search Indexer | 索引の文書に削除マーカーを入れ、後で消す | [search-and-trends.md](search-and-trends.md) |
 | Notification | 削除された投稿に関わる未送信のプッシュを取り消し、通知の行を隠す | [notifications.md](notifications.md) |
 | Counter Aggregator | 返信・引用の数を減らす（返信先・引用先の数） | [engagement-and-counters.md](engagement-and-counters.md) |
-| Media | 他の投稿から参照されていなければ配信を止める | [media.md](media.md) |
+| Media | 他の投稿から参照されていなければ配信を止める。リンクのカードの画像も同じ | [media.md](media.md) |
 | 短縮 URL | その投稿の `short_links` を `disabled` にする | 4.4 節 |
 
 ## 8. `tid` の生成器（ADR-0002 の実装）
@@ -364,6 +438,7 @@ flowchart LR
 | Relay の停止 | イベントが流れない。投稿は確定するが、ホームに届かない | outbox の最も古い行の年齢 | 待機の Relay が引き継ぐ。NFR-002 の外れとして数える |
 | T&S の同期の規則の遅れ | 予算の 20ms を超える | 規則の遅延 | 通して非同期の判定に回す（投稿を止めない） |
 | メンションの解決の失敗（利用者の表が遅い） | 投稿が遅れる | 区間の遅延 | 解決できない分は抜き出しに入れず、イベントの後に解決し直す（`post_mentions` を後から追加する。通知はその時に出る） |
+| `worker-egress` の停止、大阪への切り替えで仕事を失う | その間の投稿にカードが付かない。投稿の表示は変わらない | `egress_*` の割合、仕事の最古の年齢 | 後からカードを作り直さない |
 
 ## 11. 上限
 
@@ -374,6 +449,7 @@ flowchart LR
 | 解決するメンション | 50 | `ops.post.max_resolved_mentions` |
 | ハッシュタグ | 抜き出しは 30 まで | `ops.post.max_hashtags` |
 | URL | 10 まで | `ops.post.max_urls` |
+| リンクのカードの文字 | 題名 200、説明 300、サイト名 100 文字まで。超えた分は切る | コード（形の上限） |
 | メディア | 画像 4 枚、または GIF 1、動画 1 | [media.md](media.md) |
 | 冪等の記録の保持 | 24 時間 | 保持期間のジョブ |
 | 1 日の投稿数 | [api-and-rate-limits.md](api-and-rate-limits.md) で決める | — |
@@ -392,6 +468,7 @@ flowchart LR
 | `post_urls` | `(post_id, position) PK`、`short_code`、`expanded_url` | |
 | `short_links` | `code PK`、`link_id`（`tid`）、`post_id`、`url`、`safety_state`、`disabled_at` | |
 | `post_media` | `(post_id, media_id) PK`、`ord` | メディアの行は [media.md](media.md) |
+| `link_cards` | `post_id PK`、`short_code`、`title`、`description`、`site_name`、`image_media_id`、`fetched_at` | 4.7 節 |
 | `drafts` | `(owner_id, id) PK`（UUIDv7）、`text`、`media_ids`、`reply_to`、`quote_of`、`updated_at` | 本人だけの表（FORCE RLS）。[clients.md](clients.md) の 6.2 節 |
 | `post_origin_logs` | `(post_id, ip_ct, port_ct, created_at)` | 開示に使うログ。形と鍵は [security.md](security.md) の 5.3 節。Post は書くだけ |
 | `tid_generator_leases` | `generator_id smallint PK`、`region`、`holder`、`lease_epoch`、`expires_at` | `CHECK (region, generator_id の範囲)` |
@@ -400,6 +477,7 @@ flowchart LR
 | outbox のイベント（数） | `engagement` の流れ：返信・引用のとき `reply.added`・`quote.added`、削除と `removed` の措置で `reply.removed`・`quote.removed` | 鍵は返信先・引用先の `"{post_id}:{sub}"`（[engagement-and-counters.md](engagement-and-counters.md) の 4.1 節）。同じトランザクションで書く |
 | Valkey `ps:{post_id}`・`as:{user_id}` | `PostState`・作者の状態とバージョン、寿命 45 秒 | 6 節 |
 | Valkey `pb:{post_id}` | 表示の本体、寿命 1 時間 | |
+| Valkey `lc:{post_id}`・`lu:{url_hash}` | リンクのカード（寿命 45 秒）、取り出しの結果（24 時間） | 4.7 節 |
 
 ## 13. テストと性質
 
@@ -412,17 +490,20 @@ flowchart LR
 - **PROP-POST-003（状態のキャッシュの単調）**：任意の書き込み・正本からの読み込み（遅れた reader を含む）・イベントの再送の列で、`ps:` のバージョンは減らない。最後のイベントから 45 秒後には、キャッシュは正本の状態と一致する。
 - **PROP-POST-004（文字数の一致）**：任意の Unicode の列で、Web・アプリ・サーバーの `weightedLength` が同じ。NFC の正規化の前後で、正規化後の値が使われる。
 - **PROP-POST-005（会話）**：任意の返信のツリーで、すべての投稿の `conversation_id` はルートの ID と等しい。
+- **PROP-POST-006（リンクのカード）**：投稿の削除・措置、鍵アカウントへの切り替え、リンクの判定の変更をどの順に並べても、最後の変更から 60 秒たった後の応答に、4.7 節の条件を満たさないカードは含まれない。`lc:` の書き込みが失敗しても同じ。
 
 ### 13.2 表駆動・例示
 
 - `DT-POST-001`：4.5 節の返信の制限の全行。
 - `DT-POST-002`：4.6 節の引用・リポストの可否の全行。
+- `DT-POST-003`：4.7 節のカードの条件の全行。取り出す直前と、表示する時の両方。
 - 文字数のサンプル集：4.2 節の表と、日本語・絵文字・URL の境界の例（[quality.md](../quality.md) のリスク 8）。
 
 ### 13.3 結合・負荷
 
 - 投稿のトランザクションの途中で失敗させ、`posts`・抜き出し・outbox のどれも残らない。
 - 削除後、`ps:` の書き込みを失敗させ、Relay を止めても、60 秒以内に全経路の読み出しで見えない（漏れの経路の表の「削除直後の人」）。
+- リンクのカード：`link-card-worker` を各段階の間で止めても、投稿にカードが 2 枚できず、画像の処理が残らない。`worker-egress` の宛先の検査は、[Slack の題材の ADR-0016](../../../slack/docs/decisions/0016-isolated-link-unfurling.md) の Confirmation と同じ例で試す。
 - 負荷：S1 の瞬間的なピーク（3,000 件/秒）で投稿の p99 300ms。生成器の貸し出しの交代を負荷の最中に起こす。
 
 ## 14. Story の候補
@@ -438,6 +519,7 @@ flowchart LR
 | E3 | `reply-restrictions` | 4.5 節と `DT-POST-001` |
 | E3 | `post-delete-cleanup` | 7 節。物理削除は法務の L8 の後 |
 | E3 | `short-links` | 4.4 節 |
+| E3 | `link-cards` | 4.7 節の題名と説明まで。`release.link_cards` の裏に置く。`worker-egress` は [infrastructure.md](infrastructure.md) と共同。法務：L6 |
 
 ## 15. 未解決の問い
 

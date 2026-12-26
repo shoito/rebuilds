@@ -134,6 +134,7 @@
 | --- | --- | --- |
 | auth-events（ログの書き込み・ログストリーム） | 4,000 件/秒 | 2 / 10 |
 | email | 100 件/秒 | 1 / 4 |
+| email-tenant（テナントの事業者で送るメール） | 20 件/秒（上の 2 割と仮定） | 1 / 2 |
 | backchannel-logout | 数十件/秒 | 1 / 4 |
 | log-stream-delivery | 4,000 件/秒 × 購読の割合 | 2 / 10 |
 | jwks-publish、custom-domain | 数件/秒 | 1 / 2 |
@@ -196,7 +197,7 @@
 | ALB の LCU | ピークの 2 倍。大きなイベントの前は LCU の予約を入れる（他の題材と同じ） |
 | NAT ゲートウェイの同時接続 | 外部の IdP への接続（keep-alive のプール） |
 | SES の送信の上限 | email-delivery の領域 |
-| Lambda の同時実行（prod のアカウント。東京・大阪） | `worker-egress` の予約 600（200 と 400）。既定はリージョンごとに 1,000 で、新しいアカウントはこれより少ない（[Lambda quotas](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html)、2026-12-26 に確認）。走査と集計の Lambda（[observability.md](observability.md) の 1 節）も、同じ上限を使う |
+| Lambda の同時実行（prod のアカウント。東京・大阪） | `worker-egress` の予約 700（200、400、100）。既定はリージョンごとに 1,000 で、新しいアカウントはこれより少ない（[Lambda quotas](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html)、2026-12-26 に確認）。走査と集計の Lambda（[observability.md](observability.md) の 1 節）も、同じ上限を使う |
 
 ## 4. 余裕の方針
 

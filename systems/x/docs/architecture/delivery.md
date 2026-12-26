@@ -72,9 +72,9 @@ AppConfig（[ADR-0001](../decisions/0001-platform-and-stack.md)）。
 | 種類 | 評価 | 例 |
 | --- | --- | --- |
 | `release.*`（未完成の振る舞い、法務の確認待ちの振る舞いを隠す） | サーバーが利用者の ID のハッシュの割合で評価 | `release.dm_groups`、`release.public_api_v1`、`release.push.rich_payload`（L4）、`release.dm_report_evidence`（L3）、`release.ranking_reasons`（L4） |
-| `ops.*`（運用の停止・絞り） | サーバー（即時、60 秒のポーリング） | `ops.writes_enabled`、`ops.fanout.pull_threshold`、`ops.timeline.rebuild_rate`、`ops.ranking.fallback`、`ops.ratelimit.*`、`ops.auth.*` |
+| `ops.*`（運用の停止・絞り） | サーバー（即時、60 秒のポーリング） | `ops.writes_enabled`、`ops.fanout.pull_threshold`、`ops.timeline.rebuild_rate`、`ops.ranking.fallback`、`ops.link_cards.enabled`、`ops.ratelimit.*`、`ops.auth.*` |
 | `experiment.*`（A/B） | サーバーが利用者の ID のハッシュでグループを割り当てる | `experiment.ranking.*` |
-| 決めた値の設定：`policy.*`（製品の規則）、`retention.*`（保持）、`legal.*`（法令の期限と基準）、`ts.*`（T&S の閾値） | サーバー。フラグではなく、変更は記録と承認を通す（`legal.*` は法務、`ts.*` は Dev と QA） | `policy.ratelimit.*`、`policy.age.*`、`retention.login_events`、`legal.l1.takedown_deadline`、`ts.risk.*` |
+| 決めた値の設定：`policy.*`（製品の規則）、`retention.*`（保持）、`legal.*`（法令の期限と基準）、`ts.*`（T&S の閾値） | サーバー。フラグではなく、変更は記録と承認を通す（`legal.*` は法務、`ts.*` は Dev と QA） | `policy.ratelimit.*`、`policy.age.*`、`policy.link_cards.denied_domains`、`retention.login_events`、`legal.l1.takedown_deadline`、`ts.risk.*` |
 | クライアントのフラグ | サーバーが評価し、App API の `GET /api/config` で配る。ローカルに持ち、オフラインでも同じ値を使う | 画面の新しい部品 |
 
 - `release.*` は 100% にしてから 30 日以内に消す。消し忘れを週ごとに一覧にする。

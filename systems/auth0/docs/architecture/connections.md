@@ -263,7 +263,7 @@ POST /u/reset-password/request（識別子）
   → 302 IdP の認可のエンドポイント（redirect_uri = https://<ホスト名>/login/callback）
 IdP → GET または POST /login/callback?code=&state=
   → idp_state でトランザクションを特定、Cookie（SameSite の種類に応じて）で同じブラウザを確認
-  → トークンのエンドポイントでコードを交換（タイムアウト 5 秒、再試行 1 回）
+  → トークンのエンドポイントでコードを交換（タイムアウト 5 秒。接続できなかった時だけ、1 回再試行する）
   → ID トークンの検証（iss, aud, exp, iat, nonce, 署名, alg の許可リスト）、プロフィールの取得
   → VerifiedIdentity → users-and-profiles（作成・リンクの提案）→ MFA → 同意 → 完了
 ```
@@ -315,6 +315,7 @@ IdP → GET または POST /login/callback?code=&state=
 
 - 振り分け：接続に、DNS の TXT で所有を確認したドメインを登録し、識別子の画面でメールアドレスのドメインが一致したら、その接続へ進める。
 - LDAP のコネクタの受け口（`connector.jp.<brand>.<domain>`）は認証経路の同期の依存になる。[ADR-0005](../decisions/0005-authentication-path-availability.md) の縮退の表に行を追加した（2026-09-27。すべてのコネクタに届かないか 10 秒を超えたら、その接続だけが失敗する）。E14 の着手時に、コネクタの設計とあわせてレビューを受ける。
+- 汎用の OIDC の IdP は、宛先の URL をテナントの管理者が登録する（2026-12-26 に追加）。認可コードの交換、公開鍵と設定の文書の取得は、Auth から直接行わず、`worker-egress` に IdP の関数を追加して渡す。応答がなくても、同じ認可コードで送り直さない。時間と同時実行の数は、[ServiceNow の題材](../../../servicenow/docs/architecture/infrastructure.md)の 2.4 節を基に、E14 で決める。Microsoft Entra ID と Google Workspace は宛先のホストが決まっているので、ソーシャル IdP と同じ経路を使う。
 
 ## 7. 障害時の振る舞い
 

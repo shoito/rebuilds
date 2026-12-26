@@ -46,7 +46,7 @@
   │            └──────────────────────────────────────────────────────────┘            │
   │  ══ B2: テナントのコンテキスト（ホスト名 → tenant_id、SET LOCAL、FORCE RLS）══     │
   │  Aurora  Valkey  SQS  S3（JWKS・discovery）                                       │
-  │  Worker ─▶ worker-egress ── B5 ─▶ テナントの Back-Channel Logout・Webhook の URL  │
+  │  Worker・mgmt ─▶ worker-egress ── B5 ─▶ テナントの指定する URL・SMTP サーバー     │
   │  Worker・Auth ── 外向き（B5）─▶ メール、ソーシャル IdP のトークンのエンドポイント │
   └───────────────────────────────────────────────────────────────────────────────────┘
   ═══ B4: 管理プレーン ═══ CI/CD（OIDC）、運用者（SSO＋MFA、JIT）、log-archive（Object Lock）
@@ -59,7 +59,7 @@
 | B2 テナント | サービスから DB | ホスト名からテナントを決めてから DB を読む。`SET LOCAL app.tenant_id`、FORCE RLS（ADR-0002） |
 | B3 Signer | Auth・mgmt から Signer | 外への経路のないサブネット、相互 TLS、署名と鍵管理のポートを分ける（ADR-0059） |
 | B4 管理プレーン | デプロイ、鍵、運用者の操作 | OIDC の短命な認証情報、JIT（ADR-0056）、2 人の承認（ADR-0065）、監査 |
-| B5 外向きの送信 | テナントの URL、外部の IdP、メール | 専用の egress（[infrastructure.md](infrastructure.md) の 2.3 節）、名前解決後の IP の検査、署名。テナントの指定する URL へは、内部への経路を持たない `worker-egress` だけが送る（同じ文書の 2.4 節） |
+| B5 外向きの送信 | テナントの URL と SMTP サーバー、外部の IdP、メール | 専用の egress（[infrastructure.md](infrastructure.md) の 2.3 節）、名前解決後の IP の検査、署名。テナントの指定する URL と SMTP サーバーへは、内部への経路を持たない `worker-egress` だけが送る（同じ文書の 2.4 節） |
 | B6 開発環境 | コード（PR としてのみ） | 本番の資格情報を置かない。テストに本物の資格情報を使わない（[AGENTS.md](../../AGENTS.md)） |
 
 ## 3. 脅威モデル（STRIDE）
@@ -133,7 +133,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 
 | 種類 | 脅威 | 対策 |
 | --- | --- | --- |
-| I | SSRF（Back-Channel Logout・ログストリームの URL に内部のアドレスを指定する） | 送信だけを行う `worker-egress` が、専用の egress のサブネットから送り、名前解決後の IP を検査する（プライベート、リンクローカル、ループバック、メタデータのアドレスを拒否）。リダイレクトを追わない。本番は HTTPS だけ（[infrastructure.md](infrastructure.md) の 2.3 節） |
+| I | SSRF（Back-Channel Logout・ログストリームの URL や、SMTP サーバーのホストに内部のアドレスを指定する） | 送信だけを行う `worker-egress` が、専用の egress のサブネットから送り、名前解決後の IP を検査する（プライベート、リンクローカル、ループバック、メタデータのアドレスを拒否）。リダイレクトを追わない。本番は HTTPS だけ（[infrastructure.md](infrastructure.md) の 2.3 節） |
 | S | 第三者が偽の Back-Channel Logout・ログのイベントをテナントへ送る | Back-Channel Logout はテナントの鍵で署名した Logout Token（OIDC の仕様）。ログストリームの Webhook は署名を付ける（logs-and-streams の領域） |
 | I | ソーシャル IdP のトークン・シークレットの漏えい | 接続のシークレットはエンベロープ暗号化（ADR-0004）。IdP のトークンを保存するかは connections の領域で決める |
 | D | 遅い送信先が Worker を詰まらせる | 送信先ごとの同時実行の上限と時限、失敗が続く送信先の停止、用途ごとに分けた `worker-egress` の関数 |

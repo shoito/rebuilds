@@ -42,6 +42,9 @@ Functions：`tl_insert`・`tl_begin`・`tl_merge`・`tl_remove`・`tl_remove_aut
 | `ps:{post_id}` | ハッシュ | 45 秒 | `PostState`：`v`（`state_version`）、`a`（作者）、`k`（`kind`）、`s`（`state`）、`m`（`mod_flags`）、`g`（`mod_geo`）、`sn`（センシティブ）、`rp`（`reply_policy`）、`ro`（`repost_of_id`）、`qo`（`quoted_post_id`） | `ps_put(key, version, value, ttl)` だけ。すべての読み出しの経路 | [ADR-0009](../../decisions/0009-post-state-tombstones-and-state-cache.md) |
 | `as:{user_id}` | ハッシュ | 45 秒 | 作者の状態：`v`（`users.state_version`）、`s`（`state`）、`p`（`protected`）、`m`（`account_mod`）、`r`（リスクスコアの帯） | `as_put`。同上 | 同上 |
 | `pb:{post_id}` | 文字列（JSON） | 1 時間 | 表示の本体（本文、抜き出し、メディアの参照、作成時刻）。状態の判定に使わない | `post`・読み出しの経路 | [posts-and-ids.md](../posts-and-ids.md) の 6 節 |
+| `lc:{post_id}` | 文字列（JSON） | 45 秒 | リンクのカード（題名、説明、ホスト名、画像の参照）か、「カードなし」の値 | 読み出しの経路（`SET NX`）。`ts`・`ts-stream` は「カードなし」で上書きする | [posts-and-ids.md](../posts-and-ids.md) の 4.7 節 |
+| `lu:{url_hash}` | 文字列（JSON） | 24 時間 | URL ごとの取り出しの結果（失敗も入れる） | `link-card-worker` | 同上 |
+| `lf:{url_hash}`・`lh:{host}:{n}` | 文字列 | 30 秒 | 取り出し中の印（`SET NX`。`n` は 0 と 1） | `link-card-worker` | 同上 |
 | `vb:{viewer_id}` | Set | 1 時間 | ブロックした人とされた人の和 | `vs_apply`・`vs_load` | [ADR-0012](../../decisions/0012-viewer-sets-cache.md) |
 | `vm:{viewer_id}` | Sorted Set | 1 時間 | ミュートの相手 → 期限（ミリ秒。なしは `+inf`） | 同上 | 同上（型はこの文書） |
 | `vp:{viewer_id}` | Set | 1 時間 | `active` でフォローしている鍵アカウント | 同上 | 同上 |
@@ -190,7 +193,7 @@ Ingest が 1 バッチを 1 レコードで書く（outbox を通らないので
 
 | バケット | パス | 中身 | 鍵 | 保持 | 決めた場所 |
 | --- | --- | --- | --- | --- | --- |
-| `media-uploads` | `u/{media_id}/orig` | クライアントが上げた元（バージョンの管理 30 日） | `media` | 処理後は `public` か `private` へ。元は保持（[media.md](../media.md) の 10 節） | [media.md](../media.md) の 4・8 節（パスはこの文書） |
+| `media-uploads` | `u/{media_id}/orig` | クライアントが上げた元と、リンクのカードの画像の元（バージョンの管理 30 日） | `media` | 処理後は `public` か `private` へ。元は保持（[media.md](../media.md) の 10 節） | [media.md](../media.md) の 4・8 節（パスはこの文書） |
 | `media-public` | `m/{media_key}/{variant}.{ext}`、`m/{media_key}/hls/…` | 公開のバージョン | `media` | メディアと同じ | [media.md](../media.md) の 8.1 節 |
 | `media-private` | `p/{media_key}/{variant}.{ext}` | 鍵アカウントと DM のバージョン | `media` | 同上 | 同上 |
 | `media-quarantine` | `q/{media_id}/{元のキー}` | 隔離（措置・照合の一致）。T&S と法務のロールだけ | `ts-evidence` | 法務の L7・L8 | [media.md](../media.md) の 8.4 節 |
@@ -212,7 +215,8 @@ Ingest が 1 バッチを 1 レコードで書く（outbox を通らないので
 | `push-send` | `{owner_id, kind: notification\|dm\|dm_request, notification_id?, conversation_id?, collapse_key}` | `notification-builder` → `push-sender` | あり |
 | `notification-retry` | 元のイベント（遅延 5 秒、3 回） | `notification-builder` | なし（捨てる） |
 | `email-digest` | `{owner_id, day}` | `scheduler` → `mailer` | あり |
-| `media-jobs` | `{media_id, step: scan\|image\|video\|takedown\|rekey}` | `media` → `media-worker` | あり |
+| `media-jobs` | `{media_id, step: scan\|image\|video\|takedown\|rekey}` | `media`・`link-card-worker` → `media-worker` | あり |
+| `link-cards` | `{post_id, first_enqueued_at, attempt}`。1 時間を過ぎた仕事は、カードを作らずに終える | `ts-stream`・`link-card-worker`（入れ直し） → `link-card-worker` | あり（5 回） |
 | `graph-cache-repair` | `{viewer_id, version}`（`vv:` がこれより古ければ、集合を消して読み込み直させる） | `graph` → `timeline-maint` | あり |
 | `search-retry` | `{post_id, state_version}` | `search-indexer` | あり（5 回でアラート） |
 | `ts-signals` | `{user_id, signal, value, window_end}`（大量のフォローなど） | `graph` の流れのコンシューマー → `ts-stream` | あり |
@@ -279,7 +283,7 @@ FCM（HTTP v1 のデータのメッセージ、`collapse_key` にまとめの鍵
 
 | リソース | 主なフィールド | 元 |
 | --- | --- | --- |
-| Post | `id`、`author_id`、`text`、`created_at`、`lang`、`conversation_id`、`in_reply_to_user_id`、`referenced_posts[{type: replied_to\|quoted\|reposted, id}]`、`entities{mentions, hashtags, urls}`、`attachments.media_keys`、`reply_settings`、`possibly_sensitive`、`public_metrics{like_count, repost_count, reply_count, quote_count}`、`withheld{country_codes}` | `posts`、抜き出しの表、`post_media`、`post_counters`（`pc:`）。`bookmark_count`・`impression_count` は作者だけ |
+| Post | `id`、`author_id`、`text`、`created_at`、`lang`、`conversation_id`、`in_reply_to_user_id`、`referenced_posts[{type: replied_to\|quoted\|reposted, id}]`、`entities{mentions, hashtags, urls}`、`attachments.media_keys`、`card{title, description, site_name, host, image}`、`reply_settings`、`possibly_sensitive`、`public_metrics{like_count, repost_count, reply_count, quote_count}`、`withheld{country_codes}` | `posts`、抜き出しの表、`post_media`、`link_cards`（`lc:`）、`post_counters`（`pc:`）。`bookmark_count`・`impression_count` は作者だけ |
 | User | `id`、`username`（`handle`）、`name`、`description`、`location`、`url`、`profile_image_url`、`protected`、`created_at`、`public_metrics{followers_count, following_count, post_count}`、`pinned_post_id` | `users`、`profiles`、`user_counters`（`uc:`） |
 | Media | `media_key`（API の ID は `media_id` の文字列）、`type`、`url`（`/m/` か署名付きの `/p/`）、`width`、`height`、`duration_ms`、`alt_text`、`variants` | `media`、`media_variants` |
 | DM Message | `id`（`message_id`）、`conversation_id`、`seq`、`sender_id`、`text`（復号した本文）、`created_at`、`attachments`、`referenced_post` | `dm_messages` |

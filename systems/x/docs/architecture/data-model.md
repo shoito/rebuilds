@@ -12,7 +12,7 @@
 | ファイル | 領域 | 表の数 |
 | --- | --- | --- |
 | [data-model/users-and-accounts.md](data-model/users-and-accounts.md) | `auth` スキーマ、利用者、プロフィール、ハンドル、状態の記録、本人の設定・連絡先・生年月日・ログイン記録・データの書き出し | 14 |
-| [data-model/posts.md](data-model/posts.md) | 投稿、冪等の記録、抜き出し、短縮 URL、メディアの付け先、下書き、投稿時の IP、`tid` の貸し出し、S2 の索引の表と対応表 | 13（うち S2 で 3） |
+| [data-model/posts.md](data-model/posts.md) | 投稿、冪等の記録、抜き出し、短縮 URL、メディアの付け先、リンクのカード、下書き、投稿時の IP、`tid` の貸し出し、S2 の索引の表と対応表 | 14（うち S2 で 3） |
 | [data-model/graph.md](data-model/graph.md) | フォロー・ブロックの 2 つの向き、ミュート、ミュートの語、S2 の対応表 | 7（うち S2 で 1） |
 | [data-model/engagement.md](data-model/engagement.md) | いいね・リポスト・ブックマーク、数の書き戻し、照合と閲覧の補正の記録、S2 の対応表 | 9（うち S2 で 1） |
 | [data-model/timelines-and-ranking.md](data-model/timelines-and-ranking.md) | 作者の方式の記録、おすすめへの操作、モデル、実験。キャッシュと正本の対応 | 4 |
@@ -25,7 +25,7 @@
 | [data-model/platform-and-audit.md](data-model/platform-and-audit.md) | outbox、コンシューマーの担当と位置と重複、監査、保持の方針、見える範囲の監査 | 7 |
 | [data-model/stores.md](data-model/stores.md) | DB の外：Valkey のキー、Kinesis の流れとイベントの形式、Firehose、S3、SQS、OpenSearch、プッシュの中身、API の形 | — |
 
-合計 95 表（S1 で 90、S2 で足す 5）。ER 図は領域ごとに 12 個と、下の 4 節の全体図 1 個。
+合計 96 表（S1 で 91、S2 で足す 5）。ER 図は領域ごとに 12 個と、下の 4 節の全体図 1 個。
 
 ## 2. 置き場所
 
@@ -100,7 +100,7 @@ CREATE POLICY owner_only ON <t>
 | `dm` | `dm` | DM の表（参加者の RLS の対象）。`media`（`attached` への遷移） |
 | `ts` | `ts`・`ts-stream` | T&S の表、`posts.mod_flags`・`mod_geo`・`state_version`、`users.account_mod`・`account_mod_detail`・`state_version`、`media`（`withheld`・`sensitive_labels`）、`short_links.safety_state`、`trend_overrides` |
 | `ts_reader` | `ts-console` | `BYPASSRLS`。ただし本人だけの表と開示のログは `ts_read_*(case_id, …)` の関数だけ（監査ログに書く）。`dm_messages.body_ct` の権限なし |
-| `media` | `media`・`media-worker` | メディアの表（`media_match_results` は `INSERT` だけ） |
+| `media` | `media`・`media-worker`・`link-card-worker` | メディアの表（`media_match_results` は `INSERT` だけ）、`link_cards`（`INSERT` だけ） |
 | `notification` | `notification-builder`・`push-sender`・`mailer` | 通知の表（本人の RLS の対象） |
 | `public_api` | `public-api` | `developer_accounts`・`apps`・`app_credentials`・`oauth_grants`（本人の RLS の対象）・`oauth_tokens`・`api_usage_daily`、`oauth_resolve_token()` |
 | `stream_consumer` | コンシューマー | `stream_leases`・`stream_checkpoints`・`processed_events`、コンシューマーごとの結果の表（`fanout_mode_log`、`users.fanout_mode`、S2 の逆向きの表、索引の表、`search_reindex_jobs`、`trend_*`） |
@@ -118,7 +118,7 @@ CREATE POLICY owner_only ON <t>
 
 | 種類 | 表 | 守り方 |
 | --- | --- | --- |
-| 公開の表 | `users`、`profiles`、`handle_holds`、`posts` と抜き出しの表、`short_links`、`following`、`followers`、`blocks`、`blocked_by`、`likes`、`user_likes`、`reposts`、`post_counters`、`user_counters`、`media`、`media_variants`、S2 の索引の表 | 見える範囲は読み出しの時の `visible()`（3.5 節）。一覧の範囲（いいねの一覧は作者だけ等）は API の層 |
+| 公開の表 | `users`、`profiles`、`handle_holds`、`posts` と抜き出しの表、`short_links`、`link_cards`、`following`、`followers`、`blocks`、`blocked_by`、`likes`、`user_likes`、`reposts`、`post_counters`、`user_counters`、`media`、`media_variants`、S2 の索引の表 | 見える範囲は読み出しの時の `visible()`（3.5 節）。一覧の範囲（いいねの一覧は作者だけ等）は API の層 |
 | 運用の表 | `post_requests`、`post_origin_logs`、`tid_generator_leases`、`account_state_history`、`fanout_mode_log`、`ranking_models`、`ranking_experiments`、`counter_reconcile_log`、`view_daily_corrections`、`search_reindex_jobs`、`trend_*`、`media_upload_sessions`、`media_hash_blocklist`、`media_match_results`、`media_takedowns`、T&S の 12 表、`developer_accounts`、`apps`、`app_credentials`、`oauth_tokens`、`api_usage_daily`、基盤の 7 表、`*_shard_map` | 3.3 節のロールの権限。T&S の読み出しは案件の ID と監査ログ |
 | `auth` スキーマ | `auth.user`、`auth.session`、`auth.account`、`auth.verification`、`auth.passkey` | `auth` のロールだけ。他のサービスは読まない |
 
@@ -155,7 +155,7 @@ RLS の前に他人の行を引く必要がある処理は、`SECURITY DEFINER` 
 | 4 | 16 | `GEO_WITHHELD` | `geo_withhold`（地域は `posts.mod_geo`） | 閲覧の国が `mod_geo` にあれば `hide` |
 | 5 | 32 | `UNDER_REVIEW` | `interim_reduce` | おすすめのフォロー外とトレンドから外す |
 | 6 | 64 | `NO_ENGAGE` | `reduce`（`params.no_engage`） | 表示は `REDUCE` と同じ。いいね・リポストを受け付けない |
-| 7 | 128 | `MEDIA_REMOVED` | `remove_media`（付いた投稿にコピーする） | 投稿は出し、止めたメディアの枠を出す |
+| 7 | 128 | `MEDIA_REMOVED` | `remove_media`（付いた投稿にコピーする。リンクのカードの画像は除く） | 投稿は出し、止めたメディアの枠を出す |
 
 **`users.account_mod` のビット**（詳細は `users.account_mod_detail`）：
 
@@ -225,7 +225,7 @@ KMS の鍵はデータの種類ごとに分ける（マルチリージョンの�
 
 | 表 | パーティション（S1） | DB に置く期間 | その後 |
 | --- | --- | --- | --- |
-| `posts`・`post_mentions`・`post_hashtags`・`post_urls`・`post_media` | `id`（`post_id`）の範囲で月 | 保持期間（L8） | `purged`（骨を残す） |
+| `posts`・`post_mentions`・`post_hashtags`・`post_urls`・`post_media`・`link_cards` | `id`（`post_id`）の範囲で月 | 保持期間（L8） | `purged`（骨を残す） |
 | `outbox` | `created_at` の時間 | すべて送って 1 時間 | `DROP` |
 | `processed_events` | `event_on` の日 | 8 日 | `DROP` |
 | `notifications`・`notification_actors` | `bucket_on` の日 | 90 日 | `DROP` |
@@ -245,7 +245,7 @@ S1 は `main` の 1 クラスタ（writer 1 台＋reader 2 台）。S2 で機能
 
 | S2 のクラスタ | 表 | 分ける鍵 |
 | --- | --- | --- |
-| `posts`（4 クラスタから） | `posts` と抜き出しの表、`short_links`、`post_origin_logs`、`media` とメディアの表 | 投稿の ID（メディアはメディアの ID） |
+| `posts`（4 クラスタから） | `posts` と抜き出しの表、`short_links`、`link_cards`、`post_origin_logs`、`media` とメディアの表 | 投稿の ID（メディアはメディアの ID） |
 |  | `post_requests`、`author_posts` | 作者の ID |
 |  | `conversation_posts` | 会話の ID |
 | `graph`（4 クラスタから） | `following`、`blocks` | `src_id` |
@@ -446,7 +446,7 @@ erDiagram
 | **DM は参加者にしか見えず、会話の中の順は欠けも重なりもない** | 参加者の RLS（`seq >= joined_seq`）、会話の行の鍵で `last_seq` を上げる、`(conversation_id, sender_id, client_msg_id)` の一意。`body_ct` は運用のロールに読ませない | [ADR-0035](../decisions/0035-dm-conversation-model-and-storage.md)、PROP-DM-001・002 |
 | **既読の位置は戻らない** | `GREATEST` で更新（`notification_cursors.last_seen_at`、`dm_participants.last_read_seq`） | [ADR-0031](../decisions/0031-read-state-and-visibility-rechecks.md)、PROP-NOTIF-003、PROP-DM-004 |
 | **まとめの開いている通知は 1 つ** | `notification_open_groups` の主キー | [ADR-0029](../decisions/0029-notification-rows-and-grouping.md)、PROP-NOTIF-004 |
-| **メディアは `ready` の後にだけ、1 つの投稿か DM に付く** | `post_media.media_id` の一意、`media` の遷移のトリガー、付け先と同じトランザクション | [ADR-0032](../decisions/0032-media-upload-and-processing.md)、PROP-MEDIA-001 |
+| **メディアは `ready` の後にだけ、1 つの投稿か DM に付く** | `post_media.media_id` と `link_cards.image_media_id` の一意、`media` の遷移のトリガー、付け先と同じトランザクション | [ADR-0032](../decisions/0032-media-upload-and-processing.md)、PROP-MEDIA-001 |
 | **リポストは 1 人 1 回、会話の ID はルートの ID** | `reposts` の主キー。`posts` の CHECK（ルートは `conversation_id = id`）と書き込みの時のキャッシュ | ADR-0008、PROP-POST-005 |
 | **キャッシュにしかない状態を作らない** | キャッシュのすべてに作り直しの元（[data-model/timelines-and-ranking.md](data-model/timelines-and-ranking.md) の 2 節、[data-model/stores.md](data-model/stores.md)）。例外は閲覧数だけ | [ADR-0003](../decisions/0003-timeline-fanout-hybrid.md)、PROP-TL-002 |
 
@@ -464,7 +464,7 @@ erDiagram
 | --- | --- |
 | 行数・容量の見積もり、パーティションの粒度（とくに `notifications` の 1 日 3,000 万行、`dm_messages` の年 1.6 TB） | E14 の負荷試験、E8・E12 の Story |
 | 法定の保存期間（`purged` の時期、DM、連絡先、ログイン記録、投稿時の IP、措置・通報、監査） | 法務の確認（[intent.md](../intent.md) の L2・L8） |
-| S2 で同じトランザクションを保てない書き込み：(1) フォローと `users.graph_version`（関係と利用者が別のクラスタ）、(2) 措置と `posts.mod_flags`・`users.account_mod`（T&S と対象が別のクラスタ）、(3) 投稿と `media` の `attached` への遷移（投稿とメディアが別の分割） | S2 の着手時に ADR を書く。推奨は [design-log.md](design-log.md) の「2026-10-04：データモデル」 |
+| S2 で同じトランザクションを保てない書き込み：(1) フォローと `users.graph_version`（関係と利用者が別のクラスタ）、(2) 措置と `posts.mod_flags`・`users.account_mod`（T&S と対象が別のクラスタ）、(3) 投稿と `media` の `attached` への遷移、`link_cards` とその画像の行（投稿とメディアが別の分割） | S2 の着手時に ADR を書く。推奨は [design-log.md](design-log.md) の「2026-10-04：データモデル」 |
 | `auth.user` に連絡先の HMAC を入れる扱いが Better Auth のバージョンで動くか | E2 の `auth-signup-login` |
 | `seen:` の Bloom の型を ElastiCache の Valkey で使えるか | E1 の着手時 |
 | `media_hash_blocklist` の近さの照合の索引（10 万件を超えたら） | E11 の `media-hash-matching` |

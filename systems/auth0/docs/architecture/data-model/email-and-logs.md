@@ -148,10 +148,11 @@ erDiagram
 | `smtp_username` | `text` | YES | | |
 | `secret_ct` | `bytea` | YES | | SMTP のパスワード。テナントの DEK、AAD = `tenant_id|'email_provider'` |
 | `secret_key_ver` | `integer` | YES | | `tenant_data_keys.version` |
-| `role_arn` | `text` | YES | | `ses_cross_account` |
+| `role_arn` | `text` | YES | | `ses_cross_account`。東京リージョンの SES に限る |
 | `external_id` | `text` | YES | | |
 | `fallback_to_platform` | `boolean` | NO | `false` | |
 | `status` | `text` | NO | `'active'` | `active`・`failing`・`disabled` |
+| `probe_at` | `timestamptz` | YES | | `failing` の間に、次に 1 通だけ試す時刻（[email-delivery.md](../email-delivery.md) の 7 節） |
 | `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(tenant_id)`。
@@ -218,7 +219,7 @@ erDiagram
 | `provider` | `text` | NO | | `platform_ses`・`smtp`・`ses_cross_account` |
 | `provider_message_id` | `text` | YES | | |
 | `status` | `text` | NO | `'queued'` | `queued`・`sent`・`delivered`・`bounced`・`complained`・`dropped_expired`・`dropped_suppressed`・`dropped_quota`・`failed` |
-| `status_detail` | `text` | YES | | バウンスの種類、SMTP のコード（宛先を含めない） |
+| `status_detail` | `text` | YES | | バウンスの種類、SMTP のコード（宛先を含めない）、本システムの失敗（`egress_refused`・`egress_no_answer`） |
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(tenant_id, id)`。分割：`RANGE (id)` で 1 日ごと。

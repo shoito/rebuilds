@@ -108,6 +108,7 @@
 | `auth` | セッション確認のキャッシュの外れ（平常 500/秒、`vk-edge` の喪失で 3 万/秒） | 2,000 確認/秒 | 平常 3、`vk-edge` の喪失で 15〜20（3 倍以上に広げる） |
 | `public-api` | 2,000 リクエスト/秒 | 500 リクエスト/秒 | 6 |
 | `fanout-worker` | 2.2 節 | 1 万書き込み/秒 | 20（最大 60） |
+| `link-card-worker` | 12 件/秒（URL のある投稿 1 日 10 万件の 10 倍のピーク） | 同時に 30 件。1 件 2 秒なら 15 件/秒 | 2（最大 3） |
 | コンシューマー | 流れのシャード数 | 1 シャード 1 タスク〜複数のシャード | 流れごとに 2〜8 |
 
 - `auth` は、`vk-edge` を失うと、セッションの確認がすべて回ってくる。15 タスクまで 2 分で広げる最小のタスク数とクォータを持つ（[accounts-and-auth.md](accounts-and-auth.md) の 11 節）。
@@ -167,6 +168,7 @@
 | Kinesis オンデマンドの流れの数 | 50（既定） | 確認済み。8 つで足りる |
 | KMS の暗号のリクエスト（東京、アカウントごと） | **未検証**。E1 で Service Quotas を見る | エンベロープ暗号化は、データキーをタスクのメモリに 1 時間持ち、ラップしたデータキーの指紋でキャッシュするので、`Decrypt` は 1 秒に数十〜数百回の見込み（[security.md](security.md) の 5.3 節） |
 | Fargate の vCPU（東京・大阪） | ピークの台数 ＋ 殺到の分（約 600 vCPU） | E1 で申請 |
+| Lambda の同時実行（東京・大阪） | `worker-egress` の予約 100 | 既定はリージョンごとに 1,000 だが、新しいアカウントでは少ないことがある（[Lambda quotas](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html)、2026-12-26 に確認）。E1 で確認し、足りなければ申請する |
 | ElastiCache のノード数 | 4 クラスタ × 最大 12 シャード × 2 | E1 |
 | SES の送信、SMS の送信事業者の上限 | `ops.auth.sms_per_minute` 3,000/分 | E2 |
 | APNs・FCM | 送信のレート制限 | [notifications.md](notifications.md) |

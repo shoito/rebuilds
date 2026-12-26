@@ -57,7 +57,7 @@ date: 2026-09-27
 | 漏えいしたパスワードの照合 | **法務の確認まで、公式の range API（外部、国外）への同期の依存になる**（[ADR-0025](0025-breached-password-detection.md)）。範囲の応答を 24 時間キャッシュし、時限は 200 ms。照合できないときは、サインアップ・パスワードの変更・再設定を 503 にする（照合を飛ばさない）。ログインは照合を飛ばして続け、次のログインで調べる。セルフホスト（[ADR-0004](0004-credential-storage.md)）に移った後は、S3 と各タスクのメモリの範囲で照合し、取り込みに失敗しても前のバージョンで続ける |
 | Actions の実行基盤（Lambda。E13、MVP の後） | Action を使うテナントのトリガーだけが影響を受ける。トリガーの設定 `on_platform_error` が `deny`（既定）なら、そのテナントのログイン・M2M のトークンの発行が失敗する。`skip` なら Action を飛ばして続ける。Action を使わないテナントは影響を受けない。テナントのコードの失敗と時間切れ（同期 10 秒）は、そのリクエストの失敗にする（[ADR-0048](0048-extensibility-triggers-and-failure-policy.md)、[extensibility.md](../architecture/extensibility.md) の 7 節）。管理用テナントは Actions を使わない |
 | LDAP のコネクタ（E14、MVP の後） | コネクタの受け口（`connector.jp.<brand>.<domain>`）は認証経路のサービスとして置く。すべてのコネクタに届かないか、照合の応答が 10 秒を超えたら、その LDAP の接続だけが失敗し、画面で他の方法を案内する。他の接続は影響を受けない。照合結果はキャッシュしない（パスワードに由来する値を残さない）。受け口の障害は SAML・OIDC の接続に及ばない（[ADR-0017](0017-enterprise-connections.md)） |
-| SAML・OIDC のエンタープライズの IdP（E14） | ソーシャル IdP と同じ。その接続だけが失敗する |
+| SAML・OIDC のエンタープライズの IdP（E14） | ソーシャル IdP と同じ。その接続だけが失敗する。汎用の OIDC の通信は `worker-egress` に渡すので（2026-12-26 に追加。[connections.md](../architecture/connections.md) の 6 節）、その関数が止まると、汎用の OIDC の接続がすべて失敗する |
 
 > 2026-12-24 の注記：大阪への複製の行を追加した。当初は、署名鍵の失効だけが複製を待っていた。理由は [ADR-0060](0060-disaster-recovery-and-stages.md) の同じ日の注記にある。
 

@@ -58,7 +58,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 
 - **デプロイとリリースを分ける。** デプロイは Ops が承認し、リリース（フラグを広げる）は PM が判断する。未完成の振る舞いは `release.*` のフラグの裏に置く。
 - **ランキングの変更は `experiment.ranking.*` で広げる。** 1% → 5% → 50% → 100%。ガードレールの指標（[ADR-0006](../decisions/0006-ranking-boundary.md)）が悪くなったら止める。
-- **サーバーのデプロイの順**：マイグレーション（広げる段階だけ）→ 書き込みのサービス → Relay → コンシューマー（Fanout、Counter、Search、Notification）→ 読み出しのサービス → Gateway（接続を 1 タスクずつ逃がす）。イベントの形式を変えるときは、コンシューマーが新旧の両方を読めるようにしてから、作る側を変える。
+- **サーバーのデプロイの順**：マイグレーション（広げる段階だけ）→ 書き込みのサービス → Relay → コンシューマー（Fanout、Counter、Search、Notification）→ 読み出しのサービス → Gateway（接続を 1 タスクずつ逃がす）。`worker-egress` は、呼び出す側の `link-card-worker` より先に更新する。イベントの形式を変えるときは、コンシューマーが新旧の両方を読めるようにしてから、作る側を変える。
 - **アプリ**：週 1 回のリリースでストアに出す。iOS は App Store の段階的リリース（7 日で 1% → 2% → 5% → 10% → 20% → 50% → 100%。割合は選べない。止めるのは合計 30 日まで）、Android は Google Play の段階的公開（1% → 10% → 50% → 100%、各段 1 日以上）。クラッシュのないセッションの割合が前のバージョンより 0.5 ポイント下がるか、投稿の失敗率が前のバージョンの 2 倍で止める。JS だけの修正は OTA（1% → 10% → 100%）。最低バージョンの強制はセキュリティと API の互換性の理由に限る（[ADR-0062](../decisions/0062-mobile-release-and-min-version.md)）。
 - **ロールバック**：まずフラグ（`release.*`・`ops.*`・`experiment.*`）で戻す。次に 1 つ前のイメージ。
 - 本番へのデプロイは Ops が承認する（作成者と別の人）。
@@ -96,6 +96,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | スパムの攻撃（登録・投稿の急増。page） | `spam-wave.md`（上限の一時的な引き下げ、登録の確認の強化） | 計画 | `spam-rules` |
 | SMS の送信の急増 | `sms-abuse.md`（`spam-wave.md` から参照） | 計画 | `auth-signup-login` |
 | 有害なメディアの照合の提供者の障害（公開のメディアの処理が止まる） | `media-hash-provider-outage.md` | 計画 | `media-hash-matching` |
+| リンクのカードの取り出しの失敗（`egress_*` の割合が 5 分続けて 1% を超える、または仕事の最古の年齢が 30 分を超える。ticket） | `link-card-egress.md`（`ops.link_cards.enabled` で止める。投稿の書き込みと表示は続く） | 計画 | `link-cards` |
 | 1 つのアプリの暴走、公開 API の全体の天井 | `api-abuse.md` | 計画 | `rate-limits` |
 | 乗っ取りの疑い・大量の発生 | `account-takeover.md` | 計画 | `account-takeover-response` |
 | 個人データの漏えいの疑い | `data-breach.md`（報告の期限は法務の L4 の後） | 計画 | `data-lifecycle` |

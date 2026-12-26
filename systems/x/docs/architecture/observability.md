@@ -157,6 +157,7 @@ runbooks の 1 節の SLI をどこで、どう数えるか。値は runbooks �
 | `stream.consumer_lag{stream, consumer}` | 同上 |
 | `stream.lease_unowned{stream, consumer}`（担当のいないシャード） | 同上 |
 | `fanout.queue_oldest_age`、`fanout.dlq_depth` | `fanout-backlog.md` |
+| `link_card.result{kind}`（`ok`・`site_failed`・`egress_refused`・`egress_no_answer`）、`link_card.queue_oldest_age` | `link-card-egress.md` |
 | `timeline.rebuild_rate`、`timeline.rebuild_inflight`、Aurora reader の CPU | `timeline-rebuild-storm.md` |
 | `counter.reconcile.diff_before`・`diff_after` | `counter-drift.md` |
 | `tid.pk_conflict`、`tid.clock_backward_fail` | `tid-collision.md` |

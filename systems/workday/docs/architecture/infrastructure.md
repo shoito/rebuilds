@@ -21,7 +21,7 @@ AWS の上の構成を決める。アカウント（保管庫のアカウント�
 | shared | Infrastructure | ECR（東京・大阪に複製）、Route 53（`<brand>.<domain>`）、Managed Grafana、CI の起点、人事側の Terraform の状態 |
 | edge | Infrastructure | 人事側の CloudFront と WAF、ACM（us-east-1） |
 | dev、staging | Workloads/NonProd | 開発・検証。staging は本番と同じ構成を最小の台数で持つ |
-| prod | Workloads/Prod | 本番（東京と大阪）。API、BP Worker、Worker、Relay、Payroll Compute、Loader、egress Worker、audit-archiver、Aurora、Valkey、SQS、S3 |
+| prod | Workloads/Prod | 本番（東京と大阪）。API、BP Worker、Worker、Relay、Payroll Compute、Loader、`egress-worker`、audit-archiver、Aurora、Valkey、SQS、S3 |
 | vault-staging | Workloads/Vault | 保管庫の検証 |
 | vault-prod | Workloads/Vault | 保管庫の本番（東京と大阪）。vault-web、vault-api、vault-docgen、専用の Aurora・S3・KMS・CloudFront・WAF・Private CA・Terraform の状態 |
 
@@ -41,12 +41,12 @@ AWS の上の構成を決める。アカウント（保管庫のアカウント�
 | public | ALB、NAT ゲートウェイ | Internet Gateway |
 | private | API、BP Worker、Worker、Relay、Loader、audit-archiver | NAT 経由。Network Firewall で宛先を許可リストに限る（メールの送信、祝日の暦の取得など） |
 | payroll | Payroll Compute | **なし**。VPC エンドポイント（S3、SQS、ECR、CloudWatch Logs、KMS、STS、X-Ray）だけ。**Aurora・Valkey への経路もない**（セキュリティグループで拒否する。[ADR-0004](../decisions/0004-payroll-engine.md) の「DB を直接は読まない」をネットワークで守る） |
-| egress | egress Worker（Webhook、テナントの IdP のメタデータ・JWKS の取得） | 専用の NAT。本体の VPC エンドポイントと DB への経路を持たない |
+| egress | `egress-worker`（Lambda。Webhook の宛先・テナントの IdP との通信。2.3 節） | 専用の NAT（固定の Elastic IP）。本体の VPC エンドポイントと DB への経路を持たない |
 | isolated | Aurora、ElastiCache（Valkey） | なし |
 | vault-link | 保管庫の vault-api への VPC エンドポイント（PrivateLink） | — |
 
 - 入口は CloudFront → ALB だけ。ALB のセキュリティグループは CloudFront のマネージドプレフィックスリストに限り、シークレットのヘッダーを検査する。
-- VPC エンドポイント：S3、ECR、SQS、KMS、Secrets Manager、CloudWatch Logs、STS、X-Ray、AppConfig、Private CA。
+- VPC エンドポイント：S3、ECR、SQS、KMS、Secrets Manager、CloudWatch Logs、STS、X-Ray、AppConfig、Private CA、Lambda。
 
 ### 2.2 vault-prod の VPC
 
@@ -60,19 +60,67 @@ AWS の上の構成を決める。アカウント（保管庫のアカウント�
 - **保管庫 → 人事側**：書類の元データの読み取りと、担当者の指定のイベントの受け取りのために、prod が `hr-docsource` の VPC エンドポイントサービスを公開し、許可する主体を vault-prod に限る。読み取り専用の API で、番号を含まない。
 - 保管庫の外への出口（電子申請）は MVP では持たない。追加するときは ADR にする（[my-number-vault.md](my-number-vault.md) の 15 節）。
 
+### 2.3 外へ送る部品（`egress-worker`）
+
+テナントの指定する宛先との通信だけを、`egress-worker` に任せる。通信だけを行う小さな Lambda である。DB、SQS、KMS を使う処理は、private のサブネットのサービスが行う。分ける理由と、同期で呼び出す理由は、[Datadog の題材](../../../datadog/docs/architecture/notifications-and-integrations.md)の 8 節と同じである。この節には、この題材の値と、異なる点を書く。
+
+| | 呼び出す側（`worker`、`api`） | `egress-worker` |
+| --- | --- | --- |
+| 置き場所 | private のサブネット（Fargate） | egress のサブネット（Lambda） |
+| 行うこと | 権限の確認、シークレットの復号、署名、結果の記録 | 宛先のアドレスの確認と、1 回の通信 |
+| 権限 | 自分の表、SQS、KMS、自分が使う関数の呼び出し | ログの書き込みだけ |
+| 内部への経路 | Aurora、Valkey、VPC エンドポイント | ない |
+
+**関数は、用途ごとに 2 つ置く**（コードは同じ）。1 つにまとめると、Webhook が増えた時に、従業員がログインできなくなる。
+
+| 関数 | 呼び出す側 | 宛先との通信の全体 | 関数の実行時間 | 呼び出す側の待ち | 返すもの | 同時実行の予約 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Webhook | `worker`（`webhooks-egress` を受け取るサービス） | 5 秒 | 7 秒 | 10 秒 | 状態コード、`Retry-After`、かかった時間、失敗の種類 | 50 |
+| IdP | `api` | 5 秒 | 7 秒 | 10 秒 | 上の 4 つと、応答本文（1 MB まで） | 100 |
+
+- 呼び出す側は、署名や資格情報まで付けたリクエストを 1 件渡す。呼び出しは、Lambda の VPC エンドポイントを通す。AWS SDK の自動の再試行は切る。
+- 宛先は `https` だけにする。名前解決後の IP が、プライベート・ループバック・リンクローカル・メタデータのアドレスなら送らない。確認した IP にそのまま接続し、リダイレクトを追わない。
+- `egress-worker` は、宛先との接続を閉じてから応答を返す。ログには、配信か接続の ID、結果の種類、状態コード、かかった時間だけを書く。URL・ヘッダー・本文は書かない。メトリクスは呼び出す側が出す。
+- egress のサブネットのネットワーク ACL で、VPC のアドレス範囲への通信を拒否する。内部のサービスのセキュリティグループも、`egress-worker` からの接続を許可しない。ネットワークインターフェースを作る権限は、条件キー `lambda:SourceFunctionArn` を使い、関数のコードからは使えないようにする。
+- NAT の固定の IP は、東京と大阪の分を最初からテナントに公開する。送信元の IP を制限している受け手や IdP があるためである。
+- リクエストと応答は、どちらも 6 MB まで渡せる（[Lambda quotas](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html)、2026-12-26 に確認）。
+- 時間と予約の数は仮の値で、E5 の `sso-saml-oidc` と、E12 の `webhooks`・`load-test-suite` で決める。
+
+**Webhook の結果は、宛先の失敗と分けて記録する。**
+
+| 起きたこと | 結果の種類 | 宛先に届いたか | 扱い |
+| --- | --- | --- | --- |
+| `egress-worker` の呼び出しが拒否された（同時実行の上限、権限の誤り） | `egress_refused` | 届いていない | 1 分後にもう一度送る。次の間隔には進めない |
+| `egress-worker` から応答がない（時間切れ、異常終了、Lambda の 5xx） | `egress_no_answer` | 分からない | 宛先の失敗と同じ間隔で送り直す |
+
+- どちらも本システムの障害である。24 時間たった配信の最後の結果がこの 2 つなら、配信は失敗にするが、登録は止めない。
+- **拒否されたら、Webhook の `worker` は、キューからの受け取りを 1 分止める。** 1 分たったら 1 件だけ試し、通ったら元に戻す。止めずに送り直すと、たまった分の DB の読み取りと復号を何度も繰り返す。
+- Webhook の 1 つのタスクが同時に呼び出す数は、予約の 9 割を最大のタスク数で割った数までにする。全体で予約を超えないので、ふだんは拒否されない。
+- 関数ごとに、`egress_*` の割合を監視する（[observability.md](observability.md) の 5.2 節）。
+
+**IdP との通信は、送り直さない。**
+
+- 通信するのは、OIDC のログイン（認可コードの交換、公開鍵（JWKS）の取得）と、SSO の接続を登録・更新する時（OIDC の設定の文書、SAML のメタデータの取得）だけである。SAML のログインでは、応答をブラウザが運ぶので、`egress-worker` を使わない。
+- 認可コードは 1 回しか使えない（[Auth0 の題材](../../../auth0/docs/architecture/authentication-flows.md)の 5.4 節）。応答がなかった時に同じコードで送り直すと、再利用とみなされることがある。通信が失敗したら、そのログインを終わらせ、もう一度始めるよう表示する。
+- 1 つの `api` のタスクが、1 つのテナントのために同時に呼び出すのは 2 件までにする。タスクが最大の 40 に増えても 80 件なので、IdP の応答が遅い会社が 1 つあっても、予約の 100 件を使い切らない。超えた分は 3 秒まで待ち、空かなければ、もう一度試すよう表示する。
+- `egress-worker` が止まっている間は、OIDC を使う会社の人が、新しくログインできない。ログイン済みの人と、SAML・パスキー・メールの OTP でログインする人は影響を受けない。非常用の管理者も、パスキーでログインできる。
+- Better Auth は、IdP への通信をサーバーのプロセスから直接行う（[Outbound OAuth Requests](https://github.com/better-auth/better-auth/blob/main/docs/content/docs/reference/security.mdx)、2026-12-26 に確認）。Node.js の `fetch` の通信の部品を差し替える方法が、公式の文書にある（[FAQ](https://github.com/better-auth/better-auth/blob/main/docs/content/docs/reference/faq.mdx)、同日に確認。文書の例は、社内のプロキシを通す設定）。この方法で、登録済みの IdP への通信だけを `egress-worker` に渡す。
+- Better Auth にも、内部のアドレスを拒否する検査がある。ただし、後の通信の接続先を、確認した IP に固定しない（[OIDC discovery](https://github.com/better-auth/better-auth/blob/main/docs/content/docs/plugins/sso/oidc.mdx)、同日に確認）。そのため、IP の確認は `egress-worker` でも行う。
+- ログインの全体がこの形で通ることは**未検証**である。E5 の `sso-saml-oidc` の始めに確認する。できなければ、OIDC の交換の作り方を ADR で決め直す。
+
 ## 3. ECS サービスとオートスケール
 
-すべて Fargate（ARM64）。サービスごとにタスク定義と IAM ロールを分ける。
+`egress-worker`（Lambda、ARM64）のほかは、すべて Fargate（ARM64）。サービスごとにタスク定義と IAM ロールを分ける。
 
 | サービス | 役割 | スケールの指標 | 最小タスク数（S1） |
 | --- | --- | --- | --- |
 | api | 画面の API、公開の API、Better Auth、打刻の受付、report-service（同期） | CPU 50%、ターゲットあたりの同時要求数。**始業の前に予定のスケール**（[capacity.md](capacity.md) の 3 節） | 6（AZ ごとに 2） |
 | bp-worker | 業務プロセスのステップ、タイマー、発効 | SQS の最古のメッセージの経過時間、期限の来たタイマーの件数 | 3 |
-| worker | 通知、PDF、振込ファイル、仕訳の出力、一括取り込み、レポートの非同期、勤怠の再計算、36 協定の判定 | キューごとの最古の経過時間。キューごとにサービスを分ける | キューごとに 1〜3 |
+| worker | 通知、Webhook の署名と記録、PDF、振込ファイル、仕訳の出力、一括取り込み、レポートの非同期、勤怠の再計算、36 協定の判定 | キューごとの最古の経過時間。キューごとにサービスを分ける | キューごとに 1〜3 |
 | relay | outbox → SQS | outbox の最古の行の経過時間 | 2（アクティブ 1、待機 1） |
 | payroll-compute | 給与計算のバッチ | 実行ごとに ECS のタスクを起こす（サービスではなく RunTask）。同時のタスクの上限はテナントごとと全体 | 0（実行のときだけ） |
 | loader | バッチの結果の取り込み | SQS | 2 |
-| egress-worker | Webhook の送信、IdP のメタデータの取得 | SQS、同時送信数 | 2 |
+| egress-worker | Webhook の宛先・テナントの IdP との通信（2.3 節） | Lambda の関数 2 つ。同時実行の予約は Webhook が 50、IdP が 100 | — |
 | audit-archiver | 監査のセグメントの書き出し | 書き出しの遅れ | 1（アクティブ 1、待機 1） |
 | vault-web・vault-api・vault-docgen（vault-prod） | 保管庫 | CPU 50% | 各 2 |
 
@@ -132,12 +180,12 @@ staging は同じ構成を最小の台数で持ち、負荷試験のときだけ
 
 | 段階 | 戦略 | 大阪に常に置くもの |
 | --- | --- | --- |
-| S1・S2 | ウォームスタンバイ。人の判断で切り替え、手順はワークフローで自動化 | Aurora Global Database のセカンダリ（人事・保管庫）、各サービスの最小のタスク、ALB、VPC エンドポイント、SQS、ECR・Secrets Manager の複製、Private CA、KMS のレプリカ、S3 の複製、Valkey（空） |
+| S1・S2 | ウォームスタンバイ。人の判断で切り替え、手順はワークフローで自動化 | Aurora Global Database のセカンダリ（人事・保管庫）、各サービスの最小のタスク、`egress-worker` の関数（予約は東京と同じ）、ALB、VPC エンドポイント、SQS、ECR・Secrets Manager の複製、Private CA、KMS のレプリカ、S3 の複製、Valkey（空） |
 | S3 | セルごとにプライマリのリージョンを持つ（9 節） | 各セルの相手のリージョンに同じ構成 |
 
 - Aurora Global Database の計画外のフェイルオーバーは、レプリケーション遅延ぶんのコミットを失う。switchover は RPO 0。先にアプリの書き込みを止める（Auth0 の題材の infrastructure.md の 6.3 節で確認した事実を引き継ぐ）。`AuroraGlobalDBRPOLag` が 60 秒を超えたら呼び出す（NFR-006 の 5 分に余裕を持たせる）。
 - **切り替えの順序**（[runbooks/disaster-recovery.md](../runbooks/disaster-recovery.md)）：
-  1. 人事の Aurora、api（給与・人事の担当の画面）、worker（振込ファイル）。支払の経路を先に戻す。
+  1. 人事の Aurora、`egress-worker`（担当者の OIDC のログインに使う）、api（給与・人事の担当の画面）、worker（振込ファイル）。支払の経路を先に戻す。
   2. セルフサービスの画面、打刻の受付（端末に貯まった打刻が一度に届く）。
   3. bp-worker のタイマー（発効の追いつき）、レポート。
   4. 保管庫（振込ファイルと給与計算に保管庫は不要なので、最後でよい）。
@@ -167,7 +215,7 @@ staging は同じ構成を最小の台数で持ち、負荷試験のときだけ
 | 大阪での振込ファイルの作り直しとハッシュの一致 | 支給日前の 5 営業日は毎日、それ以外は週 1 回 |
 | 大阪の Terraform の plan に差分がない | 日次 |
 | KMS のレプリカの有効、ECR・Secrets Manager の複製 | 日次 |
-| Fargate の vCPU のクォータが大阪でも東京と同じ | 月次 |
+| Fargate の vCPU のクォータと、Lambda の同時実行の上限が、大阪でも東京と同じ | 月次 |
 
 ## 7. 環境とデータ
 
@@ -223,6 +271,8 @@ S2 で行うこと：テナントの対応表（`tenant_directory`：テナン�
 - plan のポリシー検査（OPA・Checkov）で拒否するもの：
   - `payroll` のサブネットの経路表に NAT・IGW、Payroll Compute のセキュリティグループから Aurora・Valkey への出口
   - vault-prod の private のサブネットの経路表に NAT・IGW
+  - egress のサブネットから、VPC エンドポイント・isolated への経路。`egress-worker` のロールに、ログの書き込み以外の権限
+  - `egress-worker` の `lambda:InvokeFunction` を、2.3 節の表の呼び出す側以外に与える
   - `vault-mn` の `kms:Decrypt` を保管庫のタスクのロール以外に与える
   - KMS の鍵の `deletion_window_in_days` が 30 日未満、または `enable_key_rotation` が無効（対称鍵）
   - log-archive の監査のバケットの Object Lock の無効化
@@ -256,6 +306,7 @@ S2 で行うこと：テナントの対応表（`tenant_directory`：テナン�
 | Epic | Story の候補 |
 | --- | --- |
 | E1 | アカウントと SCP、VPC とサブネット（payroll・egress を含む）、ECS のサービスの骨格、KMS の鍵、Terraform のルートモジュールとポリシー検査、大阪のウォームスタンバイの骨格 |
+| E5 | `egress-worker` の IdP の関数（2.3 節） |
 | E8 | Payroll Compute の RunTask と同時の上限、payroll サブネット |
 | E10 | 振込ファイルの S3 と専用の鍵、大阪での作り直しの確認（6.4 節） |
 | E11 | vault-prod のアカウント、PrivateLink の両方向、保管庫の CloudFront と WAF、保管庫の Terraform とパイプライン |

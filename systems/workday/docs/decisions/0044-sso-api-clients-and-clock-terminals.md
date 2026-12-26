@@ -39,6 +39,7 @@ API の利用者：
 1、a、i を採用する。
 
 - Better Auth のバージョンを固定し、許可した経路だけを Hono から渡す。SSO の接続の登録は、本システムの管理 API で `security.admin` を確認してから、サーバー側で呼ぶ。
+- テナントの IdP と Webhook の宛先との通信は、内部への経路を持たない `egress-worker`（Lambda）だけが行う。`api` と `worker` が同期で呼び出す。IdP との通信は、失敗しても送り直さない（2026-12-26 に追加。[infrastructure.md](../architecture/infrastructure.md) の 2.3 節）。
 - SSO の初回のログインで従業員を作らない。属性ですでにいる従業員に結び、結べなければ拒否する。アカウントの有効化・無効化は入社・退職の発効のタイマーで行う。タイマーが変えるのは、テナント内の結びの有効期間だけにする（2026-12-24 に追加。[integrations-and-bulk.md](../architecture/integrations-and-bulk.md) の 7.2 節）。
 - セッションを失効させたら、Valkey のキャッシュも消す。コピーは writer から作り、消した後に書き戻さない（[integrations-and-bulk.md](../architecture/integrations-and-bulk.md) の 7.3 節）。
 
@@ -65,7 +66,7 @@ API の利用者：
 
 ## Confirmation
 
-- 結合テスト：テストの IdP で、SAML の署名の誤り・古い応答・IdP 起点・属性の欠落を拒否する。SSO の初回のログインで従業員が作られない。
+- 結合テスト：テストの IdP で、SAML の署名の誤り・古い応答・IdP 起点・属性の欠落を拒否する。OIDC の交換で応答がない時、同じ認可コードで送り直さない。SSO の初回のログインで従業員が作られない。
 - 決定表のテスト：DT-INT-004。
 - プロパティベーステスト：PROP-INT-003（打刻機の再送で件数が変わらない）、PROP-INT-004（API と画面の結果の一致）、PROP-INT-005（失効したセッションのコピーが残らない）。
 - lint：Better Auth の管理の経路（`/api/auth/sso/register` など）を Hono のルートに渡すコードを禁じる。

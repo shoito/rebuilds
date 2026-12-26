@@ -197,7 +197,7 @@
 | OpenSearch のドメインのノード | 6（大阪を含む） | |
 | CloudFront の KeyValueStore の大きさ、配信のオリジンの数 | S1 は小さい | ストア 5 MB（キー 512 バイト、値 1 KB）、配信のオリジン 100（引き上げ可）（[CloudFront quotas](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html)。[infrastructure.md](infrastructure.md) の 3.1 節） |
 | SQS | 既定で足りる見込み | |
-| Lambda の同時実行（東京・大阪） | `notifier-egress` の予約 200（関数 2 つ × 100） | 既定はリージョンごとに 1,000 で、新しいアカウントはこれより少ない（[Lambda quotas](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html)、2026-12-26 に確認）。セルごとに新しいアカウントを作るので、**セルを追加するたびに確認する** |
+| Lambda の同時実行（東京・大阪） | `notifier-egress` の予約 300（関数 3 つ × 100）。OIDC のログインは、9 時台の担当者 2.1 万人とポータルの 1.25 万セッションの半分が 1 つのセルに来ると置くと、9:00 の直後の 1 分で 14 件/秒になる。1 件 0.3 秒なら、同時に約 4 件である（どれも仮定）。予約は、応答の遅い IdP に備えた数である | 既定はリージョンごとに 1,000 で、新しいアカウントはこれより少ない（[Lambda quotas](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html)、2026-12-26 に確認）。セルごとに新しいアカウントを作るので、**セルを追加するたびに確認する** |
 
 ## 5. 負荷試験の計画
 

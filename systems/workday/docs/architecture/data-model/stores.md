@@ -87,7 +87,7 @@ Valkey のキー、S3 の配置、SQS、outbox のイベント、Webhook、取�
 | `payroll-load` | Payroll Compute | loader | バッチの結果の S3 のキーと SHA-256 |
 | `payroll-docs` | Relay（`payroll.run_state_changed`） | worker | 支払の指示、振込ファイル、明細の文書と PDF、仕訳 |
 | `notifications` | Relay（`bp.notification_requested` など） | worker | メール・画面の通知（本文に個人情報を入れない） |
-| `webhooks-egress` | Relay | egress Worker | Webhook の送信（`webhook_deliveries`） |
+| `webhooks-egress` | Relay、worker（再送の時刻が来た配信） | worker | Webhook の署名と記録（`webhook_deliveries`）。宛先への送信は `egress-worker` に任せる。`egress-worker` はキューを読まない |
 | `reports-async` | api | worker | レポートの非同期の実行、定期の出力 |
 | `bulk-import` | api | worker | 一括取り込みの解析と検証 |
 | `vault-sync` | Relay（`mn.handler_designated`） | worker → 保管庫の API | 事務取扱担当者の指定の送信（署名付き） |

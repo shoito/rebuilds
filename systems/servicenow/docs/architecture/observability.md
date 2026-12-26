@@ -183,7 +183,7 @@ CloudWatch Synthetics のカナリアを、大阪から東京の各セルへ実�
 | 検索のドメインの赤の状態 | クラスタの状態が赤 | 呼び出し | `opensearch-domain-degraded.md`（E9） |
 | **通知と `async` のルールの滞留・DLQ** | `notifier`・`engine-async` のキューの最も古いイベントが 5 分を超える、または DLQ が 1 件以上。送れたものの遅れ（3.1 節）には、送れていないものが現れないため | 呼び出し | `event-queue-backlog.md`（E1）。それまでは [incident-response.md](../runbooks/incident-response.md) |
 | Webhook の配達、フローの呼び出しの滞留 | 最古の配達か、最古の呼び出しが 30 分を超える（受け手の失敗を除く） | チケット | `webhook-delivery-backlog.md`（E11） |
-| `notifier-egress` の失敗 | 1 つの関数で、`egress_refused` と `egress_no_answer` の割合が 1%（仮）を 5 分超える | チケット | `webhook-delivery-backlog.md`（E11） |
+| `notifier-egress` の失敗 | 1 つの関数で、`egress_refused` と `egress_no_answer` の割合が 1%（仮）を 5 分超える | 呼び出し（IdP の関数。新しくログインできない人がいる）、チケット（ほかの 2 つ） | `idp-outage.md`（E3）、`webhook-delivery-backlog.md`（E11） |
 | outbox の遅れ | 最古の行が 30 秒を超える | 呼び出し | `outbox-lag.md`（E1）。それまでは [incident-response.md](../runbooks/incident-response.md) |
 | レポートの reader の飽和 | reader B の CPU 90% が 15 分 | チケット | `report-reader-saturation.md`（E11） |
 | 当番の呼び出しの未達 | `page_attempt` の失敗が経路で 10% | 呼び出し | `paging-not-delivered.md`（E5） |

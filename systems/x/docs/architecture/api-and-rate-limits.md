@@ -322,7 +322,7 @@ ADR-0048 で MVP の後にした。形だけを決めておく。
 
 - 対象：利用者が認可したアプリへの、その利用者の活動（メンション、返信、フォローされた、DM の受信は `dm.read` があるときだけ）。
 - 登録：アプリごとに 1 つの URL（`https`）。登録時に挑戦の応答（CRC の形）で持ち主を確認する。
-- 送信：Notification のイベントのコンシューマーから、egress の専用経路（[infrastructure.md](infrastructure.md) の 2.3 節）で送る。署名は `<Brand>-Signature: t=<秒>,v1=<HMAC-SHA256>`。シークレットは `<brand>_whsec_` の形。
+- 送信：Notification のイベントのコンシューマーが仕事を SQS に入れ、private のサブネットの Worker が署名する。Worker は、egress の `worker-egress` に 1 件ずつ渡して送る（[infrastructure.md](infrastructure.md) の 2.4 節）。署名は `<Brand>-Signature: t=<秒>,v1=<HMAC-SHA256>`。シークレットは `<brand>_whsec_` の形。
 - 送る直前に、受け手（認可した利用者）として `visible()` を判定し直す。
 - 再送は指数バックオフで 24 時間まで。失敗が続くアプリは止める。
 - 着手は E13 の後の Epic として PM が決める。

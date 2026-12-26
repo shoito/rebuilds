@@ -49,7 +49,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `network-and-subnets` | prod の VPC（payroll・egress・isolated・vault-link のサブネット）、Network Firewall、VPC エンドポイント（同 2 節） |
 | `terraform-layout-and-policy-checks` | ルートモジュールの分け方、状態ファイル、plan のポリシー検査（payroll の経路表、`vault-mn` の復号、KMS の削除の待ち、Object Lock。同 10 節） |
 | `kms-keys-and-policies` | 用途ごとの KMS の鍵、キーポリシー、大阪のレプリカ、テナントの鍵の作成処理（[ADR-0052](decisions/0052-kms-key-hierarchy.md)） |
-| `ecs-services-baseline` | ECS のサービスの骨格（api、bp-worker、worker、relay、loader、egress-worker、audit-archiver）、ARM64、ログ、ADOT |
+| `ecs-services-baseline` | ECS のサービスの骨格（api、bp-worker、worker、relay、loader、audit-archiver）と `egress-worker`（Lambda）、ARM64、ログ、ADOT |
 | `aurora-and-rls` | Aurora PostgreSQL 18、テナントの表と FORCE RLS、`SET LOCAL app.tenant_id`、DB のロール（[data-model.md](architecture/data-model.md) の 3.2 節） |
 | `temporal-constraints-poc` | PoC：Aurora の実際のバージョンで `WITHOUT OVERLAPS`・`PERIOD`・`btree_gist`・RLS の組み合わせ。書き込みの関数の権限の方式（[object-model-and-effective-dating.md](architecture/object-model-and-effective-dating.md) の 4 節） |
 | `migration-ci-guards` | マイグレーションの CI：`tenant_id`・RLS・RLS の例外の許可リスト（data-model の 3.3 節）、列の `pii_class`（DM-7）、有効日付の 3 つのテーブル、追記のみの表の権限（[ADR-0051](decisions/0051-threat-model-and-pii-classification.md)） |
@@ -62,7 +62,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `audit-events-skeleton` | `audit_events` の表、許可リストのスキーマ、同じトランザクションの書き込み（PROP-AUD-001・004。[audit-and-retention.md](architecture/audit-and-retention.md) の 3.1 節） |
 | `thr-platform-negative-tests` | THR-050〜053（RLS のコンテキストの漏れ、監査ログの改ざん、本番のデータ、CI/CD）の異常系のテスト |
 | `scheduled-scaling-framework` | 予定のスケールの仕組み（AppConfig の予定の表、ECS の最小の上書き。[ADR-0060](decisions/0060-scheduled-peak-capacity.md)） |
-| `quota-requests` | Fargate の vCPU（東京・大阪）、KMS のリクエスト数の確認と申請（[capacity.md](architecture/capacity.md) の 6 節） |
+| `quota-requests` | Fargate の vCPU（東京・大阪）、KMS のリクエスト数、Lambda の同時実行の確認と申請（[capacity.md](architecture/capacity.md) の 6 節） |
 | `osaka-warm-standby-skeleton` | 大阪のウォームスタンバイの骨格（Aurora Global Database のセカンダリ、最小のタスク、複製） |
 
 ### E2 オブジェクトモデルと有効日付
@@ -137,7 +137,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | --- | --- |
 | `ui-shell-and-design-system` | `packages/ui`、`packages/i18n`、ルーティング、権限による画面の出し分け、axe の CI。`ui-asset-release-rollback.md` |
 | `auth-better-auth-and-sessions` | ログイン、パスキー、メールの OTP、セッションとそのコピー（PROP-INT-005・006）、再認証 |
-| `sso-saml-oidc` | SSO の接続の登録、属性の結び（DT-INT-004）。`idp-outage.md` |
+| `sso-saml-oidc` | SSO の接続の登録、属性の結び（DT-INT-004）。`egress-worker` の IdP の関数（[infrastructure.md](architecture/infrastructure.md) の 2.3 節）。`idp-outage.md` |
 | `account-lifecycle-timers` | 入社・退職の発効でのアカウントの有効化・無効化 |
 | `ui-as-of-and-history` | 時点の表示方法、将来の変更と保留中の案件（PROP-UI-002） |
 | `ui-change-requests` | 変更の申請画面（DT-UI-001） |
@@ -309,7 +309,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `migration-loads` | 移行と期首の値の台帳、検証の報告（DT-INT-003。確認：L41）。`migration-cutover.md` |
 | `mn-migration` | マイナンバーの移行（保管庫の画面から） |
 | `public-api-and-clients` | 公開の API と API の利用者（PROP-INT-004） |
-| `webhooks` | Webhook。`webhook-endpoint-disabled.md` |
+| `webhooks` | Webhook。`egress-worker` の Webhook の関数。`webhook-endpoint-disabled.md` |
 | `ebooks-act-readiness` | 概要書・操作説明書、ダウンロード要求の出力、検索条件（確認：L55） |
 | `thr-integration-negative-tests` | THR-040〜042・045 の異常系のテスト |
 | `load-test-suite` | 負荷試験の 7 シナリオ（time の `clock-load-test`、payroll-engine の `payroll-load-test`、business-process-engine の `bp-load-test` と 1 つ） |

@@ -126,6 +126,7 @@
 | SQS | バッチのメッセージ、outbox | 標準キューは十分（他の題材と同じ） |
 | KMS の鍵の数 | テナントの鍵 600＋用途の鍵 | 既定の上限は 1 アカウント・1 リージョンで 100,000 本（引き上げ可。[KMS の Resource quotas](https://docs.aws.amazon.com/kms/latest/developerguide/resource-limits.html)、2026-09-28 に確認）。S3 の 2 万テナントでも収まる。費用の判断は [security.md](security.md) の 13 節 |
 | ECS の RunTask の速度 | 支給日前のバッチの起動 | Fargate の起動速度の既定は、東京で一度に 100・持続 20 タスク/秒、大阪で一度に 25・持続 5 タスク/秒。RunTask 1 回で 10 タスクまで（[Amazon ECS endpoints and quotas](https://docs.aws.amazon.com/general/latest/gr/ecs-service.html)、2026-09-28 に確認）。200 タスクは東京で約 5 秒、大阪で約 35 秒の計算。実際の起動時間（イメージの取得を含む）は E12 の `load-test-suite` で測る。足りなければ、長く動くタスクがバッチを取りに来る形に変える |
+| Lambda の同時実行（東京・大阪） | `egress-worker` の予約 150（Webhook 50、IdP 100）。朝の 1 時間に 30 万人が画面を開き、半分が OIDC でログインすると置くと、最も多い 1 分で 125 件/秒になる。1 件 0.3 秒なら、同時に約 40 件である（どれも仮定） | 既定はリージョンごとに 1,000 で、新しいアカウントはこれより少ない（[Lambda quotas](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html)、2026-12-26 に確認）。E1 の `quota-requests` で確認する |
 
 ## 7. 負荷試験の計画（E12）
 

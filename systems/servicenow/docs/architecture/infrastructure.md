@@ -39,8 +39,8 @@ AWS のアカウントとネットワーク、セル構成とルーター、メ�
 | サブネット | 置くもの | インターネットへの経路 |
 | --- | --- | --- |
 | public | ALB、NAT ゲートウェイ | Internet Gateway |
-| private | App、Engine、Ingest、Notifier（メール・プッシュ）、Indexer、Relay | NAT 経由。Network Firewall で宛先を許可リストに限る（SES の API、Web Push の配信のサービス、内閣府の CSV（祝日の取り込み）） |
-| egress | `notifier-egress`（Lambda。Webhook とフローの呼び出し：テナントの任意の URL。2.4 節） | 専用の NAT（固定の Elastic IP）。DB・キャッシュ・VPC エンドポイントへの経路を持たない |
+| private | App、Engine、Ingest、Notifier（メール・プッシュ）、Indexer、Relay | NAT 経由。Network Firewall で宛先を許可リストに限る（Web Push の配信のサービス、内閣府の CSV（祝日の取り込み）） |
+| egress | `notifier-egress`（Lambda。テナントの指定する宛先との通信：Webhook、フローの呼び出し、テナントの IdP。2.4 節） | 専用の NAT（固定の Elastic IP）。DB・キャッシュ・VPC エンドポイントへの経路を持たない |
 | isolated | Aurora、ElastiCache（Valkey）、OpenSearch | なし |
 
 - 入口は CloudFront → ALB だけ。ALB のセキュリティグループは CloudFront のマネージドプレフィックスリストだけを許し、CloudFront が付けるシークレットのヘッダーを ALB のリスナーの規則で検査する（SEC-001）。
@@ -77,32 +77,33 @@ AWS のアカウントとネットワーク、セル構成とルーター、メ�
 
 ### 2.4 外へ送る部品（`notifier-egress`）
 
-テナントの指定する宛先への送信だけを、`notifier-egress` に任せる。送信だけを行う小さな Lambda である。DB、SQS、KMS を使う処理は、private のサブネットの `notifier` が行う。分ける理由と同期で呼び出す理由は、[Datadog の題材](../../../datadog/docs/architecture/notifications-and-integrations.md)の 8 節と同じである。この節には、この題材の値と、異なる点を書く。
+テナントの指定する宛先との通信だけを、`notifier-egress` に任せる。通信だけを行う小さな Lambda である。DB、SQS、KMS を使う処理は、private のサブネットの `notifier` と App が行う。分ける理由と同期で呼び出す理由は、[Datadog の題材](../../../datadog/docs/architecture/notifications-and-integrations.md)の 8 節と同じである。この節には、この題材の値と、異なる点を書く。
 
-| | `notifier` | `notifier-egress` |
+| | 呼び出す側（`notifier`、App） | `notifier-egress` |
 | --- | --- | --- |
 | 置き場所 | private のサブネット（Fargate） | egress のサブネット（Lambda） |
-| 行うこと | 購読の選択、ACL の判定、シークレットの復号、署名、結果の記録。メールとプッシュの送信 | 宛先のアドレスの確認と、1 回の送信 |
-| 権限 | 通知と Webhook の表、SQS、KMS、SES、`notifier-egress` の呼び出し | ログの書き込みだけ |
+| 行うこと | `notifier`：購読の選択、ACL の判定、シークレットの復号、署名、結果の記録、メールとプッシュの送信。App：OIDC の要求の組み立てと、応答の検証 | 宛先のアドレスの確認と、1 回の通信 |
+| 権限 | 自分の表、SQS、KMS、SES、自分が使う関数の呼び出し | ログの書き込みだけ |
 | インターネットへの経路 | Network Firewall の許可リストにある宛先だけ | 専用の NAT |
 | 内部への経路 | Aurora、Valkey、VPC エンドポイント | ない |
 
-- `notifier` は、署名と資格情報のヘッダーまで付けたリクエスト 1 件を渡す。呼び出しは、Lambda の VPC エンドポイントを通す。AWS SDK の自動の再試行は切る。
-- `notifier-egress` は、宛先との接続を閉じてから応答を返す。ログには、配達の ID、結果の種類、状態コード、かかった時間だけを書く。URL・ヘッダー・本文は書かない。メトリクスは `notifier` が出す。
+- 呼び出す側は、署名や資格情報まで付けたリクエスト 1 件を渡す。呼び出しは、Lambda の VPC エンドポイントを通す。AWS SDK の自動の再試行は切る。
+- `notifier-egress` は、宛先との接続を閉じてから応答を返す。ログには、配達か接続の ID、結果の種類、状態コード、かかった時間だけを書く。URL・ヘッダー・本文は書かない。メトリクスは呼び出す側が出す。
 - egress のサブネットのネットワーク ACL で、VPC のアドレス範囲への通信を拒否する。内部のサービスのセキュリティグループも、`notifier-egress` からの接続を許可しない。ネットワークインターフェースを作る権限は、条件キー `lambda:SourceFunctionArn` を使い、関数のコードからは使えないようにする。
 
-**関数は、用途ごとに 2 つ置く**（コードは同じ）。1 つにまとめると、一括の変更で Webhook が増えた時に、フローの呼び出しまで同時実行の上限に当たる。受け取るキューも、`webhook` と `flow-request` に分ける。
+**関数は、用途ごとに 3 つ置く**（コードは同じ）。1 つにまとめると、一括の変更で Webhook が増えた時に、フローの呼び出しと、OIDC のログインまで同時実行の上限に当たる。`notifier` が受け取るキューも、`webhook` と `flow-request` に分ける。
 
-| 関数 | 宛先への送信の全体 | 関数の実行時間 | `notifier` の待ち | 返すもの | 同時実行の予約（1 セル） |
-| --- | --- | --- | --- | --- | --- |
-| Webhook | 5 秒 | 7 秒 | 10 秒 | 状態コード、`Retry-After`、かかった時間、失敗の種類 | 100 |
-| フローの呼び出し | 5 秒 | 7 秒 | 10 秒 | 上の 4 つと、応答本文の先頭 64 KB | 100 |
+| 関数 | 呼び出す側 | 宛先との通信の全体 | 関数の実行時間 | 呼び出す側の待ち | 返すもの | 同時実行の予約（1 セル） |
+| --- | --- | --- | --- | --- | --- | --- |
+| Webhook | `notifier` | 5 秒 | 7 秒 | 10 秒 | 状態コード、`Retry-After`、かかった時間、失敗の種類 | 100 |
+| フローの呼び出し | `notifier` | 5 秒 | 7 秒 | 10 秒 | 上の 4 つと、応答本文の先頭 64 KB | 100 |
+| テナントの IdP（2026-12-26 に追加） | App | 5 秒 | 7 秒 | 10 秒 | 上の 4 つと、応答本文（1 MB まで） | 100 |
 
 - SQS の可視性タイムアウトは 60 秒にし、`notifier` の待ちより長くする。
-- リクエストと応答は、どちらも 6 MB まで渡せる（[Lambda quotas](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html)、2026-12-26 に確認）。フローの本文は 256 KB まで（[workflow-engine.md](workflow-engine.md) の 8.1 節）、応答は 64 KB までなので収まる。
-- Webhook の 5 秒は、配達のタイムアウト（[api-and-integrations.md](api-and-integrations.md) の 6.4 節）である。ほかの時間と予約の数は仮の値で、E4 と E12 で決める。
+- リクエストと応答は、どちらも 6 MB まで渡せる（[Lambda quotas](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html)、2026-12-26 に確認）。フローの本文は 256 KB まで（[workflow-engine.md](workflow-engine.md) の 8.1 節）、返す本文は 1 MB までなので収まる。
+- Webhook の 5 秒は、配達のタイムアウト（[api-and-integrations.md](api-and-integrations.md) の 6.4 節）である。ほかの時間と予約の数は仮の値で、E3・E4 と E12 で決める。最初に作るのは、E3 の IdP の関数である。
 
-**結果は、宛先の失敗と分けて記録する。**
+**Webhook とフローの呼び出しの結果は、宛先の失敗と分けて記録する。**
 
 | 起きたこと | 結果の種類 | 宛先に届いたか | 扱い |
 | --- | --- | --- | --- |
@@ -110,9 +111,18 @@ AWS のアカウントとネットワーク、セル構成とルーター、メ�
 | `notifier-egress` から応答がない（時間切れ、異常終了、Lambda の 5xx） | `egress_no_answer` | 分からない | 宛先の失敗と同じ間隔で送り直す |
 
 - どちらも本システムの障害である。購読を無効にする判定（72 時間の失敗）には数えない。24 時間で送るのをやめることは変えない。
-- **拒否されたら、`notifier` は、その関数を使うキューからの受け取りを 1 分止める。** 1 分たったら 1 件だけ試し、通ったら元に戻す。拒否はすぐに返るので、止めずに送り直すと、たまった分の DB の読み取りと復号を何度もくり返す。
-- 1 つのタスクが同時に呼び出す数は、予約の 9 割を最大のタスク数で割った数までにする。全体で予約を超えないので、ふだんは拒否されない。
+- **拒否されたら、`notifier` は、その関数を使うキューからの受け取りを 1 分止める。** 1 分たったら 1 件だけ試し、通ったら元に戻す。拒否はすぐに返るので、止めずに送り直すと、たまった分の DB の読み取りと復号を何度も繰り返す。
+- `notifier` の 1 つのタスクが同時に呼び出す数は、予約の 9 割を最大のタスク数で割った数までにする。全体で予約を超えないので、ふだんは拒否されない。
 - 関数ごとに、`egress_*` の割合を監視する（[observability.md](observability.md) の 7.2 節）。
+
+**テナントの IdP との通信は、送り直さない。**
+
+- 通信するのは、OIDC のログイン（認可コードの交換、公開鍵（JWKS）の取得）と、OIDC の接続を登録・更新する時（設定の文書の取得）だけである。SAML では、証明書をテナントが登録し、応答をブラウザが運ぶので、`notifier-egress` を使わない。
+- 認可コードは 1 回しか使えない（[Auth0 の題材](../../../auth0/docs/architecture/authentication-flows.md)の 5.4 節）。応答がなかった時に同じコードで送り直すと、再利用とみなされることがある。通信が失敗したら、そのログインを終わらせ、もう一度始めるよう表示する。
+- 1 つの App のタスクが、1 つのテナントのために同時に呼び出すのは 2 件までにする。タスクが最大の 40 に増えても 80 件なので、IdP の応答が遅いテナントが 1 つあっても、予約の 100 件を使い切らない。超えた分は 3 秒まで待ち、空かなければ、もう一度試すよう表示する。
+- 公開鍵は App のメモリに 1 時間置く。手元にない鍵の ID（`kid`）が来た時は、その前でも取り直す（1 分に 1 回まで）。
+- `notifier-egress` が止まっている間は、OIDC を使うテナントの人が、新しくログインできない。ログイン済みの人と、SAML・パスワードでログインする人は影響を受けない。非常用の管理者も、パスワードと MFA でログインできる。
+- 選んだ OIDC のライブラリで、通信の部分だけを `notifier-egress` に渡せるかは**未検証**である。E3 の `tenant-sso-saml-oidc` の始めに確認する。
 
 ## 3. セルとルーター（[ADR-0055](../decisions/0055-accounts-cells-and-edge-router.md)）
 
@@ -142,7 +152,7 @@ AWS のアカウントとネットワーク、セル構成とルーター、メ�
 | 部品 | 置き場所 |
 | --- | --- |
 | App・Engine・Ingest・Notifier・Indexer・Relay | ECS Fargate（ARM64）。サービスごとにタスク定義と IAM ロール |
-| `notifier-egress` | Lambda（ARM64）の関数 2 つ（2.4 節） |
+| `notifier-egress` | Lambda（ARM64）の関数 3 つ（2.4 節） |
 | Aurora PostgreSQL 18 | writer 1 台＋reader 2 台（reader A：画面・API・検索の再確認。reader B：レポート。[reports.md](reports.md) の 4.1 節） |
 | ElastiCache（Valkey） | クラスタモード。失われてもよい |
 | OpenSearch Service | 3 AZ のデータのノードと専用マスター。Sudachi のパッケージ（[search.md](search.md) の 4 節） |
@@ -206,7 +216,7 @@ AWS のアカウントとネットワーク、セル構成とルーター、メ�
 | app | 2 vCPU / 4 GB × 12（ピーク）、最小 6、最大 40 | API のピーク 1,000 件/秒（セルあたり） |
 | engine | 2 vCPU / 4 GB × 6（ピーク）、最小 3、最大 24 | 9 時のタイマーのピーク |
 | ingest、notifier、indexer、relay | 1 vCPU / 2 GB × 計 14（ピーク）、最大 50 | |
-| notifier-egress | Lambda の関数 2 つ。同時実行の予約は 100 ずつ | 2.4 節 |
+| notifier-egress | Lambda の関数 3 つ。同時実行の予約は 100 ずつ | 2.4 節 |
 | SQS | 標準のキュー＋DLQ。キューごと | |
 | NAT ゲートウェイ | private × 3、egress × 3（東京）。大阪は各 1 | |
 | 大阪（ウォームスタンバイ） | 各サービスを最小 1 タスク（engine・app は 2）、`notifier-egress` の関数（予約は東京と同じ）、Aurora のセカンダリに reader 1 台、Valkey は小さい別のクラスタ、OpenSearch は `r7g.large.search` × 2（空） | 6.3 節 |
@@ -308,7 +318,7 @@ main へのマージ ─▶ ビルド ─▶ shared の ECR ─▶ dev ─▶ st
 | `cell/{cell_id}/{region}` | **セルのモジュール 1 つ**（VPC、Aurora、Valkey、OpenSearch、S3、SQS、SES の送信、KMS、ECS、Lambda）。変数：セルの種類（共有・専用）と大きさ | Ops。KMS・IAM は `security:sensitive`。状態を持つリソースの削除・置き換えは CI で拒否 |
 
 - **セルの一覧は 1 か所に持つ。** `infra/cells.yaml`（セルの ID、種類、大きさ、アカウント、プライマリのリージョン）から、`cell/*` のルートモジュールの実体を作る。コントロールプレーンの台帳のセルの一覧と、CI で突き合わせる。
-- plan のポリシー検査（OPA・Checkov）：isolated のサブネットの経路表に NAT・IGW がない、egress のサブネットから VPC エンドポイント・isolated への経路がない、`notifier-egress` の `lambda:InvokeFunction` を `notifier` のロール以外に与えない、`tenant-secrets` の鍵の `Decrypt` を決めたタスクのロール以外に与えない、Aurora の暗号化と削除の保護、S3 のパブリックアクセスのブロック、OpenSearch のドメインが VPC の中。
+- plan のポリシー検査（OPA・Checkov）：isolated のサブネットの経路表に NAT・IGW がない、egress のサブネットから VPC エンドポイント・isolated への経路がない、`notifier-egress` の `lambda:InvokeFunction` を、2.4 節の表の呼び出す側以外に与えない、`tenant-secrets` の鍵の `Decrypt` を決めたタスクのロール以外に与えない、Aurora の暗号化と削除の保護、S3 のパブリックアクセスのブロック、OpenSearch のドメインが VPC の中。
 
 ## 8. 環境とデータ
 

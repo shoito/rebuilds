@@ -64,6 +64,7 @@ X の再構築に関する決定。リポジトリ共通の決定は [docs/decis
 | [0062](0062-mobile-release-and-min-version.md) | アプリは週 1 回のリリースでストアに出し、iOS は 7 日の段階的リリース、Android は段階的公開で広げる。JS だけの修正は自前の Expo Updates の形のサーバーから署名したバンドルで配る。最低バージョンは `426` で強制し、サポートするバージョンは 12 週 | accepted |
 | [0063](0063-contract-change-ordering.md) | 契約の変更は、広げる → 読み取り側を新旧に対応 → 書き込み側を移す → 縮める、の順にする。DB の縮めは別のリリース、イベントは共通のヘッダーとバージョンを持ち、公開 API は同じバージョンの中で追加するだけ、画面の API は 12 週前のアプリが読める形を保つ | accepted |
 | [0064](0064-personal-data-export-scope-and-format.md) | 本人のデータの書き出しの範囲と形 | accepted |
+| [0065](0065-link-cards.md) | リンクのカードの保存先と、取り出しの分け方 | proposed |
 <!-- adr-index:end -->
 
 この一覧は、各 ADR の frontmatter と見出しから生成したもの。ADR を追加・更新したら生成し直す。

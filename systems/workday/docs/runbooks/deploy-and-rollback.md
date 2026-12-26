@@ -55,7 +55,7 @@
 ### 通常のデプロイ（アプリ）
 
 1. ワークフロー「prod へデプロイ」を、コミットのイメージのダイジェストを指定して起動する（Ops の承認）。
-2. 順序は [delivery.md](../architecture/delivery.md) の 5.2 節：マイグレーション（expand）→ relay・worker・loader・egress-worker・audit-archiver → bp-worker → api（blue/green のカナリア 10% → 100%）→ Payroll Compute のイメージの登録。
+2. 順序は [delivery.md](../architecture/delivery.md) の 5.2 節：マイグレーション（expand）→ egress-worker（Lambda）→ relay・worker・loader・audit-archiver → bp-worker → api（blue/green のカナリア 10% → 100%）→ Payroll Compute のイメージの登録。
 3. api のカナリアの間、「デプロイ後」の表を見る。自動ロールバックのアラームが鳴れば、ロールバックが終わったことを確認して止める。
 4. 入れ替え後 15 分、「デプロイ後」の表を見る。
 

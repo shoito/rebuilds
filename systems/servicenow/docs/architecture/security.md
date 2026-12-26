@@ -40,7 +40,7 @@
   │  ══ B3：ACL（Record Service の decide と述語。テナント内の利用者ごと）════════      │
   │  Aurora  Valkey  OpenSearch  S3  SQS                                                │
   │  Notifier ── B4：外向きの送信 ──▶ Web Push、SES                                     │
-  │  Notifier ─▶ notifier-egress ── B4 ──▶ Webhook・フローの宛先                        │
+  │  Notifier・App ─▶ notifier-egress ── B4 ──▶ Webhook・フローの宛先、テナントの IdP   │
   └────────────────────────────────────────────────────────────────────────────────┘
   ═══ B6：管理プレーン ═══ コントロールプレーン（テナントの台帳）、CI/CD（OIDC）、運用者（SSO＋MFA、期限付き）、log-archive
   ─ ─ ─ B7：開発環境（AI コーディングエージェント）… 本番への経路なし ─ ─ ─
@@ -51,7 +51,7 @@
 | B1 エッジ | すべての HTTP の要求 | TLS 1.2 以上、HSTS、WAF、ルーター（ホスト名 → セル。[infrastructure.md](infrastructure.md) の 3 節）。オリジンは CloudFront からの要求だけを受ける |
 | B2 テナント | サービスから DB・索引・S3・キャッシュ | ホスト名・エンベロープの受け手・トークンからテナントを決めてから読む。`SET LOCAL`、FORCE RLS。索引の必須の `tenant_id`。S3・Valkey のテナントの接頭辞（[ADR-0002](../decisions/0002-tenancy-and-isolation.md)、[ADR-0054](../decisions/0054-shared-reference-rows-and-cross-tenant-roles.md)） |
 | B3 ACL | テナント内の利用者からレコード | 1 つの `decide` と述語のコンパイラ、既定の拒否、16 の出口（[access-control.md](access-control.md)） |
-| B4 外向き | Webhook、フローの呼び出し、Web Push、メール | 許可リスト、名前解決後の IP の検査、署名、薄いイベント（[api-and-integrations.md](api-and-integrations.md) の 6 節）。テナントの指定する宛先へは、内部への経路を持たない `notifier-egress` だけが送る（[infrastructure.md](infrastructure.md) の 2.4 節） |
+| B4 外向き | Webhook、フローの呼び出し、テナントの IdP（OIDC）、Web Push、メール | 許可リスト、名前解決後の IP の検査、署名、薄いイベント（[api-and-integrations.md](api-and-integrations.md) の 6 節）。テナントの指定する宛先とは、内部への経路を持たない `notifier-egress` だけが通信する（[infrastructure.md](infrastructure.md) の 2.4 節） |
 | B5 メールの受信 | 社外からのメール | SES の認証結果、差出人の信頼の段階、ループの防止（[notifications-and-email-ingest.md](notifications-and-email-ingest.md)） |
 | B6 管理プレーン | デプロイ、鍵、運用者の操作、テナントの作成・移動 | OIDC の短命な認証情報、期限付きの権限、2 人の承認、プラットフォームの監査（8 節） |
 | B7 開発環境 | コード（PR としてのみ） | 本番の資格情報を置かない。テストに本物の個人情報を使わない（[AGENTS.md](../../AGENTS.md)） |
@@ -80,6 +80,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | I | 他のテナントの ID の推測（参照の検証の応答の違い） | 別のテナントの ID と存在しない ID を同じ応答にする（SEC-024） |
 | E | 成り代わりでの権限の拡大、承認 | DT-IMP-001 と、成り代わりの間の承認・権限変更・エクスポートの禁止（SEC-030） |
 | E | `tenant_admin` が ACL を変えて自分に権限を与える | `acl_admin` を別のロールにし、昇格（MFA の再認証）を要する。変更を他の `acl_admin` と `auditor` に通知する（SEC-031） |
+| E | テナントの IdP の URL に内部のアドレスを登録し、App に接続させる（SSRF） | App は直接つながず、宛先の IP を検査する `notifier-egress` に渡す（SEC-073） |
 | D | 重い一覧・レポート・エクスポートで DB を占有する | 索引のない絞り込みの制限、件数の上限、レポートの上限、重い要求の同時実行上限（SEC-040） |
 
 ### 3.3 Record Service・Engine（フロー・承認・タイマー）
@@ -174,7 +175,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | SEC-070 | 通知の本文は受け手ごとの判定 | notifications-and-email-ingest | 読めない差し込みの値（PROP-NTF-002） |
 | SEC-071 | Webhook は薄いイベント | api-and-integrations | 本文に値がない（PROP-WH-002） |
 | SEC-072 | Webhook の署名 | api-and-integrations | 改ざんした本文、古い時刻（PROP-WH-001） |
-| SEC-073 | SSRF の対策 | api-and-integrations、workflow-engine | プライベートの IP・メタデータのアドレスへの解決、リダイレクト、`notifier-egress` から内部への接続 |
+| SEC-073 | SSRF の対策（Webhook、フローの呼び出し、テナントの IdP） | api-and-integrations、workflow-engine、access-control | プライベートの IP・メタデータのアドレスへの解決、リダイレクト、`notifier-egress` から内部への接続 |
 | SEC-074 | プッシュの本文に値を入れない | portal-and-ui | プッシュの本文の検査 |
 | SEC-075 | 取り消したセッションの端末にプッシュを送らない | portal-and-ui | 取り消した後の割り当てと呼び出し（PROP-PAGE-003） |
 | SEC-080 | 検索の推測の対策 | search | 読めないフィールドだけの一致、総数（PROP-SRCH-003） |
@@ -200,7 +201,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | CloudFront → セルの ALB | TLS。オリジンの証明書は ACM |
 | ALB → タスク | TLS（Private CA の証明書） |
 | タスク → Aurora・Valkey・OpenSearch | TLS。Aurora は `rds.force_ssl`、Valkey は転送中の暗号化と AUTH、OpenSearch は HTTPS だけ |
-| `notifier-egress` → 外部（Webhook、フローの呼び出し） | TLS。証明書の検証を外さない。`https:` だけ |
+| `notifier-egress` → 外部（Webhook、フローの呼び出し、テナントの IdP） | TLS。証明書の検証を外さない。`https:` だけ |
 | SES の受信・送信 | SES の TLS（送信は `TlsPolicy: Require` を既定。受け手が TLS を持たないときの扱いは E6 で決める） |
 
 ### 5.2 保存時の鍵

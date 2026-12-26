@@ -329,7 +329,8 @@ ACL の規則。組み込みは NULL の行（`deny_unless` の組み込みは�
 | `name` | `text` | NOT NULL | — | |
 | `saml_entity_id`・`saml_sso_url` | `text` | NULL | — | |
 | `saml_certificates` | `jsonb` | NULL | — | 署名の証明書の配列（切り替えのため複数） |
-| `oidc_issuer`・`oidc_client_id`・`oidc_jwks_url` | `text` | NULL | — | |
+| `oidc_issuer`・`oidc_client_id` | `text` | NULL | — | |
+| `oidc_authorization_url`・`oidc_token_url`・`oidc_jwks_url` | `text` | NULL | — | 接続を登録・更新する時に、IdP の設定の文書から読んで入れる |
 | `oidc_client_secret_ciphertext` | `bytea` | NULL | — | テナントの DEK で暗号化（[security.md](../security.md) の 5.2 節） |
 | `email_domains` | `text[]` | NOT NULL | `'{}'` | ログイン画面の IdP の選択とメールの一致の条件 |
 | `jit` | `boolean` | NOT NULL | `false` | 自動作成 |
@@ -339,7 +340,7 @@ ACL の規則。組み込みは NULL の行（`deny_unless` の組み込みは�
 | レコードの共通の列 | | | | |
 
 - キー：PK `(tenant_id, id)`。
-- CHECK：`protocol IN ('saml2','oidc')`、`protocol <> 'oidc' OR (oidc_issuer IS NOT NULL AND oidc_client_id IS NOT NULL)`、`protocol <> 'saml2' OR saml_entity_id IS NOT NULL`。
+- CHECK：`protocol IN ('saml2','oidc')`、`protocol <> 'oidc' OR num_nulls(oidc_issuer, oidc_client_id, oidc_authorization_url, oidc_token_url, oidc_jwks_url) = 0`、`protocol <> 'saml2' OR saml_entity_id IS NOT NULL`。
 - 保持：テナント。S1 の量：数百行。
 
 ### 6.2 `user_identity`

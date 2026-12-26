@@ -23,7 +23,7 @@ erDiagram
     media {
         bigint media_id PK "tid"
         bigint owner_id FK
-        text purpose "post dm avatar banner"
+        text purpose "post dm avatar banner card"
         text kind "image gif video"
         text state
         bigint state_version
@@ -91,8 +91,8 @@ erDiagram
 | 列 | 型 | NULL | 既定 | 説明 |
 | --- | --- | --- | --- | --- |
 | `media_id` | `bigint` | NOT NULL | — | `tid`。公開の ID |
-| `owner_id` | `bigint` | NOT NULL | — | 上げた人 |
-| `purpose` | `text` | NOT NULL | — | `post`・`dm`・`avatar`・`banner` |
+| `owner_id` | `bigint` | NOT NULL | — | 上げた人。`card` では投稿の作者 |
+| `purpose` | `text` | NOT NULL | — | `post`・`dm`・`avatar`・`banner`・`card`（リンクのカードの画像。[media.md](../media.md) の 4.4 節） |
 | `kind` | `text` | NOT NULL | — | `image`・`gif`・`video` |
 | `state` | `text` | NOT NULL | `'initiated'` | `initiated`・`uploaded`・`scanning`・`processing`・`ready`・`attached`・`withheld`・`blocked`・`failed`・`expired`・`purged` |
 | `state_version` | `bigint` | NOT NULL | `1` | |
@@ -114,18 +114,19 @@ erDiagram
 | `updated_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `media_id`。UK `media_key`。FK `owner_id` → `users`（S1）。
-- 索引：`(owner_id, created_at)` — 利用者の上限（1 日の件数と量）。`(state, created_at) WHERE state IN ('initiated','ready','failed','expired')` — 24 時間の掃除。`(attached_to_kind, attached_to_id)` — 投稿・DM の削除の後始末。
+- 索引：`(owner_id, created_at)` — 利用者の上限（1 日の件数と量。`card` は数えない）。`(state, created_at) WHERE state IN ('initiated','ready','failed','expired')` — 24 時間の掃除。`(attached_to_kind, attached_to_id)` — 投稿・DM の削除の後始末。
 - CHECK：
   - `media_key ~ '^[a-z2-7]{26}$'`
   - `purpose`・`kind`・`state`・`access`・`attached_to_kind` の値の一覧
   - `state NOT IN ('attached','withheld') OR attached_to_kind IS NOT NULL`（付いた後は付け先を持つ）、`(attached_to_kind IS NULL) = (attached_to_id IS NULL)`
   - `purpose <> 'dm' OR access = 'private'`
+  - `purpose <> 'card' OR (kind = 'image' AND attached_to_kind = 'post')`（付け先は、行を作る時に入れる）
   - `octet_length(pdq) = 32`、`octet_length(sha256) = 32`、`char_length(alt_text) <= 1000`
 - トリガー：`state` を変えて `state_version` を上げない更新を拒否する。`ready` を経ない `attached` を拒否する。
-- 書く：`media`（アップロード・変換）、`post`・`dm`（`ready` → `attached`。付け先と同じトランザクション）、`ts`（`withheld`・`sensitive_labels`）、`retention`（`purged`）。
+- 書く：`media`（アップロード・変換、`card` の作成と `ready` → `attached`）、`post`・`dm`（`ready` → `attached`。付け先と同じトランザクション）、`ts`（`withheld`・`sensitive_labels`）、`retention`（`purged`）。
 - RLS：なし。本人以外に元の情報（`sha256`・`pdq`）を出さない（API の層）。
 - 保持：[media.md](../media.md) の 10 節。`expired`・`failed` は 24 時間、`withheld` は法務の L8 の後、`blocked` は L7 の確認待ち。
-- S1 の量：1 日 約 30 万行（投稿の 2 割 ＋ DM・プロフィール）、1 行 約 400 B。
+- S1 の量：1 日 約 37 万行（投稿の 2 割 ＋ DM・プロフィール ＋ リンクのカード 約 7 万）、1 行 約 400 B。
 
 ### 2.2 `media_upload_sessions`
 

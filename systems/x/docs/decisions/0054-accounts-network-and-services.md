@@ -24,11 +24,13 @@ date: 2026-10-04
 
 - アカウントに data（データレイク、学習と評価）を追加し、本番のサービスと分ける。本人だけの表を data に流さない。
 - 入口は CloudFront → ALB（`alb-app`、`alb-api`）。WebSocket も CloudFront を通す。ホスト名は `<brand>.<domain>`、`api.<brand>.<domain>`、`<brand>media.<domain>`、`<brand>.<short-tld>`、`updates.<brand>.<domain>`。
-- サービス：入口（`app-api`、`public-api`、`gateway`、`ingest`、`auth`）、書き込み（`post`、`graph`、`engagement`、`dm`、`accounts`、`ts`）、読み出し（`timeline`、`ranking`、`search-api`、`media`）、`relay`、イベントのコンシューマー、SQS の Worker、社内の `ts-console`。すべて Fargate（ARM64）、サービスごとの IAM ロール。
+- サービス：入口（`app-api`、`public-api`、`gateway`、`ingest`、`auth`）、書き込み（`post`、`graph`、`engagement`、`dm`、`accounts`、`ts`）、読み出し（`timeline`、`ranking`、`search-api`、`media`）、`relay`、イベントのコンシューマー、SQS の Worker、社内の `ts-console`。`worker-egress` を除いて Fargate（ARM64）、サービスごとの IAM ロール。
 - 書き込みのサービスだけが Aurora の writer に書く。Kinesis に書けるのは Relay と Ingest だけ（IAM と Terraform の検査）。
-- リンクのカードの取り出しと後の Webhook は egress の `worker-egress` から送り、本体の VPC エンドポイントと DB への経路を持たない。
+- リンクのカードの取り出しと、後の Webhook の送信は、egress の `worker-egress`（Lambda）が行う。`worker-egress` は、本体の VPC エンドポイントと DB への経路を持たない。仕事の受け取り、署名、結果の保存は、private のサブネットの Worker が行い、`worker-egress` を同期で呼び出す（2026-12-26 に変更。カードの保存先は [ADR-0065](0065-link-cards.md)）。
 - 2 を採らない理由：Valkey と Aurora への接続を大量の同時実行で持つことになり、接続数とコールドスタートが読み出しの p99 に乗る。
 - 3 を採らない理由：fan-out の Worker やコンシューマーの負荷が、入口の遅延を巻き込む。スケールの指標が役割ごとに違う。
+
+> 2026-12-26 の注記：`worker-egress` を Fargate から Lambda に変え、送信と取り出しだけを行う部品にした（[open-decisions.md](../../../../docs/open-decisions.md) の DOC-636）。以前は、`worker-egress` が SQS の仕事を受け取ることになっていた。しかし VPC エンドポイントと DB への経路を持たないので、仕事を受け取ることも、結果を保存することもできなかった。案 2 を採らない理由（DB と Valkey への接続数）は、DB に接続しない `worker-egress` には当てはまらない。
 
 ## Consequences
 
@@ -41,5 +43,5 @@ date: 2026-10-04
 
 ## Confirmation
 
-- Terraform のポリシー検査：isolated・egress の経路、Kinesis の書き込み権限、KMS の鍵の主体。
+- Terraform のポリシー検査：isolated・egress の経路、Kinesis の書き込み権限、KMS の鍵の主体、`worker-egress` を呼び出せるロール。
 - E1 の結合の確認：CloudFront 経由の WebSocket が 1 時間以上続く。

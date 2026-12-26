@@ -161,7 +161,8 @@ User-Agent: <Brand>-LogStreams/1.0
 | キュー | 流すイベント | 受け手 | DLQ |
 | --- | --- | --- | --- |
 | `auth-events` | `log_event` | log-ingester | あり（シークレットの疑いは捨てる） |
-| `email-auth`・`email-notify` | `email_outbox` の行 | 送信の Worker | あり |
+| `email-auth`・`email-notify` | `email_outbox` の行 | 送信の Worker（本システムの SES から送る。テナントの事業者で送るメールは、下のキューへ移す） | あり |
+| `email-tenant-auth`・`email-tenant-notify` | `email_outbox` の行の ID、テナントの ID、回数 | テナントの事業者で送る Worker（SMTP の送信は `worker-egress` に任せる。[email-delivery.md](../email-delivery.md) の 7.1 節） | あり |
 | `backchannel-logout` | `backchannel_logout.requested` | Worker（送信は `worker-egress` に任せる。`worker-egress` はキューを読まない） | あり |
 | `log-stream-delivery` | `log_stream_notify` の変化の通知 | log-streamer（Webhook の送信は `worker-egress` に任せる） | なし（カーソルで回復） |
 | `jwks-publish` | `jwks.changed` | Worker | あり |

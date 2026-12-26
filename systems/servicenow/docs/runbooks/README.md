@@ -83,7 +83,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | テナント分離の侵害の疑い（SQS のテナントの食い違い、テナントの報告） | 呼び出し（SEV1） | [incident-response.md](incident-response.md) の「テナント分離の侵害の疑い」 | 作成済み | E1 `rls-null-rows-and-cross-tenant-roles` |
 | ACL の条件の評価失敗の急増、ACL の規則のコンパイル失敗 | SEV3・呼び出し（SEV2） | `acl-compile-failure.md` | E3 で作成 | E3 `acl-condition-compiler` |
 | ACL の変更の誤りで管理者も読めない | 報告から | `acl-lockout.md` | E3 で作成 | E3 `acl-rule-model-and-decide` |
-| テナントの IdP の障害、証明書の切り替え | 報告から | `idp-outage.md`、`idp-certificate-rotation.md` | E3 で作成 | E3 `tenant-sso-saml-oidc` |
+| テナントの IdP の障害、`notifier-egress` の IdP の関数の失敗、証明書の切り替え | 報告から。関数の失敗は呼び出し | `idp-outage.md`、`idp-certificate-rotation.md` | E3 で作成 | E3 `tenant-sso-saml-oidc` |
 | API のシークレット・トークン・Webhook のシークレットの漏えい（シークレットスキャンの通知） | 呼び出し | `leaked-api-credential.md` | E3 で作成 | E3 `api-clients-and-oauth` |
 | 期限を過ぎた運用者の権限、四半期のアクセスのレビュー | チケット | `operator-access-review.md` | E3 で作成 | E3 `break-glass-and-operator-jit` |
 | **メールのループの疑い** | チケット（全体で 10 倍なら呼び出し） | [incident-response.md](incident-response.md) の「メールのループ」→ `mail-loop-detected.md` | E6 で作成 | E6 `mail-loop-prevention` |
@@ -103,7 +103,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 索引の突き合わせの違い（0.1% 超） | SEV3 | `search-reconcile-mismatch.md`、作り直しは `search-index-rebuild.md` | E9 で作成 | E9 `index-reconcile-and-rebuild` |
 | 誤って公開した記事、公開の承認の滞留 | 報告から・チケット | `kb-article-wrongly-published.md`、`kb-approval-backlog.md` | E9 で作成 | E9 `kb-articles-and-versions`、`kb-publish-approval` |
 | 自己解決の集計ジョブ失敗 | チケット | `deflection-job-failure.md` | E9 で作成 | E9 `deflection-metrics` |
-| Webhook の配達の滞留、`notifier-egress` の失敗、外部宛先の停止 | チケット | `webhook-delivery-backlog.md`、`webhook-destination-down.md` | E11・E4 で作成 | E11 `webhook-subscriptions-and-delivery`、E4 `webhook-step-and-idempotency` |
+| Webhook の配達の滞留、`notifier-egress` の Webhook とフローの関数の失敗、外部宛先の停止 | チケット | `webhook-delivery-backlog.md`、`webhook-destination-down.md` | E11・E4 で作成 | E11 `webhook-subscriptions-and-delivery`、E4 `webhook-step-and-idempotency` |
 | レポートの reader の飽和 | チケット | `report-reader-saturation.md` | E11 で作成 | E11 `report-definition-and-runner` |
 | 定期配信の滞留、日次ファクトテーブルのジョブ失敗 | チケット | `scheduled-report-backlog.md`、`daily-facts-job-failure.md` | E11 で作成 | E11 `scheduled-report-delivery`、`task-daily-facts` |
 | 429 の急増 | チケット | `api-rate-limit-storm.md` | E11 で作成 | E11 `tenant-rate-limits` |

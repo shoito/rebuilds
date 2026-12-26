@@ -114,7 +114,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `leak-synthetic-monitor` | 本番の漏洩の合成監視（監視用テナント・利用者・印。[observability.md](architecture/observability.md) の 5 節） |
 | `acl-explain` | 「なぜ見えないか」の画面と API |
 | `impersonation` | 成り代わり（DT-IMP-001、PROP-ACL-006） |
-| `tenant-sso-saml-oidc` | テナントの SSO（DT-SSO-001）、ドメインの確認、IdP の証明書の切り替え |
+| `tenant-sso-saml-oidc` | テナントの SSO（DT-SSO-001）、ドメインの確認、IdP の証明書の切り替え、`notifier-egress` の IdP の関数（[infrastructure.md](architecture/infrastructure.md) の 2.4 節） |
 | `break-glass-admins` | テナントの非常用管理者 |
 | `api-clients-and-oauth` | API のクライアント、クライアントクレデンシャル、認可コード＋PKCE、スコープ |
 | `user-notification-preferences` | 利用者の通知設定 |
@@ -134,7 +134,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `flow-runner-and-timers` | 実行とタイマー、`claim_due_timers` からの取得、DT-FLOW-002（PROP-FLOW-001） |
 | `flow-wait-condition` | `flow_wait` と保存時の照合、期限 |
 | `flow-run-as` | 実行の主体 |
-| `webhook-step-and-idempotency` | `call_webhook`、冪等キー（`iteration`）、`notifier-egress`、SSRF の対策 |
+| `webhook-step-and-idempotency` | `call_webhook`、冪等キー（`iteration`）、`notifier-egress` のフローの関数、SSRF の対策 |
 | `stuck-run-reconciler` | 止まった実行の回収（PROP-FLOW-005） |
 | `record-rules` | レコードのルール（[ADR-0017](decisions/0017-no-code-record-rules.md)） |
 | `approvals-core` | 承認のまとまりと回答、DT-APR-001（PROP-FLOW-003） |

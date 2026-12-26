@@ -140,7 +140,7 @@ main ─▶ dev（自動）─▶ staging（自動。E2E・スモーク・k6・�
 | 順 | 対象 | 方式 |
 | --- | --- | --- |
 | 1 | マイグレーション（expand） | 1 回だけ実行する ECS タスク（`migrator`） |
-| 2 | relay、worker、loader、egress-worker、audit-archiver | ローリング |
+| 2 | egress-worker（Lambda）→ relay、worker、loader、audit-archiver | egress-worker は関数の新しいバージョンへの切り替え。ほかはローリング |
 | 3 | bp-worker | ローリング。タイマーの処理は冪等 |
 | 4 | api | ECS の blue/green のカナリア（リクエストの 10% → 100%）。アラームで自動ロールバック |
 | 5 | Payroll Compute のイメージ | ECR に置き、次に**入力を固定する**実行から使う。進行中の実行は、入力の固定のときに記録したダイジェストのまま（[ADR-0063](../decisions/0063-payroll-flags-pinning-and-freeze-windows.md)） |

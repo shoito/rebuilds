@@ -350,7 +350,7 @@ outbox（record.changed、sla.*、approval.*、ci.held、import.completed）
 
 - 漏洩テストの REST API・Webhook の出口（[access-control.md](access-control.md) の 12.3 節）。
 - SSRF の試験：許可リストのホスト名が、プライベートの IP・メタデータのアドレスに解決される場合に送らない。
-- 経路の試験（staging）：`notifier-egress` から、Aurora・Valkey・VPC エンドポイント・内部のサービスのどれにもつながらない。`notifier` 以外は `notifier-egress` を呼び出せない。時間切れを返した後に、前の要求が宛先へ届かない。
+- 経路の試験（staging）：`notifier-egress` から、Aurora・Valkey・VPC エンドポイント・内部のサービスのどれにもつながらない。決めた呼び出し元（[infrastructure.md](infrastructure.md) の 2.4 節の表）のほかは、`notifier-egress` の関数を呼び出せない。時間切れを返した後に、前の要求が宛先へ届かない。
 - `notifier-egress` の失敗が 72 時間続いても、購読が無効にならない。
 - リフレッシュトークン：再利用で系列が失効する。11 回以上前のトークンでも、期限までは同じ。60 秒以内の再送には同じ応答を返す（同時の 2 つと、間の失効を含む。3.1 節）。
 - レート制限：Valkey を止めたときの近似のバケット。

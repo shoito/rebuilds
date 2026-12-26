@@ -10,7 +10,7 @@
 ## 1. 全体の流れ
 
 ```
- prod：api / bp-worker / worker / relay / loader / payroll-compute / egress-worker / audit-archiver
+ prod：api / bp-worker / worker / relay / loader / payroll-compute / audit-archiver（egress-worker はログだけを書く）
         │ OTLP（各タスクの ADOT Collector のサイドカー。属性の許可リストで落とす）
         ├─ traces  ─▶ X-Ray
         ├─ metrics ─▶ AMP
@@ -205,6 +205,7 @@
 | 36 協定の日次判定の遅れ | 2 時までに終わらない | チケット（1 時間で呼び出し） | `overtime-alert-job-delay.md` |
 | 閉包と辺の食い違い | 1 件 | チケット（SEV2） | `org-closure-rebuild.md`（[core-hr.md](core-hr.md)） |
 | outbox の遅れ | 最古の行が 60 秒を超える | 呼び出し | [incident-response.md](../runbooks/incident-response.md) |
+| `egress-worker` の失敗 | 1 つの関数で、`egress_refused` と `egress_no_answer` の割合が 1%（仮）を 5 分超える | 呼び出し（IdP の関数。新しくログインできない人がいる）、チケット（Webhook の関数） | `idp-outage.md`、`webhook-endpoint-disabled.md`（[integrations-and-bulk.md](integrations-and-bulk.md)） |
 | DLQ に入ったメッセージ | 1 件 | 呼び出し（`temporal-effects-payroll`・`payroll-docs`。給与の差額や支払が欠ける）、チケット（ほかのキュー） | [incident-response.md](../runbooks/incident-response.md) の「依存先の障害」 |
 | マイナンバーの削除の遅れ | 候補から 30 日を超える | チケット | `mn-deletion-overdue.md` |
 | デプロイ中の自動ロールバック、フラグのガード | [delivery.md](delivery.md) の 5・6 節 | 呼び出し | [deploy-and-rollback.md](../runbooks/deploy-and-rollback.md) |

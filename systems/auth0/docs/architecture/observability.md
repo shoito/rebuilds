@@ -212,10 +212,10 @@
 | シークレットスキャンのパートナーからの通知 | 本システムの接頭辞のトークン公開の検知 | 呼び出し（営業時間外も） | `secret-leak.md`（E12） |
 | リフレッシュトークンの再利用急増 | 3.3 節 | チケット（全体で 10 倍なら呼び出し） | `refresh-reuse-spike.md`（E5） |
 | ソーシャル接続の失敗 | 接続の種類別に、成功率が 5 分間で平常時の半分 | チケット（30 分で呼び出し） | `social-idp-outage.md`（E6） |
-| メールの送信失敗・遅れ | 送信の失敗が 5%、または送信の遅れの p95 が 5 分 | 呼び出し | `email-delivery-failure.md`（E4） |
+| メールの送信失敗・遅れ | 送信の失敗が 5%、または送信の遅れの p95 が 5 分（本システムの SES から送るメール） | 呼び出し | `email-delivery-failure.md`（E4） |
 | outbox の遅れ | 最古の行が 30 秒を超える | 呼び出し | `relay-backlog.md`（E1） |
 | Back-Channel Logout の滞留 | 一度も送っていない配送の行が、できてから 10 分を超える（テナントごとの並行の上限で待つものを除く） | チケット（30 分で呼び出し） | `backchannel-logout-backlog.md`（E5） |
-| `worker-egress` の失敗 | 1 つの関数で、`egress_refused` と `egress_no_answer` の割合が 1%（仮）を 5 分超える | チケット（30 分で呼び出し） | `backchannel-logout-backlog.md`（E5）、`log-stream-disabled.md`（E10） |
+| `worker-egress` の失敗 | 1 つの関数で、`egress_refused` と `egress_no_answer` の割合が 1%（仮）を 5 分超える | 呼び出し（SMTP の関数。確認コードのメールが届かないテナントがある）、チケット（ほかの 2 つ。30 分で呼び出し） | `email-delivery-failure.md`（E11 で追記）、`backchannel-logout-backlog.md`（E5）、`log-stream-disabled.md`（E10） |
 | ログの反映の遅れ | NFR-010 の p95 30 秒を 15 分超える | チケット | `log-ingest-lag.md`（E10） |
 | JWKS の書き出しの遅れ | 鍵の状態の変化から S3 への反映が 60 秒を超える | 呼び出し | [emergency-key-rotation.md](../runbooks/emergency-key-rotation.md) |
 | DR のレプリケーション遅延 | `AuroraGlobalDBRPOLag` が 10 秒を 5 分超える | 呼び出し | [disaster-recovery.md](../runbooks/disaster-recovery.md) |

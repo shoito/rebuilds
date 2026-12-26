@@ -103,6 +103,7 @@ E1〜E14 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `reply-restrictions` | 返信できる人の制限 |
 | `post-delete-cleanup` | 削除と後始末（キャッシュ、索引、メディア）。保持は法務：L8 |
 | `short-links` | 短縮 URL（`<brand>.<short-tld>`）と、リンクの安全の確認 |
+| `link-cards` | リンクのカードの題名と説明、`worker-egress`（[posts-and-ids.md](architecture/posts-and-ids.md) の 4.7 節、[infrastructure.md](architecture/infrastructure.md) の 2.4 節）。`release.link_cards` の裏に置く。法務：L6 |
 | `composer` | 6 節：文字数、IME、メディアの添付、ALT（[clients.md](architecture/clients.md)） |
 | `offline-post-queue` | 4.3 節（posts-and-ids の冪等の受け口と共同）（[clients.md](architecture/clients.md)） |
 | `public-url-ssr-lite` | 9 節（[clients.md](architecture/clients.md)） |
@@ -159,6 +160,7 @@ E1〜E14 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | --- | --- |
 | `media-upload` | 分割のアップロード、`tid` |
 | `image-processing` | 画像の変換、代替のテキスト |
+| `link-card-images` | リンクのカードの画像（[media.md](architecture/media.md) の 4.4 節） |
 | `video-transcode` | MediaConvert、HLS |
 | `media-delivery-and-takedown` | 配信のドメイン、CDN、措置での停止（60 秒） |
 | `sensitive-media` | センシティブフラグと設定。法務：L5 |

@@ -4,7 +4,7 @@ AWS のアカウントとネットワーク、入口とホスト名、サービ�
 
 | ADR | 決定 |
 | --- | --- |
-| [0054](../decisions/0054-accounts-network-and-services.md) | アカウントとネットワークは他の題材の設計を引き継ぐ。入口は CloudFront → ALB（画面と API を分ける）。サービスは、入口（App API、Public API、Gateway、Ingest）、書き込み（Post、Graph、Engagement、Accounts、DM、T&S）、読み出し（Timeline、Ranking、Search）、イベントのコンシューマー、SQS の Worker に分け、すべて ECS Fargate（ARM64）に置く。外部の宛先への送信は egress の専用経路 |
+| [0054](../decisions/0054-accounts-network-and-services.md) | アカウントとネットワークは他の題材の設計を引き継ぐ。入口は CloudFront → ALB（画面と API を分ける）。サービスは、入口（App API、Public API、Gateway、Ingest）、書き込み（Post、Graph、Engagement、Accounts、DM、T&S）、読み出し（Timeline、Ranking、Search）、イベントのコンシューマー、SQS の Worker に分け、ECS Fargate（ARM64）に置く。外部の宛先への送信は egress の専用経路にし、Lambda の `worker-egress` が行う |
 | [0055](../decisions/0055-kinesis-consumers-and-valkey-clusters.md) | Kinesis のコンシューマーは自前の TypeScript の読み手（`packages/stream-consumer`）にし、遅れに厳しいコンシューマーは拡張ファンアウト（`SubscribeToShard`）、他は共有の読み出しを使う。シャードの担当と読み終わりの位置は Aurora に持つ（Valkey に結果を書くコンシューマーは ADR-0005 のとおり Valkey）。Valkey は用途で 4 つのクラスタ（`vk-timeline`・`vk-cache`・`vk-counters`・`vk-edge`）に分ける |
 | [0056](../decisions/0056-disaster-recovery-osaka.md) | 大阪にウォームスタンバイを持ち、切り替えは人が判断してワークフローで行う。大阪は生成器の番号 512〜1023 だけを使う。送った outbox の行を 1 時間残し、切り替え後に大阪の Relay が直近 15 分を再送する。Valkey のキャッシュは空から作り直し、作り直しの範囲を狭めて殺到を抑える。プルの作者の最近の投稿は、入口を開く前に先に作る |
 
@@ -36,11 +36,11 @@ ADR-0054。Linear・Auth0 の題材と同じ形にする。
 | --- | --- | --- |
 | public | ALB（`alb-app`、`alb-api`）、NAT | Internet Gateway |
 | private | 入口・書き込み・読み出しのサービス、コンシューマー、Worker | NAT 経由。Network Firewall で宛先を許可リストに限る（APNs、FCM、SMS・メールの事業者、ハッシュ照合の提供者、Apple・Google の OIDC） |
-| egress | `worker-egress`（リンクのカードの取り出し、後の Webhook の送信） | 専用の NAT。本体の VPC エンドポイントと DB への経路を持たない |
+| egress | `worker-egress`（Lambda。リンクのカードの取り出し、後の Webhook の送信。2.4 節） | 専用の NAT。本体の VPC エンドポイントと DB への経路を持たない |
 | isolated | Aurora、ElastiCache（Valkey）、OpenSearch | なし |
 
 - 入口は CloudFront → ALB だけ。ALB のセキュリティグループは CloudFront のマネージドプレフィックスリストだけを許し、CloudFront が付けるシークレットのヘッダーをリスナーの規則で確認する。
-- VPC エンドポイント：S3、ECR、SQS、Kinesis、Firehose、KMS、Secrets Manager、CloudWatch Logs、STS、X-Ray、AppConfig。
+- VPC エンドポイント：S3、ECR、SQS、Kinesis、Firehose、KMS、Secrets Manager、CloudWatch Logs、STS、X-Ray、AppConfig、Lambda。
 
 ### 2.2 ホスト名と CloudFront
 
@@ -63,12 +63,30 @@ ADR-0054。Linear・Auth0 の題材と同じ形にする。
 | 送信 | 経路 |
 | --- | --- |
 | APNs、FCM、SMS・メールの事業者、ハッシュ照合の提供者 | private → NAT → Network Firewall（許可リスト） |
-| リンクのカードの取り出し（投稿の URL の先の OGP） | egress の `worker-egress`。SSRF の踏み台にしない（内部の宛先・メタデータの IP を拒否する） |
-| 後の Webhook（[api-and-rate-limits.md](api-and-rate-limits.md) の 7 節） | egress |
+| リンクのカードの取り出し（投稿の URL の先の OGP） | private の `link-card-worker` → egress の `worker-egress`（2.4 節）。SSRF の踏み台にしない（内部の宛先・メタデータの IP を拒否する） |
+| 後の Webhook（[api-and-rate-limits.md](api-and-rate-limits.md) の 7 節） | private の Worker → egress の `worker-egress`（2.4 節） |
+
+### 2.4 外へ送る部品（`worker-egress`）
+
+利用者や開発者が指定した宛先との通信だけを、`worker-egress` に任せる。通信だけを行う小さな Lambda である。SQS、DB、S3、KMS を使う処理は、private のサブネットの Worker が行い、`worker-egress` を同期で呼び出す。分ける理由と、同期で呼び出す理由は、[Datadog の題材](../../../datadog/docs/architecture/notifications-and-integrations.md)の 8 節と同じである。
+
+| 関数 | 呼び出す側 | 通信の全体 | 関数の実行時間 | 呼び出す側の待ち | 返すもの | 同時実行の予約 |
+| --- | --- | --- | --- | --- | --- | --- |
+| リンクのカード | `link-card-worker` | 10 秒（ページ 5 秒、画像 5 秒） | 12 秒 | 15 秒 | 題名、説明、サイト名、画像（WebP、長い辺 1,200 まで、1 MB まで）、失敗の種類 | 100 |
+| Webhook（MVP の後） | Webhook の Worker | 作る時に決める | 同左 | 同左 | 状態コード、かかった時間、失敗の種類 | 作る時に決める |
+
+- 関数は用途ごとに分ける。1 つにまとめると、カードの取り出しが増えた時に、Webhook を送れなくなる。
+- `worker-egress` は鍵を持たない。権限はログの書き込みだけにする。呼び出しは Lambda の VPC エンドポイントを通し、AWS SDK の自動の再試行は切る。
+- 宛先の検査、読む量の上限、HTML の解析と画像の作り直しを関数の中で行うことは、[Slack の題材の ADR-0016](../../../slack/docs/decisions/0016-isolated-link-unfurling.md) と同じにする。違うのは、置き場所（VPC の外ではなく、egress のサブネット）と、返す画像の大きさである。
+- egress のサブネットのネットワーク ACL で、VPC のアドレス範囲への通信を拒否する。内部のサービスのセキュリティグループも、`worker-egress` からの接続を許可しない。ネットワークインターフェースを作る権限は、条件キー `lambda:SourceFunctionArn` を使い、関数のコードからは使えないようにする。
+- `worker-egress` は、宛先との接続を閉じてから応答を返す。ログには、投稿の ID、結果の種類、かかった時間だけを書く。URL と、取り出した中身は書かない。メトリクスは呼び出す側が出す。
+- 1 つのタスクが同時に呼び出す数は、予約の 9 割を最大のタスク数で割った数までにする。全体で予約を超えないので、ふだんは拒否されない。
+- リクエストと応答は、どちらも 6 MB まで渡せる（[Lambda quotas](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html)、2026-12-26 に確認）。
+- 時間と予約の数は仮の値で、E3 の `link-cards` と E14 の負荷試験で決める。
 
 ## 3. サービスと配置
 
-ADR-0054。すべて ECS Fargate（ARM64）。サービスごとにタスク定義と IAM ロールを分ける。サービスの間は Service Connect（HTTP/2、TLS）。
+ADR-0054。`worker-egress`（Lambda）を除いて、すべて ECS Fargate（ARM64）。サービスごとにタスク定義と IAM ロールを分ける。サービスの間は Service Connect（HTTP/2、TLS）。
 
 ### 3.1 サービス
 
@@ -86,7 +104,8 @@ ADR-0054。すべて ECS Fargate（ARM64）。サービスごとにタスク定�
 | 読み出し | `media` | アップロードの受け付け、配信の URL | リクエスト数 |
 | 送信 | `relay` | outbox → Kinesis | outbox の最古の行の年齢 |
 | コンシューマー | `fanout-router`、`timeline-maint`、`counter-aggregator`、`search-indexer`、`trends`、`notification-builder`、`ts-stream`、`audit-sink` | Kinesis のコンシューマー（6 節） | シャード数と遅れ（`MillisBehindLatest`） |
-| Worker | `fanout-worker`、`push-sender`、`mailer`、`sms-sender`、`media-worker`、`reconciler`、`scheduler`、`retention-jobs`、`worker-egress` | SQS の仕事 | キューの最古のメッセージの年齢 |
+| Worker | `fanout-worker`、`push-sender`、`mailer`、`sms-sender`、`media-worker`、`link-card-worker`、`reconciler`、`scheduler`、`retention-jobs` | SQS の仕事 | キューの最古のメッセージの年齢 |
+| 外向き | `worker-egress`（Lambda） | 利用者や開発者が指定した宛先との通信（2.4 節） | 関数ごとの同時実行の予約 |
 | 社内 | `ts-console` | T&S の作業画面（社内の入口。Identity Center の後ろ） | 固定 |
 
 - 書き込みのサービスだけが Aurora の writer に書く。読み出しのサービスは reader と Valkey を読む。
@@ -120,7 +139,7 @@ ADR-0055。用途ごとにクラスタを分ける。理由：キャッシュの
 | クラスタ | 中身 | 形（S1、初期見積もり） | 失ったとき |
 | --- | --- | --- | --- |
 | `vk-timeline` | ホームのキャッシュ（`tl:`。形は [ADR-0014](../decisions/0014-home-timeline-replica-format.md) の詰めた列）、作者の最近の投稿（`ar:`）、プルの候補（`pl:`）とプルの作者の一覧（`fanout:pull_any`） | クラスタモード、6 シャード × （プライマリ 1 ＋ レプリカ 1）、`cache.r7g.2xlarge` | 作り直し（7.5 節）。読み出しは作り直しで返す。直近 5 分のイベントをもう一度処理する（7.2 節） |
-| `vk-cache` | 投稿状態のキャッシュ（`ps:`・`as:`・`pb:`）、閲覧者の集合（`vb:`・`vm:`・`vp:`・`vw:`・`vv:`）、ランキングの特徴と候補のキャッシュ、理由の記録の 1 時間のキャッシュ | 3 シャード × 2、`cache.r7g.xlarge` | Aurora から引き直す。reader の負荷が上がる |
+| `vk-cache` | 投稿状態のキャッシュ（`ps:`・`as:`・`pb:`）、リンクのカード（`lc:`・`lu:`）、閲覧者の集合（`vb:`・`vm:`・`vp:`・`vw:`・`vv:`）、ランキングの特徴と候補のキャッシュ、理由の記録の 1 時間のキャッシュ | 3 シャード × 2、`cache.r7g.xlarge` | Aurora から引き直す。reader の負荷が上がる |
 | `vk-counters` | いいね・リポストなどの数のキャッシュ（`pc:`・`uc:`）と、部分ごとの最後の連番（[ADR-0023](../decisions/0023-counter-aggregation-and-reconciliation.md)） | 3 シャード × 2、`cache.r7g.large` | `post_counters` と流れの読み直しで戻す（[engagement-and-counters.md](engagement-and-counters.md)） |
 | `vk-edge` | セッションとトークンのキャッシュ、レート制限のバケット、月間使用量、Gateway の pub/sub | 3 シャード × 2、`cache.r7g.large` | セッションは `auth` に再照会する。レート制限は近似（[api-and-rate-limits.md](api-and-rate-limits.md) の 5.5 節） |
 
@@ -351,7 +370,7 @@ flowchart TD
 | `regional/services` | ECS、ALB、オートスケール、Service Connect | Ops |
 | `data-account/` | データレイク、Glue、Athena、学習のジョブ | Ops ＋ データの責任者 |
 
-- plan のポリシー検査（OPA・Checkov）で拒否する：isolated のサブネットの経路表に NAT・IGW、egress から VPC エンドポイント・isolated への経路、`pii`・`pii-logs`・`dm-content` の鍵の `kms:Decrypt` を決めたロール以外に与える、Valkey のクラスタに TTL のない方針（`vk-timeline` の `maxmemory-policy` が `volatile-lru` 以外）、Kinesis の `PutRecord(s)` の権限を Relay・Ingest 以外に与える（ADR-0005）、大阪の生成器の範囲の変数が 512〜1023 以外。
+- plan のポリシー検査（OPA・Checkov）で拒否する：isolated のサブネットの経路表に NAT・IGW、egress から VPC エンドポイント・isolated への経路、`pii`・`pii-logs`・`dm-content` の鍵の `kms:Decrypt` を決めたロール以外に与える、Valkey のクラスタに TTL のない方針（`vk-timeline` の `maxmemory-policy` が `volatile-lru` 以外）、Kinesis の `PutRecord(s)` の権限を Relay・Ingest 以外に与える（ADR-0005）、大阪の生成器の範囲の変数が 512〜1023 以外、`worker-egress` の `lambda:InvokeFunction` を 2.4 節の表の呼び出す側以外に与える、`worker-egress` のロールにログの書き込み以外の権限を与える（ネットワークインターフェースの権限を除く）。
 
 ## 12. 環境とデータ
 
@@ -405,6 +424,7 @@ flowchart TD
 | --- | --- |
 | 性質 | PROP-INFRA-001：任意のシャードの分割・統合とコンシューマーの再起動の列で、同じ鍵のイベントを、そのコンシューマーは確定の順に処理する（親を読み終える前に子を読まない）。PROP-INFRA-002：任意の DR の切り替え（東京の最後の k 件を失い、outbox の再送のウィンドウを重ねる）で、大阪のコンシューマーの結果は、イベントを 1 回ずつ適用した結果と同じ（冪等）。PROP-INFRA-003：任意の切り替えと切り戻し（計画外の大阪への切り替え、計画した東京への切り戻し、2 度目の切り替え。前のキャッシュ・流れ・位置が残っている場合を含む）の後、読み出しと検索結果は、開いているリージョンの Aurora だけから作った結果と同じ |
 | 結合 | `stream-consumer` の担当の奪い合い（2 タスク、期限切れ）、位置の保存と結果の原子性 |
+| 経路 | staging の `worker-egress` から、Aurora、Valkey、OpenSearch、VPC エンドポイントに接続できない |
 | 障害注入 | Valkey の各クラスタの喪失、書き込みの最中のレプリカの昇格、Kinesis のコンシューマーの停止、Aurora のフェイルオーバー（[quality.md](../quality.md) の 2.2 節の AWS FIS） |
 | DR の訓練 | [quality.md](../quality.md) の 2.4 節の合格基準。大阪の `tid` が 512 以上、キャッシュの作り直し p99 2 秒、Valkey を空にしてから `fanout:pull_any`・`ar:` を作ったことの確認 |
 | ポリシー | 11 節の Terraform の検査 |
@@ -420,6 +440,7 @@ flowchart TD
 | E1 | `stream-consumer-lib` | 6.4 節の `packages/stream-consumer`（`outbox-relay-kinesis` の後） |
 | E1 | `terraform-root-modules` | 11 節 |
 | E1 | `osaka-warm-standby` | 7・8 節の大阪の最小構成、7.7 節の確認 |
+| E3 | `link-cards` | 2.4 節の `worker-egress` と、経路の試験（[posts-and-ids.md](posts-and-ids.md) と共同） |
 | E14 | `dr-failover-workflow` | 7.3・7.6 節のワークフロー（Valkey を空にする、コンシューマーの読み始め、`fanout:pull_any` と `ar:` の先の作成、outbox の再送、検索の復元） |
 | E14 | `dr-drill` | 訓練（staging 四半期、本番の switchover 年 1 回） |
 | E14 | `cost-baseline` | 13 節の確定 |
@@ -430,7 +451,7 @@ flowchart TD
 
 2026-10-04 の既定案。E1 と E14 で覆りうる。
 
-- **サービスの分け方と配置**：入口・書き込み・読み出し・コンシューマー・Worker、すべて Fargate（ADR-0054）。
+- **サービスの分け方と配置**：入口・書き込み・読み出し・コンシューマー・Worker は Fargate に置く。リンク先と通信する `worker-egress` だけは Lambda にする（ADR-0054。2026-12-26 に変更）。
 - **Kinesis のコンシューマーは自前の読み手、遅れに厳しいものは拡張ファンアウト。担当と位置は Aurora**（ADR-0055）。
 - **Valkey は 4 クラスタ**（ADR-0055）。
 - **DR はウォームスタンバイ、大阪は生成器 512〜1023、outbox を 1 時間残して再送する、キャッシュを空にしてから `ar:` を先に作る**（ADR-0056）。

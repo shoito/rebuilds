@@ -17,7 +17,7 @@
   - 投稿へのメディアの添付の検証（4 枚まで等の規則の適用は [posts-and-ids.md](posts-and-ids.md)。この文書は上限値を定める）。
   - 措置の判断と待ち行列（[trust-and-safety.md](trust-and-safety.md)）。
   - DM の会話と参加者の判定（[direct-messages.md](direct-messages.md)）。この文書は DM のメディアの配布方法だけを持つ。
-  - リンクのカードの画像取得（URL の先の画像）。[posts-and-ids.md](posts-and-ids.md) の短縮 URL と一緒に扱う。
+  - リンクのカードの取り出しと、カードの条件（[posts-and-ids.md](posts-and-ids.md) の 4.7 節）。取り出した後の画像は、この文書で扱う（4.4 節）。
   - CloudFront と WAF の全体構成（[infrastructure.md](infrastructure.md)、[security.md](security.md)）。
 
 ## 2. 事実（確認したこと）
@@ -77,7 +77,7 @@ sequenceDiagram
     A-->>C: ready
 ```
 
-- `purpose` は `post`・`dm`・`avatar`・`banner`。上限と配布方法が変わる。
+- `purpose` は `post`・`dm`・`avatar`・`banner`。上限と配布方法が変わる。このほかに、サーバーが作る `card` がある（4.4 節）。
 - 本体はクライアントから S3 の `uploads` の保存先へ直接上げる。App API のタスクは本体を通さない（[ADR-0032](../decisions/0032-media-upload-and-processing.md)）。
 - 分割は 8 MiB。画像（15 MB まで）は 2 つまで。署名付きの URL の期限は 15 分で、期限が切れたら `POST /media/uploads/{id}/parts` で取り直す。
 - 完了のリクエストに、部分の ETag と、全体の SHA-256 を付ける。サーバーは S3 の完了後に大きさを確認する。
@@ -121,6 +121,20 @@ stateDiagram-v2
 | 画像の展開上限 | 一辺 8,192 ピクセル、全体 4,000 万ピクセルまで（展開の爆弾を防ぐ）。`sharp` の `limitInputPixels` で止める |
 | 動画 | 長さ 0.5 秒〜上限、解像度 4K まで、フレームの率 60 まで。音声だけ・映像のない MP4 は拒否する |
 | ハッシュ照合 | 9 節。公開の投稿・プロフィールのメディアは一致しないことを確認してから `processing` に進む |
+
+### 4.4 リンクのカードの画像
+
+リンクのカード（[posts-and-ids.md](posts-and-ids.md) の 4.7 節）の画像も、`media` の行で扱う。`purpose` は `card`、`owner_id` は投稿の作者、付け先は投稿である。検査・照合・配信停止・鍵の切り替えは、投稿の画像と同じ仕組みで行う。違う点は次のとおり。
+
+| 項目 | 扱い |
+| --- | --- |
+| 画像を置くもの | `link-card-worker` が `uploads` に置き、`media-jobs` に入れる。アップロードの API を通らないので、1 日の件数と量の上限には数えない |
+| 作るバージョン | `medium` と `small` だけ |
+| `attached` にする時 | 付け先が初めから決まっているので、`media-worker` が `ready` にした直後に行う。投稿が `active` でなければ行わない。その画像は 24 時間で消える |
+| 投稿の添付との関係 | `post_media` に入れない。`has_media` と添付の枚数にも数えない。投稿と DM の API は、`card` のメディアを添付として受け付けない |
+| 照合の一致 | カードに使わない（照合が 10 分で終わらない時も同じ）。投稿した人のアカウントに、自動の措置を適用しない（[trust-and-safety.md](trust-and-safety.md) の 9 節） |
+| センシティブフラグ | 付いた画像はカードに使わない。投稿にはフラグを付けない |
+| `remove_media` の措置 | 画像だけを止め、題名と説明は残す。投稿の `MEDIA_REMOVED` は立てない |
 
 ## 5. 画像
 
@@ -256,7 +270,7 @@ type MatchResult =
 
 ### 9.2 流れ
 
-- 公開の投稿・アイコン・ヘッダーのメディアは、照合が `none` を返すまで `processing` に進まない。照合が 5 秒で返らなければ 3 回まで再試行し、それでも返らなければ `scanning` のまま待つ（閉じる側に倒す）。利用者には「処理中」と出す。待ちが 10 分を超えたら `failed` にして、もう一度上げるよう促す。
+- 公開の投稿・アイコン・ヘッダー・リンクのカードのメディアは、照合が `none` を返すまで `processing` に進まない。照合が 5 秒で返らなければ 3 回まで再試行し、それでも返らなければ `scanning` のまま待つ（閉じる側に倒す）。利用者には「処理中」と出す。待ちが 10 分を超えたら `failed` にして、もう一度上げるよう促す。
 - `known_illegal`：`blocked` にし、元を隔離し、T&S の最優先（P0）の案件を作る。アカウントの措置と、外部への届け出は T&S の手順（L7 の確認待ち）。
 - `known_policy`：`blocked` にし、T&S の案件（P2）を作る。
 - 提供者の障害の間、アップロードの処理は止まる。止まった件数と時間を計測し、障害の手順（`media-hash-provider-outage.md`、作る Story は `media-hash-matching`）を持つ。
@@ -286,6 +300,7 @@ type MatchResult =
 | MediaConvert の失敗 | 動画が `failed` | 1 回だけ自動で再試行。続けて失敗したら利用者に通知する |
 | 照合の提供者の障害 | 公開のメディアの処理が止まる | 閉じる側に倒す（9.2 節）。障害の手順に従う |
 | 照合の誤一致 | 正当な画像が投稿できない | 投稿者は T&S の窓口から問い合わせられる。誤一致は自前の一覧の閾値の見直しに使う |
+| カードの画像を付ける直前に、投稿が削除される | 配信停止の処理の後に、画像が `attached` になることがある | その URL は、どの応答にも入らない（カードは見える投稿にだけ出る）。投稿を `purged` にする時に、ほかのメディアと一緒に消す |
 | KeyValueStore の更新の失敗 | 措置の配信停止が遅れる | 再試行。60 秒で効かなければ無効化を先に出し、`takedown-propagation.md` の手順（[runbooks/README.md](../runbooks/README.md) の 4 節） |
 | KeyValueStore の容量の逼迫 | 拒否を書けない | 80% でアラート。24 時間より古い項目を先に外す（無効化が済んでいるもの） |
 | 元の保存先の誤削除 | メディアを失う | S3 のバージョンの管理（30 日）で戻す |
@@ -342,6 +357,7 @@ type MatchResult =
 | --- | --- | --- |
 | E7 | `media-upload` | 分割のアップロード、署名付きの URL、状態、`tid`（4 節） |
 | E7 | `image-processing` | 検査、EXIF の除去、バージョン、BlurHash、PDQ、代替のテキスト（4.3・5・7.1 節） |
+| E7 | `link-card-images` | リンクのカードの画像（4.4 節）。`image-processing` と E3 の `link-cards` の後 |
 | E7 | `video-transcode` | MediaConvert、HLS、MP4、表紙、照合のフレーム、時間の計測（6 節） |
 | E7 | `media-delivery-and-takedown` | 配信のドメイン、`/m/` と `/p/`、KeyValueStore、隔離、無効化、鍵の切り替え（8 節） |
 | E7 | `sensitive-media` | 印、分類、`visible()` との連携。法務：L5 |
