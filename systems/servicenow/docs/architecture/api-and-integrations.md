@@ -271,14 +271,15 @@ outbox（record.changed、sla.*、approval.*、ci.held、import.completed）
      2. 購読ごとに、送る時点の購読の主体で decide(read)。読めなければ配達を作らない（suppressed、no_read_access）
      3. condition を現在の値（visible(f)）で評価
      4. webhook_delivery を作る（一意：event_id, subscription_id）→ 配達の ID
-     5. 送る（egress の NAT。SSRF の検査）→ 2xx で delivered
+     5. 署名し、notifier-egress に渡す（SSRF の検査と、1 回の送信）→ 2xx で delivered
 ```
 
 - **少なくとも 1 回。順序は約束しない。** 受け手は `record.version` で古いイベントを見分ける（`occurred_at` より確か）。
 - 再試行：失敗（2xx 以外、5 秒のタイムアウト、接続の失敗）で、10 秒・1 分・10 分・1 時間・以後 3 時間ごと、24 時間まで。4xx（408・429 を除く）は再試行しない。429 は `Retry-After` に従う。
-- 1 つの購読で失敗が 72 時間続いたら、購読を `disabled` にし、テナントの管理者に通知する。たまった配達は 7 日保ち、再開時に再送できる（画面と API）。
+- `notifier-egress` から応答がないときは、届いたかどうかが分からないので、上と同じ間隔で送り直す。呼び出しが拒否されたときは、1 分後に送り直し、次の間隔には進めない（[infrastructure.md](infrastructure.md) の 2.4 節）。`last_error` には、`egress_no_answer`・`egress_refused` と書く。
+- 1 つの購読で失敗が 72 時間続いたら、購読を `disabled` にし、テナントの管理者に通知する。`notifier-egress` の失敗は本システムの障害なので、この時間に数えない。たまった配達は 7 日保ち、再開時に再送できる（画面と API）。
 - 同時に送る数：1 購読 5、1 テナント 50。1 つの遅い受け手が他の購読を待たせない。
-- 送信先の検査（SSRF）：名前解決後の IP が、プライベート・ループバック・リンクローカル・メタデータのアドレスなら送らない。リダイレクトを追わない。egress の NAT の固定の IP から送る（テナントが受け手の許可リストに入れられる。[infrastructure.md](infrastructure.md) の 2 節）。
+- 送信先の検査（SSRF）：`notifier-egress` は、名前解決後の IP が、プライベート・ループバック・リンクローカル・メタデータのアドレスなら送らない。リダイレクトを追わない。egress の NAT の固定の IP から送る（テナントが受け手の許可リストに入れられる。[infrastructure.md](infrastructure.md) の 2 節）。
 
 ## 7. レート制限（[ADR-0050](../decisions/0050-signed-webhooks-and-tenant-rate-limits.md)）
 
@@ -315,6 +316,7 @@ outbox（record.changed、sla.*、approval.*、ci.held、import.completed）
 | Aurora の writer のフェイルオーバー | 書き込みは 503 と `Retry-After`。冪等キーで再送できる |
 | Valkey が落ちる | レート制限は近似のバケット。冪等キーは DB に持つので影響しない |
 | Webhook の受け手の障害 | 6.4 節の再試行と無効化 |
+| `notifier-egress` の失敗、同時実行の上限 | 配達が遅れる。送り直し、購読は無効にしない（6.4 節） |
 | 取り込みの変換の途中の停止 | `bulk_job` は `import_row` の状態から続きを処理する（行ごとのトランザクション。済んだ行はやり直さない） |
 | SQS の滞留 | Webhook の配達が遅れる。イベントは失われない（outbox から作り直せる） |
 
@@ -348,6 +350,8 @@ outbox（record.changed、sla.*、approval.*、ci.held、import.completed）
 
 - 漏洩テストの REST API・Webhook の出口（[access-control.md](access-control.md) の 12.3 節）。
 - SSRF の試験：許可リストのホスト名が、プライベートの IP・メタデータのアドレスに解決される場合に送らない。
+- 経路の試験（staging）：`notifier-egress` から、Aurora・Valkey・VPC エンドポイント・内部のサービスのどれにもつながらない。`notifier` 以外は `notifier-egress` を呼び出せない。時間切れを返した後に、前の要求が宛先へ届かない。
+- `notifier-egress` の失敗が 72 時間続いても、購読が無効にならない。
 - リフレッシュトークン：再利用で系列が失効する。11 回以上前のトークンでも、期限までは同じ。60 秒以内の再送には同じ応答を返す（同時の 2 つと、間の失効を含む。3.1 節）。
 - レート制限：Valkey を止めたときの近似のバケット。
 
@@ -409,7 +413,7 @@ outbox（record.changed、sla.*、approval.*、ci.held、import.completed）
 ### runbooks
 
 - `api-rate-limit-storm.md`：429 の急増の確認方法（1 テナント・1 クライアントの再試行のピーク）と、一時的な上限の変更。
-- `webhook-delivery-backlog.md`：配達の滞留・無効になった購読の確認方法と、再送の手順。
+- `webhook-delivery-backlog.md`：配達の滞留・無効になった購読の確認方法、`notifier-egress` の失敗と同時実行の上限の確認方法、再送の手順。
 - `import-run-stuck-or-failed.md`：取り込みの変換の停止・失敗の調べ方と、変換の対応の修正とやり直し。
 - `leaked-api-credential.md`：シークレットスキャンの通知・漏えいの疑いのときのクライアントシークレット・トークン・Webhook のシークレットの失効。
 

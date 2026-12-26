@@ -37,7 +37,7 @@ date: 2026-09-28
 - GitHub のインストールのトークンは保存せず、Worker のメモリで 50 分使う。
 - 利用者の外部のアカウントの結び付けで得た利用者のトークンは、ID を読んだら捨てる。
 - GitLab のトークンは入れた後に画面に出さず、Webhook の署名鍵は作った時に 1 回だけ示す。
-- 自前の GitLab のホストへの送信は egress のサブネットの `worker-egress` から、名前解決後の IP の検査とリダイレクトの拒否付きで行う（[api-and-webhooks.md](../architecture/api-and-webhooks.md) の Webhook の送信と同じ部品）。
+- 自前の GitLab のホストへの送信は、egress のサブネットの `worker-egress` に任せる。トークンの復号と記録は連携の Worker が行い、`worker-egress` には、認証のヘッダーまで付けたリクエストを渡す。`worker-egress` は、名前解決後の IP の検査と、リダイレクトの拒否を行う（[infrastructure.md](../architecture/infrastructure.md) の 2.4 節。[api-and-webhooks.md](../architecture/api-and-webhooks.md) の Webhook の送信と同じ部品。分担は 2026-12-26 に追加）。
 - 2 を採らない理由：インストールの数（S1 で数千）だけシークレットができ、費用と Secrets Manager の API の流量の管理が重い。ワークスペースの削除で消し漏れやすい。
 - 3 を採らない理由：暗号文でも端末に残り、鍵管理の誤り 1 つで漏れる。
 - b を採らない理由：顧客の指定するホストへのリクエストが、本体の VPC エンドポイントや DB に届く経路を持つ。

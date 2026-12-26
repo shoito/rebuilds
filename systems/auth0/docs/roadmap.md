@@ -44,7 +44,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `dev-repo-bootstrap` | Auth0 の再構築の開発リポジトリを作り、`changes/`・`specs/`・開発向けの `AGENTS.md`、`.github/security-sensitive-paths.yml` と CODEOWNERS を置く（リポジトリ共通の ADR-0005、[ADR-0065](decisions/0065-security-sensitive-change-flow.md)） |
 | `terraform-foundation` | Organizations、management・security・log-archive・shared・edge・dev・staging・prod のアカウント、SCP、Terraform のルートモジュールと plan のポリシー検査（[ADR-0057](decisions/0057-accounts-network-and-path-separation.md)、[infrastructure.md](architecture/infrastructure.md) の 7.2 節） |
 | `network-and-signer-subnet` | prod の VPC（public・private・signer・egress・isolated）、VPC エンドポイント、Network Firewall、`alb-auth`・`alb-mgmt`、Private CA と相互 TLS（[ADR-0059](decisions/0059-signer-isolation.md)） |
-| `ecs-services-skeleton` | `auth`・`signer`・`mgmt`・`relay`・`worker`・`worker-egress` の ECS の骨格とタスクのロール |
+| `ecs-services-skeleton` | `auth`・`signer`・`mgmt`・`relay`・`worker` の ECS の骨格とタスクのロール、`worker-egress` の関数の骨格 |
 | `aurora-and-rls` | 主の Aurora、RLS と `SET LOCAL app.tenant_id`、DB のロール、テナント外の表の許可リスト（[data-model.md](architecture/data-model.md) の 2・3 節、[ADR-0002](decisions/0002-tenancy-and-isolation.md)） |
 | `log-aurora-cluster` | ログ専用の Aurora のクラスタ、日ごとのパーティション、RLS（[ADR-0043](decisions/0043-log-storage-and-search.md)） |
 | `kms-key-hierarchy` | 4 つの KMS の鍵、キーポリシー、SCP、CloudTrail の通知、IAM の静的検査（[ADR-0045](decisions/0045-kms-key-hierarchy.md)） |
@@ -156,7 +156,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `refresh-session-binding` | 系列の `binding`、ログアウトでの失効、再利用の検知でのセッションの終了 |
 | `revocation-endpoint` | RFC 7009 |
 | `rp-initiated-logout` | `/oidc/logout`、`/u/logout` の確認画面、`allowed_logout_urls` の照合（SEC-014） |
-| `backchannel-logout-delivery` | outbox、Worker、Auth の内部の API、再試行、SSRF の検査 |
+| `backchannel-logout-delivery` | outbox、Worker、Auth の内部の API、`worker-egress`、再試行、SSRF の検査 |
 | `session-management-api` | セッションの一覧・取り消し・すべての端末からのログアウト（[sessions-and-sso.md](architecture/sessions-and-sso.md) の 5.1 節の関数。ブロック・削除・パスワードの変更も使う） |
 | `block-delete-revocation` | ブロック・削除に伴うセッションとリフレッシュトークンの失効、Back-Channel Logout |
 | `device-authorization-grant` | `/oauth/device/code`、`/activate`、ポーリング、`slow_down` |

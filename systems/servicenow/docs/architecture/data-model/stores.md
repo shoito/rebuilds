@@ -138,7 +138,7 @@
 | `approval.requested`・`approval.decided` | `{set_id, target_table_id, target_record_id, approval_ids?, state?}` | `notifier`、`webhook` | 通知（承認の依頼メールはログインを求めるリンクだけ） |
 | `flow.notify` | `{run_id, node_id, iteration, rule_key, recipients}` | `notifier` | フローの `notify` のノード |
 | `page.notify` | `{page_id, attempt_ids}` | `notifier` | 当番の呼び出し（冪等キーは `page_attempt.id`） |
-| `webhook.request` | `{run_id, node_id, iteration, idempotency_key, secret_name?, url, method, body_ref}` | `notifier-egress` | フローの `call_webhook`（本文は `flow_step.outputs` から読む） |
+| `webhook.request` | `{run_id, node_id, iteration, idempotency_key, secret_name?, url, method, body_ref}` | `flow-request` | Notifier（フローの `call_webhook`。本文は `flow_step.outputs` から読む。`notifier-egress` はキューを読まない） |
 | `ci.held` | `{hold_id, reason, candidate_ci_ids}` | `webhook` | Webhook |
 | `import.completed` | `{import_run_id, state, counts}` | `webhook` | Webhook |
 | `kb.published`・`kb.retired` | `{article_id, version_id}` | `indexer` | ナレッジの索引 |
@@ -157,6 +157,7 @@
 | `ses-events`（セル） | SES の配信のイベント（バウンス・苦情・配信） | SES の構成のセット → Notifier（`email_suppression`・`page_attempt.delivery_status`） |
 | `cmdb-ingest`（セル） | `{tenant_id, ingest_batch_id, received_at}` | App（受け付け）→ Ingest |
 | `webhook-retry`（セル） | `{tenant_id, delivery_id, event_at}`（遅延は 15 分まで。長い間隔は重ねて待つ） | Notifier → Notifier |
+| `flow-request`（セル）の送り直し | `webhook.request` の `data` に、`attempt` と `requested_at` を付けたもの（遅延の扱いは `webhook-retry` と同じ） | Notifier → Notifier |
 
 ## 5. Webhook の本文
 

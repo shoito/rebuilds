@@ -53,7 +53,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | --- | --- |
 | `dev-repo-bootstrap` | Linear の再構築の開発リポジトリを作り、`changes/`・`specs/`・開発向けの `AGENTS.md`、CODEOWNERS（`packages/schema`・`packages/policy`・`packages/sync-*` はテックリード）を置く（リポジトリ共通の ADR-0005） |
 | `aws-accounts-and-scp` | アカウントと SCP（[infrastructure.md](architecture/infrastructure.md) の 1 節）。データの所在の約束は法務：L4 |
-| `vpc-and-subnets` | VPC（egress を含む）、Network Firewall、VPC エンドポイント（同 2.1 節） |
+| `vpc-and-subnets` | VPC（egress と `worker-egress` の経路を含む）、Network Firewall、VPC エンドポイント（同 2.1・2.4 節） |
 | `edge-and-websocket-origin` | CloudFront の配信、WebSocket のオリジンのリクエストポリシー（`Sec-WebSocket-Extensions` を含む）、ALB の時間切れ、WAF（同 2.2 節） |
 | `ecs-services-skeleton` | サービス、Service Connect、タスクのロール（同 3 節） |
 | `terraform-root-modules` | ルートモジュールとポリシー検査（同 7.2 節） |
@@ -336,7 +336,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `integrations-ingress` | 受け口、署名の検査、`integration_events`、FIFO への投入 |
 | `integration-credentials` | `integration_secrets`、KMS の鍵、トークンの更新 |
 | `github-app-install` | GitHub のインストールと確認。**外国への提供の扱いは法務：L1** |
-| `gitlab-install` | GitLab のトークンと Webhook の署名鍵、egress の経路。**法務：L1** |
+| `gitlab-install` | GitLab のトークンと Webhook の署名鍵、`worker-egress` を通す経路。**法務：L1** |
 | `git-link-parser` | 結び付けの規則（DT-INT-001）と `resolve` |
 | `git-link-model` | `GitLink` とカバレッジキー |
 | `git-state-automation` | 状態の自動化の設定、DT-INT-002・003、履歴 |
@@ -363,7 +363,7 @@ E1〜E12 が MVP（S1）。領域の文書の「Story の候補」は、この�
 | `api-keys` | API キー、シークレットスキャンの口 |
 | `oauth-apps` | OAuth のアプリ、`oauth_app_public` |
 | `webhook-model-and-rules` | Webhook と DT-HOOK-001 |
-| `webhook-fanout-and-send` | 振り分け、egress の経路、再試行、停止 |
+| `webhook-fanout-and-send` | 振り分け、送信ワーカーと `worker-egress`、再試行、停止 |
 | `webhook-delivery-log` | 送信の記録と手動の再送 |
 | `api-deprecation-tracking` | 廃止の利用のカウント |
 | `public-sdk` | SDL から公式の SDK を生成（TypeScript） |

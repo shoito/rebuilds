@@ -334,7 +334,7 @@ erDiagram
 | `suppress_reason` | `text` | NULL | — | `no_read_access`・`no_readable_change`・`condition_false` |
 | `attempts` | `smallint` | NOT NULL | `0` | |
 | `last_status_code` | `smallint` | NULL | — | |
-| `last_error` | `text` | NULL | — | |
+| `last_error` | `text` | NULL | — | 失敗の種類。`egress_refused`・`egress_no_answer` は本システムの障害で、`failing_since` には数えない |
 | `next_attempt_at` | `timestamptz` | NULL | — | |
 | `delivered_at` | `timestamptz` | NULL | — | |
 

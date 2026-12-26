@@ -48,13 +48,13 @@ AWS 上の構成、アカウント、ネットワーク、認証の経路と管�
 | サブネット | 置くもの | インターネットへの経路 |
 | --- | --- | --- |
 | public | `alb-auth`、`alb-mgmt`、NAT ゲートウェイ | Internet Gateway |
-| private | `auth`、`mgmt`、`relay`、`worker`（外向きの送信を除く） | NAT 経由。Network Firewall で宛先を許可リストに限る（ソーシャル IdP のトークン・userinfo のエンドポイント、メールの送信事業者） |
+| private | `auth`、`mgmt`、`relay`、`worker` | NAT 経由。Network Firewall で宛先を許可リストに限る（ソーシャル IdP のトークン・userinfo のエンドポイント、メールの送信事業者） |
 | signer | `signer`、Signer の内部の NLB | **なし**（VPC エンドポイントだけ。[ADR-0059](../decisions/0059-signer-isolation.md)） |
-| egress | `worker-egress`（テナントの任意の URL への送信） | 専用の NAT。本体の VPC エンドポイントと DB への経路を持たない（2.3 節） |
+| egress | `worker-egress`（Lambda。テナントの任意の URL への送信。2.4 節） | 専用の NAT。本体の VPC エンドポイントと DB への経路を持たない（2.3 節） |
 | isolated | Aurora、ElastiCache（Valkey） | なし |
 
 - 入口は CloudFront → ALB だけ。ALB のセキュリティグループは CloudFront のマネージドプレフィックスリストだけを許し、加えて CloudFront が付けるシークレットのヘッダーを ALB のリスナーの規則で検査する（[ADR-0058](../decisions/0058-edge-and-custom-domains.md)）。
-- VPC エンドポイント：S3、ECR、SQS、KMS、Secrets Manager、CloudWatch Logs、STS、X-Ray、AppConfig、Private CA。
+- VPC エンドポイント：S3、ECR、SQS、KMS、Secrets Manager、CloudWatch Logs、STS、X-Ray、AppConfig、Private CA、SES（送信）、EventBridge、Lambda。
 - セキュリティグループはサービスごとに入る側と出る側を明示する。`signer` へ入れるのは `auth`（署名のポート）と `mgmt`（鍵管理のポート）だけ。
 
 ### 2.2 認証の経路と管理の経路
@@ -75,16 +75,58 @@ AWS 上の構成、アカウント、ネットワーク、認証の経路と管�
 
 | 送信 | 経路 | 理由 |
 | --- | --- | --- |
-| Back-Channel Logout、ログストリームの Webhook（テナントの任意の URL） | egress のサブネットの `worker-egress` → 専用の NAT | SSRF の踏み台にしない。名前解決後の IP を検査し、リダイレクトを追わない（[security.md](security.md) の 3.6 節） |
+| Back-Channel Logout、ログストリームの Webhook（テナントの任意の URL） | `worker` → egress のサブネットの `worker-egress`（2.4 節）→ 専用の NAT | SSRF の踏み台にしない。名前解決後の IP を検査し、リダイレクトを追わない（[security.md](security.md) の 3.6 節） |
 | ソーシャル IdP（トークン・userinfo・JWKS） | private → NAT → Network Firewall（許可リスト） | 宛先が決まっている |
 | メールの送信（Amazon SES。[ADR-0040](../decisions/0040-email-sending-platform.md)） | VPC エンドポイント（SES は SMTP と API の VPC エンドポイントを持つ。SMTP は 25 以外のポート（587 など）。東京の AZ は対応の除外にない。[Setting up VPC endpoints with Amazon SES](https://docs.aws.amazon.com/ses/latest/dg/send-email-set-up-vpc-endpoints.html)、2026-09-27 に確認） | email-delivery の領域で決める |
 | EventBridge（ログストリーム） | VPC エンドポイント | logs-and-streams の領域 |
 
 - egress の NAT の Elastic IP を、東京と大阪で最初から公開する（テナントが送信元の IP を許可リストに入れる場合のため）。
 
+### 2.4 外へ送る部品（`worker-egress`）
+
+テナントの指定する URL への送信だけを、`worker-egress` に任せる。送信だけを行う小さな Lambda である。DB、SQS、KMS を使う処理は、private のサブネットの `worker` が行う。分ける理由と同期で呼び出す理由は、[Datadog の題材](../../../datadog/docs/architecture/notifications-and-integrations.md)の 8 節と同じである。この節には、この題材の値と、異なる点を書く。
+
+| | `worker` | `worker-egress` |
+| --- | --- | --- |
+| 置き場所 | private のサブネット（Fargate） | egress のサブネット（Lambda） |
+| 行うこと | 配送の行とカーソルの読み書き、ログアウトトークンの依頼、宛先の復号、本文の署名、結果の記録 | 宛先のアドレスの確認と、1 回の送信 |
+| 権限 | 用途ごとの DB のロール、SQS、KMS、`worker-egress` の呼び出し | ログの書き込みだけ |
+| インターネットへの経路 | Network Firewall の許可リストにある宛先だけ | 専用の NAT |
+| 内部への経路 | Aurora、VPC エンドポイント、Auth の内部の API | ない |
+
+- `worker` は、署名と `Authorization` のヘッダーまで付けたリクエスト 1 件を渡す。呼び出しは、Lambda の VPC エンドポイントを通す。AWS SDK の自動の再試行は切る。
+- `worker-egress` は、宛先との接続を閉じてから応答を返す。ログには、配送の ID、結果の種類、状態コード、かかった時間だけを書く。URL・ヘッダー・本文は書かない（ログアウトトークンも、テナントのログの中身も残さない）。メトリクスは `worker` が出す。
+- egress のサブネットのネットワーク ACL で、VPC のアドレス範囲への通信を拒否する。内部のサービスのセキュリティグループも、`worker-egress` からの接続を許可しない。ネットワークインターフェースを作る権限は、条件キー `lambda:SourceFunctionArn` を使い、関数のコードからは使えないようにする。
+- 認証の経路は `worker-egress` を使わない。止まっても、ログインとトークンの発行は続く。
+
+**関数は、用途ごとに 2 つ置く**（コードは同じ）。1 つにまとめると、ログストリームの宛先が遅い時に、ログアウトの送信まで同時実行の上限に当たる。
+
+| 関数 | 宛先への接続、送信の全体 | 関数の実行時間 | `worker` の待ち | 同時実行の予約 |
+| --- | --- | --- | --- | --- |
+| Back-Channel Logout | 2 秒、5 秒 | 7 秒 | 10 秒 | 200 |
+| ログストリーム | 3 秒、10 秒 | 12 秒 | 15 秒 | 400 |
+
+- 返すのは、状態コード、`Retry-After`、かかった時間、失敗の種類だけである。応答の本文は返さない。
+- ログストリームのまとまりは 1 MiB までなので、1 回の呼び出しで渡せる 6 MB に収まる（[Lambda quotas](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html)、2026-12-26 に確認）。
+- `backchannel-logout` の可視性タイムアウトは 60 秒にし、`worker` の待ちより長くする。ログストリームのリース（30 秒）は、送る直前に延長する。
+- 宛先への時間の上限は、[sessions-and-sso.md](sessions-and-sso.md) の 6.2 節と [logs-and-streams.md](logs-and-streams.md) の 6.2 節で決めた値である。予約の 200 は、1 テナントの上限（同時 50 件）の 4 つ分にした。400 は、1 秒に 1,000 のまとまりを 0.3 秒ずつで送る量（300）に、余裕を加えた。ほかの時間と予約の数は仮の値で、E5 と E12 で決める。
+
+**結果は、宛先の失敗と分けて記録する。**
+
+| 起きたこと | 結果の種類 | 宛先に届いたか | 扱い |
+| --- | --- | --- | --- |
+| `worker-egress` の呼び出しが拒否された（同時実行の上限、権限の誤り） | `egress_refused` | 届いていない | 1 分後にもう一度送る。再試行の回数に数えない |
+| `worker-egress` から応答がない（時間切れ、異常終了、Lambda の 5xx） | `egress_no_answer` | 分からない | 再試行の 1 回に数える |
+
+- どちらも本システムの障害である。ストリームを `disabled` にする判定には使わない。Lambda が返す 429 を、宛先の 429 と取り違えない。
+- **拒否されたら、`worker` は、その関数を使う送信を 1 分止める。** 1 分たったら 1 件だけ試し、通ったら元に戻す。止めている間は、ログアウトトークンも作らない。拒否はすぐに返るので、止めずに送り直すと、たまった配送の分だけ Signer に署名を頼み、ログインの署名まで遅くなる。
+- 1 つのタスクが同時に呼び出す数は、予約の 9 割を最大のタスク数で割った数までにする。全体で予約を超えないので、ふだんは拒否されない。
+- 拒否が続く時、ログアウトの送信は、配送の行ができてから 24 時間で諦める。
+- 関数ごとに、`egress_*` の割合を監視する（[observability.md](observability.md) の 5.2 節）。
+
 ## 3. ECS サービスとオートスケール
 
-すべて Fargate（ARM64）。サービスごとにタスク定義と IAM ロールを分ける。
+`worker-egress` だけは Lambda で動かす（2.4 節）。ほかはすべて Fargate（ARM64）で、サービスごとにタスク定義と IAM ロールを分ける。
 
 | サービス | 役割 | スケールの指標 | 最小タスク数（S1） |
 | --- | --- | --- | --- |
@@ -92,8 +134,8 @@ AWS 上の構成、アカウント、ネットワーク、認証の経路と管�
 | signer | 署名、鍵の生成・ローテーション・失効 | CPU 50%、同時要求数 | 6（AZ ごとに 2）。KMS の障害中は縮小しない（ADR-0005） |
 | mgmt | Management API | CPU 50% | 3 |
 | relay | outbox → SQS | outbox の最古の行の経過時間 | 2（アクティブ 1、待機 1） |
-| worker | ログの書き込み、メール、JWKS・discovery の書き出し、カスタムドメインの配信のテナントの操作、漏えいしたパスワードのデータの取り込み、保持期間のジョブ | SQS の最古のメッセージの経過時間。キューごとにサービスを分ける | キューごとに 1〜3 |
-| worker-egress | Back-Channel Logout、ログストリームの Webhook の送信 | 同上、同時送信数 | 2 |
+| worker | ログの書き込み、メール、JWKS・discovery の書き出し、カスタムドメインの配信のテナントの操作、漏えいしたパスワードのデータの取り込み、保持期間のジョブ、Back-Channel Logout とログストリームの署名と記録 | SQS の最古のメッセージの経過時間。キューごとにサービスを分ける | キューごとに 1〜3 |
+| worker-egress（Lambda） | Back-Channel Logout とログストリームの Webhook の送信だけ | 同時実行の予約（2.4 節） | — |
 
 - 台数の根拠は [capacity.md](capacity.md)。
 - ダッシュボードは静的な SPA で、S3＋CloudFront から配る（ECS を持たない）。
@@ -157,11 +199,12 @@ S1（対話のログイン 500 件/秒、トークンの発行 3,000 件/秒、�
 | signer | 2 vCPU / 4 GB × 9（ピーク）、最小 6、最大 24 | 署名 6,000 回/秒 |
 | mgmt | 1 vCPU / 2 GB × 3、最大 12 | |
 | relay | 0.5 vCPU / 1 GB × 2 | |
-| worker、worker-egress | 0.5〜1 vCPU × 計 10（最大 30） | |
+| worker | 0.5〜1 vCPU × 計 10（最大 30） | |
+| worker-egress | Lambda の関数 2 つ。同時実行の予約は 200 と 400 | 2.4 節 |
 | SQS | 標準キュー＋DLQ。キューごと | |
 | NAT ゲートウェイ | private × 3、egress × 3（東京）。大阪も同じ | |
 | Network Firewall | private の外向きに 3 AZ | |
-| 大阪（ウォームスタンバイ） | 各サービスを最小 1〜2 タスク（signer は 3）、Aurora のセカンダリに reader 1 台、Valkey は小さい別のクラスタ | 6.3 節 |
+| 大阪（ウォームスタンバイ） | 各サービスを最小 1〜2 タスク（signer は 3）、`worker-egress` の関数（予約は東京と同じ）、Aurora のセカンダリに reader 1 台、Valkey は小さい別のクラスタ | 6.3 節 |
 
 staging は同じ構成を最小の台数で持ち、負荷試験のときだけ本番と同じ台数に広げる。dev は夜間と週末に止める。
 
@@ -247,13 +290,15 @@ Signer のイメージは、他のサービスと別の日に prod へ出す（A
 | `regional/network` | VPC、サブネット、NAT、Network Firewall、VPC エンドポイント（東京・大阪で同じモジュールを 2 回） | prod のネットワークのロール | Ops |
 | `regional/data` | Aurora（Global Database）、Valkey、S3、SQS | prod のデータのロール | Ops。状態を持つリソースの削除・置き換えは CI で拒否 |
 | `regional/keys` | KMS の鍵（マルチリージョンの主と、レプリカ）、キーポリシー、Private CA | prod の鍵のロール | `security:sensitive`（ADR-0065） |
-| `regional/services` | ECS のクラスタ、サービス、タスク定義、ALB、オートスケール | prod のデプロイのロール | Ops |
+| `regional/services` | ECS のクラスタ、サービス、タスク定義、ALB、オートスケール、`worker-egress` の関数 | prod のデプロイのロール | Ops |
 
 - **テナントごとの配信のテナント（カスタムドメイン）は Terraform で管理しない。** テナントの操作で作り消しするので、Worker が API で作る（ADR-0058）。Terraform は雛形の配信だけを持つ。
 - plan のポリシー検査（OPA・Checkov）で、次を拒否する。
   - `signer` のサブネットの経路表に NAT・IGW（ADR-0059）
   - 署名鍵の KMS の鍵の `kms:Decrypt` を、Signer のタスクのロール以外に与える（ADR-0003）
   - `alb-auth` のターゲットに `mgmt`（ADR-0057）
+  - `egress` のサブネットから、VPC エンドポイントか isolated への経路
+  - `worker-egress` の `lambda:InvokeFunction` を、`worker` のロール以外に与える
   - KMS の鍵の `deletion_window_in_days` を 30 日未満、または `enable_key_rotation` を無効
   - ALB のアクセスログを認証の経路で有効にする（ADR-0061）
 

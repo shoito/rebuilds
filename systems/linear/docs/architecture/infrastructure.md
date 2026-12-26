@@ -41,15 +41,15 @@ ADR-0049。Auth0 の題材と同じ形にする。
 | サブネット | 置くもの | インターネットへの経路 |
 | --- | --- | --- |
 | public | ALB（`alb-app`、`alb-api`）、NAT ゲートウェイ | Internet Gateway |
-| private | `auth`、`sync-api`、`gateway`、`writer`、`public-api`、`relay`、`worker-*`（外向きの決まった宛先を除く） | NAT 経由。Network Firewall で宛先を許可リストに限る（GitHub、gitlab.com、Slack、Google、メールの送信事業者、インポートの元の決まった宛先） |
-| egress | `worker-egress`（Webhook の送信、自前の GitLab、Jira のサイト、添付の取り出し） | 専用の NAT（Elastic IP を公開する）。本体の VPC エンドポイントと DB への経路を持たない |
+| private | `auth`、`sync-api`、`gateway`、`writer`、`public-api`、`relay`、`worker-*`（顧客の指定する宛先への送信は `worker-egress` に任せる） | NAT 経由。Network Firewall で宛先を許可リストに限る（GitHub、gitlab.com、Slack、Google、メールの送信事業者、インポートの元の決まった宛先） |
+| egress | `worker-egress`（Lambda。Webhook の送信、自前の GitLab、Jira のサイト、添付の取り出し。2.4 節） | 専用の NAT（東京と大阪の Elastic IP を最初から公開する）。本体の VPC エンドポイントと DB への経路を持たない |
 | isolated | Aurora、ElastiCache（Valkey）、OpenSearch | なし |
 
 - DynamoDB（`narrowing_journal`。6.3 節）は VPC の外部のサービスで、DynamoDB のゲートウェイの VPC エンドポイントから使う。
 
 - 入口は CloudFront → ALB だけ。ALB のセキュリティグループは CloudFront のマネージドプレフィックスリストだけを許し、CloudFront が付けるシークレットのヘッダーを ALB のリスナーの規則で確認する（Auth0 の題材と同じ）。
-- VPC エンドポイント：S3、DynamoDB、ECR、SQS、KMS、Secrets Manager、CloudWatch Logs、STS、X-Ray、AppConfig。
-- セキュリティグループはサービスごとに入る側と出る側を明示する。`writer` へ入れるのは `gateway`・`public-api`・`worker-*`（内部の HTTP/2）だけ。`worker-egress` から `writer` へは SQS を経る（直接の経路を持たない）。
+- VPC エンドポイント：S3、DynamoDB、ECR、SQS、KMS、Secrets Manager、CloudWatch Logs、STS、X-Ray、AppConfig、Lambda、SES。
+- セキュリティグループはサービスごとに入る側と出る側を明示する。`writer` へ入れるのは `gateway`・`public-api`・`worker-*`（内部の HTTP/2）だけ。`worker-egress` は、内部のどのサービスにもつながらない（2.4 節）。
 
 ### 2.2 入口とホスト名
 
@@ -72,13 +72,59 @@ ADR-0049。Auth0 の題材と同じ形にする。
 
 | 送信 | 経路 | 理由 |
 | --- | --- | --- |
-| Webhook の送信、自前の GitLab、Jira のサイト、添付の取り出し | egress のサブネットの `worker-egress` → 専用の NAT | 顧客の指定する宛先。SSRF の踏み台にしない（[api-and-webhooks.md](api-and-webhooks.md) の 5.6 節） |
+| Webhook の送信、自前の GitLab、Jira のサイト、添付の取り出し | 内部の Worker → egress のサブネットの `worker-egress`（2.4 節）→ 専用の NAT | 顧客の指定する宛先。SSRF の踏み台にしない（[api-and-webhooks.md](api-and-webhooks.md) の 5.6 節） |
 | GitHub、gitlab.com、Slack、Asana、Shortcut、Google | private → NAT → Network Firewall（許可リスト） | 宛先が決まっている |
 | メール（Amazon SES） | VPC エンドポイント | notifications-and-inbox の領域 |
 
+### 2.4 外へ送る部品（`worker-egress`）
+
+顧客の指定する宛先への送信だけを、`worker-egress` に任せる。送信だけを行う小さな Lambda である。DB、SQS、KMS を使う処理は、private のサブネットの Worker が行う。分ける理由と同期で呼び出す理由は、[Datadog の題材](../../../datadog/docs/architecture/notifications-and-integrations.md)の 8 節と同じである。この節には、この題材の値と、異なる点を書く。
+
+| | 内部の Worker | `worker-egress` |
+| --- | --- | --- |
+| 置き場所 | private のサブネット（Fargate） | egress のサブネット（Lambda） |
+| 行うこと | キューの受信、`can()` の確認、シークレットの復号、署名、結果の記録 | 宛先のアドレスの確認（[api-and-webhooks.md](api-and-webhooks.md) の 5.6 節）と、1 回の送信 |
+| 権限 | 用途ごとの DB のロール、SQS、KMS、`worker-egress` の呼び出し | ログの書き込みだけ |
+| インターネットへの経路 | Network Firewall の許可リストにある宛先だけ | 専用の NAT |
+| 内部への経路 | Aurora と VPC エンドポイント | ない |
+
+- 内部の Worker は、署名や認証のヘッダーまで付けたリクエスト 1 件を渡す。呼び出しは、Lambda の VPC エンドポイントを通す。AWS SDK の自動の再試行は切る。
+- `worker-egress` は、宛先との接続を閉じてから応答を返す。ログには、送信の ID、結果の種類、状態コード、かかった時間だけを書く。URL・ヘッダー・本文は書かない。
+- egress のサブネットのネットワーク ACL で、VPC のアドレス範囲への通信を拒否する。内部のサービスのセキュリティグループも、`worker-egress` からの接続を許可しない。ネットワークインターフェースを作る権限は、条件キー `lambda:SourceFunctionArn` を使い、関数のコードからは使えないようにする。
+
+**関数は、用途ごとに 3 つ置く**（コードは同じ）。1 つにまとめると、時間のかかる添付の取り出しが同時実行の上限を使い切り、Webhook の送信まで止まる。
+
+| 関数 | 呼び出せるサービス | 宛先への接続、全体 | 関数の実行時間 | 呼び出し側の待ち | 応答の本文 | 同時実行の予約 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Webhook | `webhook-send` | 2 秒、5 秒 | 7 秒 | 10 秒 | 1 KiB まで読み、捨てる | 500 |
+| 自前の GitLab | `integrations`。インストールの確認だけは `public-api` | 5 秒、10 秒 | 12 秒 | 15 秒 | 4 MiB まで返す | 50 |
+| インポート（Jira のサイト、添付） | `import-worker` | 5 秒、90 秒 | 100 秒 | 110 秒 | 100 MiB まで返す | 50 |
+
+- SQS の可視性タイムアウトは、呼び出し側の待ちより長くする。`webhook-send` は 60 秒にする。`integrations` と `import` は、処理が続く間、延長する。
+- Webhook の時間の上限は、本家と同じ値である。ほかの時間と予約の数は仮の値で、E10〜E12 で決める。
+
+**本文を返す 2 つの関数は、応答をストリームで返す。**
+
+- まとめて返すと、1 回の応答は 6 MB までになる（[Lambda quotas](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html)、2026-12-26 に確認）。ストリームなら 200 MB まで返せる。VPC の中からは、`InvokeWithResponseStream` を VPC エンドポイント越しに呼び出す。最初の 6 MB より後は 1 秒に 2 MB までなので（[Response streaming](https://docs.aws.amazon.com/lambda/latest/dg/configuration-response-streaming.html)、2026-12-26 に確認）、100 MiB の添付には約 50 秒かかる。
+- 状態コードとヘッダー、本文、終わりの記録（本文のバイト数）の順に返す。終わりの記録がないもの、バイト数が合わないものは、途中で切れたとみなして捨てる。中身が空のファイルとは区別できる。
+- 呼び出し側が先に接続を切っても、関数は止まらない（同じ資料）。大きさと時間の上限は、関数の中で守る。
+- 関数は `/tmp` に何も書かない。実行環境が次に使われた時も、中身が残っているためである（[Lambda の実行環境](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html)、2026-12-26 に確認）。
+
+**結果は、宛先の失敗と分けて記録する。**
+
+| 起きたこと | 結果の種類 | 宛先に届いたか | 扱い |
+| --- | --- | --- | --- |
+| `worker-egress` の呼び出しが拒否された（同時実行の上限、権限の誤り） | `egress_refused` | 届いていない | 1 分後にもう一度送る。再試行の回数に数えない |
+| `worker-egress` から応答がない（時間切れ、異常終了、Lambda の 5xx） | `egress_no_answer` | 分からない | 再試行の 1 回に数える |
+
+- どちらも本システムの障害である。Webhook を止める判定（[api-and-webhooks.md](api-and-webhooks.md) の 5.6 節の `paused_failing`）には数えない。
+- **拒否されたら、その関数を使う処理を 1 分止める。** `webhook-send` は、キューからの受け取りを止める。`integrations` と `import-worker` は、ほかの連携先と同じキューを使うので、その関数を使うメッセージだけを 1 分後に戻す。1 分たったら 1 件だけ試し、通ったら元に戻す。拒否はすぐに返るので、止めずに送り直すと、たまった分の DB の読み取りと復号を何度もくり返す。
+- 1 つのタスクが同時に呼び出す数は、予約の 9 割を最大のタスク数で割った数までにする。全体で予約を超えないので、ふだんは拒否されない。
+- 関数ごとに、`egress_*` の割合を監視する（[observability.md](observability.md) の 5.4 節）。
+
 ## 3. ECS サービスと配置
 
-ADR-0049。すべて Fargate（ARM64）。サービスごとにタスク定義と IAM ロールを分ける。
+ADR-0049。`worker-egress` を除き、すべて Fargate（ARM64）。サービスごとにタスク定義と IAM ロールを分ける。
 
 | サービス | 役割 | スケールの指標 | 最小（S1、東京） |
 | --- | --- | --- | --- |
@@ -88,8 +134,8 @@ ADR-0049。すべて Fargate（ARM64）。サービスごとにタスク定義�
 | `writer` | トランザクションの検証・適用・`sync_id`（内部だけ） | CPU 50%、ロック待ちでは増やさない（ワークスペースの直列は台数で解けない） | 6 |
 | `public-api` | GraphQL、OAuth、連携の受け口、Electron の更新の案内 | CPU 50%、リクエスト数 | 3 |
 | `relay` | `sync_outbox` → Valkey、SQS | `sync_outbox` の最古の行の年齢 | 2（区画を分け合う） |
-| `worker-*` | notifier、mailer、search-indexer、doc-compactor、webhook-fanout、integrations、scheduler（自動で閉じる・繰り越しなど）、import-commit、retention | キューの最古のメッセージの年齢。キューごとにサービスを分ける | キューごとに 1〜3 |
-| `worker-egress` | webhook-send、import-fetch、GitLab のセルフホスト | 同上、同時送信の数 | 4 |
+| `worker-*` | notifier、mailer、search-indexer、doc-compactor、webhook-fanout、webhook-send、integrations、scheduler（自動で閉じる・繰り越しなど）、import-worker、import-commit、retention | キューの最古のメッセージの年齢。キューごとにサービスを分ける | キューごとに 1〜3 |
+| `worker-egress`（Lambda） | 顧客の指定する宛先への送信だけ（2.4 節） | 関数ごとの同時実行 | —（予約は 3 つの関数で 600） |
 
 ### 3.1 Sync Gateway
 
@@ -141,11 +187,12 @@ ADR-0049。すべて Fargate（ARM64）。サービスごとにタスク定義�
 | `public-api` | 1 vCPU / 2 GB × 3〜12 |
 | `auth` | 1 vCPU / 2 GB × 3〜9 |
 | `relay` | 0.5 vCPU / 1 GB × 2〜4 |
-| `worker-*`、`worker-egress` | 0.5〜1 vCPU × 計 25（最大 80） |
+| `worker-*` | 0.5〜1 vCPU × 計 25（最大 80） |
+| `worker-egress` | Lambda（ARM64）の関数 3 つ。同時実行の予約は 500・50・50（2.4 節） |
 | NAT ゲートウェイ | private × 3、egress × 3（東京）。大阪も同じ |
 | Network Firewall | private の外向きに 3 AZ |
 | DynamoDB | `narrowing_journal`、オンデマンド。狭める操作は 1 秒に数件の見込み |
-| 大阪（ウォームスタンバイ） | 各サービスを最小 1〜2 タスク、Aurora のセカンダリに reader 1 台、Valkey は小さい別のクラスタ、`narrowing_journal` のレプリカ、OpenSearch は置かない（6.3 節） |
+| 大阪（ウォームスタンバイ） | 各サービスを最小 1〜2 タスク、`worker-egress` の関数（予約は東京と同じ）、Aurora のセカンダリに reader 1 台、Valkey は小さい別のクラスタ、`narrowing_journal` のレプリカ、OpenSearch は置かない（6.3 節） |
 
 ## 6. バックアップと災害復旧
 
@@ -239,6 +286,8 @@ Web の資産は S3 へ、Electron の配布物は署名して S3 へ（delivery
 - plan のポリシー検査（OPA・Checkov）で、次を拒否する。
   - isolated のサブネットの経路表に NAT・IGW
   - egress のサブネットから VPC エンドポイント・isolated への経路
+  - `worker-egress` のロールに、ログの書き込みとネットワークインターフェース以外の権限を与える
+  - `worker-egress` の関数の `lambda:InvokeFunction` を、2.4 節の表のサービス以外に与える
   - `integration-secrets`・`webhook-secrets`・`import-secrets` の KMS の鍵の `kms:Decrypt` を、決めたロール以外に与える（[security.md](security.md) の 5.2 節）
   - ALB のアイドルの時間切れを Gateway の ping（20 秒）の 3 倍未満にする
   - Aurora のパラメーターに `rds.global_db_rpo` を置く
@@ -336,7 +385,7 @@ ADR-0051。
 | Epic | Story | 中身 |
 | --- | --- | --- |
 | E1 | `aws-accounts-and-scp` | 1 節のアカウントと SCP |
-| E1 | `vpc-and-subnets` | 2.1 節（egress を含む）、Network Firewall、VPC エンドポイント |
+| E1 | `vpc-and-subnets` | 2.1・2.4 節（egress と `worker-egress` の経路を含む）、Network Firewall、VPC エンドポイント |
 | E1 | `edge-and-websocket-origin` | 2.2 節の CloudFront の配信、WebSocket のオリジンのリクエストポリシー、ALB の時間切れ、WAF |
 | E1 | `ecs-services-skeleton` | 3 節のサービス、Service Connect、タスクのロール |
 | E1 | `terraform-root-modules` | 7.2 節とポリシー検査 |

@@ -134,7 +134,7 @@ PM が持つ。変更の一覧はここに書かず、各変更の `spec.md` の
 | `flow-runner-and-timers` | 実行とタイマー、`claim_due_timers` からの取得、DT-FLOW-002（PROP-FLOW-001） |
 | `flow-wait-condition` | `flow_wait` と保存時の照合、期限 |
 | `flow-run-as` | 実行の主体 |
-| `webhook-step-and-idempotency` | `call_webhook`、冪等キー（`iteration`）、SSRF の対策 |
+| `webhook-step-and-idempotency` | `call_webhook`、冪等キー（`iteration`）、`notifier-egress`、SSRF の対策 |
 | `stuck-run-reconciler` | 止まった実行の回収（PROP-FLOW-005） |
 | `record-rules` | レコードのルール（[ADR-0017](decisions/0017-no-code-record-rules.md)） |
 | `approvals-core` | 承認のまとまりと回答、DT-APR-001（PROP-FLOW-003） |

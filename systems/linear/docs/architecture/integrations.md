@@ -106,7 +106,7 @@ ADR-0038。
 | 手段 | 手順 | 保存するもの |
 | --- | --- | --- |
 | GitHub | 管理者が設定画面で「GitHub を接続」→ GitHub の App のインストールの画面（組織のオーナーが承認し、リポジトリを選ぶ）→ 戻り先 URL に `installation_id` と `state`。`state` はワークスペースと管理者のセッションに結んだ 10 分・1 回限りの値。本システムはアプリの JWT で `GET /app/installations/{id}` を呼び、存在と組織を確認する | `IntegrationInstallation`（`provider = github`、組織の ID と名前、選んだリポジトリの数）。シークレットは持たない（アプリの秘密鍵はプラットフォームの 1 つ） |
-| GitLab | 管理者がホスト（`https://gitlab.com` かセルフホスト）とトークン（グループかプロジェクトのトークン。`api` の範囲、Reporter 以上）を入れる。本システムは egress の経路からトークンで `GET /api/v4/user`（か `/groups/:id`）を呼んで確認し、Webhook の URL（インストールごと）と署名鍵を画面に 1 回だけ示す。管理者が GitLab に登録する | `IntegrationInstallation`（`provider = gitlab`、ホスト）。トークンと署名鍵は `integration_secrets`（6 節） |
+| GitLab | 管理者がホスト（`https://gitlab.com` かセルフホスト）とトークン（グループかプロジェクトのトークン。`api` の範囲、Reporter 以上）を入れる。`public-api` は、入力されたトークンを使い、自前のホストなら `worker-egress` を通して（6.4 節）、`GET /api/v4/user`（か `/groups/:id`）を呼んで確認し、Webhook の URL（インストールごと）と署名鍵を画面に 1 回だけ示す。管理者が GitLab に登録する | `IntegrationInstallation`（`provider = gitlab`、ホスト）。トークンと署名鍵は `integration_secrets`（6 節） |
 
 - 1 つのワークスペースに、GitHub の組織・GitLab のグループを複数つなげる。1 つの GitHub の組織を複数のワークスペースにつなぐことは許す（イベントを各ワークスペースへ配る）。
 - インストールの作成・削除は `can(actor, "manage_integration", workspace)`（`owner`・`admin`。[permissions-and-teams.md](permissions-and-teams.md) の 4.4 節の DT-PERM-002 の行 13）。
@@ -319,9 +319,12 @@ CREATE TABLE integration_secrets (          -- サーバーだけ。モデルに
 | 宛先 | 経路 |
 | --- | --- |
 | `api.github.com`、`gitlab.com`、`slack.com` | private のサブネット → NAT → Network Firewall（宛先の許可リスト） |
-| 自前の GitLab のホスト（顧客の指定） | egress のサブネットの `worker-egress` → 専用の NAT。本体の DB・VPC エンドポイントへの経路を持たない（[infrastructure.md](infrastructure.md) の 2 節） |
+| 自前の GitLab のホスト（顧客の指定） | 連携の Worker → egress のサブネットの `worker-egress` → 専用の NAT。`worker-egress` は、本体の DB・VPC エンドポイントへの経路を持たない（[infrastructure.md](infrastructure.md) の 2.4 節） |
 
 - セルフホストは、名前解決後の IP が私的・予約の範囲なら送らない。リダイレクトを追わない。`https` だけ。Webhook の送信（[api-and-webhooks.md](api-and-webhooks.md) の 5 節）と同じ検査の部品を使う。
+- トークンの復号と、結果の記録は、連携の Worker が行う。`worker-egress` には、認証のヘッダーまで付けたリクエストを渡す。トークンは、送る間だけ `worker-egress` のメモリを通る。
+- 応答の本文は 4 MiB まで受け取る。一覧は、ページに分けて読む。
+- 返しのコメント（4.5 節）の作成に応答がなかった時は、届いたかどうかが分からない。もう一度作る前に、同じ MR のコメントを読み、本システムが書いたものがあれば書き換える。
 
 ## 7. 流量の制御と取りこぼし
 
@@ -350,6 +353,7 @@ CREATE TABLE integration_secrets (          -- サーバーだけ。モデルに
 | 受け口が落ちた | GitHub のイベントを失う。Slack の操作が失敗と表示される | 7.1 節の再送と読み直し。Slack は利用者がやり直す |
 | Worker が遅れる・落ちる | 状態の自動化が遅れる | `integration_events` と SQS に残る。戻れば続きから |
 | GitHub の障害 | 返しのコメントが書けない | 指数バックオフで 24 時間まで再試行。その後は捨てる（次のイベントで書き直す） |
+| `worker-egress` の失敗（自前の GitLab） | 確認と返しのコメントが遅れる | 1 分後に送り直す。インストールの状態は `needs_reauth` にしない（トークンの誤りではない）。インストールの確認で起きた時は、本システムの障害だと画面に表示する |
 | Slack のトークンの更新に失敗 | 通知・展開が止まる | `needs_reauth` と管理者への通知 |
 | 同じ PR のイベントの順が乱れた | 古い状態で上書き | FIFO のグループ。加えて、イベントの中の `updated_at` が保存済みより古ければ捨てる |
 | 誤った結び付けで大量のイシューが動いた | 意図しない Done | `IssueHistory` の `{k: "auto", rule: "git"}` から逆の操作を適用する（issues-and-workflow の runbook `mass-auto-close-rollback.md` と同じ手順） |
@@ -360,7 +364,7 @@ CREATE TABLE integration_secrets (          -- サーバーだけ。モデルに
 - **非公開チームへの経路**：状態の自動化（DT-INT-003 の行 4）、チャンネルへの通知と展開（公開だけ）、PR への返しのコメント（識別子と URL だけ）。どれも `packages/policy` の `can()` で判定し、`visibility ===` を連携のコードに書かない（[permissions-and-teams.md](permissions-and-teams.md) の 9 節）。
 - **外部へ出す中身を最小にする**：PR には識別子と URL、Slack には公開チームのタイトル・状態・担当・短い抜粋。本文は出さない。
 - **シークレット**：6 節。インストールのトークンは保存しない。利用者の OAuth のトークンは ID を読んだら捨てる。
-- **SSRF**：自前の GitLab のホストへの送信は egress の経路（6.4 節）。
+- **SSRF**：自前の GitLab のホストへの送信は `worker-egress` に任せる（6.4 節）。
 - **テストデータ**：本物の GitHub・GitLab・Slack のトークンと、実在の会社のリポジトリ名を使わない（AGENTS.md）。署名の検査は、テストの鍵で作ったイベントで行う。
 - **法務**：GitHub・GitLab・Slack へイシューの識別子・タイトル・抜粋を渡すことは、法務の L1（外国にある第三者への提供）の対象になりうる。**E10 の GitHub・GitLab・Slack の連携の spec は、L1 の結論まで承認しない**（[intent.md](../intent.md)）。
 
@@ -383,7 +387,7 @@ CREATE TABLE integration_secrets (          -- サーバーだけ。モデルに
 | E10 | `integrations-ingress` | 3 節の受け口、署名の検査、`integration_events`、FIFO への投入 |
 | E10 | `integration-credentials` | 6 節の `integration_secrets`、KMS の鍵、トークンの更新 |
 | E10 | `github-app-install` | 4.1 節の GitHub のインストールと確認 |
-| E10 | `gitlab-install` | 4.1 節の GitLab のトークンと Webhook の署名鍵、egress の経路 |
+| E10 | `gitlab-install` | 4.1 節の GitLab のトークンと Webhook の署名鍵、`worker-egress` を通す経路（6.4 節） |
 | E10 | `git-link-parser` | 4.2 節の DT-INT-001 と `resolve` |
 | E10 | `git-link-model` | 4.3 節の `GitLink` とカバレッジキー |
 | E10 | `git-state-automation` | 4.4 節の設定、DT-INT-002・003、履歴 |

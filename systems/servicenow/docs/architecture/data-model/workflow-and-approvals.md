@@ -435,7 +435,7 @@ erDiagram
 | `status_code` | `smallint` | NULL | — | 送れなかったときは NULL |
 | `response_head` | `bytea` | NULL | — | 応答本文の先頭 64 KB |
 | `attempts` | `smallint` | NOT NULL | `1` | |
-| `outcome` | `text` | NOT NULL | — | `succeeded`・`failed_permanent`・`gave_up`（24 時間） |
+| `outcome` | `text` | NOT NULL | — | `succeeded`・`failed_permanent`・`gave_up`（24 時間。届いたかどうかは分からない） |
 | `received_at` | `timestamptz` | NOT NULL | `now()` | |
 
 - キー：PK `(tenant_id, run_id, node_id, iteration)`（同じキーの 2 回目は挿入が衝突し、何もしない）。

@@ -40,12 +40,12 @@ AWS のアカウントとネットワーク、セル構成とルーター、メ�
 | --- | --- | --- |
 | public | ALB、NAT ゲートウェイ | Internet Gateway |
 | private | App、Engine、Ingest、Notifier（メール・プッシュ）、Indexer、Relay | NAT 経由。Network Firewall で宛先を許可リストに限る（SES の API、Web Push の配信のサービス、内閣府の CSV（祝日の取り込み）） |
-| egress | `notifier-egress`（Webhook とフローの呼び出し：テナントの任意の URL） | 専用の NAT（固定の Elastic IP）。DB・キャッシュへの経路を持たない |
+| egress | `notifier-egress`（Lambda。Webhook とフローの呼び出し：テナントの任意の URL。2.4 節） | 専用の NAT（固定の Elastic IP）。DB・キャッシュ・VPC エンドポイントへの経路を持たない |
 | isolated | Aurora、ElastiCache（Valkey）、OpenSearch | なし |
 
 - 入口は CloudFront → ALB だけ。ALB のセキュリティグループは CloudFront のマネージドプレフィックスリストだけを許し、CloudFront が付けるシークレットのヘッダーを ALB のリスナーの規則で検査する（SEC-001）。
-- VPC エンドポイント：S3、ECR、SQS、SNS、KMS、Secrets Manager、CloudWatch Logs、STS、X-Ray、AppConfig、SES（送信）。
-- `notifier-egress` は、Webhook の宛先の名前を解決した後の IP を検査し、プライベート・リンクローカル・メタデータのアドレスへは送らない（SEC-073）。egress の NAT の固定の IP をテナントに公開する（受け手の許可リストのため）。
+- VPC エンドポイント：S3、ECR、SQS、SNS、KMS、Secrets Manager、CloudWatch Logs、STS、X-Ray、AppConfig、SES（送信）、Lambda。
+- `notifier-egress` は、宛先の名前を解決した後の IP を検査し、プライベート・リンクローカル・メタデータのアドレスへは送らない（SEC-073）。egress の NAT の固定の IP は、東京と大阪の分を最初からテナントに公開する（受け手の許可リストのため）。
 
 ### 2.2 ホスト名
 
@@ -75,6 +75,45 @@ AWS のアカウントとネットワーク、セル構成とルーター、メ�
 - 専用セルは、この共有の入口を通さず、専用受信のサブドメインで受ける（4.1 節）。
 - notifications-and-email-ingest の 5.1 節と [ADR-0034](../decisions/0034-inbound-email-threading-and-sender-trust.md) は、統合でこの節の形に合わせた。
 
+### 2.4 外へ送る部品（`notifier-egress`）
+
+テナントの指定する宛先への送信だけを、`notifier-egress` に任せる。送信だけを行う小さな Lambda である。DB、SQS、KMS を使う処理は、private のサブネットの `notifier` が行う。分ける理由と同期で呼び出す理由は、[Datadog の題材](../../../datadog/docs/architecture/notifications-and-integrations.md)の 8 節と同じである。この節には、この題材の値と、異なる点を書く。
+
+| | `notifier` | `notifier-egress` |
+| --- | --- | --- |
+| 置き場所 | private のサブネット（Fargate） | egress のサブネット（Lambda） |
+| 行うこと | 購読の選択、ACL の判定、シークレットの復号、署名、結果の記録。メールとプッシュの送信 | 宛先のアドレスの確認と、1 回の送信 |
+| 権限 | 通知と Webhook の表、SQS、KMS、SES、`notifier-egress` の呼び出し | ログの書き込みだけ |
+| インターネットへの経路 | Network Firewall の許可リストにある宛先だけ | 専用の NAT |
+| 内部への経路 | Aurora、Valkey、VPC エンドポイント | ない |
+
+- `notifier` は、署名と資格情報のヘッダーまで付けたリクエスト 1 件を渡す。呼び出しは、Lambda の VPC エンドポイントを通す。AWS SDK の自動の再試行は切る。
+- `notifier-egress` は、宛先との接続を閉じてから応答を返す。ログには、配達の ID、結果の種類、状態コード、かかった時間だけを書く。URL・ヘッダー・本文は書かない。メトリクスは `notifier` が出す。
+- egress のサブネットのネットワーク ACL で、VPC のアドレス範囲への通信を拒否する。内部のサービスのセキュリティグループも、`notifier-egress` からの接続を許可しない。ネットワークインターフェースを作る権限は、条件キー `lambda:SourceFunctionArn` を使い、関数のコードからは使えないようにする。
+
+**関数は、用途ごとに 2 つ置く**（コードは同じ）。1 つにまとめると、一括の変更で Webhook が増えた時に、フローの呼び出しまで同時実行の上限に当たる。受け取るキューも、`webhook` と `flow-request` に分ける。
+
+| 関数 | 宛先への送信の全体 | 関数の実行時間 | `notifier` の待ち | 返すもの | 同時実行の予約（1 セル） |
+| --- | --- | --- | --- | --- | --- |
+| Webhook | 5 秒 | 7 秒 | 10 秒 | 状態コード、`Retry-After`、かかった時間、失敗の種類 | 100 |
+| フローの呼び出し | 5 秒 | 7 秒 | 10 秒 | 上の 4 つと、応答本文の先頭 64 KB | 100 |
+
+- SQS の可視性タイムアウトは 60 秒にし、`notifier` の待ちより長くする。
+- リクエストと応答は、どちらも 6 MB まで渡せる（[Lambda quotas](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html)、2026-12-26 に確認）。フローの本文は 256 KB まで（[workflow-engine.md](workflow-engine.md) の 8.1 節）、応答は 64 KB までなので収まる。
+- Webhook の 5 秒は、配達のタイムアウト（[api-and-integrations.md](api-and-integrations.md) の 6.4 節）である。ほかの時間と予約の数は仮の値で、E4 と E12 で決める。
+
+**結果は、宛先の失敗と分けて記録する。**
+
+| 起きたこと | 結果の種類 | 宛先に届いたか | 扱い |
+| --- | --- | --- | --- |
+| `notifier-egress` の呼び出しが拒否された（同時実行の上限、権限の誤り） | `egress_refused` | 届いていない | 1 分後にもう一度送る。次の間隔には進めない |
+| `notifier-egress` から応答がない（時間切れ、異常終了、Lambda の 5xx） | `egress_no_answer` | 分からない | 宛先の失敗と同じ間隔で送り直す |
+
+- どちらも本システムの障害である。購読を無効にする判定（72 時間の失敗）には数えない。24 時間で送るのをやめることは変えない。
+- **拒否されたら、`notifier` は、その関数を使うキューからの受け取りを 1 分止める。** 1 分たったら 1 件だけ試し、通ったら元に戻す。拒否はすぐに返るので、止めずに送り直すと、たまった分の DB の読み取りと復号を何度もくり返す。
+- 1 つのタスクが同時に呼び出す数は、予約の 9 割を最大のタスク数で割った数までにする。全体で予約を超えないので、ふだんは拒否されない。
+- 関数ごとに、`egress_*` の割合を監視する（[observability.md](observability.md) の 7.2 節）。
+
 ## 3. セルとルーター（[ADR-0055](../decisions/0055-accounts-cells-and-edge-router.md)）
 
 ### 3.1 ルーター
@@ -102,7 +141,8 @@ AWS のアカウントとネットワーク、セル構成とルーター、メ�
 
 | 部品 | 置き場所 |
 | --- | --- |
-| App・Engine・Ingest・Notifier・`notifier-egress`・Indexer・Relay | ECS Fargate（ARM64）。サービスごとにタスク定義と IAM ロール |
+| App・Engine・Ingest・Notifier・Indexer・Relay | ECS Fargate（ARM64）。サービスごとにタスク定義と IAM ロール |
+| `notifier-egress` | Lambda（ARM64）の関数 2 つ（2.4 節） |
 | Aurora PostgreSQL 18 | writer 1 台＋reader 2 台（reader A：画面・API・検索の再確認。reader B：レポート。[reports.md](reports.md) の 4.1 節） |
 | ElastiCache（Valkey） | クラスタモード。失われてもよい |
 | OpenSearch Service | 3 AZ のデータのノードと専用マスター。Sudachi のパッケージ（[search.md](search.md) の 4 節） |
@@ -118,10 +158,11 @@ AWS のアカウントとネットワーク、セル構成とルーター、メ�
 | app | 画面のモデル、REST API、ポータル、検索の問い合わせ、レポートの問い合わせ | CPU 50%、ターゲットあたりの同時要求数 | 6（AZ ごとに 2） |
 | engine | タイマーの取得と処理（フロー・承認・SLA・呼び出し）、`bulk_job`、日次ジョブ | タイマーの遅れの p99（優先度 0）、DB の CPU を見て上限 | 3 |
 | ingest | メールの受信、CMDB の取り込み、取り込みの解析 | SQS の最古のメッセージの経過時間 | 2 |
-| notifier | 通知（メール・プッシュ）、定期のレポート配信 | SQS の最古のメッセージの経過時間 | 2 |
-| notifier-egress | Webhook、フローの呼び出し | 同上、同時送信数 | 2 |
+| notifier | 通知（メール・プッシュ）、定期のレポート配信、Webhook とフローの呼び出しの署名と記録 | SQS の最古のメッセージの経過時間（キューごと） | 4 |
 | indexer | 索引への反映 | SQS の最古のメッセージの経過時間 | 2 |
 | relay | outbox → SQS | outbox の最古の行の経過時間 | 2（アクティブ 1、待機 1） |
+
+- `notifier` は、通知（`notifier`）、Webhook（`webhook`・`webhook-retry`）、フローの呼び出し（`flow-request`）のキューごとに、同時に処理する数を決める。宛先が遅くても、メールと当番の呼び出しを待たせない。
 
 ## 4. 専用セルとテナントの移動（[ADR-0056](../decisions/0056-dedicated-cells-and-tenant-moves.md)）
 
@@ -164,10 +205,11 @@ AWS のアカウントとネットワーク、セル構成とルーター、メ�
 | OpenSearch Service | データ `r7g.xlarge.search` × 3（3 AZ）、gp3 各 300 GB。専用マスター `m7g.large.search` × 3 | 主 約 140 GB、レプリカ 1（[search.md](search.md) の 5.3 節） |
 | app | 2 vCPU / 4 GB × 12（ピーク）、最小 6、最大 40 | API のピーク 1,000 件/秒（セルあたり） |
 | engine | 2 vCPU / 4 GB × 6（ピーク）、最小 3、最大 24 | 9 時のタイマーのピーク |
-| ingest、notifier、notifier-egress、indexer、relay | 1 vCPU / 2 GB × 計 14（ピーク）、最大 50 | |
+| ingest、notifier、indexer、relay | 1 vCPU / 2 GB × 計 14（ピーク）、最大 50 | |
+| notifier-egress | Lambda の関数 2 つ。同時実行の予約は 100 ずつ | 2.4 節 |
 | SQS | 標準のキュー＋DLQ。キューごと | |
 | NAT ゲートウェイ | private × 3、egress × 3（東京）。大阪は各 1 | |
-| 大阪（ウォームスタンバイ） | 各サービスを最小 1 タスク（engine・app は 2）、Aurora のセカンダリに reader 1 台、Valkey は小さい別のクラスタ、OpenSearch は `r7g.large.search` × 2（空） | 6.3 節 |
+| 大阪（ウォームスタンバイ） | 各サービスを最小 1 タスク（engine・app は 2）、`notifier-egress` の関数（予約は東京と同じ）、Aurora のセカンダリに reader 1 台、Valkey は小さい別のクラスタ、OpenSearch は `r7g.large.search` × 2（空） | 6.3 節 |
 
 コントロールプレーン（control）は、Aurora `db.r8g.large` の writer＋reader（大阪に Global Database のセカンダリ）、ECS の小さなサービス。mail-ingress は SES の受信、一時バケット、`mail-router`（0.5 vCPU × 2）。staging は同じ構成を最小の台数で持ち、負荷試験のときだけ本番と同じ台数に広げる。dev は夜間と週末に止める。
 
@@ -263,10 +305,10 @@ main へのマージ ─▶ ビルド ─▶ shared の ECR ─▶ dev ─▶ st
 | `global/dns` | Route 53（`in`・`notify`・`cdn`・`status`） | Ops |
 | `control/{region}` | コントロールプレーン | Ops |
 | `mail-ingress/{region}` | SES の受信、一時バケット、`mail-router` | Ops |
-| `cell/{cell_id}/{region}` | **セルのモジュール 1 つ**（VPC、Aurora、Valkey、OpenSearch、S3、SQS、SES の送信、KMS、ECS）。変数：セルの種類（共有・専用）と大きさ | Ops。KMS・IAM は `security:sensitive`。状態を持つリソースの削除・置き換えは CI で拒否 |
+| `cell/{cell_id}/{region}` | **セルのモジュール 1 つ**（VPC、Aurora、Valkey、OpenSearch、S3、SQS、SES の送信、KMS、ECS、Lambda）。変数：セルの種類（共有・専用）と大きさ | Ops。KMS・IAM は `security:sensitive`。状態を持つリソースの削除・置き換えは CI で拒否 |
 
 - **セルの一覧は 1 か所に持つ。** `infra/cells.yaml`（セルの ID、種類、大きさ、アカウント、プライマリのリージョン）から、`cell/*` のルートモジュールの実体を作る。コントロールプレーンの台帳のセルの一覧と、CI で突き合わせる。
-- plan のポリシー検査（OPA・Checkov）：isolated のサブネットの経路表に NAT・IGW がない、`tenant-secrets` の鍵の `Decrypt` を決めたタスクのロール以外に与えない、Aurora の暗号化と削除の保護、S3 のパブリックアクセスのブロック、OpenSearch のドメインが VPC の中。
+- plan のポリシー検査（OPA・Checkov）：isolated のサブネットの経路表に NAT・IGW がない、egress のサブネットから VPC エンドポイント・isolated への経路がない、`notifier-egress` の `lambda:InvokeFunction` を `notifier` のロール以外に与えない、`tenant-secrets` の鍵の `Decrypt` を決めたタスクのロール以外に与えない、Aurora の暗号化と削除の保護、S3 のパブリックアクセスのブロック、OpenSearch のドメインが VPC の中。
 
 ## 8. 環境とデータ
 

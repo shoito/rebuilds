@@ -44,7 +44,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 
 流れの正本は [delivery.md](../architecture/delivery.md)、手順は [deploy-and-rollback.md](deploy-and-rollback.md)。
 
-- **デプロイはセルを単位に段階で行う**（[ADR-0063](../decisions/0063-flags-and-staged-release-per-cell.md)）：control・mail-ingress → cell-s01（カナリアのセル）→ 60 分の観察 → ほかの共有セル（S2 からは 25% ずつ）→ 専用セル。各段階で Ops が承認する。セルの中は、メタデータのコンパイルの検査 → マイグレーション（expand）→ relay・indexer・notifier・notifier-egress・ingest → engine → app（blue/green のカナリア 10% → 100%）の順。
+- **デプロイはセルを単位に段階で行う**（[ADR-0063](../decisions/0063-flags-and-staged-release-per-cell.md)）：control・mail-ingress → cell-s01（カナリアのセル）→ 60 分の観察 → ほかの共有セル（S2 からは 25% ずつ）→ 専用セル。各段階で Ops が承認する。セルの中は、メタデータのコンパイルの検査 → マイグレーション（expand）→ notifier-egress → relay・indexer・notifier・ingest → engine → app（blue/green のカナリア 10% → 100%）の順。
 - **振る舞いはフラグで広げる**：社内・監視用テナント → サブプロダクションのテナントの 100%（最低 7 日）→ cell-s01 の 10%・100% → 全共有セルの 50%・100%（各段 24 時間以上）→ 専用セル → 100% で 2 週間後に古いコードとフラグを消す。
 - **顧客が時期を選べる変更**：業務の画面・流れ・通知の文面が変わる変更は「選べる変更」の印を付け、本番の段階に入ってから **最大 60 日**、テナントの管理者が有効にする日を選べる。60 日を過ぎると全テナントで有効にする。選べるのは時期だけで、コードのバージョンは選べない。セキュリティと正しさの修正は選べる変更にしない（ADR-0063、[ADR-0002](../decisions/0002-tenancy-and-isolation.md)）。
 - **ガード**：保存の 422・403 の率（無効な側の 2 倍、15 分）、期限を過ぎた未発火の違反（1 件）、本番の漏洩の合成監視の検出（即時）、5xx（0.1%）、フォームの p99（1.5 倍、15 分）で、AppConfig のアラームがフラグを自動で切る。
@@ -103,7 +103,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 索引の突き合わせの違い（0.1% 超） | SEV3 | `search-reconcile-mismatch.md`、作り直しは `search-index-rebuild.md` | E9 で作成 | E9 `index-reconcile-and-rebuild` |
 | 誤って公開した記事、公開の承認の滞留 | 報告から・チケット | `kb-article-wrongly-published.md`、`kb-approval-backlog.md` | E9 で作成 | E9 `kb-articles-and-versions`、`kb-publish-approval` |
 | 自己解決の集計ジョブ失敗 | チケット | `deflection-job-failure.md` | E9 で作成 | E9 `deflection-metrics` |
-| Webhook の配達の滞留、外部宛先の停止 | チケット | `webhook-delivery-backlog.md`、`webhook-destination-down.md` | E11・E4 で作成 | E11 `webhook-subscriptions-and-delivery`、E4 `webhook-step-and-idempotency` |
+| Webhook の配達の滞留、`notifier-egress` の失敗、外部宛先の停止 | チケット | `webhook-delivery-backlog.md`、`webhook-destination-down.md` | E11・E4 で作成 | E11 `webhook-subscriptions-and-delivery`、E4 `webhook-step-and-idempotency` |
 | レポートの reader の飽和 | チケット | `report-reader-saturation.md` | E11 で作成 | E11 `report-definition-and-runner` |
 | 定期配信の滞留、日次ファクトテーブルのジョブ失敗 | チケット | `scheduled-report-backlog.md`、`daily-facts-job-failure.md` | E11 で作成 | E11 `scheduled-report-delivery`、`task-daily-facts` |
 | 429 の急増 | チケット | `api-rate-limit-storm.md` | E11 で作成 | E11 `tenant-rate-limits` |

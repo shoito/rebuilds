@@ -52,7 +52,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 
 - すべての新しい振る舞いは release フラグの裏に置き、**テナントを単位に**、社内のテナント → 開発・ステージングの環境のテナントの 100%（最低 7 日）→ 本番のテナントの 1%・10%・50%・100%（各段階で最低 24 時間）の順に広げる（[ADR-0066](../decisions/0066-tenant-canary-release.md)）。
 - ガード（ログインの成功率、`invalid_grant` の率、リフレッシュトークンの再利用検知、5xx、シークレットの出力）でフラグを自動で切る。
-- デプロイの順は、マイグレーション（expand）→ relay・worker → mgmt（blue/green）→ auth（blue/green のカナリア 10% → 100%。ログインの成功率・`invalid_grant`・Signer の失敗もアラームに入れる）。
+- デプロイの順は、マイグレーション（expand）→ worker-egress → relay・worker → mgmt（blue/green）→ auth（blue/green のカナリア 10% → 100%。ログインの成功率・`invalid_grant`・Signer の失敗もアラームに入れる）。
 - **Signer は、他のサービスと別の日に本番へ出す**（[ADR-0065](../decisions/0065-security-sensitive-change-flow.md)）。1 AZ ずつのローリングで、KMS の読み込みの速さ（1 タスク 1 秒 500 回）を守る。
 - `security:sensitive` の変更は、作成者と別の 2 人（Dev のテックリードとセキュリティ担当）の承認が必要である。事後の確認の例外は使わない。認証を弱める方向の変更は、フラグの既定を旧い振る舞いにし、PM とセキュリティ担当が広げる。
 - ロールバックはまずフラグで行う。次に 1 つ前のイメージ。マイグレーションは戻さない。セッション・Cookie・トランザクション・トークンの形式の変更は、新旧を読めるコードを先に出す。
@@ -100,7 +100,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | CSP の違反の急増、`invalid_transaction` の急増 | `login-page-anomaly.md`（リリースの誤りか攻撃か、Cookie の属性、エッジキャッシュ） | E4 で作成 | E4 `identifier-and-password-screens` |
 | テナントのテーマ・文言の誤りで画面が使えない、規約の新しいバージョンで再同意が大量に出た | `tenant-branding-rollback.md` | E4 で作成 | E4 `branding-and-locales` |
 | リフレッシュトークンの再利用急増 | `refresh-reuse-spike.md`（SDK の並行の誤検知と盗用の見分け） | E5 で作成 | E5 `refresh-token-grant` |
-| Back-Channel Logout の待ち行列の滞留 | `backchannel-logout-backlog.md` | E5 で作成 | E5 `backchannel-logout-delivery` |
+| Back-Channel Logout の待ち行列の滞留、`worker-egress` の失敗 | `backchannel-logout-backlog.md` | E5 で作成 | E5 `backchannel-logout-delivery` |
 | テナント・ユーザーの全セッションの緊急の取り消し | `mass-session-revocation.md` | E5 で作成 | E5 `session-management-api` |
 | Valkey の障害後のセッションのキャッシュ確認 | `session-cache-inconsistency.md` | E5 で作成 | E5 `session-store-and-cookie` |
 | ソーシャル接続の失敗（接続の種類別の成功率の低下）、IdP の仕様変更 | `social-idp-outage.md` | E6 で作成 | E6 `social-common-client` |
@@ -113,7 +113,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | 管理用テナントのログイン失敗の急増 | `dashboard-break-glass.md`（非常用トークンの発行、2 人の承認） | E9 で作成（E12 で訓練） | E9 `dashboard-token-and-roles`、E12 `break-glass-cli` |
 | 管理用テナントの設定変更 | `admin-tenant-change.md`（IaC と 2 人のレビュー） | E1 で作成 | E1 `admin-tenant-iac` |
 | ログの反映の遅れ（p95 30 秒を 15 分超） | `log-ingest-lag.md` | E10 で作成 | E10 `log-sli` |
-| ログストリームの `disabled` の急増 | `log-stream-disabled.md` | E10 で作成 | E10 `log-stream-webhook` |
+| ログストリームの `disabled` の急増、`worker-egress` の失敗 | `log-stream-disabled.md` | E10 で作成 | E10 `log-stream-webhook` |
 | ログのパーティション作成・`DROP` の失敗 | `log-partition-maintenance.md` | E10 で作成 | E10 `log-retention-and-pseudonymization` |
 | 証明書の更新失敗（期限の 30 日前）、ドメインの `suspended`、`/.well-known` が別のテナントを返す | `custom-domain-incidents.md`（取り違えの疑いはドメインを止めて調べる） | E11 で作成 | E11 `custom-domain-monitoring` |
 | ドメインの所有の争いの申し立て | `domain-ownership-dispute.md`（法務への連絡） | E11 で作成 | E11 `custom-domain-core` |

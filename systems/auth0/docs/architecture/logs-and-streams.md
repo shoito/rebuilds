@@ -167,7 +167,7 @@ logs（ログ専用の Aurora のクラスタ。日ごとのパーティショ�
 
 ```
 log_streams(tenant_id, id, name, type, status, filters[], pii_config, sink(暗号化), cursor_log_id,
-            started_from, last_success_at, first_failure_at, created_at)
+            started_from, last_success_at, first_failure_at, failed_attempts, next_attempt_at, created_at)
 ```
 
 | 項目 | 規則 |
@@ -192,12 +192,13 @@ log_streams(tenant_id, id, name, type, status, filters[], pii_config, sink(暗�
 
 ```
 log-streamer（Worker）
-  1. log_stream_notify を見て、新しいログのあるテナントのストリームを取る（SQS の通知 ＋ 1 秒ごとの走査）
+  1. log_stream_notify を見て、新しいログのあるテナントのストリームを取る（SQS の通知 ＋ 1 秒ごとの走査）。
+     next_attempt_at になっていないものは取らない
   2. ストリームのリース（DB の行の lease_owner・lease_expires_at、30 秒）を取る。1 つのストリームは同時に 1 つの送り手だけ
   3. logs から log_id > cursor を最大 100 件（または 1 MiB）読み、フィルターと伏せ字をかける
-  4. 送る（Webhook は worker-egress、EventBridge は PutPartnerEvents）
-  5. 2xx なら cursor を最後の log_id に進める（フィルターで落ちた分も含めて進める）
-     失敗なら cursor を進めず、再試行の予定を決める
+  4. リースを延長してから送る（Webhook は署名して worker-egress に渡す。EventBridge は PutPartnerEvents）
+  5. 2xx なら、リースが自分のものであることを条件に、cursor を最後の log_id に進める（フィルターで落ちた分も含めて進める）
+     失敗なら cursor を進めず、failed_attempts と next_attempt_at を書く
 ```
 
 | 項目 | 値 |
@@ -206,7 +207,8 @@ log-streamer（Worker）
 | 1 回の試行の時限 | 接続 3 秒、全体 10 秒 |
 | 成功 | Webhook は 2xx。EventBridge は `FailedEntryCount` が 0（一部の失敗は、失敗した分からやり直す） |
 | 再試行 | 同じまとまりを 3 回（1 秒、5 秒、30 秒後）。3 回失敗したら Health に記録し、その後は 1 分・5 分・15 分・以後 1 時間ごとに試す（本家の「3 回試し、解決するまで繰り返す」に合わせる） |
-| 自動停止 | 最初の失敗から 7 日、一度も成功しなければ `disabled`（本家と同じ） |
+| `worker-egress` の失敗 | 宛先の失敗と分けて扱う（[infrastructure.md](infrastructure.md) の 2.4 節）。呼び出しが拒否されたら、1 分後にもう一度送り、次の間隔には進めない。応答がなければ、上の再試行と同じ間隔で送り直す。Health には、宛先のエラーではなく、本システムの遅れとして出す |
+| 自動停止 | 最初の失敗から 7 日、一度も成功しなければ `disabled`（本家と同じ）。宛先の失敗の時だけ判定し、`worker-egress` の失敗では判定しない |
 | 受け取りを拒否される 1 件 | 宛先の 4xx が同じまとまりで 24 時間続いたら、1 件ずつに分けて送り、それでも拒否される 1 件を飛ばして Health に記録する（1 件でストリーム全体を止めないため） |
 | 利用者の停止 | `paused`。カーソルは止まる。再開で、保持期間内のログを続きから送る（本家と同じ） |
 | 保持期間を過ぎた | カーソルが保持期間より古くなったら、残っている最も古いログから再開し、`log_stream_gap` の警告を Health とテナントのログ（`w` ではなく `system.notification`）に出す |
@@ -234,9 +236,9 @@ User-Agent: <Brand>-LogStreams/1.0
 
 ### 6.4 外向きの送信
 
-- Webhook は `worker-egress`（専用の NAT、本体の VPC エンドポイントと DB への経路なし）から送る（[infrastructure.md](infrastructure.md) の 2.3 節）。
+- Webhook は `worker-egress`（Lambda。専用の NAT、本体の VPC エンドポイントと DB への経路なし）から送る（[infrastructure.md](infrastructure.md) の 2.4 節）。
 - 宛先の検査：名前解決後の IP が、プライベート・ループバック・リンクローカル（`169.254.0.0/16`、`fd00:ec2::254` を含む）・本システムの範囲なら送らない。リダイレクトを追わない。ポートは 443 だけ（本システムの決定。本家の許すポートは資料に記載がなく未検証）。
-- 署名は VPC の中の Worker で行い、`worker-egress` には署名済みのリクエストだけを渡す（Stripe と同じ考え方）。
+- カーソルと宛先の読み取り、復号、署名は private のサブネットの Worker で行い、`worker-egress` には署名済みのリクエストだけを渡す（Stripe と同じ考え方）。
 - EventBridge は VPC エンドポイントから `PutPartnerEvents` を呼ぶ（infrastructure の 2.3 節）。リクエストの全体で 1 MB 未満の上限（[Sending events with PutEvents](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-putevents.html)。`PutPartnerEvents` も同じ大きさの計算を参照する。2026-09-27 に確認）を超えるログは、`details` を切り詰めて `details_truncated: true` を付ける。
 - **EventBridge のパートナーになる手続き**（AWS の SaaS パートナーの登録）が必要である。AWS Partner Network に登録し、EventBridge の統合のチームに連絡してパートナーの API を使えるようにする（[Amazon EventBridge Integrations](https://aws.amazon.com/eventbridge/integrations/)、2026-09-27 に確認）。かかる期間は**未検証**。E10 の着手前に申請する。登録が間に合わないときの代わりは、利用者のイベントバスへの `PutEvents`（アカウントをまたぐ。利用者がバスのリソースポリシーで本システムのアカウントを許す）にする。
 
@@ -249,6 +251,7 @@ User-Agent: <Brand>-LogStreams/1.0
 | シャードの書き手の停止 | 他のタスクが advisory lock を取って続ける。数十秒の遅れ |
 | スキーマの検証失敗 | dead letter に入れ、警告。シークレットの混入の疑い（トークンの形式）は、dead letter にも残さず破棄し、`secret_in_log_suspected` のアラート（ADR-0061） |
 | Webhook の宛先の障害 | そのストリームだけが遅れる。7 日で `disabled` |
+| `worker-egress` が止まる、同時実行の上限に達する | Webhook のストリームが遅れる。`disabled` にはせず、回復後にカーソルから続ける。ログインと EventBridge は止まらない |
 | EventBridge のイベントソースが結び付けられていない | EventBridge の側で捨てられる（2 節）。本システムからは成功に見える。ダッシュボードで、結び付けの手順を案内する |
 | 攻撃の急増 | 失敗のまとめ（3.3 節）で件数を抑える。それでも取り込みが遅れたら、`system.notification` の優先を下げ、`auth.*` を先に取り込む |
 
@@ -271,6 +274,8 @@ User-Agent: <Brand>-LogStreams/1.0
 - 表駆動テスト：種類のコード × カテゴリ（フィルター）、伏せ字 × フィールド。
 - 表駆動テスト：検索の文法（許すもの・拒否するもの）。本家の文書の例を含める。
 - 結合テスト：Webhook の宛先が 7 日失敗すると `disabled`、再開で続きから送る。`paused` の間のログを再開で送る。
+- 結合テスト：`worker-egress` の失敗が 7 日続いても `disabled` にならず、回復後に続きから送る。
+- 経路のテスト（staging）：`worker-egress` から、Aurora・Valkey・VPC エンドポイント・内部のサービスのどれにもつながらない。`worker` 以外は `worker-egress` を呼び出せない。時間切れを返した後に、前の要求が宛先へ届かない。
 - 結合テスト：宛先の検査（プライベートの IP、IMDS、リダイレクト、443 以外）。
 - 結合テスト：ユーザーの削除で、ログのメールと名前が仮名になる。
 - 負荷試験（E12）：4,000 件/秒の取り込みで、検索に出るまで p95 30 秒、ストリームの最初の送信 p95 60 秒（NFR-010）。
@@ -328,7 +333,7 @@ User-Agent: <Brand>-LogStreams/1.0
 **runbooks**
 
 - `log-ingest-lag`：検索に出るまでの遅れが p95 30 秒を超えた。SQS の滞留、シャードの書き手、ログの Aurora を順に確認する。
-- `log-stream-disabled`：テナントのストリームが `disabled` になった件数の急増（本システムの egress の障害の疑い）。
+- `log-stream-disabled`：テナントのストリームが `disabled` になった件数の急増（宛先の確認の誤りか、送信元の IP が変わった疑い）と、`worker-egress` の失敗。
 - シークレットの混入の疑い（スキーマの検証でシークレットの形式を破棄した）：発生源の特定と修正。[runbooks/incident-response.md](../runbooks/incident-response.md) の「シークレットの出力」で扱う。
 - `log-partition-maintenance`：日ごとのパーティションの作成と `DROP` の失敗。
 - SLI の追加の依頼（Ops へ）：`log_ingest_lag_seconds`（p95）、`log_stream_first_delivery_seconds`（p95）、`log_stream_status{status}`、dead letter の件数。

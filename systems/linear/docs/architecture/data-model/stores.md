@@ -205,7 +205,7 @@ erDiagram
 | `search-index`・`search-bulk` | 標準 | `{workspace_id, model, id, min_sync_id}` | Relay・doc-compactor・インポート → 索引の Worker | [search.md](../search.md) の 9.1 節 |
 | `doc-compact` | FIFO（グループ = 本文の ID） | `{workspace_id, model, id, sync_id}` | Relay → doc-compactor | [editor-and-descriptions.md](../editor-and-descriptions.md) の 4.2 節 |
 | `webhook-fanout` | 標準 | `{workspace_id, from, to}` | Relay → 振り分けの Worker | [api-and-webhooks.md](../api-and-webhooks.md) の 5.3 節 |
-| `webhook-send` | 標準（遅延付き） | `{workspace_id, delivery_id, created_on}` | 振り分けの Worker → 送信ワーカー | 同 5.6 節 |
+| `webhook-send` | 標準（遅延付き） | `{workspace_id, delivery_id, created_on}` | 振り分けの Worker → 送信ワーカー（`webhook-send`。`worker-egress` はキューを読まない） | 同 5.6 節 |
 | `integrations` | FIFO（グループ = `gh:<installation>:<repo_id>:<number>` など） | `{workspace_id, event_id, received_on}` | 受け口 → 連携の Worker | [integrations.md](../integrations.md) の 3 節 |
 | `integrations-out` | 標準 | `{workspace_id, from, to}`（チャンネルへの通知・展開対象の範囲） | Relay → 連携の Worker | 同 5.3 節 |
 | `import` | 標準 | `{workspace_id, job_id, step, cursor}` | Public API・import-worker → import-worker・import-commit | [import-export.md](../import-export.md) の 3 節 |

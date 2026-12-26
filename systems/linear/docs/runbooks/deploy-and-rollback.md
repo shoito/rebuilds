@@ -32,10 +32,10 @@
 
 ### A. サーバーのリリースとロールバック
 
-1. 順序（[delivery.md](../architecture/delivery.md) の 4.1 節）：マイグレーション（広げる段階だけ）→ writer → relay → gateway・sync-api → public-api・auth・worker → Web の資産を S3 に置く。
+1. 順序（[delivery.md](../architecture/delivery.md) の 4.1 節）：マイグレーション（広げる段階だけ）→ writer → relay → gateway・sync-api → worker-egress → public-api・auth・worker → Web の資産を S3 に置く。
 2. Gateway は 1 タスクずつ `kick: server_shutdown` で 10 分かけて逃がす。**全 Gateway を同時に入れ替えない**（再接続の殺到。[capacity.md](../architecture/capacity.md) の 3.3 節）。
 3. 自動ロールバックが動いた・アラームが続く場合：
-   1. ECS のサービスを 1 つ前のタスク定義に戻す（逆の順：worker → public-api → gateway・sync-api → relay → writer）。マイグレーションは戻さない（広げる段階は前のバージョンで動く）。
+   1. ECS のサービスを 1 つ前のタスク定義に戻す（逆の順：worker → public-api → worker-egress → gateway・sync-api → relay → writer。worker-egress は、関数の前のバージョンに戻す）。マイグレーションは戻さない（広げる段階は前のバージョンで動く）。
    2. 拒否率が戻るか、送信から ack の p99 が戻るかを 15 分見る。
    3. 戻らないなら、インシデントを宣言する（[incident-response.md](incident-response.md)）。
 4. 書き込みを止める必要がある時の最後の手段は `ops.writes_enabled = false`。Writer は `retry` を返し、クライアントは outbox にためる。**止めている間の時間を記録し、開いた後の再送の集中を見る**。

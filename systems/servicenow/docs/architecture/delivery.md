@@ -46,7 +46,7 @@ merge queue ─▶ squash で main へ
 | `packages/sla-time/`、`packages/calendar/` | 計時の純粋な関数 | 領域のオーナー＋QA |
 | `services/engine/`、`packages/flow/` | フロー・承認・タイマー | 領域のオーナー＋QA |
 | `services/ingest/`（メール・CMDB・取り込み） | 差出人の信頼、識別と調整 | 領域のオーナー（差出人の信頼はセキュリティ担当も） |
-| `services/notifier/`（Webhook の送信を含む） | 通知、署名、SSRF の検査 | 領域のオーナー＋セキュリティ担当 |
+| `services/notifier/`、`services/notifier-egress/` | 通知、署名、SSRF の検査と送信 | 領域のオーナー＋セキュリティ担当 |
 | `builtin/`（組み込みの辞書・ACL の規則・状態のモデル・配置・文言の辞書） | コードのバージョンの定義 | 領域のオーナー＋QA |
 | `migrations/` | DB のマイグレーション | Dev のテックリード |
 | `infra/` の KMS・IAM・WAF・ルーターの関数 | 鍵と境界の IaC | Ops＋セキュリティ担当 |
@@ -169,7 +169,7 @@ main ─▶ dev（自動）─▶ staging（自動。E2E・スモーク・k6・�
 | --- | --- | --- |
 | 1 | メタデータのコンパイルの検査（4.3 節） | 検査のタスク。失敗なら止める |
 | 2 | マイグレーション（expand） | `migrator` のタスク |
-| 3 | relay、indexer、notifier、notifier-egress、ingest | ローリング（`minimumHealthyPercent` 100%） |
+| 3 | notifier-egress（Lambda）→ relay、indexer、notifier、ingest | notifier-egress は関数の新しいバージョンへの切り替え。ほかはローリング（`minimumHealthyPercent` 100%） |
 | 4 | engine | ローリング。古いタスクは処理中のトランザクションを終えてから止まる（タイマーは `SKIP LOCKED` なので、新旧が並んでも二重にならない） |
 | 5 | app | ECS の blue/green のカナリア（要求の 10% → 100%）。アラームで自動ロールバック |
 

@@ -139,7 +139,7 @@ auth と signer の間の API、auth と mgmt の間で共有する DB のスキ
 | 順 | 対象 | 方式 |
 | --- | --- | --- |
 | 1 | マイグレーション（expand） | 1 回だけ実行する ECS タスク（`migrator`）。Slack の ADR-0022 |
-| 2 | relay、worker、worker-egress | ローリング（`minimumHealthyPercent` 100%） |
+| 2 | worker-egress（Lambda）→ relay、worker | worker-egress は関数の新しいバージョンへの切り替え。ほかはローリング（`minimumHealthyPercent` 100%） |
 | 3 | mgmt | blue/green |
 | 4 | auth | ECS のネイティブな blue/green のカナリア（リクエストの 10% → 100%）。アラームで自動ロールバック |
 | 5 | signer（変更があるとき。auth と別の日） | 1 AZ ずつのローリング。KMS の読み込みの速さを守る（[capacity.md](capacity.md) の 2.7 節） |

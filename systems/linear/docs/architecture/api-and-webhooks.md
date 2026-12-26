@@ -247,7 +247,8 @@ DT-HOOK-001。上から評価し、最初に当たった行。
                              範囲の sync_actions を読む → Webhook ごとに当てはめる（5.4 節）
                              → webhook_deliveries に予定を書く → SQS `webhook-send`
                                         ▼
-                           送信ワーカー（worker-egress）→ 相手の URL
+                           送信ワーカー（webhook-send）
+                             → 署名まで済ませたリクエストを worker-egress に渡す → 相手の URL
 ```
 
 - 対象の `resource_types`（MVP）：`Issue`、`Comment`、`IssueLabel`、`Reaction`、`Attachment`、`Project`、`ProjectUpdate`、`Cycle`、`Initiative`、`User`。
@@ -297,17 +298,18 @@ User-Agent: <Brand>-Webhook/1
 
 | 項目 | 値 |
 | --- | --- |
-| 経路 | egress のサブネットの `worker-egress` → 専用の NAT（Elastic IP を公開する）。本体の DB・VPC エンドポイントへの経路を持たない |
+| 経路 | 送信ワーカー（`webhook-send`）が、`can()` の確認、復号、署名、記録を行う。送信だけを `worker-egress`（Lambda）に任せる。`worker-egress` は、公開する Elastic IP の NAT から送り、本体の DB・VPC エンドポイントへの経路を持たない（[infrastructure.md](infrastructure.md) の 2.4 節） |
 | 宛先の検査 | `https` だけ。名前解決後の IP が私的・予約・リンクローカル・メタデータ（`169.254.169.254` など）なら送らない。解決した IP に接続する（DNS リバインディングを避ける）。リダイレクトを追わない |
 | 時間切れ | 接続 2 秒、全体 5 秒（本家と同じ） |
 | 成功 | 2XX。本家は 200 だけだが、本システムは 2XX を成功にする |
 | 応答本文 | 1 KiB まで読み、捨てる（記録にも残さない） |
 | 同時 | 1 つの Webhook に 10 まで。1 つのワークスペースに 50 まで |
 | 再試行 | 1 分・1 時間・6 時間の 3 回（本家と同じ）。±10% の揺らぎ。`429`・`503` の `Retry-After` は 1 時間まで従う |
-| 停止 | 24 時間、すべての送信が失敗し続けた Webhook を `paused_failing` にし、管理者にメールで通知する。管理者が戻すまで送らない（その間の変更は捨てる） |
+| 停止 | 24 時間、すべての送信が失敗し続けた Webhook を `paused_failing` にし、管理者にメールで通知する。管理者が戻すまで送らない（その間の変更は捨てる）。本システム側の失敗（`egress_*`）は、この判定に数えない |
+| 本システム側の失敗 | `egress_refused`（`worker-egress` の呼び出しが拒否された）は 1 分ごとに送り直し、再試行の回数に数えない。予定を書いてから 24 時間たったら、あきらめる。`egress_no_answer`（応答がない）は、届いたかどうかが分からないので、再試行の 1 回に数える。どちらも、送り直すたびに `can()` と Webhook の状態を確認する |
 
 - **少なくとも 1 回**（NFR-009）。送信の ID（`<Brand>-Delivery`）で、受け手が重複を捨てられる。
-- 最初の送信の目標は、確定から p95 30 秒（NFR-009）。区間の予算は Relay 1 秒、振り分け 5 秒、送信ワーカーの待ち 10 秒、相手 5 秒、余裕 9 秒。
+- 最初の送信の目標は、確定から p95 30 秒（NFR-009）。区間の予算は Relay 1 秒、振り分け 5 秒、送信ワーカーの待ち 10 秒、相手 5 秒、余裕 9 秒（`worker-egress` の呼び出しの遅れを含む）。
 
 ### 5.7 送信の記録
 
@@ -321,6 +323,7 @@ CREATE TABLE webhook_deliveries (            -- サーバーだけ
   action        text        NOT NULL,
   attempt       smallint    NOT NULL,
   status        smallint    NOT NULL,        -- 0 予定、1 成功、2 失敗（再試行あり）、3 あきらめた、4 権限で落とした
+  result_kind   text,                        -- 最後の結果の種類（下の説明）
   http_status   smallint,
   latency_ms    integer,
   payload_ct    bytea,                       -- 本文の暗号文。72 時間で消す（手動の再送のため）
@@ -329,8 +332,9 @@ CREATE TABLE webhook_deliveries (            -- サーバーだけ
 ) PARTITION BY RANGE (created_on);
 ```
 
+- `result_kind` は、`ok`、`http_error`、`redirect`、`ssrf_blocked`（宛先の検査で拒否した）、`connect_error`、`timeout`、`egress_refused`、`egress_no_answer` のどれか。最後の 2 つは、本システム側の失敗である。
 - 14 日持つ（日ごとのパーティションを落とす）。本文（`payload_ct`）は 72 時間で消す。
-- 管理者は画面で、Webhook ごとの直近の送信（状態、応答の番号、時間）を見て、72 時間以内のものを手で再送できる（再送は新しい署名の時刻で、同じ送信の ID）。
+- 管理者は画面で、Webhook ごとの直近の送信（状態、結果の種類、応答の番号、時間）を見て、72 時間以内のものを手で再送できる（再送は新しい署名の時刻で、同じ送信の ID）。
 
 ## 6. API キーと OAuth のアプリ
 
@@ -389,6 +393,7 @@ ADR-0042。
 | Writer が一時に止まる（フェイルオーバー） | mutation が `503` | `Retry-After`。`Idempotency-Key` で安全に再送できる |
 | Valkey が落ちる | レート制限が近似になる | タスクのメモリの厳しめの数（4.2 節） |
 | 相手の Webhook の受け手が遅い・落ちている | 送信がたまる | 同時の上限、再試行、24 時間で停止。他の Webhook の送信を待たせない（Webhook ごとの同時の上限） |
+| `worker-egress` が止まる、同時実行の上限に達する | 送信が遅れる | `egress_refused` は 1 分ごとに送り直す。Webhook は止めない（5.6 節） |
 | 振り分けの Worker が遅れる | 送信が遅れる | SQS に残る。`webhook_first_attempt_lag` を監視 |
 | 保持（30 日）の外の `updatedFrom` | 前の値がない | `updatedFrom` を省く |
 | 大量の変更（一括の編集） | Webhook があふれる | ワークスペースの同時 50。予定の数が 1 Webhook で 10 万を超えたら、古い予定から捨てて管理者に通知する |
@@ -413,7 +418,8 @@ ADR-0042。
   - **PROP-API-003（複雑さの上界）**：任意の問い合わせで、実行時に読んだ行数は、数えた複雑さのポイントを超えない。
   - **PROP-HOOK-001（見てよい行だけ）**：任意の変更と権限の変化の列で、送った `data` の行は、送った時点で `can(creator, "read", row)` が真。
   - **PROP-HOOK-002（署名）**：任意の本文・シークレット・時刻で、受け手の検査の関数が、送り手の署名だけを受け入れる（本文 1 バイトの違い、時刻の違い、古いシークレットの 24 時間後を拒否する）。
-- 結合テスト：SSRF の宛先（私的な IP、DNS リバインディング、リダイレクト）、再試行の時刻（仮想時計）、停止と解除。リフレッシュトークンの再利用での一式の取り消しと、60 秒以内の再送に同じ応答を返すこと（同時の 2 つと、間の取り消しを含む）。
+- 結合テスト：SSRF の宛先（私的な IP、DNS リバインディング、リダイレクト）、再試行の時刻（仮想時計）、停止と解除。本システム側の失敗が続いても、Webhook が止まらず、再試行の回数も減らないこと。リフレッシュトークンの再利用での一式の取り消しと、60 秒以内の再送に同じ応答を返すこと（同時の 2 つと、間の取り消しを含む）。
+- 経路のテスト（staging）：`worker-egress` から、Aurora・Valkey・VPC エンドポイント・内部のサービスのどれにもつながらない。決めたサービス以外は `worker-egress` を呼び出せない。時間切れを返した後に、前のリクエストが宛先へ届かない。
 - 契約テスト：SDL の差分の検査（壊す変更で失敗）、公式の SDK の生成。
 - 負荷（E12）：API キー 1 つで上限まで、ワークスペースの合計の上限、Webhook の送信 1 秒 1,000 件。
 
@@ -479,7 +485,7 @@ ADR-0042。
 ### runbooks
 
 - `api-abuse.md`：1 つの主体・ワークスペースが Public API を占めるときの確認方法と、枠の一時的な引き下げ、キーの取り消し。
-- `webhook-backlog.md`：送信がたまるときの切り分け（振り分けの遅れ、相手の遅さ、egress の NAT）と、Worker を増やす手順。
+- `webhook-backlog.md`：送信がたまるときの切り分け（振り分けの遅れ、相手の遅さ、`worker-egress` の失敗と同時実行の上限、egress の NAT）と、Worker と同時実行の予約を増やす手順。
 - `leaked-token-response.md`：API キー・OAuth のトークン・Webhook のシークレットの漏えい（シークレットスキャンの通報を含む）の取り消しと連絡。
 
 ### data-model（索引への追加の提案）

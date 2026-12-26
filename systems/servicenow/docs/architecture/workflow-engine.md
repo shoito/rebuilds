@@ -227,12 +227,16 @@ worker loop（shard ごと）:
 
 ### 5.5 外への呼び出し
 
-- `call_webhook` は、outbox に `webhook.request` を書く。Notifier が送る。
+- `call_webhook` は、outbox に `webhook.request` を書く。Notifier が、資格情報の復号と署名を行い、送信だけを `notifier-egress` に任せる（[infrastructure.md](infrastructure.md) の 2.4 節）。専用のキュー（`flow-request`）で受け取るので、宛先が遅くても、当番の呼び出しを待たせない。一括の変更で Webhook がたまっても、フローは待たされない。
 - **冪等キーは、`run_id`・`node_id`・`iteration` から作る。** 配送の再試行（同じ依頼の再送）は同じキーを使い、`<Brand>-Idempotency-Key` のヘッダーで送る（ヘッダーの形式は `api-and-integrations.md`）。[ADR-0004](../decisions/0004-workflow-and-sla-engine.md) の「`(flow_run, step, attempt)` から作った冪等キー」の `attempt` は、このノードの実行の回（`iteration`）と読む。配送の再試行回数をキーに入れると、受け手が重複を見分けられないためである。
 - 配送の再試行：指数の間隔（最初 10 秒、最大 1 時間）で、24 時間まで。4xx（408・429 を除く）は再試行しない。
-- 結果を待つとき：Notifier が結果（状態のコード、応答本文の先頭 64 KB）を `webhook_result` として書き、同じトランザクションで実行の `run_step` のタイマーを作る。結果が同じキーで 2 回届いても、2 回目は実行のバージョンが進んでいるので何もしない。
+- 応答がなかった呼び出しは、相手に届いていることがある。同じ冪等キーで送り直す。`notifier-egress` の呼び出しが拒否されたときは、1 分後に送り直し、次の間隔には進めない。
+- 送るたびに、許可リストと実行の状態を確認する。取り消された実行の呼び出しは送らない。
+- 結果を待つとき：Notifier が結果（状態のコードと、`notifier-egress` が返した応答本文の先頭 64 KB）を `webhook_result` として書き、同じトランザクションで実行の `run_step` のタイマーを作る。結果が同じキーで 2 回届いても、2 回目は実行のバージョンが進んでいるので何もしない。
+- 24 時間であきらめた呼び出し（`gave_up`）は、相手に届かなかったとは限らない。`error_handler` では、相手の状態を確認してから次へ進む。
 - シークレットの値（資格情報）は、フローの文書に入れず、テナントの資格情報の保管（KMS で暗号化）を名前で参照する。
-- 宛先は、テナントが登録した許可リストのホストだけにする。プライベートの IP・リンクローカル・メタデータのアドレスへの解決を拒否する（SSRF の対策。Notifier で名前解決後に確認する）。
+- `oauth_client` の資格情報では、先にトークンを取る必要がある。この要求も `notifier-egress` から送る。トークンを発行するホストも、許可リストに入っていなければ送らない。受け取ったトークンは Notifier のメモリだけに置き、`webhook_result` にもログにも残さない。
+- 宛先は、テナントが登録した許可リストのホストだけにする。プライベートの IP・リンクローカル・メタデータのアドレスへの解決を拒否する（SSRF の対策。`notifier-egress` が名前解決後に確認する）。
 
 ### 5.6 止まった実行の回収
 
@@ -421,6 +425,7 @@ ALTER FUNCTION claim_due_timers OWNER TO tenant_resolver;
 | Aurora の writer のフェイルオーバー | 数十秒、発火が止まる。復旧後、`due_at` の古い順（優先度の順）に処理する。遅れは計測し、60 秒を超えたら SEV2 |
 | outbox の中継が止まる | 通知と外への呼び出しが遅れる。実行の状態は進む。結果を待つ `call_webhook` は待ちのまま |
 | 外部の宛先が落ちている | 24 時間まで再試行し、その後ノードを失敗にする（`error_handler` へ） |
+| `notifier-egress` が止まる、同時実行の上限に達する | 拒否された呼び出しは、1 分ごとに送り直す。24 時間たったらノードを失敗にする |
 | フローの設計の誤り（大量のトリガー） | 8.1 節の上限で抑え、管理者に通知する。保存は止めない |
 | 式の評価失敗 | そのノードを失敗にする（`error_handler` へ）。トリガーの条件の評価失敗は、実行を作らず `flow_trigger_error` を記録する（保存は止めない） |
 | 止まった実行 | 5.6 節の検査で戻す |
@@ -470,7 +475,7 @@ ALTER FUNCTION claim_due_timers OWNER TO tenant_resolver;
 | E4 | `flow-runner-and-timers` | 5.1〜5.3 節、DT-FLOW-002（PROP-FLOW-001） |
 | E4 | `flow-wait-condition` | `flow_wait` と保存時の照合、期限 |
 | E4 | `flow-run-as` | 5.4 節 |
-| E4 | `webhook-step-and-idempotency` | 5.5 節、SSRF の対策 |
+| E4 | `webhook-step-and-idempotency` | 5.5 節、`notifier-egress`（[infrastructure.md](infrastructure.md) の 2.4 節）、SSRF の対策 |
 | E4 | `stuck-run-reconciler` | 5.6 節（PROP-FLOW-005） |
 | E4 | `record-rules` | 6 節 |
 | E4 | `approvals-core` | 7.1〜7.3 節、DT-APR-001（PROP-FLOW-003） |

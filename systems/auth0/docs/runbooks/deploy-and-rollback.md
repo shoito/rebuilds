@@ -51,7 +51,7 @@
 
 1. GitHub の `prod` の Environment で、Ops が承認する（作成者と別の人）。
 2. マイグレーションのタスクの成功を確認する。失敗したら、アプリのデプロイは自動で止まる。
-3. relay、worker、worker-egress がローリングで入れ替わる。
+3. worker-egress（Lambda）が新しいバージョンに切り替わり、続けて relay、worker がローリングで入れ替わる。
 4. mgmt：blue/green。
 5. auth：blue/green のカナリア（リクエストの 10%）。5xx、ログインの成功率、`invalid_grant` の率、Signer の呼び出しの失敗のアラームが鳴らなければ 100% に切り替わる。
 6. 「デプロイ後」の表を 15 分見る。

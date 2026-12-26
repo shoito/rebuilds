@@ -444,14 +444,15 @@ Back-Channel Logout の送信の状態（ADR-0028）。ログアウトトーク�
 | `client_id` | `text` | NO | | |
 | `logout_claims` | `jsonb` | NO | | ログアウトトークンに入れる `iss`（セッションのホストから）・`sub`・`sid`。シークレットを含めない |
 | `state` | `text` | NO | `'pending'` | `pending`・`delivered`・`failed` |
-| `attempts` | `integer` | NO | `0` | |
+| `attempts` | `integer` | NO | `0` | 再試行の回数。`egress_refused` は数えない |
 | `next_attempt_at` | `timestamptz` | YES | | |
 | `last_status` | `integer` | YES | | RP の HTTP の状態 |
-| `last_error` | `text` | YES | | 種類だけ。シークレットと応答本文を含めない |
+| `last_error` | `text` | YES | | 種類だけ。シークレットと応答本文を含めない。`egress_refused`・`egress_no_answer` は本システムの障害（[infrastructure.md](../infrastructure.md) の 2.4 節） |
 | `created_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(tenant_id, id)`。
 - 索引：`(next_attempt_at) WHERE state = 'pending'`（再試行のジョブ。`scheduler_due_items` でテナントをまたいで取り、テナントのコンテキストで読み直す）。
+- 結果は、`state` が `pending` のままの行にだけ書く（遅れて動き出した Worker が、`delivered` を上書きしない）。
 - 保持：`delivered`・`failed` から 7 日で消す。
 - S1 の規模：数十万行。
 

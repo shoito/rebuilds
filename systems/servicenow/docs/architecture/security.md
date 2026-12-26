@@ -39,7 +39,8 @@
   │  ══ B2：テナントのコンテキスト（SET LOCAL app.tenant_id、FORCE RLS）═══════════      │
   │  ══ B3：ACL（Record Service の decide と述語。テナント内の利用者ごと）════════      │
   │  Aurora  Valkey  OpenSearch  S3  SQS                                                │
-  │  Notifier ── B4：外向きの送信（egress の NAT）──▶ Webhook・フローの宛先、Web Push、SES │
+  │  Notifier ── B4：外向きの送信 ──▶ Web Push、SES                                     │
+  │  Notifier ─▶ notifier-egress ── B4 ──▶ Webhook・フローの宛先                        │
   └────────────────────────────────────────────────────────────────────────────────┘
   ═══ B6：管理プレーン ═══ コントロールプレーン（テナントの台帳）、CI/CD（OIDC）、運用者（SSO＋MFA、期限付き）、log-archive
   ─ ─ ─ B7：開発環境（AI コーディングエージェント）… 本番への経路なし ─ ─ ─
@@ -50,7 +51,7 @@
 | B1 エッジ | すべての HTTP の要求 | TLS 1.2 以上、HSTS、WAF、ルーター（ホスト名 → セル。[infrastructure.md](infrastructure.md) の 3 節）。オリジンは CloudFront からの要求だけを受ける |
 | B2 テナント | サービスから DB・索引・S3・キャッシュ | ホスト名・エンベロープの受け手・トークンからテナントを決めてから読む。`SET LOCAL`、FORCE RLS。索引の必須の `tenant_id`。S3・Valkey のテナントの接頭辞（[ADR-0002](../decisions/0002-tenancy-and-isolation.md)、[ADR-0054](../decisions/0054-shared-reference-rows-and-cross-tenant-roles.md)） |
 | B3 ACL | テナント内の利用者からレコード | 1 つの `decide` と述語のコンパイラ、既定の拒否、16 の出口（[access-control.md](access-control.md)） |
-| B4 外向き | Webhook、フローの呼び出し、Web Push、メール | 許可リスト、名前解決後の IP の検査、署名、薄いイベント（[api-and-integrations.md](api-and-integrations.md) の 6 節） |
+| B4 外向き | Webhook、フローの呼び出し、Web Push、メール | 許可リスト、名前解決後の IP の検査、署名、薄いイベント（[api-and-integrations.md](api-and-integrations.md) の 6 節）。テナントの指定する宛先へは、内部への経路を持たない `notifier-egress` だけが送る（[infrastructure.md](infrastructure.md) の 2.4 節） |
 | B5 メールの受信 | 社外からのメール | SES の認証結果、差出人の信頼の段階、ループの防止（[notifications-and-email-ingest.md](notifications-and-email-ingest.md)） |
 | B6 管理プレーン | デプロイ、鍵、運用者の操作、テナントの作成・移動 | OIDC の短命な認証情報、期限付きの権限、2 人の承認、プラットフォームの監査（8 節） |
 | B7 開発環境 | コード（PR としてのみ） | 本番の資格情報を置かない。テストに本物の個人情報を使わない（[AGENTS.md](../../AGENTS.md)） |
@@ -111,7 +112,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | I | 通知の本文に、受け手の読めない値が入る | 受け手ごとに受け手の主体で判定して差し込む（[ADR-0033](../decisions/0033-notification-rules-and-outbound-email.md)）（SEC-070） |
 | I | Webhook の本文の値が受け手のシステムで広がる | 値を入れない薄いイベント（SEC-071） |
 | S | 第三者が偽の Webhook を受け手に送る | HMAC-SHA256 の署名と時刻（SEC-072） |
-| E | SSRF（内部のアドレス、メタデータのアドレス） | 許可リスト、名前解決後の IP の検査、リダイレクトを追わない、egress の分離（SEC-073） |
+| E | SSRF（内部のアドレス、メタデータのアドレス） | 許可リスト、名前解決後の IP の検査、リダイレクトを追わない、送信だけを行う `notifier-egress` への分離（SEC-073） |
 | I | プッシュの本文がブラウザの提供者を経る | プッシュの本文にレコードの値を入れない（SEC-074） |
 | I | 手放した端末に通知が届き続ける | 送る直前に、購読に結んだセッションが取り消されていないかを見る（SEC-075） |
 
@@ -173,7 +174,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | SEC-070 | 通知の本文は受け手ごとの判定 | notifications-and-email-ingest | 読めない差し込みの値（PROP-NTF-002） |
 | SEC-071 | Webhook は薄いイベント | api-and-integrations | 本文に値がない（PROP-WH-002） |
 | SEC-072 | Webhook の署名 | api-and-integrations | 改ざんした本文、古い時刻（PROP-WH-001） |
-| SEC-073 | SSRF の対策 | api-and-integrations、workflow-engine | プライベートの IP・メタデータのアドレスへの解決、リダイレクト |
+| SEC-073 | SSRF の対策 | api-and-integrations、workflow-engine | プライベートの IP・メタデータのアドレスへの解決、リダイレクト、`notifier-egress` から内部への接続 |
 | SEC-074 | プッシュの本文に値を入れない | portal-and-ui | プッシュの本文の検査 |
 | SEC-075 | 取り消したセッションの端末にプッシュを送らない | portal-and-ui | 取り消した後の割り当てと呼び出し（PROP-PAGE-003） |
 | SEC-080 | 検索の推測の対策 | search | 読めないフィールドだけの一致、総数（PROP-SRCH-003） |
@@ -199,7 +200,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | CloudFront → セルの ALB | TLS。オリジンの証明書は ACM |
 | ALB → タスク | TLS（Private CA の証明書） |
 | タスク → Aurora・Valkey・OpenSearch | TLS。Aurora は `rds.force_ssl`、Valkey は転送中の暗号化と AUTH、OpenSearch は HTTPS だけ |
-| Notifier → 外部（Webhook） | TLS。証明書の検証を外さない。`https:` だけ |
+| `notifier-egress` → 外部（Webhook、フローの呼び出し） | TLS。証明書の検証を外さない。`https:` だけ |
 | SES の受信・送信 | SES の TLS（送信は `TlsPolicy: Require` を既定。受け手が TLS を持たないときの扱いは E6 で決める） |
 
 ### 5.2 保存時の鍵
@@ -401,6 +402,7 @@ CREATE POLICY tenant_only ON task
 | テナント分離 | プロパティベーステスト（任意の 2 テナント）、結合テスト、NULL の行の書き込みの拒否 | PR | 1 件でも失敗 |
 | XSS の試験 | ラベル、ナレッジの本文、ポータルの部品、通知のテンプレート | PR | 許可リスト外のタグ・属性 0 |
 | SSRF の試験 | Webhook、フローの呼び出し | PR | 内部のアドレスへの送信 0 |
+| 経路の試験 | staging の `notifier-egress` | リリース前 | DB・キャッシュ・VPC エンドポイント・内部のサービスへの接続 0 |
 | DAST | staging の画面・API・ポータル | 夜間とリリース前 | High 以上 0 件 |
 | 外部のペンテスト | ACL の出口の推測、成り代わり、テナント分離、SSO、メールの受信、Webhook | E12 と、その後は年 1 回と大きな変更後 | Critical・High がすべて修正済み |
 

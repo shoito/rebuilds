@@ -205,6 +205,7 @@ ADR-0053。NFR-005・K5：本番の抜き取りの検査で、説明のつかな
 | 大阪の待機の構成の異常 | 大阪の合成監視失敗、スナップショットの年齢 | チケット（30 分で呼び出し） | [disaster-recovery.md](../runbooks/disaster-recovery.md) |
 | 検索の遅れ | `search_index_lag_seconds` の p95 が 30 秒を 15 分 | チケット（5 分を超えたら呼び出し） | `search-index-lag.md` |
 | Webhook の送信の遅れ | 最初の送信の p95 が 5 分を超える | チケット | `webhook-backlog.md` |
+| `worker-egress` の失敗 | 1 つの関数で、`egress_refused` と `egress_no_answer` の割合が 1%（仮）を 5 分超える | チケット | `webhook-backlog.md`（GitLab は `integration-ingress-outage.md`） |
 | 連携の受け口の失敗 | 署名失敗の急増、`integration_events` の最古の未処理が 10 分 | チケット | `integration-ingress-outage.md` |
 | 通知の遅れ | 確定から通知の行の p95 が 60 秒 | チケット | `notifier-lag.md` |
 | シークレットの出力の検出 | 2.1 節の走査で 1 件以上 | 呼び出し（SEV2） | [incident-response.md](../runbooks/incident-response.md) |

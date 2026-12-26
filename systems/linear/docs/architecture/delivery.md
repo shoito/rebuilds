@@ -85,7 +85,7 @@ ADR-0056。
  2. writer（ローリング。最小の健全 100%）
  3. relay
  4. gateway・sync-api（gateway は 1 タスクずつ 10 分かけて逃がす）
- 5. public-api・auth・worker-*
+ 5. worker-egress → public-api・auth・worker-*
  6. Web の資産（S3 に置くだけ。切り替えは 5 節）
 ```
 

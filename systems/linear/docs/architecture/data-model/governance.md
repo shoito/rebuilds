@@ -207,7 +207,7 @@ erDiagram
 
 - 主キー：`(workspace_id, job_id)`。外部キー：→ `import_jobs`（`CASCADE`）。
 - 削除：`done`・`failed`・`expires_at` のどれかで消す（ジョブの状態変更と同じトランザクション、または 1 時間ごとのジョブ）。
-- 読む主体：import-worker（`worker-egress`）だけ。
+- 読む主体：import-worker だけ。`worker-egress` は読まない（[infrastructure.md](../infrastructure.md) の 2.4 節）。
 - S1 の規模：数十行。
 
 ## 3. 書き出し

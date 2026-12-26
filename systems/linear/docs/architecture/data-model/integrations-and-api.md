@@ -386,6 +386,7 @@ Webhook の署名シークレット（`<brand>_whsec_…`）の暗号文。入�
 | `action` | `text` | NO | | `create`・`update`・`remove` |
 | `attempt` | `smallint` | NO | `1` | |
 | `status` | `smallint` | NO | `0` | `0` 予定、`1` 成功、`2` 失敗（再試行あり）、`3` あきらめた、`4` 権限で落とした |
+| `result_kind` | `text` | YES | | 最後の結果の種類（[api-and-webhooks.md](../api-and-webhooks.md) の 5.7 節）。まだ送っていなければ NULL |
 | `http_status` | `smallint` | YES | | |
 | `latency_ms` | `integer` | YES | | |
 | `next_attempt_at` | `timestamptz` | YES | | 再試行の時刻 |
@@ -394,7 +395,7 @@ Webhook の署名シークレット（`<brand>_whsec_…`）の暗号文。入�
 - 主キー：`(workspace_id, id, created_on)`。
 - 一意：`(workspace_id, webhook_id, sync_id, created_on)`（振り分けの Worker の再配送で予定を 2 つ作らない。同じ変更の予定は同じ日に作るので、日をまたぐ再配送は `sync_id` の `committed_at` の日を `created_on` にして揃える。I-15 と同じ考え方）。
 - 索引：`(workspace_id, webhook_id, created_on DESC)`（管理者の画面の直近の送信）、`(next_attempt_at) WHERE status = 2`（再試行）。
-- CHECK：`status BETWEEN 0 AND 4`、`action` の値。
+- CHECK：`status BETWEEN 0 AND 4`、`action` と `result_kind` の値。
 - パーティション：`RANGE (created_on)`、1 日。保持 14 日（`DROP`）。`payload_ct` は 72 時間で消す（1 時間ごとのジョブ）。
 - S1 の規模：1 日 約 4,000 万行（1 秒 500 件）。14 日で約 6 億行。
 

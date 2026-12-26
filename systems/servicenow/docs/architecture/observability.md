@@ -12,7 +12,7 @@
 ## 1. 全体の流れ
 
 ```
- セル：app / engine / ingest / notifier / notifier-egress / indexer / relay
+ セル：app / engine / ingest / notifier / indexer / relay（notifier-egress はログだけを書く）
         │ OTLP（各タスクの ADOT Collector のサイドカー。属性の許可リストで落とす）
         ├─ traces  ─▶ X-Ray
         ├─ metrics ─▶ AMP（セルごとのワークスペース。Grafana で横断）
@@ -64,7 +64,7 @@
 | 索引の遅れ | コミットから検索できるまで | indexer | p95 5 秒、p99 30 秒 | [search.md](search.md) の 7.2 節 |
 | メールの取り込みの遅れ | SES の受信時刻から `inbound_email.status = processed` まで | ingest | p99 2 分（案） | K7 |
 | 通知の送信の遅れ | イベントのコミットから SES の受け付けまで | notifier | p99 2 分（案） | — |
-| Webhook の配達の遅れ | イベントのコミットから 2xx まで（受け手の失敗を除く） | notifier-egress | p99 1 分（案） | — |
+| Webhook の配達の遅れ | イベントのコミットから 2xx まで（受け手の失敗を除く） | notifier | p99 1 分（案） | — |
 | CMDB の取り込みの速さ | 1 セルの CI/秒 | ingest | 1,000 CI/秒を保てる | NFR-005 |
 | DR のレプリケーション遅延 | `AuroraGlobalDBRPOLag` | CloudWatch | 10 秒以内 | NFR-008 |
 
@@ -182,7 +182,8 @@ CloudWatch Synthetics のカナリアを、大阪から東京の各セルへ実�
 | 索引の遅れ | p99 30 秒を 15 分超える、または 5 分を超える | チケット（5 分超は呼び出し） | `search-index-lag.md`（E9） |
 | 検索のドメインの赤の状態 | クラスタの状態が赤 | 呼び出し | `opensearch-domain-degraded.md`（E9） |
 | **通知と `async` のルールの滞留・DLQ** | `notifier`・`engine-async` のキューの最も古いイベントが 5 分を超える、または DLQ が 1 件以上。送れたものの遅れ（3.1 節）には、送れていないものが現れないため | 呼び出し | `event-queue-backlog.md`（E1）。それまでは [incident-response.md](../runbooks/incident-response.md) |
-| Webhook の配達の滞留 | 最古の配達が 30 分を超える（受け手の失敗を除く） | チケット | `webhook-delivery-backlog.md`（E11） |
+| Webhook の配達、フローの呼び出しの滞留 | 最古の配達か、最古の呼び出しが 30 分を超える（受け手の失敗を除く） | チケット | `webhook-delivery-backlog.md`（E11） |
+| `notifier-egress` の失敗 | 1 つの関数で、`egress_refused` と `egress_no_answer` の割合が 1%（仮）を 5 分超える | チケット | `webhook-delivery-backlog.md`（E11） |
 | outbox の遅れ | 最古の行が 30 秒を超える | 呼び出し | `outbox-lag.md`（E1）。それまでは [incident-response.md](../runbooks/incident-response.md) |
 | レポートの reader の飽和 | reader B の CPU 90% が 15 分 | チケット | `report-reader-saturation.md`（E11） |
 | 当番の呼び出しの未達 | `page_attempt` の失敗が経路で 10% | 呼び出し | `paging-not-delivered.md`（E5） |

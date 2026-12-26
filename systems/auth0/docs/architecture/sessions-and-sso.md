@@ -225,7 +225,7 @@ Auth（ログアウト）          outbox → Relay → SQS          Worker     
   │                                      │──────────────▶│ 配送の行を読む
   │                                      │               │──── ログアウトトークンを求める ─▶│──署名─▶│
   │                                      │               │◀─────────────── logout+jwt ──────│◀──────│
-  │                                      │               │── POST logout_token=... ─────────────────────────▶│
+  │                                      │               │── POST logout_token=...（worker-egress を通す）──▶│
   │                                      │               │◀───────────────────────────────── 200 / 400 / 5xx ─│
 ```
 
@@ -263,6 +263,7 @@ Auth（ログアウト）          outbox → Relay → SQS          Worker     
 | 再試行しない | 400（受け手がトークンを拒否した）、その他の 4xx |
 | 再試行する | 接続の失敗、タイムアウト、429、5xx |
 | 再試行の間隔 | 10 秒、60 秒、5 分、30 分（4 回。最初から約 36 分で諦める） |
+| `worker-egress` の失敗 | 宛先の失敗と分けて扱う（[infrastructure.md](infrastructure.md) の 2.4 節）。呼び出しが拒否されたら、1 分後にもう一度送る。上の 4 回には数えず、配送の行ができてから 24 時間で諦める。応答がなければ、4 回のうちの 1 回に数える |
 | リダイレクト | 追わない（3xx は失敗として再試行しない） |
 | 諦めたとき | ログに `oidc_backchannel_logout_failed`（種類のコードは [logs-and-streams.md](logs-and-streams.md) の 3.2 節）。テナントのダッシュボードに、アプリごとの失敗数を出す |
 | 並行の上限 | テナントごとに同時 50 件（大量の取り消しで RP をあふれさせない。値は E5 で見直す） |
@@ -274,7 +275,7 @@ Auth（ログアウト）          outbox → Relay → SQS          Worker     
 
 - `https` だけ。IP アドレスのリテラル、`localhost`、フラグメントを許さない。
 - 送るときに名前を解決し、私的なアドレス（RFC 1918、ループバック、リンクローカル、ULA、AWS のメタデータのアドレス）なら送らない（SSRF の防御）。解決と接続を同じアドレスで行う（DNS の再バインドの防御）。
-- Worker から外への送信は、専用出口を通す。出口は egress のサブネットの `worker-egress` と専用の NAT（[infrastructure.md](infrastructure.md) の 2.3 節）。
+- Worker は RP に直接つながない。名前の解決、アドレスの確認、送信は、egress のサブネットの `worker-egress` が行う（[infrastructure.md](infrastructure.md) の 2.4 節）。
 
 ### 6.3 Back-Channel Logout を送るとき
 
@@ -345,6 +346,7 @@ sequenceDiagram
 | SQS・Worker | 続く | 続く | 続く | 遅れる。outbox から回復後に送る |
 | Signer | コードの発行は続く（署名は交換の時） | 同左 | 続く | ログアウトトークンを作れず、再試行の間隔で待つ |
 | RP のエンドポイント | — | — | — | 再試行し、36 分で諦める |
+| `worker-egress` | 続く | 続く | 続く | 遅れる。回復後に、新しいログアウトトークンで送る。24 時間で諦める |
 
 失敗の形：
 
@@ -363,7 +365,7 @@ sequenceDiagram
 | ログアウトの CSRF | ヒントがない・合わないときは確認画面。確認を止める設定を持たない |
 | オープンリダイレクト | `post_logout_redirect_uri` は、アプリを決められたときの登録の値だけ |
 | ログアウトトークンの偽造・流用 | テナントの鍵で署名、`typ: logout+jwt`、`aud` はアプリ、`exp` は 120 秒、`jti` は毎回新しい |
-| SSRF | `backchannel_logout_uri` の登録と送信時の検査、専用出口 |
+| SSRF | `backchannel_logout_uri` の登録と送信時の検査、送信だけを行う `worker-egress` |
 | Worker の乗っ取り | Worker は Signer を呼べない。内部の API は配送の行からだけトークンを作り、Worker は行を作れない |
 | セッションのシークレットの漏えい | ログ・トレースに Cookie の値・`secret_hash` を出さない（[AGENTS.md](../../AGENTS.md)）。ログに出すのは `sid` とセッションの `id` だけ |
 | 個人データ | セッションの IP・端末は個人データ。保持は 5 節と [ADR-0055](../decisions/0055-data-retention-and-deletion.md) |
@@ -398,6 +400,7 @@ sequenceDiagram
 - Playwright：2 つのアプリで SSO が効き、1 つでログアウトすると、もう 1 つの Back-Channel Logout の受け手に届き、両方で SSO が効かなくなる。
 - 障害注入：Valkey の停止中のログアウトと SSO、Aurora の writer のフェイルオーバー中のログアウトの画面、RP が 500 を返すときの再試行の間隔。
 - SSRF：私的なアドレスに解決される `backchannel_logout_uri` に送らない。
+- 障害注入：`worker-egress` の呼び出しが 1 時間拒否されても、回復後に、新しいログアウトトークンで届く。その間、Signer への依頼が増えない。
 
 ## 11. ADR
 
@@ -415,7 +418,7 @@ sequenceDiagram
 | E5 | `session-lifetimes` | 使われない期間・最終期限・永続の設定と、`last_active_at` の間引き |
 | E5 | `sso-decision` | 4.1 節の判定と `session_clients` |
 | E5 | `rp-initiated-logout` | `/oidc/logout`、`/u/logout` の確認画面、`allowed_logout_urls` の照合 |
-| E5 | `backchannel-logout-delivery` | outbox、Worker、内部の API、再試行、SSRF の検査 |
+| E5 | `backchannel-logout-delivery` | outbox、Worker、内部の API、`worker-egress`、再試行、SSRF の検査 |
 | E5 | `refresh-session-binding` | 系列の `binding`、ログアウトでの失効、再利用の検知でのセッションの終了 |
 | E5 | `session-management-api` | セッションの一覧・取り消し・すべての端末からのログアウト（5.1 節の関数。ブロック・削除・パスワードの変更も同じ関数を使う） |
 | E9 | `dashboard-user-sessions` | ユーザーの詳細の画面のセッション一覧と取り消し、Back-Channel Logout の失敗数 |
@@ -438,7 +441,7 @@ sequenceDiagram
 - **`federated` のログアウト**：MVP では受けて無視する（6.1 節の表）。エンタープライズ接続の Epic（E14）で、SAML の SLO と合わせて扱う。ソーシャル IdP からのログアウトはしない。
 - **パスワードの変更・再設定**：既定で、他のセッションとリフレッシュトークンの系列を終える。現在のセッションは残す（[connections.md](connections.md) の 4.7 節）。
 - **端末の記憶**：セッションと別の Cookie `__Host-<brand>_mfa_rd` で持つ（[mfa-and-passkeys.md](mfa-and-passkeys.md) の 3.3 節）。
-- **Back-Channel Logout の出口**：egress のサブネットの `worker-egress` と専用の NAT（[infrastructure.md](infrastructure.md) の 2.3 節）。
+- **Back-Channel Logout の出口**：egress のサブネットの `worker-egress`（Lambda）と専用の NAT（[infrastructure.md](infrastructure.md) の 2.4 節）。
 
 ### 持ち越し
 
@@ -458,7 +461,7 @@ sequenceDiagram
 
 ### runbooks
 
-- `backchannel-logout-backlog.md`：Back-Channel Logout の待ち行列が詰まったときの確認方法（RP の障害か、Worker か、Signer か）と、テナントへの連絡。
+- `backchannel-logout-backlog.md`：Back-Channel Logout の待ち行列が詰まったときの確認方法（RP の障害か、Worker か、`worker-egress` か、Signer か）と、テナントへの連絡。
 - `mass-session-revocation.md`：テナントかユーザーの全セッションを緊急に取り消す手順（アカウントの乗っ取りの疑い、テナントの依頼）。Back-Channel Logout の量の見積もり。
 - `session-cache-inconsistency.md`：Valkey の障害後に、終わったセッションのキャッシュが残っていないかを確認する手順。
 

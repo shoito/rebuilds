@@ -49,7 +49,7 @@
 | B2 ワークスペース | サービスから DB | `SET LOCAL app.workspace_id`、FORCE RLS（ADR-0004）。ワークスペースをまたぐ処理は `platform` のロールだけ |
 | B3 同期グループ | 行からクライアント・API・Webhook・検索・通知・書き出し | `packages/policy` の `groupsFor`・`can()` だけで絞る（ADR-0032）。配信の監査 |
 | B4 管理プレーン | デプロイ、配布、運用者の操作 | OIDC の短命な認証情報、2 人の承認、署名（Electron のコード署名と公証）、JIT |
-| B5 外向きの送信 | 顧客の指定する宛先 | egress の専用経路、名前解決後の IP の検査、リダイレクトを追わない |
+| B5 外向きの送信 | 顧客の指定する宛先 | 送信だけを行う `worker-egress`（内部への経路も、シークレットを読む権限も持たない。[infrastructure.md](infrastructure.md) の 2.4 節）、名前解決後の IP の検査、リダイレクトを追わない |
 | B6 端末 | ローカル DB、キャッシュ | 見てよいデータだけを配る（B3）、ログアウト・除外・リモート消去で消す（4 節） |
 
 ## 3. 脅威モデル（STRIDE）
@@ -95,7 +95,7 @@ S＝なりすまし、T＝改ざん、R＝否認、I＝情報漏洩、D＝サー
 | A1 | S | 漏れた API キー・トークン | 接頭辞とチェックサム、シークレットスキャン、ハッシュの保存、期限、入れ替えと再利用の検出（ADR-0042） |
 | A2 | E | 範囲を超えた操作 | `can() ∧ 範囲 ∧ チーム`（[api-and-webhooks.md](api-and-webhooks.md) の 3.5 節） |
 | A3 | I | Webhook で非公開チームの変更が外へ | 作成の規則、作った管理者の現在の権限で送る時に絞る（ADR-0043） |
-| A4 | S・E | SSRF（Webhook、自前の GitLab、インポートの元） | egress の経路、宛先の検査（ADR-0040、ADR-0043） |
+| A4 | S・E | SSRF（Webhook、自前の GitLab、インポートの元） | `worker-egress` への分離、宛先の検査（ADR-0040、ADR-0043） |
 | A5 | S | 偽の GitHub・Slack のイベント | 署名と時刻と重複の確認（ADR-0038、ADR-0039） |
 | A6 | E | PR のタイトルで非公開チームのイシューを動かす | DT-INT-003（ADR-0038） |
 | A7 | D | 複雑な GraphQL の問い合わせ | 実行前の複雑さの計算、枠（ADR-0041） |

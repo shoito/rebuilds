@@ -163,7 +163,7 @@ ADR-0054。
 | --- | --- | --- |
 | 通知（notifier） | 1,500 変更/秒のうち通知の対象 約 1/3 | notifier 4〜12 |
 | `search-index` | 変更の約 1/2 | 索引 3〜10 |
-| `webhook-fanout`・`webhook-send` | 500 件/秒 | 振り分け 2〜6、送信ワーカー（egress）4〜20 |
+| `webhook-fanout`・`webhook-send` | 500 件/秒 | 振り分け 2〜6、送信ワーカー（`webhook-send`）4〜20。`worker-egress` の呼び出しも 1 秒 500 回（1 か月 約 12 億回） |
 | `integrations`（FIFO） | 50 件/秒 | 2〜6。FIFO のキューの上限（高スループットでない形で、分割ごとに API の操作ごと 1 秒 300 回、10 件のバッチで 3,000 件。[Amazon SQS message quotas](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html)、2026-09-28 に確認）の中 |
 | `import` | ジョブ 3（クラスタごと） | 1〜3 |
 
@@ -187,6 +187,7 @@ ADR-0054。
 | ALB の LCU、同時接続 | WebSocket 6 万の長い接続と、再接続の 1.2 万/秒 |
 | CloudFront の WebSocket | 同時接続数の上限は文書にない。配信ごとに 1 秒 25 万のリクエストと 150 Gbps（引き上げの申請ができる）。WebSocket はオリジンからの送信が 10 分ないと切れる（Gateway の ping のフレームは 20 秒ごとなので当たらない）（[CloudFront quotas](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html)、2026-09-28 に確認）。新しい接続の速さは、再接続の殺到（1.2 万/秒）が 1 秒 25 万の中に収まる |
 | NAT の同時接続 | Webhook の送信、連携、インポート |
+| Lambda の同時実行 | `worker-egress` の予約は、3 つの関数で 600（[infrastructure.md](infrastructure.md) の 2.4 節）。上限の既定はリージョンごとに 1,000 で、新しいアカウントはこれより少ない（[Lambda quotas](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html)、2026-12-26 に確認）。大阪でも同じ値 |
 | Aurora の reader の数 | 1 クラスタ 15 まで（[Replication with Amazon Aurora PostgreSQL](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraPostgreSQL.Replication.html)、2026-09-28 に確認） |
 
 ## 7. 余裕の方針

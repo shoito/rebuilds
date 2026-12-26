@@ -80,6 +80,7 @@ erDiagram
         text filters "array"
         bytea sink_ciphertext
         text cursor_log_id
+        timestamptz next_attempt_at
         timestamptz lease_expires_at
     }
     logs {
@@ -263,15 +264,17 @@ erDiagram
 | `cursor_log_id` | `text` | YES | | 送った最後の `log_id` |
 | `started_from` | `timestamptz` | NO | | 開始の位置 |
 | `last_success_at` | `timestamptz` | YES | | |
-| `first_failure_at` | `timestamptz` | YES | | 7 日で `disabled` |
-| `last_errors` | `jsonb` | NO | `'[]'` | 直近 10 件（シークレット・応答本文を含めない） |
+| `first_failure_at` | `timestamptz` | YES | | 宛先が最初に失敗した時刻。7 日で `disabled`。`egress_*` では書かず、判定もしない |
+| `failed_attempts` | `integer` | NO | `0` | 続けて失敗した回数。次の間隔を決める。`egress_refused` は数えない |
+| `next_attempt_at` | `timestamptz` | YES | | 次に送る時刻。それまでは取らない |
+| `last_errors` | `jsonb` | NO | `'[]'` | 直近 10 件（シークレット・応答本文を含めない）。`egress_*` は、本システムの遅れとして表示する |
 | `lease_owner` | `text` | YES | | 送り手のタスクの ID |
 | `lease_expires_at` | `timestamptz` | YES | | 30 秒のリース |
 | `created_at` / `updated_at` | `timestamptz` | NO | `now()` | |
 
 - 主キー：`(tenant_id, id)`。
 - 検査：テナントに 10 本まで（作成の関数）。
-- リース：`UPDATE ... SET lease_owner = :me, lease_expires_at = now() + 30s WHERE ... AND (lease_expires_at IS NULL OR lease_expires_at < now())`。1 つのストリームは同時に 1 つの送り手だけ（2026-09-28 に DB の行に決めた。[logs-and-streams.md](../logs-and-streams.md) の 6.2 節）。
+- リース：`UPDATE ... SET lease_owner = :me, lease_expires_at = now() + 30s WHERE ... AND (lease_expires_at IS NULL OR lease_expires_at < now())`。送る直前に延長する。カーソルと失敗の記録は、`lease_owner` が自分のままの時だけ書く。1 つのストリームは同時に 1 つの送り手だけ（2026-09-28 に DB の行に決めた。[logs-and-streams.md](../logs-and-streams.md) の 6.2 節）。
 - 索引：主キーだけ（送り手は `log_stream_notify` からテナントを知り、テナントのコンテキストでそのテナントのストリームを読む）。
 - S1 の規模：数千行。
 
