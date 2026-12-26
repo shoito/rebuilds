@@ -33,7 +33,7 @@ flowchart TB
     q["query-engine"]
     ev["monitor-evaluator（slo-calculator）"]
     api["api・web-bff"]
-    notif["relay（outbox）・notifier（egress）"]
+    notif["relay（outbox）・notifier・<br/>notifier-egress"]
     meter["usage-aggregator"]
     s3[("S3（東京）")]
     aurora[("Aurora PostgreSQL")]
@@ -78,7 +78,7 @@ flowchart TB
 | `derived-metrics-aggregator` | ログから作るメトリクス、RED メトリクス、サービスマップの辺の部分の値を `derived-partials` から系列ごとに再集約し、1 系列を 1 つの書き手で `metrics` へ書く（[ADR-0032](../decisions/0032-index-routing-and-derived-metrics.md)、[ADR-0039](../decisions/0039-red-metrics-and-service-map-before-sampling.md)） |
 | `live-tail`、`rehydrator`、`deletion-worker`、`limits-coordinator` | ライブテール（`logs` から画面へ）、アーカイブからのリハイドレート、削除請求と解約の消去、カーディナリティの持ち分の再配分（[logs-pipeline.md](logs-pipeline.md)、[ADR-0035](../decisions/0035-log-rehydration-jobs.md)、[ADR-0036](../decisions/0036-personal-data-deletion-tombstones.md)、[ADR-0017](../decisions/0017-cardinality-admission-via-control-records.md)） |
 | `api`・`web-bff` | 管理プレーン。組織、利用者、役割、キー、モニター・ダッシュボード・SLO・インシデントの定義、利用量の表示。TypeScript・Hono |
-| `relay`・`notifier` | outbox を読み、通知（メール、チャット、Webhook、オンコールのサービス）を専用の egress から送る。重ねずに少なくとも 1 回 |
+| `relay`・`notifier`・`notifier-egress` | outbox を読み、通知（メール、チャット、Webhook、オンコールのサービス）を送る。重ねずに少なくとも 1 回。利用者の決める宛先へは、鍵も内部への経路も持たない `notifier-egress`（Lambda）が、専用の egress から送る（[ADR-0058](../decisions/0058-untrusted-senders-egress-and-operator-access.md)） |
 | `usage-aggregator` | 取り込みの段階の利用量を時間ごとにまとめる（usage-and-billing の領域） |
 | Aurora | 管理プレーンの正本（組織、利用者、定義、状態遷移、利用量）、ログのセグメントのカタログ。FORCE RLS |
 | S3 | データプレーンの正本（ブロック、セグメント、トレース、アーカイブ、評価の記録）。大阪へ CRR |

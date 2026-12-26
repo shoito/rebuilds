@@ -4,7 +4,7 @@ AWS のアカウントとネットワーク、入口（取り込み・画面・A
 
 | ADR | 決定 |
 | --- | --- |
-| [0059](../decisions/0059-accounts-network-and-intake-edge.md) | アカウントは他の題材の設計に、自己監視の `selfmon` と、エージェントの署名と配布の `release` を追加する。取り込みは `intake`・`otlp` の NLB（TLS のリスナー、AZ をまたがない）からゲートウェイへ、画面と API は CloudFront＋WAF から ALB へ。データプレーンのサブネットはインターネットへの経路を持たず、外への送信は egress のサブネットの `notifier` だけ。S2 からは `intake-router` がキーからセルを引いて振り分ける |
+| [0059](../decisions/0059-accounts-network-and-intake-edge.md) | アカウントは他の題材の設計に、自己監視の `selfmon` と、エージェントの署名と配布の `release` を追加する。取り込みは `intake`・`otlp` の NLB（TLS のリスナー、AZ をまたがない）からゲートウェイへ、画面と API は CloudFront＋WAF から ALB へ。データプレーンのサブネットはインターネットへの経路を持たず、利用者の決める宛先への送信は egress のサブネットの `notifier-egress` だけ。S2 からは `intake-router` がキーからセルを引いて振り分ける |
 | [0060](../decisions/0060-msk-express-and-ec2-fleets.md) | MSK は Express のブローカー（S1 は `express.m7g.8xlarge` × 12、3 AZ）にし、ストレージの管理をなくす。コンシューマーは同じ AZ のレプリカから読む（ラックアウェアな読み出し）。状態を持つ部品は、部品ごとの EC2 のキャパシティープロバイダー（インジェスターと組み立ては `r7gd`、メトリクスの読み手は `r7gd`、ログとトレースの読み手は `i4i`、インデクサーとコンパクションは `c7gd`、評価は `c7g`）に置き、AZ ごとに予備のインスタンスを 1 台持つ。インジェスターの 2 つのレプリカは別の AZ |
 | [0061](../decisions/0061-dr-stage-up-and-cell-expansion.md) | 大阪は管理プレーンのウォームスタンバイ、小さな MSK（Express）と S3 のコピーを常に持ち、データプレーンは切り替えのときに広げる。テレメトリーの RPO 30 分は、ヘッドのチェックポイント 5 分と CRR（Replication Time Control）15 分で守る。S3 のコピーの規則はオブジェクトのタグ（区分と `l0`）で分け、コンパクションの前の小さなオブジェクトは大阪の Standard に 2 日だけ置く。段階を上げる基準は MSK の書き込み・インジェスターの系列・パーティションの数・Aurora で決め、上限の 60% で次のセルの準備を始める |
 
@@ -41,8 +41,8 @@ ADR-0059。
 | public | `nlb-intake`、`nlb-otlp`、`alb-app`、NAT ゲートウェイ | Internet Gateway |
 | intake | `intake-gateway` | なし（受けるだけ）。MSK・Valkey・Aurora のリーダー（キーの参照）へ |
 | data | `metrics-ingester`、`log-processor`、`log-indexer`、`trace-assembler`、`derived-metrics-aggregator`、`compactor`、`deletion-worker`、`rehydrator`、`live-tail`、`limits-coordinator`、`query-reader`、`log-searcher`、`monitor-evaluator`（`slo-calculator` を含む）、`query-frontend`、`usage-aggregator` | **なし。** S3 のゲートウェイのエンドポイントと、インターフェースのエンドポイント（KMS、STS、ECR、CloudWatch Logs、AppConfig、Secrets Manager） |
-| control | `api`、`web-bff`、`relay`、`auth`（ログイン、SSO・SCIM） | NAT → Network Firewall（IdP のメタデータ・JWKS の許可リストだけ） |
-| egress | `notifier` | 専用の NAT（Elastic IP を公開する）。VPC エンドポイントと isolated・data への経路を持たない |
+| control | `api`、`web-bff`、`relay`、`notifier`、`auth`（ログイン、SSO・SCIM） | NAT → Network Firewall（IdP のメタデータ・JWKS の許可リストだけ）。`notifier` には、インターネットへの出口を付けない。インターフェースのエンドポイントは、`data` と同じものに SNS、SQS、SES、Lambda を加える |
+| egress | `notifier-egress`（Lambda） | 専用の NAT（Elastic IP を公開する）。VPC エンドポイントと、control・data・isolated への経路を持たない |
 | isolated | MSK、Aurora、ElastiCache（Valkey） | なし |
 
 - データプレーン（`data`）は外への経路を持たない（[ADR-0058](../decisions/0058-untrusted-senders-egress-and-operator-access.md)）。依存の取得はビルドのときだけで、実行時は ECR のエンドポイントから取る。
@@ -68,8 +68,8 @@ ADR-0059。
 
 | 送信 | 経路 | 理由 |
 | --- | --- | --- |
-| 通知（メール以外：チャット、汎用の Webhook、オンコールのサービス） | egress → 専用の NAT | 利用者の決める宛先。SSRF の拒否（[ADR-0058](../decisions/0058-untrusted-senders-egress-and-operator-access.md)） |
-| メール（`notifier` のモニターの通知、`auth` の招待とアカウントのメール） | VPC エンドポイント（SES の API） | 送信元のドメインと設定セットを、2 つに分ける（[tenancy-and-rbac.md](tenancy-and-rbac.md) の 7.5 節） |
+| 通知（メール以外：チャット、汎用の Webhook、オンコールのサービス、ハートビート） | `notifier` → VPC エンドポイント（Lambda）→ egress の `notifier-egress` → 専用の NAT | 利用者の決める宛先。SSRF の拒否（[ADR-0058](../decisions/0058-untrusted-senders-egress-and-operator-access.md)）。2 つの部品の分担は [notifications-and-integrations.md](notifications-and-integrations.md) の 8 節 |
+| メール（`notifier` のモニターの通知、`auth` の招待とアカウントのメール） | VPC エンドポイント（SES の API。[Setting up VPC endpoints with Amazon SES](https://docs.aws.amazon.com/ses/latest/dg/send-email-set-up-vpc-endpoints.html)、2026-12-26 に確認） | 送信元のドメインと設定セットを、2 つに分ける（[tenancy-and-rbac.md](tenancy-and-rbac.md) の 7.5 節） |
 | IdP のメタデータ・JWKS | control → NAT → Network Firewall | 組織が登録した IdP のホスト名を許可リストへ自動で追加する |
 | 自己の計測 | data・control の ADOT のコレクター → `selfmon-relay`（control のサブネットの ADOT のゲートウェイ）→ NAT → Network Firewall（大阪の AMP・CloudWatch Logs・トレースのエンドポイントだけ）。selfmon のアカウントのロールを引き受けて書く | [observability.md](observability.md) の 1 節 |
 
@@ -92,6 +92,7 @@ ADR-0059、ADR-0060。
 | `api`、`web-bff`、`relay`、`notifier`、`auth`（ログイン、SSO・SCIM） | 管理プレーン | CPU、outbox の最古の年齢 |
 
 - すべて ARM64。管理プレーンは他の題材と同じ。
+- 利用者の決める宛先への送信だけは、Lambda の `notifier-egress`（ARM64、TypeScript）が行う。チャネルの種類ごとに関数を分け、同時実行を別々に予約する（[notifications-and-integrations.md](notifications-and-integrations.md) の 8.2 節）。
 
 ### 3.2 EC2 のグループ（状態を持つ部品）
 
@@ -186,6 +187,7 @@ ADR-0061。
 | S3 | テレメトリー・アーカイブのコピー（下の複製の規則） |
 | ECR、Secrets Manager、AppConfig | レプリカ、同じ構成 |
 | SES | 送信元のドメイン（`alerts`・`account`）の登録、設定セット、送信の上限を、東京と同じにしておく。登録も上限も、リージョンごとに別である（[Creating and verifying identities](https://docs.aws.amazon.com/ses/latest/dg/creating-identities.html)、[Managing your Amazon SES sending limits](https://docs.aws.amazon.com/ses/latest/dg/manage-sending-quotas.html)、2026-12-26 に確認） |
+| `notifier-egress`、egress の NAT | 東京と同じ関数と設定。Elastic IP も用意し、東京の分と一緒に最初から公開する。利用者が受け口で許可しておけば、切り替えの後も通知が届く |
 
 ### 6.2 S3 の複製の規則
 
@@ -273,7 +275,10 @@ ADR-0061。
 
 - plan のポリシー検査（OPA・Checkov）で、次を拒否する。
   - `data`・`isolated`・`intake` のサブネットの経路表に NAT・IGW
-  - `notifier` の他のタスクのロール・セキュリティグループに、インターネットへの出口
+  - `notifier-egress` の他に、Network Firewall の許可リストを通らない、インターネットへの出口
+  - `notifier` のセキュリティグループに、インターネットへの出口
+  - `notifier-egress` から VPC の中への経路
+  - `notifier` の他のロールに、`notifier-egress` の `lambda:InvokeFunction`
   - 人のロールに、テレメトリー・アーカイブのバケットの `GetObject`、`kms-telemetry`・`kms-archive` の復号、MSK のトピックの読み出し（[security.md](security.md) の 8 節）
   - テレメトリー・アーカイブのバケットのバージョニングの停止、古いバージョンのライフサイクルが 7 日と違う
   - NLB のクロスゾーンの負荷分散を有効にする
@@ -413,8 +418,12 @@ flowchart TB
     subgraph control["管理プレーン（TypeScript・Hono、Fargate）"]
         api["api・web-bff<br/>組織、権限、モニター、<br/>ダッシュボード、SLO、インシデント"]
         relay["relay（outbox）"]
-        notif["notifier（egress）"]
+        notif["notifier"]
         meter["usage-aggregator"]
+    end
+
+    subgraph egress["egress のサブネット"]
+        nout["notifier-egress（Lambda）<br/>宛先の確認と送信だけ"]
     end
 
     s3[("S3（東京）<br/>ブロック、セグメント、トレース、<br/>アーカイブ、評価の記録")]
@@ -452,6 +461,7 @@ flowchart TB
     api --> aurora
     aurora --> relay
     relay --> notif
+    notif --> nout
     tu --> meter
     meter --> aurora
     s3 -.-> osaka

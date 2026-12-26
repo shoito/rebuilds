@@ -384,7 +384,7 @@ erDiagram
 | `attempt` | `smallint` | NOT NULL | — | 1〜8 |
 | `request_created_at` | `timestamptz` | NOT NULL | — | パーティションキー |
 | `at` | `timestamptz` | NOT NULL | — | |
-| `result_kind` | `text` | NOT NULL | — | `ok`・`connect_error`・`timeout`・`http_5xx`・`http_429`・`http_408`・`http_4xx`・`ssrf_blocked`・`redirect` |
+| `result_kind` | `text` | NOT NULL | — | `ok`・`connect_error`・`timeout`・`http_5xx`・`http_429`・`http_408`・`http_4xx`・`ssrf_blocked`・`redirect`・`egress_refused`・`egress_no_answer`。最後の 2 つは、`notifier-egress` の失敗（[notifications-and-integrations.md](../notifications-and-integrations.md) の 8.2 節） |
 | `status_code` | `integer` | NULL | — | |
 | `latency_ms` | `integer` | NOT NULL | — | |
 
@@ -403,7 +403,7 @@ erDiagram
 | `config` | `jsonb` | NOT NULL | `'{}'` | シークレットでない設定（本文の形式、Webhook の JSON の雛形、送らない状態） |
 | `secret_id` | `uuid` | NULL | — | `integration_secrets` |
 | `health` | `text` | NOT NULL | `'healthy'` | `healthy`・`unhealthy`（50 回続けての失敗） |
-| `consecutive_failures` | `integer` | NOT NULL | `0` | |
+| `consecutive_failures` | `integer` | NOT NULL | `0` | `egress_refused` と `egress_no_answer` は数えない |
 | `verified_at` | `timestamptz` | NULL | — | メールの確認 |
 | `created_by`・`created_at`・`deleted_at` | — | — | — | 削除で未送信の行を `cancelled` にする |
 

@@ -85,7 +85,7 @@ flowchart LR
   1. 管理プレーンのマイグレーション（広げる段階だけ。7 節）
   2. 状態を持たない部品（`intake-gateway`、`log-processor`、`query-frontend`、`usage-aggregator`。Fargate のローリング、最小の健全 100%）
   3. 状態を持つ部品（4.2 節。インジェスター → 読み手 → インデクサー・コンパクション → 組み立て → 評価）
-  4. 管理プレーン（`api`・`web-bff` → `relay`・`notifier`）
+  4. 管理プレーン（`api`・`web-bff` → `relay`・`notifier-egress` → `notifier`。リクエストを受け取る `notifier-egress` を、渡す `notifier` より先に出す）
   5. 画面の資産
 - 形式の書き込み側を変える変更は、計画作業として別に出す（6 節）。
 

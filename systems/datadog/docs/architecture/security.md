@@ -40,7 +40,8 @@ flowchart LR
         GW["intake-gateway<br/>（キー、上限）"]
         API["api・web-bff"]
         DP["データプレーン<br/>（MSK、インジェスター、クエリ）"]
-        EG["egress のサブネット<br/>notifier"]
+        NT["notifier<br/>（復号、署名）"]
+        EG["egress のサブネット<br/>notifier-egress"]
         DB[("Aurora（RLS）・S3（SSE-KMS）")]
     end
     subgraph Selfmon["自己監視のアカウント"]
@@ -51,7 +52,7 @@ flowchart LR
     AU -->|TLS| CF
     API --> DB
     DP --> DB
-    API --> EG -->|"許可した宛先だけ、SSRF の拒否"| RX
+    DB --> NT -->|"署名済みのリクエスト"| EG -->|"許可した宛先だけ、SSRF の拒否"| RX
     DP -.->|"自己の計測だけ（利用者のデータなし）"| SM
 ```
 
@@ -60,7 +61,8 @@ flowchart LR
 | 送り手 → 取り込み | TLS（NLB で終端）、取り込みのキー（書き込みだけ）、本文の大きさ・展開の比率・タグ・ウィンドウの上限、割り当て（[ADR-0011](../decisions/0011-intake-gateway-pipeline-and-watermark-ticks.md)、[ADR-0012](../decisions/0012-intake-quota-coordination.md)） |
 | 画面・API → 管理プレーン | CloudFront＋WAF、セッション・アプリケーションキー、`can()`、RLS（[ADR-0051](../decisions/0051-roles-permissions-and-data-access-restrictions.md)） |
 | 管理プレーン → データプレーン | `RestrictedIr` だけを受ける（[ADR-0007](../decisions/0007-query-language.md)、ADR-0051）。サービスの間は mTLS |
-| データプレーン → 外 | 外への経路を持たない。外への送信は egress の `notifier` だけ（[ADR-0058](../decisions/0058-untrusted-senders-egress-and-operator-access.md)） |
+| データプレーン → 外 | 外への経路を持たない（[ADR-0058](../decisions/0058-untrusted-senders-egress-and-operator-access.md)） |
+| 管理プレーン → 通知の先 | `notifier` が復号と署名を行い、egress の `notifier-egress` が宛先を確認して送る。`notifier-egress` は、鍵も内部への経路も持たない（[notifications-and-integrations.md](notifications-and-integrations.md) の 8 節） |
 | 本番 → 自己監視 | 自己の計測（ID と数と理由コード）だけを送る。自己監視のアカウントは本番に依存しない（[observability.md](observability.md)） |
 | 運用者 → 本番 | JIT、人のロールにテレメトリーの読み出しと復号を与えない（8 節） |
 
@@ -124,8 +126,8 @@ MVP の連携は、外への通知（メール、チャットの受信の Webhoo
 | 脅威 | 対策 |
 | --- | --- |
 | 通知の先が乗っ取られ、アラートの本文から利用者のデータが漏れる | 本文の既定は、モニターの名前・状態・値・リンク。ログの抜粋を入れるかは**法務の確認待ち：L2**。本文の変数はモニターの評価の主体の制限の中だけ |
-| Webhook の宛先で内部のネットワークを狙う（SSRF） | `notifier` は egress のサブネットだけで動き、VPC エンドポイント・内部への経路を持たない。送信の直前に名前を引き、私的・リンクローカル・メタデータのアドレスへの接続を拒否する（[ADR-0058](../decisions/0058-untrusted-senders-egress-and-operator-access.md)） |
-| 連携の資格情報（チャットの Webhook の URL、オンコールの連携の鍵）の漏えい | Aurora に、`kms-secrets` でのエンベロープ暗号化で持つ。画面とログに出さない（末尾 4 文字だけ）。`notifier` だけが復号できる |
+| Webhook の宛先で内部のネットワークを狙う（SSRF） | 送信だけを行う `notifier-egress` を egress のサブネットに置き、VPC エンドポイントと内部への経路を持たせない。送信の直前に名前を引き、私的・リンクローカル・メタデータのアドレスへの接続を拒否する（[ADR-0058](../decisions/0058-untrusted-senders-egress-and-operator-access.md)） |
+| 連携の資格情報（チャットの Webhook の URL、オンコールの連携の鍵）の漏えい | Aurora に、`kms-secrets` でのエンベロープ暗号化で持つ。画面とログに出さない（末尾 4 文字だけ）。`notifier` だけが復号できる。`notifier-egress` には、送る 1 件の分だけを渡す |
 | 偽の解決の同期（受信） | オンコールのサービスからの受信は、連携ごとのシークレットの署名を検証する。受けるのはインシデントの状態変更だけ |
 | Webhook を受ける利用者が、本システムを名乗る偽物を受ける | `<Brand>-Signature`（HMAC-SHA256、時刻付き）で署名する（[notifications-and-integrations.md](notifications-and-integrations.md)） |
 
@@ -335,7 +337,7 @@ ADR-0058。
 
 | 種類 | 中身 | 要件 |
 | --- | --- | --- |
-| 方針の検査 | 人のロールにテレメトリーの読み出し・復号がない。`notifier` の外にインターネットへの経路がない。鍵の方針の復号の主体が決めたロールだけ | `REQ-SEC-*` |
+| 方針の検査 | 人のロールにテレメトリーの読み出し・復号がない。許可リストを通らないインターネットへの経路を持つのは、`notifier-egress` だけ。`notifier-egress` から内部への経路がない。鍵の方針の復号の主体が決めたロールだけ | `REQ-SEC-*` |
 | 結合 | 取り込みのキーで読み出しの API を呼ぶと 401。シークレットスキャンの通報で、取り込みのキーは 24 時間後、アプリケーションキーはすぐに失効する。東京で暗号化した値を、大阪の `kms-secrets` だけで復号できる。`api` のロールは、連携のシークレットを、どちらの鍵でも復号できない | `REQ-SEC-*` |
 | プロパティベース | 任意の組織の列で、読み手がブロックのヘッダーの `tenant_id` とリクエストの `tenant_id` の違いを必ず拒否する | `PROP-SEC-001` |
 | 解約 | 縮めた規模で、組織の解約から `purged` までに、東京・大阪のすべての接頭辞と Aurora の行が 0 になる | `PROP-SEC-002` |

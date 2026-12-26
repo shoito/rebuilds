@@ -36,7 +36,9 @@ date: 2026-10-09
 - チャネルごとに逃がす（HTML、mrkdwn、JSON）。雛形 8 KiB、描いた後 32 KiB、件名 200 文字。
 - 既定でログの抜粋・スパンの中身を入れない。組織の設定 `notification_data_level`（`minimal`・`samples`）を用意し、`samples` は L2 の後まで `release.notification-samples` の裏に置く。
 - 署名：`<Brand>-Signature: t=<UNIX 秒>,v1=<16 進>`。シークレットは 32 バイトの乱数、入れ替えの間 24 時間は `v1` を 2 つ。`<Brand>-Delivery-Id`、`<Brand>-Event-Type`、`<Brand>-Retry-Count` を付ける。
-- egress：`notifier` は egress のサブネットの専用の NAT（公開する Elastic IP）から出る（[ADR-0058](0058-untrusted-senders-egress-and-operator-access.md)）。名前を 1 回引いたアドレスに接続し、私的・ループバック・リンクローカル・CGNAT・ULA・本システムの VPC の範囲を拒否する。`https` と 443・8443 だけ。リダイレクトを追わない。応答本文は 4 KiB まで読んで捨てる。
+- egress：利用者の決める宛先へは、egress のサブネットの `notifier-egress` が、専用の NAT（公開する Elastic IP）から送る（[ADR-0058](0058-untrusted-senders-egress-and-operator-access.md)）。名前を 1 回引いたアドレスに接続し、私的・ループバック・リンクローカル・CGNAT・ULA・本システムの VPC の範囲を拒否する。`https` と 443・8443 だけ。リダイレクトを追わない。応答本文は 4 KiB まで読んで捨てる。
+
+> 2026-12-26 の注記：以前は、送信も `notifier` が行うと書いていた。送信だけを `notifier-egress` に分けた（[open-decisions.md](../../../../docs/open-decisions.md) の DOC-634）。
 
 ### 他の案を選ばなかった理由
 

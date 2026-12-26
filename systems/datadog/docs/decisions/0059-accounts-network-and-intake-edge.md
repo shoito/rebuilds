@@ -3,7 +3,7 @@ status: accepted
 date: 2026-10-09
 ---
 
-# ADR-0059: アカウントは他の題材の設計に自己監視の `selfmon` とエージェントの配布の `release` を追加する。取り込みは CloudFront を通さず、AZ をまたがない NLB（TLS のリスナー）からゲートウェイへ送る。データプレーンのサブネットはインターネットへの経路を持たず、外への送信は egress の `notifier` だけ。S2 からは `intake-router` がキーからセルを引く
+# ADR-0059: アカウントは他の題材の設計に自己監視の `selfmon` とエージェントの配布の `release` を追加する。取り込みは CloudFront を通さず、AZ をまたがない NLB（TLS のリスナー）からゲートウェイへ送る。データプレーンのサブネットはインターネットへの経路を持たず、利用者の決める宛先への送信は egress の `notifier-egress` だけ。S2 からは `intake-router` がキーからセルを引く
 
 ## Context
 
@@ -34,9 +34,11 @@ S2 の振り分け：
 1 と a を採用する。
 
 - アカウント：management、security、log-archive、shared、edge、release、selfmon、dev、staging、prod。selfmon は本番と別の DNS のゾーン・シークレットの保存先・break-glass の利用者を持つ。
-- サブネット：public（NLB・ALB・NAT）、intake（ゲートウェイ）、data（データプレーン。外への経路なし。S3 のゲートウェイのエンドポイントと必要なインターフェースのエンドポイントだけ）、control（管理プレーン。IdP の許可リストだけ）、egress（`notifier`。専用の NAT）、isolated（MSK、Aurora、Valkey）。セルごとに VPC を分け、セルの間は PrivateLink だけ。
+- サブネット：public（NLB・ALB・NAT）、intake（ゲートウェイ）、data（データプレーン。外への経路なし。S3 のゲートウェイのエンドポイントと必要なインターフェースのエンドポイントだけ）、control（管理プレーン。`notifier` を含む。IdP の許可リストだけ）、egress（送信だけを行う Lambda の `notifier-egress`。専用の NAT）、isolated（MSK、Aurora、Valkey）。セルごとに VPC を分け、セルの間は PrivateLink だけ。
 - 取り込み：`intake`・`otlp` は NLB の TLS のリスナーで終端し、ゲートウェイまで TLS を張り直す。クロスゾーンの負荷分散を切り、DNS で AZ ごとのアドレスを返す。入口の保護はゲートウェイの上限と割り当てと Shield Standard。画面と API は CloudFront＋WAF＋ALB。
 - S2：`intake-router`（Rust、Fargate、状態なし）がキーのハッシュ → `tenant_cells` を引き、セルの内部の NLB へ送る。応答の `<Brand>-Intake-Cell` で、エージェントはセルのホスト名へ直接送るようになる。移し替えでは古いセルが 421 を返し、エージェントは router に戻る。
+
+> 2026-12-26 の注記：egress のサブネットに置くものを、`notifier` から `notifier-egress` に変えた。`notifier` は control に置く（[ADR-0058](0058-untrusted-senders-egress-and-operator-access.md) の注記）。
 
 ### 他の案を選ばなかった理由
 
@@ -58,6 +60,6 @@ S2 の振り分け：
 
 ## Confirmation
 
-- Terraform の plan の方針の検査：data・isolated・intake の経路表に NAT・IGW がない。`notifier` の他に出口がない。NLB のクロスゾーンが切れている。
+- Terraform の plan の方針の検査：data・isolated・intake の経路表に NAT・IGW がない。許可リストを通らない出口を持つのは、`notifier-egress` だけ。NLB のクロスゾーンが切れている。
 - E1 の `edge-and-intake-endpoints`：NLB の TLS のリスナーで gRPC（HTTP/2）が通ることを確認する（**未検証**）。
 - S2 の前：`intake-router` の試験で、移し替えの 421 から 60 秒以内にエージェントが新しいセルへ送る。

@@ -66,7 +66,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 - **保存形式・圧縮・ロールアップ・評価の規則をフラグにしない。** `codec_id`、ブロックとセグメントの形式、ロールアップの定義、状態遷移の決定表の変更は、コードのバージョンとして出し、本番の照合の指標で見る。
 - **形式の変更順序**：読み取り側を先に出し（新しい形式を読める）、全シャードに行き渡ってから、書き込み側を出す。書き込み側を戻しても、読み取り側は新しい形式を読み続ける。
 - **データプレーンのデプロイ**：セルごとに検証のセル → 社内の監視用セル → 本番のセルの順。状態を持つサービスは、予備のインスタンスに新しいタスクを先に起こし、MSK に追いつき、シャドー比較（系列の抜き取りとヘッドの要約）が通ってから古いタスクを止める。1 つの AZ のレプリカを入れ替え終え、ブロックのチェックサムがもう一方と一致してから、次の AZ へ進む（[ADR-0065](../decisions/0065-stateful-rollout-with-replica-handoff.md)、[deploy-and-rollback.md](deploy-and-rollback.md)）。`monitor-evaluator` はシャードを 1 つずつ移す。
-- **管理プレーンのデプロイの順**：マイグレーション（広げる段階だけ）→ `api`・`web-bff`（ローリング）→ `relay`・`notifier` → Web の資産（置くだけ）。
+- **管理プレーンのデプロイの順**：マイグレーション（広げる段階だけ）→ `api`・`web-bff`（ローリング）→ `relay`・`notifier-egress` → `notifier` → Web の資産（置くだけ）。
 - **自動ロールバックの条件**：取り込みの 5xx、202 の p99、取り込みからクエリまでの p99、評価の遅れ、レプリカのチェックサムの不一致、監視の照合の不一致。
 - **エージェントの配布**：社内 → 1% → 10% → 50% → 100%、各段 48 時間以上。止める条件：送信の失敗率、拒否した点の率、エージェントの CPU とメモリが前の 1.5 倍。利用者が自分で更新するので、サーバーは少なくとも 6 か月前までのエージェントのバージョンを受ける。
 - **ロールバック**：まずフラグで戻す。次に 1 つ前のイメージ（マイグレーションは広げる段階だけなので、前のバージョンが現在の DB で動く）。縮める段階の後は前へ戻さない。
@@ -107,7 +107,7 @@ Ops が持つ運用の文書。品質の判定基準は [quality.md](../quality.
 | レプリカのブロックの不一致、ヘッドの要約の食い違い（page） | `block-replica-mismatch.md`（予定） | `block-writer-and-manifest` |
 | 監視の照合の不一致、ストレージの突き合わせの不一致、`late_after_flush`（page、SEV1 の候補） | [incident-response.md](incident-response.md) の場面 2。詳しい手順は `data-integrity-incident.md`（予定。コンパクションと保持の削除の停止、S3 の古いバージョンからの復元を含む） | `tsdb-reference-compare`、`block-compaction-and-tiers` |
 | 評価の遅れ、評価の抜け、不完全の評価の急増、評価のシャードの止まり（page） | [incident-response.md](incident-response.md) の場面 4。詳しい手順は `monitor-evaluation-lag.md`（予定） | `evaluator-sharding`、`evaluation-records-and-replay` |
-| 通知の送信失敗の増加、チャネルの停止、通知の止まり（page） | `notification-delivery.md`（予定） | `notifier-core` |
+| 通知の送信失敗の増加（`notifier-egress` の失敗を含む）、チャネルの停止、通知の止まり（page） | `notification-delivery.md`（予定） | `notifier-core` |
 | クエリの遅れ、受け付けの拒否の急増 | `query-degraded.md`（予定） | `query-admission-and-fairness` |
 | ノイジーネイバーの影響（割り当ての中の組織の遅れ） | [noisy-neighbor.md](noisy-neighbor.md) | `noisy-neighbor-tests` |
 | 分離の疑い（応答の監査。page、SEV1 の候補） | [incident-response.md](incident-response.md) の場面 3。詳しい手順は `access-leak-response.md`（予定） | `leak-path-tests` |
